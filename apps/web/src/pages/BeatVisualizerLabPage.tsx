@@ -1,15 +1,86 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { BeatVisualizer, createBeatClock, resolveBeatFrame } from '@hh-jianpu/beat-visualizer';
-import type { Meter } from '@hh-jianpu/beat-visualizer';
+import React, { useState } from 'react';
+import BeatVisualizer2D from '../features/beat-visualizer-lab/BeatVisualizer2D';
+import { Metronome3D } from '../features/beat-visualizer-lab/scene3d/Metronome3D';
+
+type LabTab = '3d' | '2d';
+
+const TABS: readonly { id: LabTab; label: string; hint: string }[] = [
+  { id: '3d', label: '三维微缩世界', hint: 'Low Poly Metronome' },
+  { id: '2d', label: '二维图形', hint: 'Bounce & Conducting' },
+];
 
 const BeatVisualizerLabPage: React.FC = () => {
- const clock=useMemo(()=>createBeatClock({bpm:120,now:()=>performance.now()}),[]);
- const [beats,setBeats]=useState<2|3|4>(4); const [bpm,setBpm]=useState(120); const [mode,setMode]=useState<'bounce'|'conducting'|'both'>('both'); const [mirror,setMirror]=useState(false); const [guide,setGuide]=useState(true); const [numbers,setNumbers]=useState(true); const [scrolling,setScrolling]=useState(true); const [reduce,setReduce]=useState(false); const [snapshot,setSnapshot]=useState(clock.read());
- const meter=useMemo<Meter>(()=>({beatsPerBar:beats,beatUnit:4}),[beats]);
- useEffect(()=>{const timer=window.setInterval(()=>setSnapshot(clock.read()),100); const unsubscribe=clock.subscribe(()=>setSnapshot(clock.read())); return ()=>{window.clearInterval(timer);unsubscribe();};},[clock]);
- const frame=resolveBeatFrame(snapshot.positionBeats,meter);
- const seek=(q:number)=>{clock.pause();clock.seek(Math.max(0,q));};
- const common={meter,source:clock,mirrored:mirror,showGuide:guide,showBeatNumbers:numbers,scrolling,reducedMotion:reduce?'always' as const:'system' as const};
- return <main className="min-h-screen bg-[#eee9dc] text-stone-800"><div className="mx-auto max-w-6xl px-5 py-8 sm:px-10"><a className="text-sm text-stone-600 underline" href="#/help">← 返回帮助</a><header className="mb-8 mt-8 border-b border-stone-400 pb-6"><p className="font-mono text-xs tracking-[.25em] text-orange-800">RHYTHM LAB / 01</p><h1 className="mt-3 font-serif text-4xl font-bold sm:text-5xl">节拍可视化实验室</h1><p className="mt-3 text-stone-600">用小球观察均拍与指挥手势，调整速度，逐拍探索。</p></header><div className="grid gap-8 lg:grid-cols-[270px_1fr]"><aside className="space-y-6"><label className="block text-sm font-bold">拍号<select className="mt-2 block w-full rounded border border-stone-400 bg-white p-2" value={beats} onChange={e=>{clock.stop();setBeats(Number(e.target.value) as 2|3|4);}}><option value={2}>2/4</option><option value={3}>3/4</option><option value={4}>4/4</option></select></label><label className="block text-sm font-bold">速度 · {bpm} BPM<input className="mt-3 w-full accent-orange-800" type="range" min="30" max="240" value={bpm} onChange={e=>{const v=Number(e.target.value);setBpm(v);clock.setTempo(v);}} /></label><label className="block text-sm font-bold">显示模式<select className="mt-2 block w-full rounded border border-stone-400 bg-white p-2" value={mode} onChange={e=>setMode(e.target.value as typeof mode)}><option value="both">并排对比</option><option value="bounce">均拍弹跳</option><option value="conducting">指挥图式</option></select></label><div className="space-y-2 text-sm">{([[mirror,setMirror,'镜像'],[guide,setGuide,'显示轨迹'],[numbers,setNumbers,'显示拍序'],[scrolling,setScrolling,'滚动跑道'],[reduce,setReduce,'减少动态效果']] as const).map(([value,setter,title])=><label key={title} className="flex items-center gap-2"><input type="checkbox" checked={value} onChange={e=>setter(e.target.checked)} />{title}</label>)}</div></aside><section><div className="flex flex-wrap gap-2">{snapshot.status==='playing'?<button onClick={()=>clock.pause()} className="rounded bg-stone-800 px-5 py-2 text-white">暂停</button>:<button onClick={()=>clock.play()} className="rounded bg-stone-800 px-5 py-2 text-white">播放</button>}<button onClick={()=>clock.stop()} className="rounded border border-stone-500 px-4 py-2">停止</button><button onClick={()=>seek(Math.ceil(snapshot.positionBeats)-1)} className="rounded border border-stone-500 px-4 py-2">上一拍</button><button onClick={()=>seek(Math.floor(snapshot.positionBeats)+1)} className="rounded border border-stone-500 px-4 py-2">下一拍</button></div><div className="mt-6 grid gap-4 md:grid-cols-2">{(mode==='both'||mode==='bounce')&&<div><p className="mb-2 text-sm font-bold">01 / 均拍弹跳</p><BeatVisualizer {...common} mode="bounce" /></div>}{(mode==='both'||mode==='conducting')&&<div><p className="mb-2 text-sm font-bold">02 / 指挥图式</p><BeatVisualizer {...common} mode="conducting" /></div>}</div><label className="mt-8 block text-sm font-bold">手动位置 · {snapshot.positionBeats.toFixed(2)} 拍<input type="range" min="0" max={beats*2} step="0.01" value={Math.min(snapshot.positionBeats,beats*2)} onChange={e=>seek(Number(e.target.value))} className="mt-3 w-full accent-orange-800" /></label><div className="mt-5 border-t border-stone-400 pt-4 font-mono text-sm text-stone-600">第 {frame.barIndex+1} 小节 · 第 {frame.beatIndex+1} 拍 · 相位 {frame.phase.toFixed(2)} · {snapshot.status}</div><p className="mt-5 text-sm leading-6 text-stone-600">整数拍是小球的击拍点。拖动位置滑杆会暂停播放，方便观察拍间运动。</p></section></div></div></main>;
+  const [tab, setTab] = useState<LabTab>('3d');
+
+  return (
+    <main className="min-h-screen bg-[#eee9dc] text-stone-800">
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-10 sm:py-8">
+        <a className="text-sm text-stone-600 underline" href="#/help">
+          ← 返回帮助
+        </a>
+
+        <header className="mb-6 mt-6 border-b border-stone-400 pb-5 sm:mb-7 sm:mt-8 sm:pb-6">
+          <div className="flex flex-wrap items-end justify-between gap-5 sm:gap-6">
+            <div>
+              <p className="font-mono text-xs tracking-[.25em] text-orange-800">RHYTHM LAB / 01</p>
+              <h1 className="mt-2 font-serif text-3xl font-bold sm:mt-3 sm:text-5xl">节拍可视化实验室</h1>
+              <p className="mt-2 max-w-xl text-sm text-stone-600 sm:mt-3 sm:text-base">
+                {tab === '3d'
+                  ? '一颗低多边形小球在无限延伸的石头路径上跳跃，每次落地就是一次节拍。用速度、拍号和音效，观察一座微缩世界如何回应节奏。'
+                  : '用小球观察均拍与指挥手势，调整速度，逐拍探索。二维图形保留原有的 2/4、3/4、4/4 与变速曲线。'}
+              </p>
+            </div>
+            <div role="tablist" aria-label="节拍可视化模式" className="flex rounded-full border border-stone-400/70 bg-white/55 p-1 shadow-sm">
+              {TABS.map((item) => {
+                const active = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setTab(item.id)}
+                    className={`rounded-full px-4 py-2 text-left text-xs font-semibold transition sm:px-5 ${
+                      active ? 'bg-stone-800 text-[#f8f4e9] shadow-sm' : 'text-stone-600 hover:bg-white/70'
+                    }`}
+                  >
+                    <span className="block">{item.label}</span>
+                    <span className={`mt-0.5 block text-[9px] font-normal tracking-[0.14em] ${active ? 'text-[#f8f4e9]/60' : 'text-stone-400'}`}>
+                      {item.hint}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </header>
+
+        <div role="tabpanel" aria-label={tab === '3d' ? '三维微缩世界' : '二维图形'}>
+          {tab === '3d' ? (
+            <>
+              <Metronome3D />
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-stone-500">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#e2785c]" /> 落地即一拍
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#3f6f62]" /> 平台循环复用
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#c9a25e]" /> 音画共用 AudioContext 时钟
+                </span>
+              </div>
+              <p className="mt-4 max-w-3xl text-sm leading-6 text-stone-600">
+                点击播放后，小球会随每一拍起跳。BPM 越高，平台间距越近、跳跃越矮、越紧凑；拍号中的重拍会有更明显的落地下沉和粒子反馈。拖动「路径形态」与「起伏预设」可以组合出直线、弯曲、山脊、湍流等不同波形；远处平台会先淡出并隐入云雾。
+              </p>
+            </>
+          ) : (
+            <BeatVisualizer2D />
+          )}
+        </div>
+      </div>
+    </main>
+  );
 };
+
 export default BeatVisualizerLabPage;
