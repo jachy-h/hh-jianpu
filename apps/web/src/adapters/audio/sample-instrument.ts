@@ -23,7 +23,7 @@ export interface SampleInstrumentOptions {
 export function createSampleInstrument(options: SampleInstrumentOptions): InstrumentDefinition {
   return {
     id: options.id, label: options.label,
-    load: async (tone, output) => {
+    load: async (tone, output, onProgress) => {
       const definitions = Object.entries(options.urls).map(([note, value]) => ({
         note, definition: typeof value === 'string' ? { url: value } : value,
       }));
@@ -32,11 +32,33 @@ export function createSampleInstrument(options: SampleInstrumentOptions): Instru
       let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
         await new Promise<void>((resolve, reject) => {
-          timeout = setTimeout(() => reject(new Error('采样加载超时，请重试')), 30000);
-          buffers = new tone.ToneAudioBuffers({
-            urls: Object.fromEntries(definitions.map(({ note, definition }) => [note, definition.url])),
-            baseUrl: options.baseUrl, onload: resolve, onerror: reject,
-          });
+          let loaded = 0;
+          let settled = false;
+          const fail = (error: Error) => {
+            if (settled) return;
+            settled = true;
+            reject(error);
+          };
+          const resetTimeout = () => {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => fail(new Error('采样加载超时，请重试')), 30000);
+          };
+          const sampleLoaded = () => {
+            if (settled) return;
+            loaded++;
+            onProgress?.(loaded, definitions.length);
+            if (loaded === definitions.length) {
+              settled = true;
+              resolve();
+            } else resetTimeout();
+          };
+          onProgress?.(0, definitions.length);
+          resetTimeout();
+          const bank = new tone.ToneAudioBuffers({ baseUrl: options.baseUrl });
+          buffers = bank;
+          for (const { note, definition } of definitions) {
+            bank.add(note, definition.url, sampleLoaded, fail);
+          }
         });
         const samples = definitions.map(({ note, definition }) => {
           const buffer = buffers!.get(note).get()!;

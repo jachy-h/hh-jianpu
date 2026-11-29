@@ -8,6 +8,7 @@ import {
   BALL_RADIUS,
   clamp,
   damp,
+  jumpOffset,
   jumpVelocity,
   lerp,
   PLATFORM_SPACING,
@@ -20,11 +21,25 @@ import {
   sampleBallPoseInto,
   samplePathInto,
 } from './path';
+import { noteCountForBeat, resolveNoteFrame } from './notes';
+import { padForNote } from './islandModelData';
+import type { IslandModelLibrary } from './islandModels';
 import type { NoisePreset, PathStyle } from './types';
+import { isAccentBeat } from './types';
+import {
+  CAMERA_LOOK_AHEAD,
+  CAMERA_LOOK_TARGET_Y,
+  DEFAULT_CAMERA_TUNING,
+  defaultCameraTuningFor,
+  isCompactViewport,
+  normalizeCameraTuning,
+} from './camera';
+import type { CameraTuning } from './camera';
 
 interface FloatingIsland {
   readonly group: THREE.Group;
   readonly baseY: number;
+  readonly baseZ: number;
   readonly phase: number;
   screenX: number;
   readonly speed: number;
@@ -55,12 +70,15 @@ interface MistLayer {
   readonly baseY: number;
 }
 
-const DEFAULT_CAMERA_OFFSET = new THREE.Vector3(12, 12, 12);
-const WIDE_CAMERA_OFFSET = new THREE.Vector3(15, 10.5, 10.5);
+/** 初始 / 重置后球在首座岛上方的悬停高度。 */
+export const INTRO_HOVER_HEIGHT = 1.8;
+/** 首次播放时球从悬停位置落到首座岛上的时长。 */
+export const INTRO_DROP_SECONDS = 0.3;
 
 /**
- * 三维微缩世界。球固定在局部空间，平台沿 -Z 循环滚动；
- * 每拍球落到正好抵达原点的平台上。
+ * 三维微缩世界。岛固定在世界坐标里，镜头只沿 -Z 匀速前进；
+ * 镜头 X/Y 不跟随球，路径的弯曲与起伏由球和岛自身表现。
+ * 每拍球落到下一座岛的对应台地上。
  */
 export class MetronomeScene {
   private readonly renderer: THREE.WebGLRenderer;
@@ -88,7 +106,14 @@ export class MetronomeScene {
   private readonly landingSample = createPathSample();
   private readonly cameraTarget = new THREE.Vector3();
   private readonly fadeVector = new THREE.Vector3();
-  private readonly resizeObserver: ResizeObserver;
+  private readonly resizeObserver: ResizeObserver | null;
+  private readonly onWindowResize = (): void => this.resize();
+  private readonly onContextLost = (event: Event): void => {
+    event.preventDefault();
+    this.running = false;
+    cancelAnimationFrame(this.frameId);
+    if (this.contextLostHandler) this.contextLostHandler();
+  };
 
   private readonly reducedMotion: boolean;
   private readonly isMobile: boolean;
@@ -101,25 +126,38 @@ export class MetronomeScene {
   private frameId = 0;
   private lastTime = 0;
   private clockTime = 0;
-  private lastBeat = 0;
+  private lastNote = 0;
   private landingImpact = 0;
   private shake = 0;
   private spacing = PLATFORM_SPACING;
+  private introState: 'hover' | 'dropping' | 'done' = 'hover';
+  private introDropStart = 0;
+  private introLandedHandler: (() => void) | null = null;
+  private cameraTuning: CameraTuning = DEFAULT_CAMERA_TUNING;
   private readonly skyGeometries: THREE.BufferGeometry[] = [];
   private readonly skyMaterials: THREE.Material[] = [];
   private readonly skyTexture: THREE.CanvasTexture | null;
+  private readonly contextLostHandler: (() => void) | null;
 
   constructor(
     private readonly container: HTMLElement,
     private readonly engine: BeatEngine,
     reducedMotion: boolean,
+    private readonly models: IslandModelLibrary,
+    onContextLost?: () => void,
   ) {
+    this.contextLostHandler = onContextLost ?? null;
     this.reducedMotion = reducedMotion;
     const width = Math.max(1, container.clientWidth || window.innerWidth);
     const height = Math.max(1, container.clientHeight || window.innerHeight);
-    this.isMobile = width < 720;
+    this.isMobile = isCompactViewport(width);
     this.density = this.isMobile ? 0.65 : 1;
-    this.cameraOffset = this.isMobile ? DEFAULT_CAMERA_OFFSET : WIDE_CAMERA_OFFSET;
+    this.cameraTuning = defaultCameraTuningFor(this.isMobile);
+    this.cameraOffset = new THREE.Vector3(
+      this.cameraTuning.lateral,
+      this.cameraTuning.height,
+      this.cameraTuning.back,
+    );
     // 额外保留屏幕外的缓冲槽位，保证近端平台完全离开画面后才回收，同时远端仍有足够平台。
     const platformCount = 16;
 
@@ -127,17 +165,20 @@ export class MetronomeScene {
       antialias: !this.isMobile,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2));
-    this.renderer.setSize(width, height, false);
+    this.applyRendererSize(width, height);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = !this.isMobile;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.domElement.style.position = 'absolute';
-    this.renderer.domElement.style.inset = '0';
+    this.renderer.domElement.style.top = '0';
+    this.renderer.domElement.style.right = '0';
+    this.renderer.domElement.style.bottom = '0';
+    this.renderer.domElement.style.left = '0';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.setAttribute('aria-hidden', 'true');
+    this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost, false);
     container.appendChild(this.renderer.domElement);
 
     this.scene.background = new THREE.Color(PALETTE.sky);
@@ -178,7 +219,7 @@ export class MetronomeScene {
     fill.position.set(-8, 6, -6);
     this.scene.add(fill);
 
-    this.pool = new PlatformPool(this.scene, platformCount, this.density);
+    this.pool = new PlatformPool(this.scene, platformCount, this.density, models);
     this.decor = new InstancedDecor(this.scene, platformCount);
     this.particles = new ImpactParticles(this.scene);
 
@@ -214,41 +255,79 @@ export class MetronomeScene {
     this.mistTexture = this.createMistTexture();
     this.createMistBank();
 
-    const initial = sampleBallPoseInto(
-      this.style,
-      0,
-      this.engine.bpm,
-      this.ballPose,
-      this.fromSample,
-      this.toSample,
-      this.noisePreset,
-    );
-    this.cameraTarget.set(initial.x, initial.y + 2.6, 0);
-    this.camera.position.set(
-      this.cameraTarget.x + this.cameraOffset.x,
-      this.cameraTarget.y + this.cameraOffset.y,
-      this.cameraOffset.z,
-    );
-    this.camera.lookAt(this.cameraTarget.x, this.cameraTarget.y + 0.6, -1.6);
-    this.lastBeat = Math.floor(this.engine.positionBeats);
+    this.introState = this.engine.status === 'playing' ? 'done' : 'hover';
+    this.introDropStart = 0;
+    this.resetView();
+    this.lastNote = resolveNoteFrame(
+      this.engine.positionBeats,
+      this.engine.meterDefinition.beatsPerBar,
+      this.engine.beatNotes,
+    ).absoluteNote;
 
-    this.resizeObserver = new ResizeObserver(() => this.resize());
-    this.resizeObserver.observe(container);
+    // Chrome 61 / WebView 61 没有 ResizeObserver，退回窗口 resize + 方向变化。
+    if (typeof ResizeObserver === 'function') {
+      this.resizeObserver = new ResizeObserver(() => this.resize());
+      this.resizeObserver.observe(container);
+    } else {
+      this.resizeObserver = null;
+      window.addEventListener('resize', this.onWindowResize);
+      window.addEventListener('orientationchange', this.onWindowResize);
+    }
     this.resize();
 
     this.lastTime = performance.now();
     this.frameId = requestAnimationFrame(this.tick);
   }
 
-  setPathStyle(style: PathStyle): void {
-    if (this.style === style) return;
-    this.style = style;
-    this.pool.resetFeedback();
-    this.landingImpact = 0;
-  }
-
   setNoisePreset(preset: NoisePreset): void {
     this.noisePreset = preset;
+  }
+
+  setCameraTuning(tuning: CameraTuning): void {
+    this.cameraTuning = normalizeCameraTuning(tuning);
+    this.cameraOffset.set(
+      this.cameraTuning.lateral,
+      this.cameraTuning.height,
+      this.cameraTuning.back,
+    );
+  }
+
+  /**
+   * 从初始悬停位置开始下落；返回下落时长（秒），不在悬停状态时返回 0。
+   *
+   * `onLanded` 在球真正落到首座岛的同一帧触发，用于开始第一拍；
+   * 这样音频上下文可以在下落期间预热，落地后立即发声，不会先落地再空等。
+   */
+  beginIntroDrop(onLanded?: () => void): number {
+    this.introLandedHandler = onLanded ?? null;
+    if (this.introState !== 'hover') {
+      this.introLandedHandler = null;
+      return 0;
+    }
+    this.introState = 'dropping';
+    this.introDropStart = this.clockTime;
+    return INTRO_DROP_SECONDS;
+  }
+
+  /** 取消尚未落地的引导下落，球回到悬停状态。 */
+  cancelIntroDrop(): void {
+    if (this.introState !== 'dropping') return;
+    this.introState = 'hover';
+    this.introDropStart = 0;
+    this.introLandedHandler = null;
+  }
+
+  /** 回到第 0 拍、球悬停在首座岛上方的初始状态；调用前先停止节拍引擎。 */
+  reset(): void {
+    this.introState = 'hover';
+    this.introDropStart = 0;
+    this.introLandedHandler = null;
+    this.lastNote = 0;
+    this.landingImpact = 0;
+    this.shake = 0;
+    this.pool.reset();
+    this.particles.clear();
+    this.resetView();
   }
 
   setRunning(running: boolean): void {
@@ -267,13 +346,94 @@ export class MetronomeScene {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
     const aspect = width / height;
-    const viewHeight = width < 720 ? 20 : 22;
+    const viewHeight = this.isMobile ? 20 : 22;
     this.camera.left = (-viewHeight * aspect) / 2;
     this.camera.right = (viewHeight * aspect) / 2;
     this.camera.top = viewHeight / 2;
     this.camera.bottom = -viewHeight / 2;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, width < 720 ? 1.5 : 2));
+    this.applyRendererSize(width, height);
+  }
+
+  /**
+   * 把镜头和球拉回第 0 拍的初始悬停位置。
+   * 镜头 X/Y 固定在地形中线上，球悬停在首座岛台面上方。
+   */
+  private resetView(): void {
+    const initial = sampleBallPoseInto(
+      this.style,
+      0,
+      this.engine.bpm,
+      this.ballPose,
+      this.fromSample,
+      this.toSample,
+      this.noisePreset,
+      this.engine.beatNotes,
+      this.engine.meterDefinition.beatsPerBar,
+      this.models.resolve,
+      this.spacing,
+    );
+    this.cameraTarget.set(0, BALL_RADIUS + 0.7, initial.z);
+    this.camera.position.set(
+      this.cameraTarget.x + this.cameraOffset.x,
+      this.cameraTarget.y + this.cameraOffset.y,
+      this.cameraTarget.z + this.cameraOffset.z,
+    );
+    this.camera.lookAt(
+      this.cameraTarget.x,
+      this.cameraTarget.y + CAMERA_LOOK_TARGET_Y,
+      this.cameraTarget.z - CAMERA_LOOK_AHEAD,
+    );
+    this.camera.updateMatrixWorld();
+    this.ball.position.set(
+      initial.x,
+      initial.y + BALL_RADIUS + INTRO_HOVER_HEIGHT,
+      initial.z,
+    );
+    this.ball.scale.set(1, 1, 1);
+    this.ball.rotation.set(0, 0, 0);
+    this.ballShadow.position.set(initial.x, initial.y + 0.012, initial.z);
+    this.ballShadow.scale.setScalar(0.64);
+    this.ballShadow.material.opacity = 0.1;
+  }
+
+  /** 统一处理落地反馈：平台下沉、粒子、镜头震动与落地冲量。 */
+  private triggerLanding(beat: number, noteIndex: number, strength: number): void {
+    const meter = this.engine.meterDefinition;
+    const beatNote = noteCountForBeat(beat, meter.beatsPerBar, this.engine.beatNotes);
+    const slot = this.pool.land(beat, strength);
+    samplePathInto(this.style, beat, this.landingSample, this.noisePreset);
+    const landingPad = padForNote(this.models.resolve(beat, beatNote), noteIndex);
+    const padX = this.landingSample.x + landingPad.x;
+    const padY = this.landingSample.y + landingPad.height;
+    const padZ = -beat * this.spacing + landingPad.z;
+    const accent = noteIndex === 0
+      && isAccentBeat(beat, meter.beatsPerBar, this.engine.accentBeats);
+
+    if (!this.reducedMotion) {
+      this.particles.burst(
+        padX,
+        padY - (slot?.sink ?? 0) + 0.03,
+        padZ,
+        accent,
+        strength,
+      );
+    }
+    this.landingImpact = Math.max(this.landingImpact, strength);
+    if (noteIndex === 0) {
+      this.shake = Math.max(this.shake, accent ? 0.075 : 0.04);
+    }
+  }
+
+  /**
+   * 绘制缓冲区按 DPR 上限与 200 万像素预算收敛，避免高 DPR 真机
+   * 直接创建过大的 framebuffer。尺寸变化后重新计算。
+   */
+  private applyRendererSize(width: number, height: number): void {
+    const area = Math.max(1, width * height);
+    const pixelBudgetRatio = Math.sqrt(2000000 / area);
+    const ratio = Math.min(window.devicePixelRatio || 1, 1.5, pixelBudgetRatio);
+    this.renderer.setPixelRatio(Math.max(0.25, ratio));
     this.renderer.setSize(width, height, false);
   }
 
@@ -281,10 +441,17 @@ export class MetronomeScene {
     if (this.disposed) return;
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
-    this.resizeObserver.disconnect();
+    if (this.resizeObserver) {
+      this.resizeObserver.disconnect();
+    } else {
+      window.removeEventListener('resize', this.onWindowResize);
+      window.removeEventListener('orientationchange', this.onWindowResize);
+    }
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost, false);
     this.pool.dispose();
     this.decor.dispose();
     this.particles.dispose();
+    this.models.dispose();
     this.skyGeometries.forEach((geometry) => geometry.dispose());
     this.skyMaterials.forEach((material) => material.dispose());
     this.mistMaterials.forEach((material) => material.dispose());
@@ -327,37 +494,36 @@ export class MetronomeScene {
     const positionBeats = this.engine.positionBeats;
     const playing = this.engine.status === 'playing';
     const bpm = this.engine.bpm;
-    const beat = Math.floor(positionBeats);
+    const meter = this.engine.meterDefinition;
+    const beatNotes = this.engine.beatNotes;
+    const noteFrame = resolveNoteFrame(positionBeats, meter.beatsPerBar, beatNotes);
 
-    if (beat < this.lastBeat) this.lastBeat = beat;
     this.spacing = damp(this.spacing, platformSpacingForBpm(bpm), 3, dt);
     this.camera.updateMatrixWorld();
+    this.pool.setAccentPattern(meter.beatsPerBar, this.engine.accentBeats);
     const platforms = this.pool.update(
       positionBeats,
       this.style,
       this.noisePreset,
       dt,
       this.spacing,
+      beatNotes,
       this.edgeFadeAt,
       this.isOffscreenAt,
     );
 
-    if (playing && beat > this.lastBeat) {
-      const slot = this.pool.land(beat);
-      samplePathInto(this.style, beat, this.landingSample, this.noisePreset);
-      const meter = this.engine.meterDefinition;
-      const accent = meter.accentBeats.includes(beat % meter.beatsPerBar);
-      if (!this.reducedMotion) {
-        this.particles.burst(
-          this.landingSample.x,
-          this.landingSample.y - (slot?.sink ?? 0) + 0.03,
-          0,
-          accent,
-        );
+    // 每一个音符落点都会触发反馈；细分音符用更轻的冲量和粒子。
+    if (noteFrame.absoluteNote < this.lastNote) this.lastNote = noteFrame.absoluteNote;
+    if (playing && noteFrame.absoluteNote > this.lastNote) {
+      const crossed = noteFrame.absoluteNote - this.lastNote;
+      if (crossed <= 4) {
+        const isDownbeat = noteFrame.noteIndex === 0;
+        const accent = isDownbeat
+          && isAccentBeat(noteFrame.beat, meter.beatsPerBar, this.engine.accentBeats);
+        const strength = accent ? 1 : isDownbeat ? 0.78 : 0.5;
+        this.triggerLanding(noteFrame.beat, noteFrame.noteIndex, strength);
       }
-      this.landingImpact = 1;
-      this.shake = accent ? 0.075 : 0.04;
-      this.lastBeat = beat;
+      this.lastNote = noteFrame.absoluteNote;
     }
 
     const pose = sampleBallPoseInto(
@@ -368,17 +534,46 @@ export class MetronomeScene {
       this.fromSample,
       this.toSample,
       this.noisePreset,
+      beatNotes,
+      meter.beatsPerBar,
+      this.models.resolve,
+      this.spacing,
     );
     const eased = smoothstep(pose.phase);
-    const ground = lerp(this.fromSample.y, this.toSample.y, eased);
-    const arc = pose.y - ground;
+    const ground = pose.y;
+    const arc = jumpOffset(pose.phase, pose.height);
     const idle = playing ? 0 : Math.sin(this.clockTime * 1.7) * 0.014;
+
+    // 初始 / 重置后球悬停在首座岛上方，首次播放时落下；
+    // 落地瞬间正好对上第一拍排程的音效。
+    let introOffset = 0;
+    if (this.introState === 'hover') {
+      introOffset = INTRO_HOVER_HEIGHT + Math.sin(this.clockTime * 1.7) * 0.06;
+    } else if (this.introState === 'dropping') {
+      const drop = clamp((this.clockTime - this.introDropStart) / INTRO_DROP_SECONDS, 0, 1);
+      introOffset = INTRO_HOVER_HEIGHT * (1 - drop * drop);
+      if (drop >= 1) {
+        this.introState = 'done';
+        introOffset = 0;
+        const introAccent = isAccentBeat(0, meter.beatsPerBar, this.engine.accentBeats);
+        this.triggerLanding(0, 0, introAccent ? 1 : 0.78);
+        this.lastNote = 0;
+        const onLanded = this.introLandedHandler;
+        this.introLandedHandler = null;
+        onLanded?.();
+      }
+    }
+
     const fromSlot = this.pool.get(pose.fromIndex);
     const toSlot = this.pool.get(pose.toIndex);
     const sink = lerp(fromSlot?.sink ?? 0, toSlot?.sink ?? 0, eased);
 
-    this.ball.position.set(pose.x, ground + BALL_RADIUS + arc - sink + idle, 0);
-    const lean = clamp((this.toSample.x - this.fromSample.x) * 0.12, -0.22, 0.22);
+    this.ball.position.set(
+      pose.x,
+      ground + BALL_RADIUS + arc + introOffset - sink + idle,
+      pose.z,
+    );
+    const lean = pose.lean;
     this.ball.rotation.z = -Math.sin(pose.phase * Math.PI * 2) * 0.07 - lean * Math.sin(pose.phase * Math.PI);
     this.ball.rotation.y = Math.sin(this.clockTime * 0.35) * 0.12;
 
@@ -390,16 +585,28 @@ export class MetronomeScene {
     const scaleXZ = 1 - stretch * 0.55 + impact * 0.15;
     this.ball.scale.set(scaleXZ, scaleY, scaleXZ);
 
-    const shadowLift = clamp(arc / Math.max(0.001, pose.height), 0, 1);
-    this.ballShadow.position.set(pose.x, ground - sink + 0.012, 0);
+    const jumpLift = clamp(arc / Math.max(0.001, pose.height), 0, 1);
+    const hoverLift = clamp(introOffset / (INTRO_HOVER_HEIGHT + 0.4), 0, 1);
+    const shadowLift = Math.max(jumpLift, hoverLift);
+    this.ballShadow.position.set(pose.x, ground - sink + 0.012, pose.z);
     this.ballShadow.scale.setScalar(1 - shadowLift * 0.4);
     this.ballShadow.material.opacity = 0.2 * (1 - shadowLift * 0.62);
 
-    const targetX = pose.x * 0.84;
-    const targetY = ground + BALL_RADIUS + 0.7;
-    this.cameraTarget.x = damp(this.cameraTarget.x, targetX, 2.4, dt);
-    this.cameraTarget.y = damp(this.cameraTarget.y, targetY, 2.1, dt);
-    this.cameraTarget.z = 0;
+    // 镜头 X/Y 保持固定，只沿 Z 前进：球的横向与高度变化不再带动整个世界。
+    const constantZ = -positionBeats * this.spacing;
+    const followTarget = lerp(constantZ, pose.z, this.cameraTuning.follow);
+    this.cameraTarget.z = damp(
+      this.cameraTarget.z,
+      followTarget,
+      this.cameraTuning.lambda,
+      dt,
+    );
+    // 兜底：镜头 Z 不能落后球太远，避免降帧/遮挡时整条路径飞出画面。
+    this.cameraTarget.z = clamp(
+      this.cameraTarget.z,
+      pose.z - this.cameraTuning.maxLag,
+      pose.z + this.cameraTuning.maxLag,
+    );
 
     this.shake = Math.max(0, this.shake - dt * 0.55);
     const shakeX = this.reducedMotion ? 0 : Math.sin(this.clockTime * 74) * this.shake * 0.22;
@@ -408,15 +615,27 @@ export class MetronomeScene {
     this.camera.position.set(
       this.cameraTarget.x + this.cameraOffset.x + shakeX + idleX,
       this.cameraTarget.y + this.cameraOffset.y + shakeY,
-      this.cameraOffset.z,
+      this.cameraTarget.z + this.cameraOffset.z,
     );
-    this.camera.lookAt(this.cameraTarget.x, this.cameraTarget.y + 0.6, -1.6);
+    this.camera.lookAt(
+      this.cameraTarget.x,
+      this.cameraTarget.y + CAMERA_LOOK_TARGET_Y,
+      this.cameraTarget.z - CAMERA_LOOK_AHEAD,
+    );
     this.camera.updateMatrixWorld();
     this.cameraRight.setFromMatrixColumn(this.camera.matrixWorld, 0);
     this.cameraUp.setFromMatrixColumn(this.camera.matrixWorld, 1);
 
-    this.sun.position.set(this.cameraTarget.x + 9, this.cameraTarget.y + 15, 8);
-    this.sun.target.position.set(this.cameraTarget.x, this.cameraTarget.y - 1, -3);
+    this.sun.position.set(
+      this.cameraTarget.x + 9,
+      this.cameraTarget.y + 15,
+      this.cameraTarget.z + 8,
+    );
+    this.sun.target.position.set(
+      this.cameraTarget.x,
+      this.cameraTarget.y - 1,
+      this.cameraTarget.z - 3,
+    );
     this.sun.target.updateMatrixWorld();
 
     const sway = this.reducedMotion ? 0.25 : 1 + this.landingImpact * 0.5;
@@ -533,7 +752,11 @@ export class MetronomeScene {
 
   private updateMist(): void {
     for (const layer of this.mistLayers) {
-      layer.sprite.position.set(this.cameraTarget.x, this.cameraTarget.y + layer.baseY, layer.z);
+      layer.sprite.position.set(
+        this.cameraTarget.x,
+        this.cameraTarget.y + layer.baseY,
+        this.cameraTarget.z + layer.z,
+      );
     }
   }
 
@@ -581,7 +804,7 @@ export class MetronomeScene {
       group.position.set(0, y, z);
       group.scale.setScalar(scale);
       this.scene.add(group);
-      this.islands.push({ group, baseY: y, phase, screenX, speed });
+      this.islands.push({ group, baseY: y, baseZ: z, phase, screenX, speed });
     }
   }
 
@@ -617,7 +840,9 @@ export class MetronomeScene {
   private screenXToWorld(screenX: number, z: number): number {
     const halfWidth = Math.max(0.001, (this.camera.right - this.camera.left) * 0.5);
     if (Math.abs(this.cameraRight.x) < 1e-4) return this.cameraTarget.x;
-    return this.cameraTarget.x + (screenX * halfWidth - (z + 1.6) * this.cameraRight.z) / this.cameraRight.x;
+    return this.cameraTarget.x
+      + (screenX * halfWidth - (z - this.cameraTarget.z + 1.6) * this.cameraRight.z)
+        / this.cameraRight.x;
   }
 
   private screenYToWorld(screenY: number, x: number, z: number): number {
@@ -628,7 +853,7 @@ export class MetronomeScene {
     return lookAtY + (
       screenY * halfHeight
       - (x - lookAtX) * this.cameraUp.x
-      - (z + 1.6) * this.cameraUp.z
+      - (z - this.cameraTarget.z + 1.6) * this.cameraUp.z
     ) / this.cameraUp.y;
   }
 
@@ -639,6 +864,7 @@ export class MetronomeScene {
       if (island.screenX < -1.25) {
         island.screenX = 1.25 + ((island.phase * 0.37) % 0.18);
       }
+      island.group.position.z = this.cameraTarget.z + island.baseZ;
       island.group.position.x = this.screenXToWorld(island.screenX, island.group.position.z);
       island.group.position.y = island.baseY + Math.sin(this.clockTime * 0.42 + island.phase) * 0.18;
       island.group.rotation.y = Math.sin(this.clockTime * 0.08 + island.phase) * 0.05;
@@ -653,15 +879,16 @@ export class MetronomeScene {
       if (cloud.screenX < -1.25) {
         cloud.screenX = 1.25 + ((cloud.phase * 0.23) % 0.2);
       }
-      const x = this.screenXToWorld(cloud.screenX, cloud.z);
-      const y = this.screenYToWorld(cloud.screenY, x, cloud.z);
+      const cloudZ = this.cameraTarget.z + cloud.z;
+      const x = this.screenXToWorld(cloud.screenX, cloudZ);
+      const y = this.screenYToWorld(cloud.screenY, x, cloudZ);
       for (let blob = 0; blob < CLOUD_BLOBS.length; blob += 1) {
         const [offsetX, offsetY, offsetZ, blobScale] = CLOUD_BLOBS[blob];
         const size = cloud.scale * blobScale;
         this.cloudDummy.position.set(
           x + offsetX * cloud.scale,
           y + offsetY * cloud.scale,
-          cloud.z + offsetZ * cloud.scale,
+          cloudZ + offsetZ * cloud.scale,
         );
         this.cloudDummy.rotation.set(0, cloud.phase + blob * 0.6, 0);
         this.cloudDummy.scale.set(size, size * 0.52, size * 0.78);

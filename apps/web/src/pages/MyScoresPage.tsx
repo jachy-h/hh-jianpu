@@ -47,6 +47,19 @@ const MyScoresPage: React.FC = () => {
   const [abandonInput, setAbandonInput] = useState('');
   const [isAbandoning, setIsAbandoning] = useState(false);
 
+  useEffect(() => {
+    const preloadPiano = () => {
+      const { instrumentId, preloadInstrument } = useStore.getState();
+      if (instrumentId === 'piano') void preloadInstrument();
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const task = window.requestIdleCallback(preloadPiano, { timeout: 1500 });
+      return () => window.cancelIdleCallback(task);
+    }
+    const timer = window.setTimeout(preloadPiano, 600);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   // ---- 挂载时刷新曲谱列表 ----
   useEffect(() => {
     const init = async () => {

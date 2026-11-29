@@ -5,5 +5,5 @@ export type { InstrumentNote, PlaybackInstrument, InstrumentBank } from '@hh-jia
 export interface InstrumentDefinition {
   readonly id: string;
   readonly label: string;
-  readonly load: (tone: typeof Tone, output: Tone.ToneAudioNode) => Promise<InstrumentBank>;
+  readonly load: (tone: typeof Tone, output: Tone.ToneAudioNode, onProgress?: (loaded: number, total: number) => void) => Promise<InstrumentBank>;
 }

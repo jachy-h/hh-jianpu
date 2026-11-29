@@ -1,14 +1,16 @@
 {
   "name": "@hh-jianpu/web",
-  "version": "0.8.12",
+  "version": "0.8.20",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build --config vite.lab-3d.config.ts",
+    "build:lab-3d": "vite build --config vite.lab-3d.config.ts",
     "preview": "vite preview",
-    "lint": "eslint src/",
-    "test": "vitest run"
+    "lint": "eslint src/ labs/",
+    "test": "vitest run",
+    "build:lab-3d-minitool": "vite build --config vite.lab-3d-minitool.config.ts"
   },
   "dependencies": {
     "@codemirror/commands": "^6.10.2",

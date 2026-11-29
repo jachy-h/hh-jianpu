@@ -17,6 +17,7 @@ interface PlayerBarProps {
   mutedVoices?: ('upper' | 'lower')[];
   onVoiceMutedChange?: (id: 'upper' | 'lower', muted: boolean) => void;
   isLoading?: boolean;
+  instrumentProgress?: number | null;
   instrumentId?: string;
   onInstrumentChange?: (id: string) => void;
   playDelay: number;
@@ -45,6 +46,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   mutedVoices = [],
   onVoiceMutedChange,
   isLoading = false,
+  instrumentProgress = null,
   instrumentId = DEFAULT_INSTRUMENT_ID,
   onInstrumentChange,
   playDelay,
@@ -122,13 +124,23 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
           disabled={isLoading}
           aria-busy={isLoading}
           onClick={handlePlayClick}
-          className={`grid h-10 w-10 shrink-0 place-items-center p-2.5 rounded-full text-white shadow-md ${
+          className={`relative grid h-10 w-10 shrink-0 place-items-center p-2.5 rounded-full text-white shadow-md ${
             isMetronomeActive ? "bg-amber-500 hover:bg-amber-600" : "bg-highlight hover:bg-blue-700"
           }`}
-          title={isLoading ? "音色准备中" : isMetronomeActive ? "点击取消倒计时" : status === "playing" ? "暂停" : "播放"}
+          title={instrumentProgress !== null ? `音色准备中 ${instrumentProgress}%` : isLoading ? "音色准备中" : isMetronomeActive ? "点击取消倒计时" : status === "playing" ? "暂停" : "播放"}
+          aria-label={isLoading ? "音色准备中" : isMetronomeActive ? "点击取消倒计时" : status === "playing" ? "暂停" : "播放"}
         >
           <span role="status" className="sr-only">{isLoading ? '音色准备中' : ''}</span>
-          {isLoading ? (
+          {instrumentProgress !== null && (
+            <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 40 40">
+              <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2" opacity="0.25" />
+              <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2"
+                pathLength="100" strokeDasharray={`${instrumentProgress} 100`} />
+            </svg>
+          )}
+          {isLoading && instrumentProgress !== null ? (
+            <span className="text-[10px] tabular-nums">{instrumentProgress}%</span>
+          ) : isLoading ? (
             <svg className="animate-spin" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
               <path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />

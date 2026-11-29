@@ -13,7 +13,9 @@ const audio = vi.hoisted(() => ({
 
 vi.mock('tone', () => ({
   ToneAudioBuffers: class {
-    constructor(options: { onload: () => void; onerror: (error: Error) => void }) { audio.loads.push(options); }
+    add(_note: string, _url: string, onload: () => void, onerror: (error: Error) => void) {
+      audio.loads.push({ onload, onerror });
+    }
     get(note: string) { return { get: () => ({ duration: 1, note }) }; }
     dispose = audio.disposeBuffers;
   },
@@ -52,14 +54,19 @@ describe('sample instrument note lifecycle', () => {
 
   it('loops until an explicit noteOff, shares buffers, and isolates same-pitch note IDs and voices', async () => {
     const bus = output();
-    const loading = definition().load(Tone, bus);
+    const progress = vi.fn();
+    const loading = definition().load(Tone, bus, progress);
+    expect(audio.loads).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(20000);
     audio.loads[0].onload();
+    await vi.advanceTimersByTimeAsync(20000);
+    audio.loads[1].onload();
     const bank = await loading;
     const upper = bank.createVoice(), lower = bank.createVoice();
     upper.noteOn({ id: 'first', frequency: 440 }, 0);
     upper.noteOn({ id: 'second', frequency: 440 }, 0.5);
     lower.noteOn({ id: 'lower', frequency: 440, staccato: true }, 0);
-    expect(audio.loads).toHaveLength(1);
+    expect(progress.mock.calls).toEqual([[0, 2], [1, 2], [2, 2]]);
     expect(audio.sources[0].options).toMatchObject({ loop: true, loopStart: 0.2, loopEnd: 0.44 });
     expect(audio.sources[0].options.url.note).toBe('C5');
     expect(audio.sources[0].options.playbackRate).toBeCloseTo(2 ** (-3 / 12));
@@ -83,6 +90,7 @@ describe('sample instrument note lifecycle', () => {
   it('restores a paused sample from the sustain loop rather than repeating its attack', async () => {
     const loading = definition().load(Tone, output());
     audio.loads[0].onload();
+    audio.loads[1].onload();
     const bank = await loading;
     const voice = bank.createVoice();
     voice.noteOn({ id: 'resume', frequency: 440, resumed: true }, 3);
@@ -102,11 +110,12 @@ describe('sample instrument note lifecycle', () => {
     await timeoutRejection;
     const invalid = createSampleInstrument({ id: 'invalid', label: '错误', baseUrl: '/',
       urls: { C4: { url: 'C4.wav', loopStart: 1, loopEnd: 2 } } }).load(Tone, output());
-    audio.loads[2].onload();
+    audio.loads[4].onload();
     await expect(invalid).rejects.toThrow('无效的采样循环点');
     expect(audio.disposeBuffers).toHaveBeenCalledTimes(3);
     const retry = definition().load(Tone, output());
-    audio.loads[3].onload();
+    audio.loads[5].onload();
+    audio.loads[6].onload();
     (await retry).dispose();
     expect(audio.disposeBuffers).toHaveBeenCalledTimes(4);
   });

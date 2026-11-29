@@ -8,13 +8,15 @@ export type { InstrumentDefinition, InstrumentBank, PlaybackInstrument } from '.
 export interface PlayerOptions {
   readonly instruments?: readonly InstrumentDefinition[];
   readonly instrumentId?: string;
+  readonly onInstrumentProgress?: (progress: number | null) => void;
 }
 
 /** Web 音频门面：音乐编排仍由 core Player 负责，Tone 只负责执行。 */
 export class Player extends SharedPlayer {
   constructor(options: PlayerOptions = {}) {
     const instruments = options.instruments ?? [TRIANGLE_INSTRUMENT];
-    super({ instruments, instrumentId: options.instrumentId, runtime: () => createToneRuntime(instruments) });
+    super({ instruments, instrumentId: options.instrumentId, onInstrumentProgress: options.onInstrumentProgress,
+      runtime: () => createToneRuntime(instruments) });
   }
 }
 
@@ -58,10 +60,10 @@ async function createToneRuntime(instruments: readonly InstrumentDefinition[]): 
       click.volume.value = strong ? -4 : -12;
       click.triggerAttackRelease(frequency, '64n', time);
     },
-    loadInstrument: async id => {
+    loadInstrument: async (id, onProgress) => {
       const definition = instruments.find(item => item.id === id);
       if (!definition) throw new Error('未知播放音色');
-      return definition.load(tone, output.input);
+      return definition.load(tone, output.input, onProgress);
     },
     dispose: () => { transport.stop(); click.dispose(); output.dispose(); },
   };

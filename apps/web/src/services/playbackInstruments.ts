@@ -8,17 +8,17 @@ interface PlaybackInstrumentOption extends InstrumentDefinition {
 
 /** 应用音色注册表：新增音色在此组合，无需修改 Player 调度代码。 */
 export const PLAYBACK_INSTRUMENTS: readonly PlaybackInstrumentOption[] = [
-  { ...createSampleInstrument({
+  createSampleInstrument({
     id: 'piano', label: '钢琴',
     baseUrl: `${import.meta.env.BASE_URL}audio/piano/`,
     urls: pianoSamples,
     // 各采样持续段已分别校准；同谱 LUFS 对比后保留约 0.5 LU 的钢琴余量。
     volume: -2,
-  }), disabled: true },
+  }),
   TRIANGLE_INSTRUMENT,
 ];
 
-export const DEFAULT_INSTRUMENT_ID = 'triangle';
+export const DEFAULT_INSTRUMENT_ID = 'piano';
 const PREFERENCE_KEY = 'hh-jianpu-instrument';
 
 /** 音色属于用户偏好，与曲谱源码和恢复草稿分别持久化。 */

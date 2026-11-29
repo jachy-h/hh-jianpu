@@ -61,6 +61,8 @@ const EditorPage: React.FC = () => {
     playbackStatus,
     playbackError,
     instrumentId,
+    instrumentProgress,
+    preloadInstrument,
     setInstrument,
     currentNoteIndex,
     activeNoteIndices,
@@ -103,6 +105,8 @@ const EditorPage: React.FC = () => {
   const playButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => subscribeFilesystemSync(setFilesystemSync), []);
+
+  useEffect(() => { void preloadInstrument(); }, [instrumentId, preloadInstrument]);
 
   // 根据路由参数加载曲谱
   useEffect(() => {
@@ -243,6 +247,7 @@ const EditorPage: React.FC = () => {
         {/* 播放控制栏 */}
         <PlayerBar
           instrumentId={instrumentId}
+          instrumentProgress={instrumentProgress}
           onInstrumentChange={setInstrument}
           playButtonRef={playButtonRef}
           status={playbackStatus}

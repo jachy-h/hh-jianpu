@@ -1,0 +1,273 @@
+.music-symbol-lab {
+  min-height: 100vh;
+  padding: 32px clamp(24px, 7vw, 100px);
+  background: #f4f3eb;
+  color: #263a31;
+  font-family: Georgia, 'Songti SC', serif;
+}
+
+.music-symbol-lab-header,
+.music-symbol-lab-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  font: 11px/1.5 sans-serif;
+  letter-spacing: 0.14em;
+  color: #78887d;
+}
+
+.music-symbol-lab-header a {
+  color: #263a31;
+  text-decoration: none;
+}
+
+.music-symbol-lab-header a:hover {
+  text-decoration: underline;
+}
+
+.music-symbol-lab-intro {
+  width: min(100%, 950px);
+  margin: clamp(64px, 11vh, 120px) auto 72px;
+}
+
+.music-symbol-lab-intro > p {
+  margin: 0;
+  font: 11px sans-serif;
+  letter-spacing: 0.2em;
+  color: #a1683a;
+}
+
+.music-symbol-lab-intro h1 {
+  margin: 22px 0;
+  font-size: clamp(42px, 6vw, 72px);
+  font-weight: 400;
+  letter-spacing: -0.04em;
+}
+
+.music-symbol-lab-intro > div {
+  color: #78887d;
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+.music-symbol-lab-section {
+  width: min(100%, 950px);
+  margin: 0 auto 64px;
+  padding-top: 24px;
+  border-top: 1px solid #cdd6ca;
+}
+
+.music-symbol-lab-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.music-symbol-lab-heading h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.music-symbol-lab-heading span {
+  font: 10px sans-serif;
+  letter-spacing: 0.16em;
+  color: #91a095;
+}
+
+.music-symbol-lab-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border-top: 1px solid #cdd6ca;
+}
+
+.music-symbol-lab-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 10px 16px;
+  border-bottom: 1px solid #cdd6ca;
+  border-right: 1px solid #dce1d8;
+}
+
+.music-symbol-lab-card:last-child {
+  border-right: 0;
+}
+
+.music-symbol-lab-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96px;
+}
+
+.music-symbol-lab-meta {
+  display: grid;
+  gap: 6px;
+  text-align: center;
+}
+
+.music-symbol-lab-meta strong {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.music-symbol-lab-meta code,
+.music-symbol-lab-codepoint,
+.music-symbol-lab-size code,
+.music-symbol-lab-color code {
+  font: 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
+  color: #91a095;
+}
+
+.music-symbol-lab-codepoint {
+  text-align: center;
+}
+
+.music-symbol-lab-beamed {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid #cdd6ca;
+}
+
+.music-symbol-lab-beamed-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 14px 16px;
+  border-bottom: 1px solid #cdd6ca;
+  border-right: 1px solid #dce1d8;
+}
+
+.music-symbol-lab-beamed-card:nth-child(3n) {
+  border-right: 0;
+}
+
+.music-symbol-lab-beamed-card .music-symbol-lab-stage {
+  min-height: 88px;
+}
+
+.music-symbol-lab-beamed-card .music-symbol-lab-meta code {
+  overflow-wrap: anywhere;
+}
+
+.music-symbol-lab-caption {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.8;
+  color: #78887d;
+}
+
+.music-symbol-lab-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 36px;
+  padding-bottom: 8px;
+}
+
+.music-symbol-lab-size,
+.music-symbol-lab-color {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.music-symbol-lab-size .music-symbol-lab-stage {
+  min-height: 118px;
+}
+
+.music-symbol-lab-color {
+  min-width: 84px;
+}
+
+.music-symbol-lab-color .music-symbol {
+  height: 56px;
+}
+
+.music-symbol-lab-inherit {
+  display: flex;
+  align-items: center;
+  height: 96px;
+  color: #263a31;
+}
+
+.music-symbol-lab-inline {
+  margin: 0 0 24px;
+  padding: 22px 24px;
+  border: 1px solid #dce1d8;
+  background: #fbfaf5;
+  font-size: 16px;
+  line-height: 2.4;
+}
+
+.music-symbol-lab-code {
+  margin: 0;
+  padding: 22px 24px;
+  overflow-x: auto;
+  border: 1px solid #dce1d8;
+  background: #263a31;
+  color: #e8ede3;
+  font: 12px/1.9 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.music-symbol-lab-footer {
+  width: min(100%, 950px);
+  margin: 24px auto 0;
+  padding-top: 20px;
+  border-top: 1px solid #dce1d8;
+}
+
+@media (max-width: 760px) {
+  .music-symbol-lab-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .music-symbol-lab-card:nth-child(3n) {
+    border-right: 0;
+  }
+
+  .music-symbol-lab-card:nth-child(n + 4) {
+    border-top: 1px solid #dce1d8;
+  }
+}
+
+@media (max-width: 760px) {
+  .music-symbol-lab-beamed {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .music-symbol-lab-beamed-card:nth-child(3n) {
+    border-right: 1px solid #dce1d8;
+  }
+
+  .music-symbol-lab-beamed-card:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .music-symbol-lab-beamed-card:nth-child(n + 3) {
+    border-top: 1px solid #dce1d8;
+  }
+}
+
+@media (max-width: 460px) {
+  .music-symbol-lab-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .music-symbol-lab-card:nth-child(3n) {
+    border-right: 1px solid #dce1d8;
+  }
+
+  .music-symbol-lab-card:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .music-symbol-lab-card:nth-child(n + 3) {
+    border-top: 1px solid #dce1d8;
+  }
+}

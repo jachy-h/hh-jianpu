@@ -173,28 +173,62 @@ describe('Player lifecycle and musical timing', () => {
     expect(bank.dispose).toHaveBeenCalledOnce();
   });
 
-  it('disposes a stale loading bank after switching instruments and never starts the old request', async () => {
+  it('reuses pending and finished banks across instrument switches without reviving old playback', async () => {
     let finish: ((bank: InstrumentBank) => void) | undefined;
-    const stale = { createVoice: vi.fn(), dispose: vi.fn() };
-    const slow: InstrumentDefinition = { id: 'slow', label: '慢速采样',
-      load: () => new Promise(resolve => { finish = resolve; }) };
-    const fast: InstrumentDefinition = { id: 'fast', label: '合成音', load: async () => ({
-      createVoice: () => ({ noteOn: vi.fn(), noteOff: vi.fn(), releaseAll: vi.fn(), dispose: vi.fn() }),
-      dispose: vi.fn(),
-    }) };
-    const player = new Player({ instruments: [slow, fast] });
+    const makeVoice = () => ({ noteOn: vi.fn(), noteOff: vi.fn(), releaseAll: vi.fn(), dispose: vi.fn() });
+    const slowBank = { createVoice: vi.fn(makeVoice), dispose: vi.fn() };
+    const fastVoice = makeVoice();
+    const fastBank = { createVoice: vi.fn(() => fastVoice), dispose: vi.fn() };
+    const loadSlow = vi.fn<InstrumentDefinition['load']>((_tone, _output, report) => new Promise(resolve => {
+      report?.(1, 2);
+      finish = resolve;
+    }));
+    const loadFast = vi.fn(async () => fastBank);
+    const progress = vi.fn();
+    const player = new Player({ instruments: [
+      { id: 'slow', label: '慢速采样', load: loadSlow },
+      { id: 'fast', label: '合成音', load: loadFast },
+    ], onInstrumentProgress: progress });
     player.loadScore(parse('1 - - - |').score!);
     const oldPlay = player.play();
     await vi.waitFor(() => expect(finish).toBeDefined());
     player.setInstrument('fast');
     await player.play();
     expect(audio.transport.start).toHaveBeenCalledOnce();
-    finish!(stale);
-    await oldPlay;
-    expect(stale.dispose).toHaveBeenCalledOnce();
-    expect(stale.createVoice).not.toHaveBeenCalled();
+    player.setInstrument('slow');
+    expect(fastVoice.dispose).toHaveBeenCalledOnce();
+    const preload = player.preloadInstrument();
+    await vi.waitFor(() => expect(progress).toHaveBeenLastCalledWith(0.5));
+    finish!(slowBank);
+    await Promise.all([oldPlay, preload]);
+    expect(slowBank.createVoice).not.toHaveBeenCalled();
     expect(audio.transport.start).toHaveBeenCalledOnce();
+    await player.play();
+    player.setInstrument('fast');
+    await player.play();
+    player.setInstrument('slow');
+    await player.play();
+    expect(loadSlow).toHaveBeenCalledOnce();
+    expect(loadFast).toHaveBeenCalledOnce();
+    expect(audio.transport.start).toHaveBeenCalledTimes(4);
+    expect(slowBank.dispose).not.toHaveBeenCalled();
+    expect(fastBank.dispose).not.toHaveBeenCalled();
     player.dispose();
+    expect(slowBank.dispose).toHaveBeenCalledOnce();
+    expect(fastBank.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('disposes a pending bank once if the player is disposed before it finishes', async () => {
+    let finish: ((bank: InstrumentBank) => void) | undefined;
+    const bank = { createVoice: vi.fn(), dispose: vi.fn() };
+    const player = new Player({ instruments: [{ id: 'sample', label: '采样',
+      load: () => new Promise(resolve => { finish = resolve; }) }] });
+    const preload = player.preloadInstrument();
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    player.dispose();
+    finish!(bank);
+    await preload;
+    expect(bank.dispose).toHaveBeenCalledOnce();
   });
 
   it('allows retry after sample loading fails and waits for the bank before counting warmup beats', async () => {
@@ -215,16 +249,32 @@ describe('Player lifecycle and musical timing', () => {
     player.dispose();
   });
 
-  it('does not revive a stopped request after samples finish loading', async () => {
+  it('shares background loading with playback and keeps a stopped request cancelled', async () => {
     let finish: ((bank: InstrumentBank) => void) | undefined;
-    const player = new Player({ instruments: [{ id: 'sample', label: '采样',
-      load: () => new Promise(resolve => { finish = resolve; }) }] });
-    const playing = player.play();
+    const load = vi.fn<InstrumentDefinition['load']>(
+      (_tone, _output, onProgress) => new Promise(resolve => {
+        onProgress?.(1, 2);
+        finish = resolve;
+      }),
+    );
+    const progress = vi.fn();
+    const player = new Player({ instruments: [{ id: 'sample', label: '采样', load }], onInstrumentProgress: progress });
+    const preloading = player.preloadInstrument();
     await vi.waitFor(() => expect(finish).toBeDefined());
+    expect(audio.start).not.toHaveBeenCalled();
+    expect(audio.transport.start).not.toHaveBeenCalled();
+    expect(progress).toHaveBeenCalledWith(0.5);
+    const playing = player.play();
+    await vi.waitFor(() => expect(audio.start).toHaveBeenCalledOnce());
     player.stop();
     finish!({ createVoice: vi.fn(), dispose: vi.fn() });
-    await playing;
+    await Promise.all([preloading, playing]);
+    expect(load).toHaveBeenCalledOnce();
+    expect(progress).toHaveBeenLastCalledWith(null);
     expect(audio.transport.start).not.toHaveBeenCalled();
+    await player.play();
+    expect(load).toHaveBeenCalledOnce();
+    expect(audio.transport.start).toHaveBeenCalledOnce();
     player.dispose();
   });
 

@@ -32,29 +32,38 @@ const placeAround = (
   random: () => number,
   minFactor: number,
   maxFactor: number,
+  offsetX = 0,
+  offsetZ = 0,
 ): { x: number; z: number } => {
   const angle = random() * Math.PI * 2;
   const distance = radius * (minFactor + random() * (maxFactor - minFactor));
-  return { x: Math.cos(angle) * distance, z: Math.sin(angle) * distance };
+  return { x: offsetX + Math.cos(angle) * distance, z: offsetZ + Math.sin(angle) * distance };
 };
 
 /**
  * 每个平台上的装饰完全由平台索引决定。
  * 小球落点周围留出空白，装饰集中在平台外缘。
  */
-export const createDecorLayout = (index: number, radius: number, density: number): DecorItem[] => {
+export const createDecorLayout = (
+  index: number,
+  radius: number,
+  density: number,
+  scale = 1,
+  offsetX = 0,
+  offsetZ = 0,
+): DecorItem[] => {
   const random = seededRandom(index * 7919 + 17);
   const items: DecorItem[] = [];
   const keep = (probability: number): boolean => random() < probability * density;
 
   const treeCount = radius > 1.12 && keep(0.68) ? (keep(0.28) ? 2 : 1) : 0;
   for (let i = 0; i < treeCount; i += 1) {
-    const point = placeAround(radius, random, 0.98, 1.02);
+    const point = placeAround(radius, random, 0.98, 1.02, offsetX, offsetZ);
     items.push({
       kind: 'tree',
       x: point.x,
       z: point.z,
-      scale: 0.78 + random() * 0.26,
+      scale: (0.78 + random() * 0.26) * scale,
       rotation: random() * Math.PI * 2,
       variant: random(),
       colorIndex: Math.floor(random() * PALETTE.pine.length),
@@ -63,12 +72,12 @@ export const createDecorLayout = (index: number, radius: number, density: number
 
   const bushCount = keep(0.62) ? 1 + Math.floor(random() * 2) : 0;
   for (let i = 0; i < bushCount; i += 1) {
-    const point = placeAround(radius, random, 0.8, 0.92);
+    const point = placeAround(radius, random, 0.8, 0.92, offsetX, offsetZ);
     items.push({
       kind: 'bush',
       x: point.x,
       z: point.z,
-      scale: 0.72 + random() * 0.5,
+      scale: (0.72 + random() * 0.5) * scale,
       rotation: random() * Math.PI * 2,
       variant: random(),
       colorIndex: Math.floor(random() * PALETTE.bush.length),
@@ -77,12 +86,12 @@ export const createDecorLayout = (index: number, radius: number, density: number
 
   const flowerCount = keep(0.58) ? 1 + Math.floor(random() * 3) : 0;
   for (let i = 0; i < flowerCount; i += 1) {
-    const point = placeAround(radius, random, 0.72, 0.88);
+    const point = placeAround(radius, random, 0.72, 0.88, offsetX, offsetZ);
     items.push({
       kind: 'flower',
       x: point.x,
       z: point.z,
-      scale: 0.82 + random() * 0.38,
+      scale: (0.82 + random() * 0.38) * scale,
       rotation: random() * Math.PI * 2,
       variant: random(),
       colorIndex: Math.floor(random() * PALETTE.flowers.length),
@@ -91,12 +100,12 @@ export const createDecorLayout = (index: number, radius: number, density: number
 
   const rockCount = keep(0.55) ? 1 + Math.floor(random() * 2) : 0;
   for (let i = 0; i < rockCount; i += 1) {
-    const point = placeAround(radius, random, 0.78, 0.9);
+    const point = placeAround(radius, random, 0.78, 0.9, offsetX, offsetZ);
     items.push({
       kind: 'rock',
       x: point.x,
       z: point.z,
-      scale: 0.62 + random() * 0.62,
+      scale: (0.62 + random() * 0.62) * scale,
       rotation: random() * Math.PI * 2,
       variant: random(),
       colorIndex: Math.floor(random() * PALETTE.stone.length),
@@ -105,16 +114,99 @@ export const createDecorLayout = (index: number, radius: number, density: number
 
   const tuftCount = keep(0.7) ? 2 + Math.floor(random() * 4) : 0;
   for (let i = 0; i < tuftCount; i += 1) {
-    const point = placeAround(radius, random, 0.7, 0.9);
+    const point = placeAround(radius, random, 0.7, 0.9, offsetX, offsetZ);
     items.push({
       kind: 'tuft',
       x: point.x,
       z: point.z,
-      scale: 0.72 + random() * 0.55,
+      scale: (0.72 + random() * 0.55) * scale,
       rotation: random() * Math.PI * 2,
       variant: random(),
       colorIndex: Math.floor(random() * PALETTE.grass.length),
     });
+  }
+
+  return items;
+};
+
+/**
+ * 台阶岛的装饰只放在最低一级/草沿附近。
+ * 上层台地保持干净，避免树悬空或挡住台阶；位置固定在球落点后方与两侧。
+ */
+export const createSteppedDecorLayout = (
+  index: number,
+  density: number,
+  scale = 0.95,
+): DecorItem[] => {
+  const random = seededRandom(index * 9173 + 43);
+  const items: DecorItem[] = [];
+  const keep = (probability: number): boolean => random() < probability * density;
+  const jitter = (amount: number): number => (random() - 0.5) * amount;
+
+  if (keep(0.82)) {
+    items.push({
+      kind: 'tree',
+      x: -0.9 + jitter(0.1),
+      z: -0.2 + jitter(0.1),
+      scale: (0.78 + random() * 0.14) * scale,
+      rotation: random() * Math.PI * 2,
+      variant: random(),
+      colorIndex: Math.floor(random() * PALETTE.pine.length),
+    });
+  }
+
+  if (keep(0.55)) {
+    items.push({
+      kind: 'bush',
+      x: 0.72 + jitter(0.14),
+      z: -0.12 + jitter(0.12),
+      scale: (0.7 + random() * 0.3) * scale,
+      rotation: random() * Math.PI * 2,
+      variant: random(),
+      colorIndex: Math.floor(random() * PALETTE.bush.length),
+    });
+  }
+
+  if (keep(0.7)) {
+    const count = 1 + Math.floor(random() * 2);
+    for (let i = 0; i < count; i += 1) {
+      items.push({
+        kind: 'flower',
+        x: (i === 0 ? -0.38 : 0.48) + jitter(0.12),
+        z: (i === 0 ? 0.34 : 0.2) + jitter(0.1),
+        scale: (0.8 + random() * 0.25) * scale,
+        rotation: random() * Math.PI * 2,
+        variant: random(),
+        colorIndex: Math.floor(random() * PALETTE.flowers.length),
+      });
+    }
+  }
+
+  if (keep(0.45)) {
+    items.push({
+      kind: 'rock',
+      x: 0.88 + jitter(0.1),
+      z: 0.18 + jitter(0.12),
+      scale: (0.7 + random() * 0.4) * scale,
+      rotation: random() * Math.PI * 2,
+      variant: random(),
+      colorIndex: Math.floor(random() * PALETTE.stone.length),
+    });
+  }
+
+  if (keep(0.8)) {
+    const count = 2 + Math.floor(random() * 2);
+    for (let i = 0; i < count; i += 1) {
+      items.push({
+        kind: 'tuft',
+        x: (i % 2 === 0 ? -0.55 : 0.6) + jitter(0.18),
+        z: 0.28 + jitter(0.12),
+        scale: (0.75 + random() * 0.35) * scale,
+        rotation: random() * Math.PI * 2,
+        variant: random(),
+        colorIndex: Math.floor(random() * PALETTE.grass.length),
+      });
+    }
   }
 
   return items;

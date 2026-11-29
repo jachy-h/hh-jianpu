@@ -14,6 +14,8 @@ export interface PlayerOptions {
   readonly instruments: readonly InstrumentInfo[];
   readonly runtime: () => Promise<PlaybackRuntime>;
   readonly instrumentId?: string;
+  /** 采样准备进度（0–1），结束时传入 null。 */
+  readonly onInstrumentProgress?: (progress: number | null) => void;
 }
 
 export type NoteHighlightCallback = (noteIndex: number, activeIndices?: number[]) => void;
@@ -40,9 +42,9 @@ export class Player {
   private readonly soundingNotes = new Map<ScheduledNote, { id: string; voice: PlaybackInstrument }>();
   private noteSequence = 0;
   private loopEndHandler: ((time: number) => void) | null = null;
-  private instrumentBank: InstrumentBank | null = null;
+  private readonly instrumentBanks = new Map<string, InstrumentBank>();
+  private readonly instrumentLoads = new Map<string, { promise: Promise<void>; progress: number | null }>();
   private instrumentGeneration = 0;
-  private instrumentLoad: { generation: number; promise: Promise<void> } | null = null;
   private _instrumentId: string;
   private mutedVoices = new Set<VoiceId>();
   private runtime: PlaybackRuntime | null = null;
@@ -67,30 +69,56 @@ export class Player {
     if (!this.instrumentDefinitions.has(this._instrumentId)) throw new Error('未知播放音色');
   }
 
-  /** 切换音色时停止播放，取消过期加载；下次播放按需加载所选音色。 */
+  /** 切换音色时停止播放并释放声部，保留已准备和正在加载的音色资源。 */
   setInstrument(id: string): void {
     if (!this.instrumentDefinitions.has(id)) throw new Error(`未知播放音色：${id}`);
     if (id === this._instrumentId) return;
     this.stop();
     this.instrumentGeneration++;
-    this.disposeInstrument();
-    this.instrumentLoad = null;
+    this.disposeVoices();
     this._instrumentId = id;
+    this.options.onInstrumentProgress?.(null);
   }
 
   get instrumentId(): string { return this._instrumentId; }
 
-  private async prepareInstrument(): Promise<void> {
-    if (this.instrumentBank) return;
+  /** 提前准备当前音色，不启动音频时钟或播放。 */
+  async preloadInstrument(): Promise<void> {
     const generation = this.instrumentGeneration;
-    if (this.instrumentLoad?.generation === generation) return this.instrumentLoad.promise;
-    const promise = this.runtime!.loadInstrument(this._instrumentId).then(bank => {
-      if (generation !== this.instrumentGeneration) bank.dispose();
-      else this.instrumentBank = bank;
+    await this.initRuntime();
+    if (generation === this.instrumentGeneration && this.runtime) await this.prepareInstrument();
+  }
+
+  private async prepareInstrument(): Promise<void> {
+    const id = this._instrumentId;
+    if (this.instrumentBanks.has(id)) return;
+    const onProgress = this.options.onInstrumentProgress;
+    const pending = this.instrumentLoads.get(id);
+    if (pending) {
+      if (pending.progress !== null) onProgress?.(pending.progress);
+      return pending.promise;
+    }
+    const generation = this.audioGeneration;
+    const runtime = this.runtime!;
+    const promise = Promise.resolve().then(async () => {
+      if (generation !== this.audioGeneration) return;
+      try {
+        const bank = await runtime.loadInstrument(id, onProgress && ((loaded, total) => {
+          if (generation !== this.audioGeneration) return;
+          load.progress = loaded / total;
+          if (id === this._instrumentId) onProgress(load.progress);
+        }));
+        if (generation === this.audioGeneration) this.instrumentBanks.set(id, bank);
+        else bank.dispose();
+      } finally {
+        if (generation === this.audioGeneration) {
+          this.instrumentLoads.delete(id);
+          if (id === this._instrumentId) onProgress?.(null);
+        }
+      }
     });
-    const clear = () => { if (this.instrumentLoad?.generation === generation) this.instrumentLoad = null; };
-    void promise.then(clear, clear);
-    this.instrumentLoad = { generation, promise };
+    const load: { promise: Promise<void>; progress: number | null } = { promise, progress: null };
+    this.instrumentLoads.set(id, load);
     return promise;
   }
 
@@ -127,12 +155,10 @@ export class Player {
     this.loopEndHandler = null;
   }
 
-  private disposeInstrument(): void {
+  private disposeVoices(): void {
     for (const voice of this.voices.values()) voice.dispose();
     this.voices.clear();
     this.soundingNotes.clear();
-    this.instrumentBank?.dispose();
-    this.instrumentBank = null;
   }
 
   /**
@@ -493,8 +519,9 @@ export class Player {
   private getInstrumentForEvent(event: ScheduledNote): PlaybackInstrument | undefined {
     const id = event.voiceId ?? 'upper';
     let voice = this.voices.get(id);
-    if (!voice && this.instrumentBank) {
-      voice = this.instrumentBank.createVoice();
+    const bank = this.instrumentBanks.get(this._instrumentId);
+    if (!voice && bank) {
+      voice = bank.createVoice();
       this.voices.set(id, voice);
     }
     return voice;
@@ -507,8 +534,11 @@ export class Player {
     this.stop();
     this.audioGeneration++;
     this.instrumentGeneration++;
-    this.instrumentLoad = null;
-    this.disposeInstrument();
+    this.instrumentLoads.clear();
+    this.disposeVoices();
+    for (const bank of this.instrumentBanks.values()) bank.dispose();
+    this.instrumentBanks.clear();
+    this.options.onInstrumentProgress?.(null);
     this.runtime?.dispose();
     this.runtime = null;
     this.isInitialized = false;

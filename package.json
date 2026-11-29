@@ -1,6 +1,6 @@
 {
   "name": "hh-jianpu",
-  "version": "0.8.12",
+  "version": "0.8.20",
   "private": true,
   "description": "A web-based dynamic numbered musical notation (jianpu) editor with AI-powered image recognition",
   "scripts": {
@@ -8,6 +8,7 @@
     "build": "pnpm build:shared && pnpm --filter @hh-jianpu/web build && pnpm --filter @hh-jianpu/minitool build",
     "build:core": "pnpm --filter @hh-jianpu/core build",
     "build:web": "pnpm build:shared && pnpm --filter @hh-jianpu/web build",
+    "build:lab-3d": "pnpm --filter @hh-jianpu/web build:lab-3d",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
     "release": "./scripts/release.sh",
@@ -19,7 +20,9 @@
     "audit:minitool": "node scripts/audit-minitool.mjs",
     "package:minitool": "pnpm build:minitool && node scripts/package-minitool.mjs",
     "dev:web": "node scripts/dev.mjs web",
-    "dev:all": "node scripts/dev.mjs all"
+    "dev:all": "node scripts/dev.mjs all",
+    "build:lab-3d-minitool": "pnpm --filter @hh-jianpu/web build:lab-3d-minitool",
+    "package:lab-3d": "pnpm build:lab-3d-minitool && node scripts/package-lab3d-minitool.mjs"
   },
   "keywords": [
     "jianpu",

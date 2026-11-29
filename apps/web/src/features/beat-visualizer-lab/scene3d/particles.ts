@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const PARTICLE_CAPACITY = 72;
-const RING_COUNT = 4;
+const RING_COUNT = 8;
 const GRAVITY = -7.5;
 const PARTICLE_COLORS = [0xdfe8b8, 0xcfe0a0, 0xf2e6c8, 0xe8d8b0] as const;
 
@@ -61,22 +61,22 @@ export class ImpactParticles {
     }
   }
 
-  burst(x: number, y: number, z: number, accent: boolean): void {
-    const amount = accent ? 9 : 5;
+  burst(x: number, y: number, z: number, accent: boolean, strength = 1): void {
+    const amount = Math.max(2, Math.round((accent ? 9 : 5) * strength));
     for (let index = 0; index < amount; index += 1) {
       if (this.count >= PARTICLE_CAPACITY) break;
       const slot = this.count;
       const angle = Math.random() * Math.PI * 2;
-      const speed = 0.8 + Math.random() * (accent ? 1.7 : 1.1);
+      const speed = (0.8 + Math.random() * (accent ? 1.7 : 1.1)) * (0.75 + strength * 0.25);
       this.positions[slot * 3] = x + (Math.random() - 0.5) * 0.18;
       this.positions[slot * 3 + 1] = y + 0.06;
       this.positions[slot * 3 + 2] = z + (Math.random() - 0.5) * 0.18;
       this.velocities[slot * 3] = Math.cos(angle) * speed;
-      this.velocities[slot * 3 + 1] = 1.2 + Math.random() * (accent ? 2.2 : 1.4);
+      this.velocities[slot * 3 + 1] = (1.2 + Math.random() * (accent ? 2.2 : 1.4)) * (0.7 + strength * 0.3);
       this.velocities[slot * 3 + 2] = Math.sin(angle) * speed * 0.55;
       this.life[slot] = 0.45 + Math.random() * 0.35;
       this.maxLife[slot] = this.life[slot];
-      this.size[slot] = 0.55 + Math.random() * 0.75;
+      this.size[slot] = (0.55 + Math.random() * 0.75) * (0.7 + strength * 0.3);
       this.color.setHex(PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)]);
       this.mesh.setColorAt(slot, this.color);
       this.count += 1;
@@ -89,15 +89,27 @@ export class ImpactParticles {
     ring.life = 0;
     ring.duration = accent ? 0.52 : 0.38;
     ring.mesh.position.set(x, y + 0.03, z);
-    ring.mesh.scale.setScalar(accent ? 0.7 : 0.5);
-    ring.mesh.material.opacity = accent ? 0.6 : 0.45;
+    ring.mesh.scale.setScalar((accent ? 0.7 : 0.5) * (0.7 + strength * 0.3));
+    ring.mesh.material.opacity = (accent ? 0.6 : 0.45) * strength;
     ring.mesh.visible = true;
+  }
+
+  /** 清空所有粒子和扩散圆环，用于结束本次练习后的场景重置。 */
+  clear(): void {
+    this.count = 0;
+    this.mesh.count = 0;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    for (const ring of this.rings) {
+      ring.active = false;
+      ring.life = 0;
+      ring.mesh.visible = false;
+      ring.mesh.material.opacity = 0;
+    }
   }
 
   update(dt: number): void {
     let cursor = 0;
-    for (let index = 0; index < this.count; index += 1) {
-      this.life[index] -= dt;
+    for (let index = 0; index < this.count; index += 1) {      this.life[index] -= dt;
       if (this.life[index] <= 0) continue;
       this.velocities[index * 3 + 1] += GRAVITY * dt;
       this.positions[index * 3] += this.velocities[index * 3] * dt;

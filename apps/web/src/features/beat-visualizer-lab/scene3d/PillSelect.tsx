@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useForcedLandscape } from './ForcedLandscapeContext';
 
 export interface PillSelectOption<T extends string> {
   readonly value: T;
@@ -18,7 +19,7 @@ export interface PillSelectProps<T extends string> {
   readonly placement?: 'top' | 'bottom';
 }
 
-const ChevronIcon: React.FC<{ open: boolean }> = ({ open }) => (
+export const ChevronIcon: React.FC<{ open: boolean }> = ({ open }) => (
   <svg
     viewBox="0 0 24 24"
     className={`h-3 w-3 shrink-0 text-stone-400 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
@@ -53,7 +54,9 @@ export const PillSelect = <T extends string>({
 }: PillSelectProps<T>): React.ReactElement => {
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
+  const forcedLandscape = useForcedLandscape();
+  const isMobile = isCompactViewport && !forcedLandscape;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -64,7 +67,7 @@ export const PillSelect = <T extends string>({
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const media = window.matchMedia('(max-width: 639px)');
-    const update = (): void => setIsMobile(media.matches);
+    const update = (): void => setIsCompactViewport(media.matches);
     update();
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
@@ -141,6 +144,11 @@ export const PillSelect = <T extends string>({
   const renderOptions = (): React.ReactNode =>
     options.map((option, index) => {
       const active = option.value === value;
+      const rowBackground = index === highlighted
+        ? 'bg-white/85'
+        : active
+          ? 'bg-white/75'
+          : 'bg-white/55';
       return (
         <button
           key={option.value}
@@ -149,9 +157,9 @@ export const PillSelect = <T extends string>({
           aria-selected={active}
           onMouseEnter={() => setHighlighted(index)}
           onClick={() => choose(option)}
-          className={`flex w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left transition ${
-            index === highlighted ? 'bg-white/85' : ''
-          } ${active ? 'text-stone-900' : 'text-stone-600'} hover:bg-white/85`}
+          className={`flex w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left transition ${rowBackground} ${
+            active ? 'text-stone-900' : 'text-stone-600'
+          } hover:bg-white/85`}
         >
           <span className="min-w-0">
             <span className="block text-xs font-semibold">{option.label}</span>
@@ -190,7 +198,7 @@ export const PillSelect = <T extends string>({
             <div
               ref={sheetRef}
               tabIndex={-1}
-              className="w-full max-w-sm overflow-hidden rounded-3xl border border-white/80 bg-[#f8f4e9]/97 shadow-[0_24px_60px_-20px_rgba(55,62,48,0.65)] outline-none backdrop-blur-xl"
+              className="w-full max-w-sm overflow-hidden rounded-3xl border border-white/80 bg-[#f8f4e9]/95 shadow-[0_24px_60px_-20px_rgba(55,62,48,0.65)] outline-none backdrop-blur-xl"
             >
               <div className="flex items-center justify-between px-4 pb-1 pt-3">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">{label}</span>
@@ -207,7 +215,7 @@ export const PillSelect = <T extends string>({
                 id={listID}
                 role="listbox"
                 aria-label={label}
-                className="max-h-[min(58vh,26rem)] overflow-y-auto p-1.5 pt-0"
+                className="max-h-[min(58vh,26rem)] space-y-0.5 overflow-y-auto p-1.5 pt-0"
               >
                 {renderOptions()}
               </div>
@@ -221,8 +229,10 @@ export const PillSelect = <T extends string>({
           id={listID}
           role="listbox"
           aria-label={label}
-          className={`absolute z-50 min-w-full w-max max-w-[min(18rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-white/80 bg-[#f8f4e9]/96 p-1.5 shadow-[0_18px_45px_-18px_rgba(55,62,48,0.55)] backdrop-blur-xl ${
-            placement === 'bottom' ? 'top-full mt-2 max-h-[min(20rem,50vh)]' : 'bottom-full mb-2 max-h-[min(16rem,48vh)]'
+          className={`absolute z-50 min-w-full w-max max-w-[min(18rem,calc(100vw-2rem))] space-y-0.5 overflow-y-auto rounded-2xl border border-white/80 bg-[#f8f4e9]/95 p-1.5 shadow-[0_18px_45px_-18px_rgba(55,62,48,0.55)] backdrop-blur-xl ${
+            placement === 'bottom'
+              ? `top-full mt-2 ${forcedLandscape ? 'max-h-[min(20rem,50vw)]' : 'max-h-[min(20rem,50vh)]'}`
+              : `bottom-full mb-2 ${forcedLandscape ? 'max-h-[min(16rem,60vw)]' : 'max-h-[min(16rem,48vh)]'}`
           } ${align === 'right' ? 'right-0' : 'left-0'}`}
         >
           {renderOptions()}

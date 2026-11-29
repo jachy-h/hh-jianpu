@@ -28,7 +28,7 @@ export interface PlaybackRuntime {
   delay(callback: () => void, seconds: number): () => void;
   now(): number;
   click(frequency: number, time: number, strong?: boolean): void;
-  loadInstrument(id: string): Promise<InstrumentBank>;
+  loadInstrument(id: string, onProgress?: (loaded: number, total: number) => void): Promise<InstrumentBank>;
   onInterrupt?(callback: () => void): void;
   dispose(): void;
 }

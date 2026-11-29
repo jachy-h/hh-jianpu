@@ -104,6 +104,8 @@ interface AppState {
   playbackStatus: PlaybackStatus;
   playbackError: string | null;
   instrumentId: string;
+  instrumentProgress: number | null;
+  preloadInstrument: () => Promise<void>;
   setInstrument: (id: string) => void;
   currentNoteIndex: number;
   activeNoteIndices: number[];
@@ -180,7 +182,13 @@ let editRevision = 0;
 
 export const useStore = create<AppState>((set, get) => {
   const initialInstrumentId = loadInstrumentPreference();
-  const player = new Player({ instruments: PLAYBACK_INSTRUMENTS, instrumentId: initialInstrumentId });
+  const player = new Player({
+    instruments: PLAYBACK_INSTRUMENTS,
+    instrumentId: initialInstrumentId,
+    onInstrumentProgress: (progress) => {
+      set({ instrumentProgress: progress === null ? null : Math.round(100 * progress) });
+    },
+  });
   let playbackRequest = 0;
   let parsedSource = '';
 
@@ -373,11 +381,19 @@ export const useStore = create<AppState>((set, get) => {
     playbackStatus: 'idle',
     playbackError: null,
     instrumentId: initialInstrumentId,
+    instrumentProgress: null,
+    preloadInstrument: async () => {
+      try {
+        await player.preloadInstrument();
+      } catch {
+        // 后台失败后，用户按播放可重试并看到具体的播放错误。
+      }
+    },
     setInstrument: (id) => {
       if (!PLAYBACK_INSTRUMENTS.some(instrument => instrument.id === id && !instrument.disabled) || id === get().instrumentId) return;
       get().stop();
       player.setInstrument(id);
-      set({ instrumentId: id });
+      set({ instrumentId: id, instrumentProgress: null });
       saveInstrumentPreference(id);
     },
     currentNoteIndex: -1,
@@ -499,7 +515,7 @@ export const useStore = create<AppState>((set, get) => {
           await player.play(0);
         } catch (error) {
           console.error('播放失败:', error);
-          if (request === playbackRequest) set({ playbackError: '音色加载或播放失败，请重试，或切换为默认。' });
+          if (request === playbackRequest) set({ playbackError: '音色加载或播放失败，请重试，或切换为合成音。' });
         } finally {
           if (request === playbackRequest) set({ isLoading: false });
         }
@@ -522,7 +538,7 @@ export const useStore = create<AppState>((set, get) => {
             isLoading: false,
             countdownValue: 0,
             isMetronomeActive: false,
-            playbackError: '音色加载或节拍器启动失败，请重试，或切换为默认。',
+            playbackError: '音色加载或节拍器启动失败，请重试，或切换为合成音。',
           });
         }
         return;

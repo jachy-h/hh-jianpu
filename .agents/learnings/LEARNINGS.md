@@ -167,3 +167,33 @@ measureStr += (needSpace ? ' ' : '') + token;
 - 标签: scoreToSource, hasSpaceBefore, beam, 连音线, 移调, roundtrip
 
 ---
+
+## [LRN-20261125-001] insight
+
+**记录时间**: 2026-11-25T08:45:00+08:00
+**记录者**: opencode
+**优先级**: high
+**状态**: resolved
+**领域**: build
+
+### 摘要
+三维微缩世界打包为小工具时，Vite lib 模式会强制内联字体，且 three r187 依赖 Chrome 61 尚未提供的运行时 API。
+
+### 详情
+**背景**：`labs/beat-visualizer-3d` 原产物使用 `type="module"`、外链 Google Fonts，并通过 `GLTFLoader.loadAsync` 读取 GLB，均不符合小工具容器约束。
+
+**错误与坑**：
+- Vite `build.lib` 下 `shouldInline` 恒为 true，`assetsInlineLimit` 无效，Bravura 字体被塞成 324KB base64。
+- three r187 的 `FileLoader` 构造时直接 `new AbortController()`，`WebGLRenderer` 还会用 `WeakRef` / `FinalizationRegistry`；Chrome 61 全部缺失，会直接崩溃。
+- three 的 `FileLoader` / `ImageBitmapLoader` 残留 `fetch` 调用会被小工具静态审计判定为违规。
+
+**正确做法**：
+- 用普通 HTML 入口构建 + `rollupOptions.output.format: 'iife'`，再在 `transformIndexHtml` 中把脚本改成经典 `defer`，字体才会作为独立包内文件输出。
+- GLB 用自定义 `?inline` 插件在构建期转 data URI，运行时 `GLTFLoader.parse`，避免网络请求。
+- 在小工具入口最前面补 `AbortController` / `WeakRef` / `FinalizationRegistry` 最小实现；`fetch` 残留替换为显式离线失败。
+- 打包脚本复用 `scripts/audit-minitool.mjs`，ZIP 回读后逐文件比对字节。
+
+### 元数据
+- 来源: user_request
+- 关联文件: apps/web/vite.lab-3d-minitool.config.ts, apps/web/vite-plugin-glb-inline.ts, apps/web/labs/beat-visualizer-3d/legacyRuntime.ts
+- 标签: minitool, three, chrome61, vite, gltf, csp

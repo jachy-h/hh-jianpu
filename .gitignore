@@ -11,3 +11,5 @@ artifacts/
 apps/minitool/audio-probe-dist/
 apps/minitool/build/
 packages/score-library/src/resources.generated.ts
+apps/web/lab3d-minitool-dist/
+apps/web/build/

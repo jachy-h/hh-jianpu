@@ -3,7 +3,7 @@ export const BPM_MAX = 240;
 export const DEFAULT_BPM = 120;
 
 /** 120 BPM 时的基准平台间距（世界单位）。 */
-export const PLATFORM_SPACING = 4.2;
+export const PLATFORM_SPACING = 6.4;
 export const BALL_RADIUS = 0.5;
 
 /**

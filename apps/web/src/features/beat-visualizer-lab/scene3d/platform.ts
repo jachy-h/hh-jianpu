@@ -1,51 +1,21 @@
 import * as THREE from 'three';
 import { PALETTE } from './palette';
-import { seededRandom } from './math';
+import { noteCountForBeat } from './notes';
 import { createPathSample, platformDepth, samplePathInto } from './path';
-import { createDecorLayout } from './decor';
+import { createDecorLayout, createSteppedDecorLayout } from './decor';
 import type { DecorItem } from './decor';
-import type { NoisePreset, PathStyle } from './types';
+import { isAccentBeat } from './types';
+import type { BeatNote, NoisePreset, PathStyle } from './types';
+import type { IslandModelDefinition, IslandModelId } from './islandModelData';
+import type { IslandModelLibrary } from './islandModels';
 
-const PLATFORM_HEIGHT = 1.3;
-
-const createStoneGeometry = (seed: number): THREE.BufferGeometry => {
-  const geometry = new THREE.CylinderGeometry(1, 0.76, PLATFORM_HEIGHT, 7, 1);
-  const random = seededRandom(seed);
-  const position = geometry.attributes.position as THREE.BufferAttribute;
-  for (let index = 0; index < position.count; index += 1) {
-    const y = position.getY(index);
-    const isTop = y > PLATFORM_HEIGHT * 0.49;
-    const isBottom = y < -PLATFORM_HEIGHT * 0.49;
-    if (!isTop && !isBottom) continue;
-    const jitter = isTop ? 0.055 : 0.12;
-    position.setX(index, position.getX(index) + (random() - 0.5) * jitter);
-    position.setZ(index, position.getZ(index) + (random() - 0.5) * jitter);
-    if (isBottom) position.setY(index, y + (random() - 0.5) * 0.08);
-  }
-  position.needsUpdate = true;
-  geometry.computeVertexNormals();
-  return geometry;
-};
-
-const createGrassGeometry = (seed: number): THREE.BufferGeometry => {
-  // 草地略宽于石台顶面并向内收，避免两层顶盖共面产生闪烁。
-  const geometry = new THREE.CylinderGeometry(1.035, 1.02, 0.17, 7, 1);
-  const random = seededRandom(seed + 991);
-  const position = geometry.attributes.position as THREE.BufferAttribute;
-  for (let index = 0; index < position.count; index += 1) {
-    const y = position.getY(index);
-    if (y > 0.08) {
-      position.setX(index, position.getX(index) + (random() - 0.5) * 0.035);
-      position.setZ(index, position.getZ(index) + (random() - 0.5) * 0.035);
-    }
-  }
-  position.needsUpdate = true;
-  geometry.computeVertexNormals();
-  return geometry;
-};
+type MaterialRole = 'grass' | 'stone' | 'dirt';
 
 export interface PlatformSlot {
   index: number;
+  /** 这一拍被分成几个音符（1–4），决定使用哪座台阶岛。 */
+  beatNote: BeatNote;
+  modelId: IslandModelId | null;
   x: number;
   y: number;
   z: number;
@@ -54,79 +24,93 @@ export interface PlatformSlot {
   sink: number;
   impact: number;
   fade: number;
+  /** 是否位于用户标记的重拍上；重拍平台使用暖色地面。 */
+  accent: boolean;
   decor: DecorItem[];
   layoutIndex: number;
   sinkVelocity: number;
   readonly group: THREE.Group;
-  readonly base: THREE.Mesh;
-  readonly grass: THREE.Mesh;
-  readonly stoneMaterial: THREE.MeshLambertMaterial;
-  readonly grassMaterial: THREE.MeshLambertMaterial;
+  modelGroup: THREE.Group | null;
+  readonly meshes: THREE.Mesh[];
+  readonly materials: Record<MaterialRole, THREE.MeshLambertMaterial>;
 }
+
+const roleForMaterial = (material: THREE.Material | THREE.Material[]): MaterialRole => {
+  const name = Array.isArray(material)
+    ? material.map((item) => item.name).join(' ')
+    : material.name;
+  if (name.includes('Grass')) return 'grass';
+  if (name.includes('Dirt')) return 'dirt';
+  return 'stone';
+};
 
 export class PlatformPool {
   readonly slots: PlatformSlot[] = [];
-  private readonly stoneGeometries: THREE.BufferGeometry[] = [];
-  private readonly grassGeometries: THREE.BufferGeometry[] = [];
   private readonly sample = createPathSample();
   private seeded = false;
   private lastPositionBeats = Number.NaN;
   private maxIndex = 0;
+  private beatsPerBar = 4;
+  private accentBeats: readonly number[] = [0];
 
   constructor(
     scene: THREE.Scene,
     readonly capacity: number,
     private readonly density: number,
+    private readonly models: IslandModelLibrary,
   ) {
-    for (let index = 0; index < 4; index += 1) {
-      this.stoneGeometries.push(createStoneGeometry(index * 37 + 5));
-      this.grassGeometries.push(createGrassGeometry(index * 53 + 11));
-    }
-
     for (let index = 0; index < capacity; index += 1) {
       const group = new THREE.Group();
-      const stoneMaterial = new THREE.MeshLambertMaterial({
-        color: PALETTE.stone[0],
-        flatShading: true,
-        transparent: true,
-        opacity: 1,
-      });
-      const grassMaterial = new THREE.MeshLambertMaterial({
-        color: PALETTE.grass[0],
-        flatShading: true,
-        transparent: true,
-        opacity: 1,
-      });
-      const base = new THREE.Mesh(this.stoneGeometries[0], stoneMaterial);
-      // 石台顶面压到草地顶面以下，草地顶面保持 y = 0，避免两片顶盖 z-fighting。
-      base.position.y = -PLATFORM_HEIGHT / 2 - 0.07;
-      base.castShadow = true;
-      base.receiveShadow = true;
-      const grass = new THREE.Mesh(this.grassGeometries[0], grassMaterial);
-      grass.position.y = -0.085;
-      grass.receiveShadow = true;
-      group.add(base, grass);
+      group.visible = false;
       scene.add(group);
+      const materials: Record<MaterialRole, THREE.MeshLambertMaterial> = {
+        grass: new THREE.MeshLambertMaterial({
+          color: PALETTE.grass[0],
+          flatShading: true,
+          transparent: true,
+          opacity: 1,
+        }),
+        stone: new THREE.MeshLambertMaterial({
+          color: PALETTE.stone[0],
+          flatShading: true,
+          transparent: true,
+          opacity: 1,
+        }),
+        dirt: new THREE.MeshLambertMaterial({
+          color: PALETTE.dirt[0],
+          flatShading: true,
+          transparent: true,
+          opacity: 1,
+        }),
+      };
       this.slots.push({
         index: -999,
+        beatNote: 1,
+        modelId: null,
         x: 0,
         y: 0,
         z: 0,
-        radius: 1.2,
+        radius: 1.6,
         rotation: 0,
         sink: 0,
         impact: 0,
         fade: 1,
+        accent: false,
         decor: [],
         layoutIndex: -999,
         sinkVelocity: 0,
         group,
-        base,
-        grass,
-        stoneMaterial,
-        grassMaterial,
+        modelGroup: null,
+        meshes: [],
+        materials,
       });
     }
+  }
+
+  /** 更新重拍配置；声音重音与平台暖色地面共用这一份设置。 */
+  setAccentPattern(beatsPerBar: number, accentBeats: readonly number[]): void {
+    this.beatsPerBar = beatsPerBar;
+    this.accentBeats = accentBeats;
   }
 
   update(
@@ -135,6 +119,7 @@ export class PlatformPool {
     noise: NoisePreset,
     dt: number,
     spacing: number,
+    beatNotes: readonly BeatNote[],
     fadeAt: (x: number, y: number, z: number, radius: number) => number,
     isOffscreen: (x: number, y: number, z: number, radius: number) => boolean,
   ): readonly PlatformSlot[] {
@@ -149,12 +134,14 @@ export class PlatformPool {
     const beat = Math.floor(positionBeats);
     for (const slot of this.slots) {
       let sample = samplePathInto(style, slot.index, this.sample, noise);
-      let z = platformDepth(slot.index, positionBeats, spacing);
+      let z = platformDepth(slot.index, spacing);
+      let beatNote = noteCountForBeat(slot.index, this.beatsPerBar, beatNotes);
+      let definition = this.models.resolve(slot.index, beatNote);
 
-      // 只有平台完全离开可视区域后才复用槽位，避免在播放按钮上方等画面内部突然消失。
+      // 只有平台完全离开可视区域后才复用槽位，避免在画面内部突然消失。
       if (
         slot.index < beat
-        && isOffscreen(sample.x, sample.y - slot.sink, z, sample.radius * 1.2)
+        && isOffscreen(sample.x, sample.y - slot.sink, z, definition.radius * 1.1)
       ) {
         slot.index = ++this.maxIndex;
         slot.layoutIndex = -999;
@@ -162,25 +149,37 @@ export class PlatformPool {
         slot.sinkVelocity = 0;
         slot.impact = 0;
         sample = samplePathInto(style, slot.index, this.sample, noise);
-        z = platformDepth(slot.index, positionBeats, spacing);
+        z = platformDepth(slot.index, spacing);
+        beatNote = noteCountForBeat(slot.index, this.beatsPerBar, beatNotes);
+        definition = this.models.resolve(slot.index, beatNote);
+      }
+
+      const layoutChanged =
+        slot.layoutIndex !== slot.index
+        || slot.beatNote !== beatNote
+        || slot.modelId !== definition.id;
+
+      if (layoutChanged) {
+        slot.layoutIndex = slot.index;
+        slot.beatNote = beatNote;
+        this.applyModel(slot, definition);
+        // 台阶只在最低一级/草沿附近放装饰；平岛沿用原来的整面布局。
+        slot.decor = beatNote === 1
+          ? createDecorLayout(slot.index, 1.15, this.density, 0.9, 0, 0)
+          : createSteppedDecorLayout(slot.index, this.density, 0.95);
       }
 
       slot.x = sample.x;
       slot.y = sample.y;
       slot.z = z;
-      slot.radius = sample.radius;
-      slot.rotation = sample.rotation;
+      slot.radius = definition.radius;
+      slot.rotation = beatNote > 1 ? 0 : sample.rotation;
 
-      if (slot.layoutIndex !== slot.index) {
-        slot.layoutIndex = slot.index;
-        slot.decor = createDecorLayout(slot.index, sample.radius, this.density);
-        const variant = ((slot.index % 4) + 4) % 4;
-        slot.base.geometry = this.stoneGeometries[variant];
-        slot.grass.geometry = this.grassGeometries[variant];
-        slot.stoneMaterial.color.setHex(PALETTE.stone[((slot.index % 3) + 3) % 3]);
-        slot.grassMaterial.color.setHex(PALETTE.grass[((slot.index % 3) + 3) % 3]);
-        slot.base.scale.set(sample.radius, 1, sample.radius);
-        slot.grass.scale.set(sample.radius, 1, sample.radius);
+      // 重拍位置随用户标记变化，颜色需要在此处重新判定。
+      const accent = isAccentBeat(slot.index, this.beatsPerBar, this.accentBeats);
+      if (layoutChanged || slot.accent !== accent) {
+        slot.accent = accent;
+        this.applyAccent(slot);
       }
 
       slot.sinkVelocity += (-slot.sink * 44 - slot.sinkVelocity * 9) * dt;
@@ -195,24 +194,73 @@ export class PlatformPool {
       }
       slot.impact = Math.max(0, slot.impact - dt * 3.4);
 
-      // 球身后/左侧的平台保持完全不透明，直接移出画面后再回收；
-      // 只有前方平台在接近视口边缘时淡出。
-      const edgeFade = slot.index <= beat
-        ? 1
-        : fadeAt(sample.x, sample.y - slot.sink, z, sample.radius * 1.1);
+      // 球身后的平台保持完全不透明，直接移出画面后再回收；
+      // 前方平台用整座岛的包围半径判断显隐。
+      const edgeFade = slot.index > beat
+        ? fadeAt(sample.x, sample.y - slot.sink, z, definition.radius)
+        : 1;
       slot.fade = Math.max(0, Math.min(1, edgeFade));
 
       slot.group.position.set(sample.x, sample.y - slot.sink, z);
-      slot.group.rotation.y = sample.rotation;
+      slot.group.rotation.y = slot.rotation;
       slot.group.visible = slot.fade > 0.02;
-      slot.stoneMaterial.opacity = slot.fade;
-      slot.grassMaterial.opacity = slot.fade;
-      slot.stoneMaterial.depthWrite = slot.fade > 0.96;
-      slot.grassMaterial.depthWrite = slot.fade > 0.96;
-      slot.base.castShadow = slot.fade > 0.5;
+
+      const depthWrite = slot.fade > 0.96;
+      slot.materials.grass.opacity = slot.fade;
+      slot.materials.stone.opacity = slot.fade;
+      slot.materials.dirt.opacity = slot.fade;
+      slot.materials.grass.depthWrite = depthWrite;
+      slot.materials.stone.depthWrite = depthWrite;
+      slot.materials.dirt.depthWrite = depthWrite;
+      for (const mesh of slot.meshes) {
+        mesh.castShadow = slot.fade > 0.5;
+      }
     }
     this.lastPositionBeats = positionBeats;
     return this.slots;
+  }
+
+  private applyModel(slot: PlatformSlot, definition: IslandModelDefinition): void {
+    if (slot.modelId === definition.id && slot.modelGroup) return;
+    if (slot.modelGroup) {
+      slot.group.remove(slot.modelGroup);
+      slot.modelGroup = null;
+    }
+    slot.meshes.length = 0;
+
+    const template = this.models.templates[definition.id];
+    const clone = template.clone(true);
+    clone.scale.set(definition.scale[0], definition.scale[1], definition.scale[2]);
+    clone.position.set(definition.offset[0], 0, definition.offset[1]);
+    clone.traverse((object) => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      if (Array.isArray(mesh.material)) {
+        mesh.material = mesh.material.map((material) => slot.materials[roleForMaterial(material)]);
+      } else {
+        mesh.material = slot.materials[roleForMaterial(mesh.material)];
+      }
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = true;
+      slot.meshes.push(mesh);
+    });
+    slot.group.add(clone);
+    slot.modelGroup = clone;
+    slot.modelId = definition.id;
+  }
+
+  private applyAccent(slot: PlatformSlot): void {
+    const colorIndex = ((slot.index % 3) + 3) % 3;
+    slot.materials.grass.color.setHex(
+      (slot.accent ? PALETTE.accentGrass : PALETTE.grass)[colorIndex],
+    );
+    slot.materials.stone.color.setHex(
+      (slot.accent ? PALETTE.accentStone : PALETTE.stone)[colorIndex],
+    );
+    slot.materials.dirt.color.setHex(
+      (slot.accent ? PALETTE.accentStone : PALETTE.dirt)[colorIndex],
+    );
   }
 
   private reseed(positionBeats: number): void {
@@ -231,12 +279,12 @@ export class PlatformPool {
     this.lastPositionBeats = positionBeats;
   }
 
-  /** 触发某个绝对拍号平台的下沉与弹性反馈。 */
-  land(index: number): PlatformSlot | null {
+  /** 触发某个绝对拍号平台的下沉与弹性反馈；细分音符用更轻的冲量。 */
+  land(index: number, strength = 1): PlatformSlot | null {
     const slot = this.get(index);
     if (slot) {
-      slot.sinkVelocity += 0.95;
-      slot.impact = 1;
+      slot.sinkVelocity += 0.95 * strength;
+      slot.impact = Math.max(slot.impact, strength);
     }
     return slot;
   }
@@ -256,12 +304,19 @@ export class PlatformPool {
     });
   }
 
+  /** 回到初始状态：清空反馈并让下一次 update 从当前位置重新播种。 */
+  reset(): void {
+    this.seeded = false;
+    this.lastPositionBeats = Number.NaN;
+    this.maxIndex = 0;
+    this.resetFeedback();
+  }
+
   dispose(): void {
-    this.stoneGeometries.forEach((geometry) => geometry.dispose());
-    this.grassGeometries.forEach((geometry) => geometry.dispose());
     this.slots.forEach((slot) => {
-      slot.stoneMaterial.dispose();
-      slot.grassMaterial.dispose();
+      slot.materials.grass.dispose();
+      slot.materials.stone.dispose();
+      slot.materials.dirt.dispose();
     });
   }
 }

@@ -1,0 +1,32 @@
+@font-face {
+  font-family: 'Bravura';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('./Bravura.woff2') format('woff2');
+}
+
+.music-symbol,
+.beamed-notes {
+  display: inline-block;
+  width: auto;
+  max-width: none;
+  overflow: visible;
+  vertical-align: middle;
+  flex: none;
+  user-select: none;
+}
+
+.music-symbol {
+  aspect-ratio: 2.45 / 4.75;
+}
+
+.music-symbol__glyph,
+.beamed-notes__notehead {
+  font-family: 'Bravura', 'Bravura Text', serif;
+  font-style: normal;
+  font-weight: 400;
+  font-variant: normal;
+  line-height: 1;
+  white-space: nowrap;
+}
