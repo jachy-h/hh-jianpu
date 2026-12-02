@@ -1,0 +1,799 @@
+[
+  {
+    "file": "clean-1.jpg",
+    "style": "clean",
+    "rows": [
+      "(3 5' 4 4) | 2, 4 4 7 ||",
+      "3 7 (7 7 | 3, 7) 5' 4 ||",
+      "4 5' 3 2 | (2, 3 4 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(3 5' 4 4) | 2, 4 4 7 ||",
+        "flags": [],
+        "center_y": 74.5,
+        "height": 23.0
+      },
+      {
+        "source": "3 7 (7 7 | 3, 7) 5' 4 ||",
+        "flags": [],
+        "center_y": 198.5,
+        "height": 23.0
+      },
+      {
+        "source": "4 5' 3 2 | (2, 3 4 1'') ||",
+        "flags": [],
+        "center_y": 322.5,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0474,
+    "cloud": {
+      "rows": [
+        "(3 5' 4 4) | 2, 4 4 7 ||",
+        "3 7 (7 7 | 3, 7 5') 4 ||",
+        "4 5' 3 2 | (2, 3 4 1'') ||"
+      ],
+      "usage": {
+        "input": 789,
+        "output": 7480,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 7412,
+        "totalTokens": 8269,
+        "cost": {
+          "input": 0.00011834999999999999,
+          "output": 0.004488,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0.0046063499999999995,
+          "totalFromProvider": false
+        }
+      },
+      "error": null,
+      "text": "Q (3 5' 4 4) | 2, 4 4 7 ||\nQ 3 7 (7 7 | 3, 7 5') 4 ||\nQ 4 5' 3 2 | (2, 3 4 1'') ||",
+      "seconds": 58.959
+    },
+    "hybrid": [],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 2,
+        "exact_rows": 2
+      }
+    }
+  },
+  {
+    "file": "clean-2.jpg",
+    "style": "clean",
+    "rows": [
+      "(2 7' 3 5) | 2, 1 2 5 ||",
+      "2 4 (4 3 | 4, 7) 7' 7 ||",
+      "3 5' 2 6 | (4, 7 5 3'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(2 7' 3 5) | 2, 1 2 5 ||",
+        "flags": [],
+        "center_y": 74.5,
+        "height": 23.0
+      },
+      {
+        "source": "2 4 (4 3 | 4, 7) 7' 7 ||",
+        "flags": [
+          "fragmented-arc"
+        ],
+        "center_y": 198.5,
+        "height": 23.0
+      },
+      {
+        "source": "3 5' 2 6 | (4, 7 5 3'') ||",
+        "flags": [],
+        "center_y": 322.5,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0539,
+    "cloud": {
+      "rows": [],
+      "usage": null,
+      "error": "PI timed out after 95 s",
+      "seconds": 95.007
+    },
+    "hybrid": [
+      {
+        "row": 1,
+        "rows": [
+          "2 4 (4 3) | (4, 7) 7' 7 ||"
+        ],
+        "usage": {
+          "input": 835,
+          "output": 2472,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 2447,
+          "totalTokens": 3307,
+          "cost": {
+            "input": 0.00012524999999999998,
+            "output": 0.0014832,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.00160845,
+            "totalFromProvider": false
+          }
+        },
+        "error": null,
+        "text": "Q 2 4 (4 3) | (4, 7) 7' 7 ||",
+        "seconds": 21.16
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 2,
+        "exact_rows": 2
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 0,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "serif-1.jpg",
+    "style": "serif",
+    "rows": [
+      "(7 6' 7 1) | 3, 3 2 4 ||",
+      "5 2 (7 1 | 3, 4) 6' 4 ||",
+      "3 2' 1 4 | (6, 2 5 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(7 6' 7 1) | 3, 3 2 4 ||",
+        "flags": [],
+        "center_y": 80.0,
+        "height": 23.0
+      },
+      {
+        "source": "5 2 (7 1 | 3, 4) 6' 4 ||",
+        "flags": [],
+        "center_y": 204.0,
+        "height": 23.0
+      },
+      {
+        "source": "3 2' 1 4 | (6, 2 5 1'') ||",
+        "flags": [],
+        "center_y": 325.0,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0518,
+    "cloud": {
+      "rows": [],
+      "usage": null,
+      "error": "PI timed out after 95 s",
+      "seconds": 95.007
+    },
+    "hybrid": [],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 0,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "serif-2.jpg",
+    "style": "serif",
+    "rows": [
+      "(7 4' 6 2) | 2, 2 4 4 ||",
+      "1 5 (4 6 | 7, 6) 4' 2 ||",
+      "3 2' 2 7 | (3, 3 7 7'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(7 4' 6 2) | 2, 2 4 4 ||",
+        "flags": [],
+        "center_y": 78.5,
+        "height": 23.0
+      },
+      {
+        "source": "1 5 (4 6 | 7, 6) 4' 2 ||",
+        "flags": [
+          "fragmented-arc"
+        ],
+        "center_y": 202.5,
+        "height": 23.0
+      },
+      {
+        "source": "3 2' 2 7 | (3, 3 7 7'') ||",
+        "flags": [],
+        "center_y": 328.0,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0074,
+    "cloud": {
+      "rows": [
+        "(7 4' 6) 2 | 2, 2 4 4 ||",
+        "1 5 (4 6) | 7, (6 4') 2 ||",
+        "3 2' 2 7 | (3, 3 7 7') ||"
+      ],
+      "usage": {
+        "input": 789,
+        "output": 1004,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 936,
+        "totalTokens": 1793,
+        "cost": {
+          "input": 0.00011834999999999999,
+          "output": 0.0006024,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0.00072075,
+          "totalFromProvider": false
+        }
+      },
+      "error": null,
+      "text": "Q (7 4' 6) 2 | 2, 2 4 4 ||\nQ 1 5 (4 6) | 7, (6 4') 2 ||\nQ 3 2' 2 7 | (3, 3 7 7') ||",
+      "seconds": 8.674
+    },
+    "hybrid": [
+      {
+        "row": 1,
+        "rows": [
+          "1 5 (4 6 | 7, 6) 4' 2 ||"
+        ],
+        "usage": {
+          "input": 835,
+          "output": 2945,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 2921,
+          "totalTokens": 3780,
+          "cost": {
+            "input": 0.00012524999999999998,
+            "output": 0.001767,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.0018922499999999998,
+            "totalFromProvider": false
+          }
+        },
+        "error": null,
+        "text": "Q 1 5 (4 6 | 7, 6) 4' 2 ||",
+        "seconds": 22.628
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 2,
+        "arc_rows": 1,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "compressed-1.jpg",
+    "style": "compressed",
+    "rows": [
+      "(7 5' 4 7) | 3, 1 4 3 ||",
+      "3 6 (3 2 | 4, 1) 5' 5 ||",
+      "4 6' 7 3 | (1, 2 4 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(7 5' 4 7) | 4, | 4 1 ||",
+        "flags": [
+          "digit-margin",
+          "threshold-disagreement"
+        ],
+        "center_y": 42.0,
+        "height": 11.0
+      },
+      {
+        "source": "7 (6 | 1,) 5' 5 ||",
+        "flags": [
+          "arc-endpoint",
+          "digit-margin",
+          "threshold-disagreement"
+        ],
+        "center_y": 111.0,
+        "height": 11.0
+      },
+      {
+        "source": "4 6' 1 (4 | 4) ||",
+        "flags": [
+          "arc-endpoint",
+          "threshold-disagreement"
+        ],
+        "center_y": 181.5,
+        "height": 11.0
+      }
+    ],
+    "local_seconds": 0.0073,
+    "cloud": {
+      "rows": [
+        "(7 5' 4 7) | 3, 1 4 3 ||",
+        "3 6 (3 2 | 4, 1 5') 5 ||",
+        "4 6' 7 3 | (1, 2 4 1') ||"
+      ],
+      "usage": {
+        "input": 789,
+        "output": 7369,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 7302,
+        "totalTokens": 8158,
+        "cost": {
+          "input": 0.00011834999999999999,
+          "output": 0.0044214,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0.0045397499999999995,
+          "totalFromProvider": false
+        }
+      },
+      "error": null,
+      "text": "Q (7 5' 4 7) | 3, 1 4 3 ||\nQ 3 6 (3 2 | 4, 1 5') 5 ||\nQ 4 6' 7 3 | (1, 2 4 1') ||",
+      "seconds": 55.312
+    },
+    "hybrid": [
+      {
+        "row": 0,
+        "rows": [
+          "(7 5' 4 7) | 3, 1 4 3 ||"
+        ],
+        "usage": {
+          "input": 847,
+          "output": 414,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 390,
+          "totalTokens": 1261,
+          "cost": {
+            "input": 0.00012705,
+            "output": 0.00024839999999999997,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.00037544999999999994,
+            "totalFromProvider": false
+          }
+        },
+        "error": null,
+        "text": "Q (7 5' 4 7) | 3, 1 4 3 ||",
+        "seconds": 5.312
+      },
+      {
+        "row": 1,
+        "rows": [
+          "3 6 (3 2 | 4, 1) 5' 5 ||"
+        ],
+        "usage": {
+          "input": 841,
+          "output": 271,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 247,
+          "totalTokens": 1112,
+          "cost": {
+            "input": 0.00012615,
+            "output": 0.0001626,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.00028875,
+            "totalFromProvider": false
+          }
+        },
+        "error": null,
+        "text": "Q 3 6 (3 2 | 4, 1) 5' 5 ||",
+        "seconds": 3.64
+      },
+      {
+        "row": 2,
+        "rows": [
+          "4 6' 7 3 | (1, 2 4 1'') ||"
+        ],
+        "usage": {
+          "input": 841,
+          "output": 468,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 443,
+          "totalTokens": 1309,
+          "cost": {
+            "input": 0.00012615,
+            "output": 0.0002808,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.00040695,
+            "totalFromProvider": false
+          }
+        },
+        "error": null,
+        "text": "Q 4 6' 7 3 | (1, 2 4 1'') ||",
+        "seconds": 5.264
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 2,
+        "arc_rows": 2,
+        "exact_rows": 1
+      }
+    }
+  },
+  {
+    "file": "compressed-2.jpg",
+    "style": "compressed",
+    "rows": [
+      "(4 1' 2 1) | 1, 1 6 2 ||",
+      "3 6 (2 5 | 4, 3) 6' 1 ||",
+      "3 1' 1 2 | (5, 1 2 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "7 (6 5 | 4, 7) 4' ||",
+        "flags": [
+          "arc-endpoint",
+          "digit-margin",
+          "fragmented-arc",
+          "threshold-disagreement"
+        ],
+        "center_y": 111.5,
+        "height": 10.0
+      }
+    ],
+    "local_seconds": 0.0065,
+    "cloud": {
+      "rows": [],
+      "usage": null,
+      "error": "PI timed out after 95 s",
+      "seconds": 95.007
+    },
+    "hybrid": [
+      {
+        "row": 0,
+        "rows": [
+          "3 6 (2 5) | (4, 3) 6' 1 ||"
+        ],
+        "usage": {
+          "input": 471,
+          "output": 6214,
+          "cacheRead": 384,
+          "cacheWrite": 0,
+          "reasoning": 6189,
+          "totalTokens": 7069,
+          "cost": {
+            "input": 7.065e-05,
+            "output": 0.0037283999999999998,
+            "cacheRead": 1.152e-06,
+            "cacheWrite": 0,
+            "total": 0.0038002019999999995,
+            "totalFromProvider": false
+          }
+        },
+        "error": null,
+        "text": "Q 3 6 (2 5) | (4, 3) 6' 1 ||",
+        "seconds": 47.094
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 1,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 1,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 0,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "tilted-1.jpg",
+    "style": "tilted",
+    "rows": [
+      "(5 1' 1 1) | 5, 7 4 4 ||",
+      "1 2 (2 6 | 1, 2) 6' 4 ||",
+      "2 1' 6 5 | (1, 1 6 2'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(5 1' 1 1) | 5, 7 4 4 ||",
+        "flags": [],
+        "center_y": 63.25,
+        "height": 19.5
+      },
+      {
+        "source": "1 2 (2 6 | 1, 2) 6' 4 ||",
+        "flags": [],
+        "center_y": 166.25,
+        "height": 19.5
+      },
+      {
+        "source": "2 1' 6 5 | (1, 1 6 2'') ||",
+        "flags": [],
+        "center_y": 269.25,
+        "height": 19.5
+      }
+    ],
+    "local_seconds": 0.0087,
+    "cloud": {
+      "rows": [],
+      "usage": {
+        "input": 789,
+        "output": 2923,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 2709,
+        "totalTokens": 3712,
+        "cost": {
+          "input": 0.00011834999999999999,
+          "output": 0.0017538,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0.00187215,
+          "totalFromProvider": false
+        }
+      },
+      "error": "No Q rows or PI failed",
+      "text": "\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"bash\">\n<｜DSML｜ parameter name=\"command\" string=\"true\">python3 - <<'PY'\nfrom PIL import Image\nim=Image.open('samples/tilted-1.jpg').convert('L')\nprint(im.size)\n# threshold\nimport numpy as np\na=np.array(im)\nmask=a<128\n# connected components\nfrom scipy import ndimage\nlab,n=ndimage.label(mask)\nobjs=ndimage.find_objects(lab)\ncomps=[]\nfor i,sl in enumerate(objs,1):\n    if sl is None: continue\n    ys,xs=sl\n    area=(lab[sl]==i).sum()\n    if area>5:\n        comps.append((xs.start,xs.stop,ys.start,ys.stop,area))\ncomps.sort(key=lambda t:(t[2],t[0]))\nfor c in comps:\n    print(c)\nPY</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>",
+      "seconds": 22.913
+    },
+    "hybrid": [],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 0,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "tilted-2.jpg",
+    "style": "tilted",
+    "rows": [
+      "(6 6' 3 4) | 4, 4 5 4 ||",
+      "3 2 (6 2 | 6, 7) 1' 2 ||",
+      "4 1' 4 5 | (6, 4 2 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(6 6' 3 4) | 4, 4 5 4 ||",
+        "flags": [],
+        "center_y": 63.25,
+        "height": 19.0
+      },
+      {
+        "source": "3 2 (6 2 | 6, 7) 1' 2 ||",
+        "flags": [
+          "fragmented-arc"
+        ],
+        "center_y": 166.25,
+        "height": 19.0
+      },
+      {
+        "source": "4 1' 4 5 | (6, 4 2 1'') ||",
+        "flags": [],
+        "center_y": 269.25,
+        "height": 19.0
+      }
+    ],
+    "local_seconds": 0.0088,
+    "cloud": {
+      "rows": [
+        "(6 6' 3 4) | 4, 4 5 4 ||",
+        "3 2 (6 2) | (6, 7 1') 2 ||",
+        "4 1' 4 5 | (6, 4 2 1'') ||"
+      ],
+      "usage": {
+        "input": 789,
+        "output": 11146,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "reasoning": 11077,
+        "totalTokens": 11935,
+        "cost": {
+          "input": 0.00011834999999999999,
+          "output": 0.006687599999999999,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0.006805949999999999,
+          "totalFromProvider": false
+        }
+      },
+      "error": null,
+      "text": "Q (6 6' 3 4) | 4, 4 5 4 ||\nQ 3 2 (6 2) | (6, 7 1') 2 ||\nQ 4 1' 4 5 | (6, 4 2 1'') ||",
+      "seconds": 81.738
+    },
+    "hybrid": [
+      {
+        "row": 1,
+        "rows": [
+          "3 2 (6 2 | 6, 7) 1' 2 ||"
+        ],
+        "usage": {
+          "input": 451,
+          "output": 3779,
+          "cacheRead": 384,
+          "cacheWrite": 0,
+          "reasoning": 3755,
+          "totalTokens": 4614,
+          "cost": {
+            "input": 6.764999999999999e-05,
+            "output": 0.0022674,
+            "cacheRead": 1.152e-06,
+            "cacheWrite": 0,
+            "total": 0.002336202,
+            "totalFromProvider": false
+          }
+        },
+        "error": null,
+        "text": "Q 3 2 (6 2 | 6, 7) 1' 2 ||",
+        "seconds": 28.649
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 2,
+        "exact_rows": 2
+      }
+    }
+  }
+]

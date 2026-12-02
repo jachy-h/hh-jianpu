@@ -2,11 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { parse, Player } from '@hh-jianpu/core';
 import type { PlaybackStatus } from '@hh-jianpu/core';
 import { SCORE_CATEGORIES } from '@hh-jianpu/score-library';
-import { ScoreView } from '@hh-jianpu/score-view';
+import { ScoreView, createShareCardDataUrl } from '@hh-jianpu/score-view';
 import { createNativeRuntime } from './adapters/audio/runtime';
 import { MINITOOL_CONFIG } from './config';
 import { observeContainer } from './adapters/container';
-import { createShareImage, shareScoreToNote } from './adapters/container/share';
+import { shareScoreToNote } from './adapters/container/share';
 import { ReadingViewport } from './components/ReadingViewport';
 import { PracticeToolbar } from './components/PracticeToolbar';
 import { AuthorInvitation } from './components/AuthorInvitation';
@@ -110,7 +110,7 @@ const App: React.FC = () => {
     try {
       if (typeof window.xhs?.miniTool?.postNote !== 'function') throw new Error('请在支持发布笔记的小红书客户端中使用');
       handleStop();
-      const image = await createShareImage(selected.name, score);
+      const image = await createShareCardDataUrl(score, { name: selected.name });
       if (generation !== shareRequest.current) return;
       await shareScoreToNote(selected.name, image);
     } catch {

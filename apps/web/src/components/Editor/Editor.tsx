@@ -22,6 +22,12 @@ import { jianpuTheme } from './jianpu-theme';
 // 解析错误 Decoration Extension
 // ============================================================
 
+// 保留失焦后的选区背景，让预览点击的对应关系始终可见。
+const linkedSelection = EditorView.decorations.compute(['selection', 'doc'], state => {
+  const { from, to } = state.selection.main;
+  return from < to ? Decoration.set([Decoration.mark({ class: 'cm-linked-selection' }).range(from, to)]) : Decoration.none;
+});
+
 const setErrorsEffect = StateEffect.define<ParseError[]>();
 
 /** 存储原始 ParseError 数组，供 hover tooltip 读取 */
@@ -141,9 +147,10 @@ const errorHoverTooltip = hoverTooltip((view, pos) => {
 // ============================================================
 // Extensions
 // ============================================================
-function buildExtensions(onChange: (value: string) => void): Extension[] {
+function buildExtensions(onChange: (value: string) => void, onSelectionChange?: EditorProps['onSelectionChange']): Extension[] {
   return [
     jianpu(),
+    linkedSelection,
     jianpuTheme(),
     errorsState,
     errorDecorations,
@@ -163,6 +170,10 @@ function buildExtensions(onChange: (value: string) => void): Extension[] {
     EditorView.updateListener.of((update) => {
       if (update.docChanged) {
         onChange(update.state.doc.toString());
+      }
+      if (update.selectionSet || update.docChanged) {
+        const { from, to } = update.state.selection.main;
+        onSelectionChange?.({ from, to });
       }
     }),
   ];
@@ -186,7 +197,9 @@ interface EditorProps {
   /** 编辑器滚动时的回调，参数为当前可见的第一行行号（从 1 开始） */
   onScroll?: (firstVisibleLine: number) => void;
   /** 从预览点击小节时定位到的文档范围 */
+  scrollToLine?: { line: number } | null;
   sourceRangeToLocate?: { from: number; to: number } | null;
+  onSelectionChange?: (range: { from: number; to: number } | null) => void;
 }
 
 /** 将自动保存间隔为可读字符串，如 "1秒" 或 "1000ms" */
@@ -197,7 +210,7 @@ function formatDelay(ms: number): string {
 /**
  * 简谱文本编辑器（CodeMirror 6）
  */
-const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate }) => {
+const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, scrollToLine, onSelectionChange }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [copied, setCopied] = useState(false);
@@ -206,6 +219,9 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
   // 记录上一次由内部变更产生的值，避免 value prop 变化时重复写回 EditorView
   const internalValueRef = useRef<string>(value);
   // 记录上一次滚动的行号，避免重复调用 onScroll
+  const callbacksRef = useRef({ onChange, onSelectionChange });
+  callbacksRef.current = { onChange, onSelectionChange };
+  const userScrollRef = useRef(false);
   const lastScrollLineRef = useRef<number>(1);
 
   const handleLocateError = () => {
@@ -231,8 +247,8 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
         doc: value,
         extensions: buildExtensions((newVal) => {
           internalValueRef.current = newVal;
-          onChange(newVal);
-        }),
+          callbacksRef.current.onChange(newVal);
+        }, range => callbacksRef.current.onSelectionChange?.(range)),
       }),
       parent: containerRef.current,
     });
@@ -252,10 +268,10 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
     if (!view || !onScroll) return;
 
     const handleScroll = () => {
-      const scrollTop = view.scrollDOM.scrollTop;
-      const lineHeight = view.defaultLineHeight;
-      const firstVisibleLine = Math.floor(scrollTop / lineHeight) + 1;
-      
+      if (!userScrollRef.current) return;
+      const block = view.lineBlockAtHeight(view.scrollDOM.scrollTop);
+      const firstVisibleLine = view.state.doc.lineAt(block.from).number;
+
       // 只有当行号变化时才调用 onScroll
       if (firstVisibleLine !== lastScrollLineRef.current) {
         lastScrollLineRef.current = firstVisibleLine;
@@ -263,9 +279,13 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
       }
     };
     
+    const handleUserScroll = () => { userScrollRef.current = true; };
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    events.forEach(name => view.scrollDOM.addEventListener(name, handleUserScroll, { passive: true }));
     view.scrollDOM.addEventListener('scroll', handleScroll);
     
     return () => {
+      events.forEach(name => view.scrollDOM.removeEventListener(name, handleUserScroll));
       view.scrollDOM.removeEventListener('scroll', handleScroll);
     };
   }, [onScroll]);
@@ -293,7 +313,9 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
   useEffect(() => {
     const view = viewRef.current;
     if (!view || !sourceRangeToLocate) return;
-    const from = Math.min(sourceRangeToLocate.from, view.state.doc.length);
+    userScrollRef.current = false;
+    lastScrollLineRef.current = -1;
+    const from = Math.max(0, Math.min(sourceRangeToLocate.from, view.state.doc.length));
     const to = Math.min(Math.max(from, sourceRangeToLocate.to), view.state.doc.length);
     view.dispatch({
       selection: { anchor: from, head: to },
@@ -301,12 +323,21 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
     });
   }, [sourceRangeToLocate]);
 
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !scrollToLine) return;
+    userScrollRef.current = false;
+    lastScrollLineRef.current = -1;
+    const line = view.state.doc.line(Math.max(1, Math.min(scrollToLine.line, view.state.doc.lines)));
+    view.dispatch({ effects: EditorView.scrollIntoView(line.from, { y: 'start' }) });
+  }, [scrollToLine]);
+
   return (
     <div className="h-full flex flex-col">
       {/* 标题栏 */}
       <div className="text-xs text-played px-3 py-2 border-b border-barline select-none flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-2">
-          <span>简谱源码</span>
+          <span title="选中源码可高亮对应音符；点击谱面可定位源码，两侧滚动同步">简谱源码</span>
           {/* 复制按钮 */}
           <TextTip
             onClick={async () => {

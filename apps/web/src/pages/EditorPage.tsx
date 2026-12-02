@@ -1,3 +1,4 @@
+import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
 import { getScoreVoices } from '@hh-jianpu/core';
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
@@ -8,6 +9,7 @@ import PlayerBar from '../components/Player/PlayerBar';
 import Metronome from '../components/Player/Metronome';
 import { ResizablePanels } from '../components/ResizablePanels';
 import { ImageImportModal, ImageImportButton } from '../components/ImageImport';
+import { ShareCardButton, ShareCardModal } from '../components/ShareCard';
 import TopBar from '../components/Layout/TopBar';
 import { getFilesystemSyncState, retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState } from '../services/myScores';
 
@@ -95,12 +97,13 @@ const EditorPage: React.FC = () => {
   } = useStore();
 
   const [isImageImportOpen, setIsImageImportOpen] = useState(false);
+  const [isShareCardOpen, setIsShareCardOpen] = useState(false);
   const [isEditorFocused, setIsEditorFocused] = useState(false);
   const [isControlPinned] = useState(true);
-  const [scrollToMeasure, setScrollToMeasure] = useState<number | undefined>(undefined);
+  const sync = useScoreSourceSync(score, source);
   const [respectSourceLineBreaks, setRespectSourceLineBreaks] = useState(true);
   const [layoutMode, setLayoutMode] = useState<'natural' | 'aligned' | 'time'>('natural');
-  const [sourceRangeToLocate, setSourceRangeToLocate] = useState<{ from: number; to: number } | null>(null);
+
   const [filesystemSync, setFilesystemSync] = useState<FilesystemSyncState>(getFilesystemSyncState());
   const playButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -120,30 +123,8 @@ const EditorPage: React.FC = () => {
   // 键盘快捷键：空格键播放/暂停/取消倒计时
   useKeyboardShortcut(playButtonRef, play, pause, playbackStatus, isMetronomeActive, isEditorFocused);
 
-  // 处理编辑器滚动事件，计算应该滚动到的小节
-  const handleEditorScroll = (firstVisibleLine: number) => {
-    if (!score) return;
-    
-    // 找到第一个起始行号 <= 当前可见行的小节
-    let targetMeasure: number | undefined;
-    for (const measure of getScoreVoices(score).flatMap(voice => voice.measures).sort((a, b) => (a.sourceLine ?? 0) - (b.sourceLine ?? 0))) {
-      if (measure.sourceLine !== undefined && measure.sourceLine <= firstVisibleLine) {
-        targetMeasure = measure.number;
-      } else {
-        break;
-      }
-    }
-    
-    if (targetMeasure !== undefined && targetMeasure !== scrollToMeasure) {
-      setScrollToMeasure(targetMeasure);
-    }
-  };
-
-  const handlePreviewMeasureClick = (measureNumber: number, voiceId?: 'upper' | 'lower') => {
+  const handlePreviewMeasureClick = (measureNumber: number) => {
     selectLoopMeasure(measureNumber);
-    const measures = voiceId === 'lower' ? score?.secondaryVoice?.measures : score?.measures;
-    const measure = measures?.find((item) => item.number === measureNumber);
-    if (measure?.sourceRange) setSourceRangeToLocate({ ...measure.sourceRange });
   };
 
   return (
@@ -191,6 +172,11 @@ const EditorPage: React.FC = () => {
         }
         actions={
           <>
+            <ShareCardButton
+              onClick={() => setIsShareCardOpen(true)}
+              disabled={!score || parseErrors.length > 0}
+              disabledReason={!score ? '先输入可解析的曲谱' : '先修正曲谱错误再分享'}
+            />
             {/* 图片识别 */}
             <ImageImportButton onClick={() => setIsImageImportOpen(true)} />
 
@@ -203,7 +189,7 @@ const EditorPage: React.FC = () => {
         <div className="flex-1 overflow-hidden">
           <ResizablePanels
             defaultExpanded={openEditor}
-          left={<Editor value={source} onChange={setSource} parseErrors={parseErrors} isAutoSaving={isAutoSaving} lastSavedAt={lastSavedAt} onTransposeApply={(s) => saveAsNewScore(s, '移调版')} onFocus={() => setIsEditorFocused(true)} onBlur={() => setIsEditorFocused(false)} onScroll={handleEditorScroll} sourceRangeToLocate={sourceRangeToLocate} />}
+          left={<Editor value={source} onChange={setSource} parseErrors={parseErrors} isAutoSaving={isAutoSaving} lastSavedAt={lastSavedAt} onTransposeApply={(s) => saveAsNewScore(s, '移调版')} onFocus={() => setIsEditorFocused(true)} onBlur={() => setIsEditorFocused(false)} onScroll={sync.handleEditorScroll} scrollToLine={sync.scrollToLine} onSelectionChange={sync.handleSelectionChange} sourceRangeToLocate={sync.sourceRangeToLocate} />}
             right={
               score ? (
                 <div className="h-full flex flex-col">
@@ -218,8 +204,8 @@ const EditorPage: React.FC = () => {
                     </div>
                   )}
                   {/* 曲谱预览 */}
-                  <div className="flex-1 overflow-auto">
-                    <ScoreView score={score} currentNoteIndex={currentNoteIndex} activeNoteIndices={activeNoteIndices} noteFontSize={noteFontSize} scrollToMeasure={scrollToMeasure} loopSelection={loopSelection} onMeasureClick={handlePreviewMeasureClick} isPlaying={playbackStatus === 'playing'} playbackStatus={playbackStatus} readPlaybackPosition={readPlaybackPosition} followResumeDelayMs={2000} respectSourceLineBreaks={respectSourceLineBreaks} layoutMode={layoutMode} />
+                  <div className="flex-1 min-h-0 overflow-hidden">
+                    <ScoreView score={score} currentNoteIndex={currentNoteIndex} activeNoteIndices={activeNoteIndices} noteFontSize={noteFontSize} scrollToMeasure={sync.scrollToMeasure} selectedSourceRange={sync.selectedSourceRange} onSourceRangeSelect={sync.handleSourceRangeSelect} onScrollMeasure={sync.handlePreviewScroll} loopSelection={loopSelection} onMeasureClick={handlePreviewMeasureClick} isPlaying={playbackStatus === 'playing'} playbackStatus={playbackStatus} readPlaybackPosition={readPlaybackPosition} followResumeDelayMs={2000} respectSourceLineBreaks={respectSourceLineBreaks} layoutMode={layoutMode} />
                   </div>
                 </div>
               ) : (
@@ -281,6 +267,9 @@ const EditorPage: React.FC = () => {
 
       {/* 图片导入模态框 */}
       <ImageImportModal isOpen={isImageImportOpen} onClose={() => setIsImageImportOpen(false)} />
+
+      {/* 分享卡 */}
+      {score && <ShareCardModal isOpen={isShareCardOpen} onClose={() => setIsShareCardOpen(false)} score={score} />}
 
     </div>
   );

@@ -248,8 +248,8 @@ function tokenizeBody(stream: StringStream): string | null {
     return 'modifier';
   }
 
-  // 圆滑线 ( )
-  if (ch === '(' || ch === ')') {
+  // 圆滑线 ( ) 与前奏 [ ]
+  if (ch === '(' || ch === ')' || ch === '[' || ch === ']') {
     stream.next();
     return 'punctuation';
   }

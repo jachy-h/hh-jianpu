@@ -1,0 +1,24 @@
+{
+  "rows": [
+    "1 5 (4 6 | 7, 6 | 4' 2) ||"
+  ],
+  "usage": {
+    "input": 533,
+    "output": 52,
+    "cacheRead": 256,
+    "cacheWrite": 0,
+    "totalTokens": 841,
+    "cost": {
+      "input": 7.994999999999999e-05,
+      "output": 2.4439999999999996e-05,
+      "cacheRead": 4.096e-06,
+      "cacheWrite": 0,
+      "total": 0.00010848599999999999,
+      "totalFromProvider": false
+    },
+    "cacheWrite1h": 0
+  },
+  "error": null,
+  "text": "[{\"digits\":\"15467642\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[3,8]],\"bars\":[4,6],\"end\":true}]",
+  "seconds": 3.249
+}

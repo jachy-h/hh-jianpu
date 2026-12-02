@@ -1,0 +1,22 @@
+{
+  "rows": [],
+  "usage": {
+    "input": 478,
+    "output": 216,
+    "cacheRead": 256,
+    "cacheWrite": 0,
+    "totalTokens": 950,
+    "cost": {
+      "input": 7.17e-05,
+      "output": 0.00010151999999999999,
+      "cacheRead": 4.096e-06,
+      "cacheWrite": 0,
+      "total": 0.00017731599999999998,
+      "totalFromProvider": false
+    },
+    "cacheWrite1h": 0
+  },
+  "error": "Invalid structured output: JSONDecodeError",
+  "text": "I'll examine the image carefully.\n\n```json\n[{\"digits\":\"4121\",\"octaves\":[0,1,0,0],\"slurs\":[[1,4]],\"bars\":[4],\"end\":false},{\"digits\":\"1162\",\"octaves\":[-1,0,0,0],\"slurs\":[],\"bars\":[4],\"end\":true},{\"digits\":\"3625\",\"octaves\":[0,0,0,0],\"slurs\":[[1,4]],\"bars\":[4],\"end\":false},{\"digits\":\"4361\",\"octaves\":[-1,0,1,0],\"slurs\":[[2,3]],\"bars\":[4],\"end\":true},{\"digits\":\"3112\",\"octaves\":[0,1,0,0],\"slurs\":[],\"bars\":[4],\"end\":false},{\"digits\":\"5121\",\"octaves\":[-1,0,0,1],\"slurs\":[[1,4]],\"bars\":[4],\"end\":true}]\n```",
+  "seconds": 4.59
+}

@@ -1,0 +1,26 @@
+{
+  "rows": [
+    "2 (7' 3 5 |) (2, 1 2 5 ||)",
+    "2 4 (4 3 |) (4, 7 7' 7 ||)",
+    "3 5' 2 6 | (4, 7 5 3' ||"
+  ],
+  "usage": {
+    "input": 833,
+    "output": 71,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "totalTokens": 904,
+    "cost": {
+      "input": 0.00012495,
+      "output": 3.337e-05,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "total": 0.00015832,
+      "totalFromProvider": false
+    },
+    "cacheWrite1h": 0
+  },
+  "error": null,
+  "text": "Q 2 (7' 3 5 |) (2, 1 2 5 ||)\nQ 2 4 (4 3 |) (4, 7 7' 7 ||)\nQ 3 5' 2 6 | (4, 7 5 3' ||",
+  "seconds": 3.161
+}

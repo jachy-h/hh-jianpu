@@ -22,6 +22,8 @@ export type TokenType =
   | 'FLAT'           // b (在音符前)
   | 'SLUR_START'     // ( 圆滑线开始
   | 'SLUR_END'       // ) 圆滑线结束
+  | 'INTRO_START'    // [ 前奏开始（渲染为小括号，不占歌词位）
+  | 'INTRO_END'      // ] 前奏结束
   | 'BREATH'         // v 换气记号
   | 'GRACE_PREFIX'   // ^ 倚音前缀
   | 'TRILL'          // ~ 波音记号
@@ -337,6 +339,30 @@ export function tokenize(source: string): Token[] {
           column, 
           offset: baseOffset + i,
           hasSpaceBefore: hasSpaceBeforeNext 
+        });
+        hasSpaceBeforeNext = false;
+      }
+      // 前奏开始
+      else if (ch === '[') {
+        tokens.push({
+          type: 'INTRO_START',
+          value: ch,
+          line,
+          column,
+          offset: baseOffset + i,
+          hasSpaceBefore: hasSpaceBeforeNext
+        });
+        hasSpaceBeforeNext = false;
+      }
+      // 前奏结束
+      else if (ch === ']') {
+        tokens.push({
+          type: 'INTRO_END',
+          value: ch,
+          line,
+          column,
+          offset: baseOffset + i,
+          hasSpaceBefore: hasSpaceBeforeNext
         });
         hasSpaceBeforeNext = false;
       }

@@ -65,6 +65,8 @@ export const jianpuBaseTheme = EditorView.theme({
     backgroundColor: C.selection,
   },
 
+  '.cm-linked-selection': { backgroundColor: C.selection, borderRadius: '2px' },
+
   // 当前行高亮
   '.cm-activeLine': {
     backgroundColor: C.activeLine,
@@ -156,7 +158,7 @@ export const jianpuHighlightTheme = EditorView.theme({
   // 歌词行 / 旋律行的 C Q 前缀
   '.cm-keyword': { color: C.metaKey, fontWeight: '600' },
 
-  // 圆滑线括号 ( )
+  // 圆滑线括号 ( ) 与前奏方括号 [ ]
   '.cm-punctuation': { color: C.deco },
 
   // 换气 v，波音 ~

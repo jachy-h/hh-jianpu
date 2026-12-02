@@ -1,5 +1,5 @@
 import type { Measure, MeasureLayout, NotePosition, Score, ScoreLayout, LineLayout, LyricsSyllable } from '../types/index.js';
-import { durationInBeats, getScoreVoices } from '../music.js';
+import { durationInBeats, getScoreVoices, isLyricNote } from '../music.js';
 import { calculateNoteBoundingBox } from './bounding-box.js';
 import { groupMeasures } from './line-groups.js';
 import type { LayoutConfig } from './layout.js';
@@ -30,13 +30,15 @@ export function createDuetLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
       let syllableIndex = 0;
       const notes: TimedNote[] = measure.notes.map(note => {
         const duration = durationInBeats(note);
-        const lyrics = note.type === 'note' && !note.isGrace
+        const lyricNote = isLyricNote(note);
+        const lyrics = lyricNote
           ? (measure.lyricLines ?? (measure.lyrics ? [measure.lyrics] : [])).map(row => row.syllables[syllableIndex]) : [];
-        if (note.type === 'note' && !note.isGrace) syllableIndex++;
+        if (lyricNote) syllableIndex++;
         const position: NotePosition = { index: indices[voiceIndex]++, x: 0, y: 0, note,
           measureNumber: measure.number, voiceId: voice.id, startBeat: measureBeat + beat, durationBeats: duration,
           beamGroup: note.type === 'note' || note.type === 'rest' ? note.beamGroup : undefined,
-          slurGroup: note.type === 'note' ? note.slurGroup : undefined };
+          slurGroup: note.type === 'note' ? note.slurGroup : undefined,
+          introGroup: note.introGroup };
         const result = { position, beat, offset: 0, lyrics };
         beat += duration;
         return result;

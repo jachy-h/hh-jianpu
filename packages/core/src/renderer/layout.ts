@@ -13,7 +13,7 @@ import type {
 } from '../types/index.js';
 import { alignScoreLayout } from './aligned-layout.js';
 import { groupMeasures } from './line-groups.js';
-import { durationInBeats } from '../music.js';
+import { durationInBeats, isLyricNote } from '../music.js';
 import { createTimeLayout } from './time-layout.js';
 import { createDuetLayout } from './duet-layout.js';
 import { calculateDynamicSpacing } from './dynamic-spacing.js';
@@ -87,7 +87,7 @@ export function createLayout(score: Score, config: Partial<LayoutConfig> = {}): 
       if (note.type === 'breath' && note.barlineSide) return 0;
       const box = calculateNoteBoundingBox(note, cfg.noteFontSize, 0, 0).horizontal;
       let lyricWidth = 0;
-      if (note.type === 'note' && !note.isGrace) {
+      if (isLyricNote(note)) {
         const syllables = (measure.lyricLines ?? (measure.lyrics ? [measure.lyrics] : [])).map(row => row.syllables[syllableIndex]);
         syllableIndex++;
         for (const syllable of syllables) if (syllable && !syllable.isPlaceholder) {
@@ -148,6 +148,7 @@ export function createLayout(score: Score, config: Partial<LayoutConfig> = {}): 
           measureNumber: measure.number,
           beamGroup: note.type === 'note' || note.type === 'rest' ? note.beamGroup : undefined,
           slurGroup: note.type === 'note' ? note.slurGroup : undefined,
+          introGroup: note.introGroup,
         };
         if (note.type === 'breath' && note.barlineSide) {
           position.x = note.barlineSide === 'start' ? currentX : currentX + width;
@@ -187,7 +188,7 @@ function calculateLyricsPositions(
   const positions = rows.flatMap((row, rowIndex) => {
     let syllableIndex = 0;
     return notePositions.flatMap(notePos => {
-      if (notePos.note.type !== 'note' || notePos.note.isGrace) return [];
+      if (!isLyricNote(notePos.note)) return [];
       const syllable = row.syllables[syllableIndex++];
       return syllable ? [{ ...syllable, x: notePos.x,
         y: lineY + config.lineHeight + config.lyricsOffset + rowIndex * config.noteFontSize * config.lyricsFontSizeRatio * 1.6,

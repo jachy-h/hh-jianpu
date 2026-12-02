@@ -1,0 +1,254 @@
+[
+  {
+    "rows": [
+      "(7 5' 4 7) | 3, 1 4 3 ||"
+    ],
+    "usage": {
+      "input": 455,
+      "output": 328,
+      "cacheRead": 384,
+      "cacheWrite": 0,
+      "reasoning": 304,
+      "totalTokens": 1167,
+      "cost": {
+        "input": 6.824999999999999e-05,
+        "output": 0.00019679999999999999,
+        "cacheRead": 1.152e-06,
+        "cacheWrite": 0,
+        "total": 0.00026620199999999994,
+        "totalFromProvider": false
+      }
+    },
+    "error": null,
+    "text": "Q (7 5' 4 7) | 3, 1 4 3 ||",
+    "seconds": 3.837,
+    "file": "compressed-1.jpg",
+    "row": 0,
+    "before": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 1,
+      "arc_rows": 1,
+      "exact_rows": 1
+    },
+    "after": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 1,
+      "arc_rows": 1,
+      "exact_rows": 1
+    }
+  },
+  {
+    "rows": [
+      "3 6 (3 2 | 4, 1) 5' 5 ||"
+    ],
+    "usage": {
+      "input": 837,
+      "output": 2139,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 2115,
+      "totalTokens": 2976,
+      "cost": {
+        "input": 0.00012555,
+        "output": 0.0012833999999999999,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0.00140895,
+        "totalFromProvider": false
+      }
+    },
+    "error": null,
+    "text": "Q 3 6 (3 2 | 4, 1) 5' 5 ||",
+    "seconds": 16.739,
+    "file": "compressed-1.jpg",
+    "row": 1,
+    "before": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 1,
+      "arc_rows": 0,
+      "exact_rows": 0
+    },
+    "after": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 1,
+      "arc_rows": 1,
+      "exact_rows": 1
+    }
+  },
+  {
+    "rows": [
+      "4 6' 7 3 | (1, 2 4 1') ||"
+    ],
+    "usage": {
+      "input": 837,
+      "output": 6365,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 6341,
+      "totalTokens": 7202,
+      "cost": {
+        "input": 0.00012555,
+        "output": 0.003819,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0.00394455,
+        "totalFromProvider": false
+      }
+    },
+    "error": null,
+    "text": "Q 4 6' 7 3 | (1, 2 4 1') ||",
+    "seconds": 47.223,
+    "file": "compressed-1.jpg",
+    "row": 2,
+    "before": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 0,
+      "arc_rows": 0,
+      "exact_rows": 0
+    },
+    "after": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 0,
+      "arc_rows": 1,
+      "exact_rows": 0
+    }
+  },
+  {
+    "rows": [
+      "(4 1' 2 1) | 1, 1 6 2 ||"
+    ],
+    "usage": {
+      "input": 837,
+      "output": 749,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 725,
+      "totalTokens": 1586,
+      "cost": {
+        "input": 0.00012555,
+        "output": 0.0004494,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0.00057495,
+        "totalFromProvider": false
+      }
+    },
+    "error": null,
+    "text": "Q (4 1' 2 1) | 1, 1 6 2 ||",
+    "seconds": 6.591,
+    "file": "compressed-2.jpg",
+    "row": 0,
+    "before": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 0,
+      "octave_rows": 0,
+      "arc_rows": 0,
+      "exact_rows": 0
+    },
+    "after": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 1,
+      "arc_rows": 1,
+      "exact_rows": 1
+    }
+  },
+  {
+    "rows": [
+      "3 6 (2/ 5) | (4, 3) 6' 1 ||"
+    ],
+    "usage": {
+      "input": 841,
+      "output": 1110,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "reasoning": 1084,
+      "totalTokens": 1951,
+      "cost": {
+        "input": 0.00012615,
+        "output": 0.000666,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0.00079215,
+        "totalFromProvider": false
+      }
+    },
+    "error": null,
+    "text": "Q 3 6 (2/ 5) | (4, 3) 6' 1 ||",
+    "seconds": 9.794,
+    "file": "compressed-2.jpg",
+    "row": 1,
+    "before": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 1,
+      "arc_rows": 0,
+      "exact_rows": 0
+    },
+    "after": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 1,
+      "arc_rows": 0,
+      "exact_rows": 0
+    }
+  },
+  {
+    "rows": [
+      "3 1' 1 2 | (5, 1 2 1') ||"
+    ],
+    "usage": {
+      "input": 453,
+      "output": 1493,
+      "cacheRead": 384,
+      "cacheWrite": 0,
+      "reasoning": 1469,
+      "totalTokens": 2330,
+      "cost": {
+        "input": 6.795e-05,
+        "output": 0.0008958,
+        "cacheRead": 1.152e-06,
+        "cacheWrite": 0,
+        "total": 0.000964902,
+        "totalFromProvider": false
+      }
+    },
+    "error": null,
+    "text": "Q 3 1' 1 2 | (5, 1 2 1') ||",
+    "seconds": 11.997,
+    "file": "compressed-2.jpg",
+    "row": 2,
+    "before": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 0,
+      "arc_rows": 0,
+      "exact_rows": 0
+    },
+    "after": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 0,
+      "arc_rows": 1,
+      "exact_rows": 0
+    }
+  }
+]

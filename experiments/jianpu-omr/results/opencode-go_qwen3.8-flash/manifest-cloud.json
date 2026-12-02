@@ -1,0 +1,863 @@
+[
+  {
+    "file": "clean-1.jpg",
+    "style": "clean",
+    "rows": [
+      "(3 5' 4 4) | 2, 4 4 7 ||",
+      "3 7 (7 7 | 3, 7) 5' 4 ||",
+      "4 5' 3 2 | (2, 3 4 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(3 5' 4 4) | 2, 4 4 7 ||",
+        "flags": [],
+        "center_y": 74.5,
+        "height": 23.0
+      },
+      {
+        "source": "3 7 (7 7 | 3, 7) 5' 4 ||",
+        "flags": [],
+        "center_y": 198.5,
+        "height": 23.0
+      },
+      {
+        "source": "4 5' 3 2 | (2, 3 4 1'') ||",
+        "flags": [],
+        "center_y": 322.5,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0457,
+    "cloud": {
+      "rows": [
+        "3 (5' 4 4 | 2, 4 4 7) ||",
+        "3 7 (7 7 | 3, 7 5') ||",
+        "4 5' 3 2 | 2, 3 4 (1'''"
+      ],
+      "usage": {
+        "input": 577,
+        "output": 65,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 898,
+        "cost": {
+          "input": 8.654999999999999e-05,
+          "output": 3.055e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.00012119599999999998,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "Q 3 (5' 4 4 | 2, 4 4 7) ||\nQ 3 7 (7 7 | 3, 7 5') ||\nQ 4 5' 3 2 | 2, 3 4 (1'''",
+      "seconds": 3.388
+    },
+    "hybrid": [],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 2,
+        "octave_rows": 1,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "clean-2.jpg",
+    "style": "clean",
+    "rows": [
+      "(2 7' 3 5) | 2, 1 2 5 ||",
+      "2 4 (4 3 | 4, 7) 7' 7 ||",
+      "3 5' 2 6 | (4, 7 5 3'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(2 7' 3 5) | 2, 1 2 5 ||",
+        "flags": [],
+        "center_y": 74.5,
+        "height": 23.0
+      },
+      {
+        "source": "2 4 (4 3 | 4, 7) 7' 7 ||",
+        "flags": [
+          "fragmented-arc"
+        ],
+        "center_y": 198.5,
+        "height": 23.0
+      },
+      {
+        "source": "3 5' 2 6 | (4, 7 5 3'') ||",
+        "flags": [],
+        "center_y": 322.5,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0522,
+    "cloud": {
+      "rows": [
+        "2 (7' 3 5 |) (2, 1 2 5 ||)",
+        "2 4 (4 3 |) (4, 7 7' 7 ||)",
+        "3 5' 2 6 | (4, 7 5 3' ||"
+      ],
+      "usage": {
+        "input": 833,
+        "output": 71,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 904,
+        "cost": {
+          "input": 0.00012495,
+          "output": 3.337e-05,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0.00015832,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "Q 2 (7' 3 5 |) (2, 1 2 5 ||)\nQ 2 4 (4 3 |) (4, 7 7' 7 ||)\nQ 3 5' 2 6 | (4, 7 5 3' ||",
+      "seconds": 3.161
+    },
+    "hybrid": [
+      {
+        "row": 1,
+        "rows": [
+          "2 4 (4 3 | 4, 7) 7'"
+        ],
+        "usage": {
+          "input": 466,
+          "output": 20,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 742,
+          "cost": {
+            "input": 6.989999999999999e-05,
+            "output": 9.399999999999998e-06,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 8.339599999999999e-05,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": null,
+        "text": "Q 2 4 (4 3 | 4, 7) 7'",
+        "seconds": 2.358
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 2,
+        "octave_rows": 2,
+        "arc_rows": 2,
+        "exact_rows": 2
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 2,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "serif-1.jpg",
+    "style": "serif",
+    "rows": [
+      "(7 6' 7 1) | 3, 3 2 4 ||",
+      "5 2 (7 1 | 3, 4) 6' 4 ||",
+      "3 2' 1 4 | (6, 2 5 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(7 6' 7 1) | 3, 3 2 4 ||",
+        "flags": [],
+        "center_y": 80.0,
+        "height": 23.0
+      },
+      {
+        "source": "5 2 (7 1 | 3, 4) 6' 4 ||",
+        "flags": [],
+        "center_y": 204.0,
+        "height": 23.0
+      },
+      {
+        "source": "3 2' 1 4 | (6, 2 5 1'') ||",
+        "flags": [],
+        "center_y": 325.0,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0524,
+    "cloud": {
+      "rows": [
+        "7 (6' 7) 1 | 3, 3 2 4 ||",
+        "5 2 (7 1 | 3,) 4 6' 4 ||",
+        "3 2' 1 4 | 6, (2 5 1:') ||"
+      ],
+      "usage": {
+        "input": 578,
+        "output": 69,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 903,
+        "cost": {
+          "input": 8.669999999999999e-05,
+          "output": 3.243e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.000123226,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "Q 7 (6' 7) 1 | 3, 3 2 4 ||\nQ 5 2 (7 1 | 3,) 4 6' 4 ||\nQ 3 2' 1 4 | 6, (2 5 1:') ||",
+      "seconds": 3.522
+    },
+    "hybrid": [],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 2,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "serif-2.jpg",
+    "style": "serif",
+    "rows": [
+      "(7 4' 6 2) | 2, 2 4 4 ||",
+      "1 5 (4 6 | 7, 6) 4' 2 ||",
+      "3 2' 2 7 | (3, 3 7 7'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(7 4' 6 2) | 2, 2 4 4 ||",
+        "flags": [],
+        "center_y": 78.5,
+        "height": 23.0
+      },
+      {
+        "source": "1 5 (4 6 | 7, 6) 4' 2 ||",
+        "flags": [
+          "fragmented-arc"
+        ],
+        "center_y": 202.5,
+        "height": 23.0
+      },
+      {
+        "source": "3 2' 2 7 | (3, 3 7 7'') ||",
+        "flags": [],
+        "center_y": 328.0,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.005,
+    "cloud": {
+      "rows": [
+        "7 ('4 6) 2 | '2 2 4 4 ||",
+        "1 5 (4 6 | .7) 6 '.4 2 ||",
+        "3 .2 2 7 | ,3 3 7 ',7 ||"
+      ],
+      "usage": {
+        "input": 578,
+        "output": 62,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 896,
+        "cost": {
+          "input": 8.669999999999999e-05,
+          "output": 2.9139999999999995e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.00011993599999999998,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "Q 7 ('4 6) 2 | '2 2 4 4 ||\nQ 1 5 (4 6 | .7) 6 '.4 2 ||\nQ 3 .2 2 7 | ,3 3 7 ',7 ||",
+      "seconds": 3.462
+    },
+    "hybrid": [
+      {
+        "row": 1,
+        "rows": [
+          "1 5 (4 6 | 7, 6) 4'"
+        ],
+        "usage": {
+          "input": 467,
+          "output": 20,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 743,
+          "cost": {
+            "input": 7.005e-05,
+            "output": 9.399999999999998e-06,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 8.354599999999999e-05,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": null,
+        "text": "Q 1 5 (4 6 | 7, 6) 4'",
+        "seconds": 2.978
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 2,
+        "octave_rows": 2,
+        "arc_rows": 2,
+        "exact_rows": 2
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "compressed-1.jpg",
+    "style": "compressed",
+    "rows": [
+      "(7 5' 4 7) | 3, 1 4 3 ||",
+      "3 6 (3 2 | 4, 1) 5' 5 ||",
+      "4 6' 7 3 | (1, 2 4 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(7 5' 4 7) | 4, | 4 1 ||",
+        "flags": [
+          "digit-margin",
+          "threshold-disagreement"
+        ],
+        "center_y": 42.0,
+        "height": 11.0
+      },
+      {
+        "source": "7 (6 | 1,) 5' 5 ||",
+        "flags": [
+          "arc-endpoint",
+          "digit-margin",
+          "threshold-disagreement"
+        ],
+        "center_y": 111.0,
+        "height": 11.0
+      },
+      {
+        "source": "4 6' 1 (4 | 4) ||",
+        "flags": [
+          "arc-endpoint",
+          "threshold-disagreement"
+        ],
+        "center_y": 181.5,
+        "height": 11.0
+      }
+    ],
+    "local_seconds": 0.0206,
+    "cloud": {
+      "rows": [
+        "7 '5 4 7 | '3 1 4 3 ||",
+        "3 6 3 2 | .4 1 5, 5 ||",
+        "4 '6 7 3 | .1 2 4 '1 ||"
+      ],
+      "usage": {
+        "input": 414,
+        "output": 61,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 731,
+        "cost": {
+          "input": 6.209999999999999e-05,
+          "output": 2.8669999999999998e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 9.486599999999998e-05,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "Q 7 '5 4 7 | '3 1 4 3 ||\nQ 3 6 3 2 | .4 1 5, 5 ||\nQ 4 '6 7 3 | .1 2 4 '1 ||",
+      "seconds": 3.226
+    },
+    "hybrid": [
+      {
+        "row": 0,
+        "rows": [
+          "(7 5' 4 7) | 3, 1 4 3 ||"
+        ],
+        "usage": {
+          "input": 465,
+          "output": 23,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 744,
+          "cost": {
+            "input": 6.975e-05,
+            "output": 1.0809999999999998e-05,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 8.4656e-05,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": null,
+        "text": "Q (7 5' 4 7) | 3, 1 4 3 ||",
+        "seconds": 2.381
+      },
+      {
+        "row": 1,
+        "rows": [
+          "3 6 3 (2 | 4, )1 5' 5 ||"
+        ],
+        "usage": {
+          "input": 459,
+          "output": 22,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 737,
+          "cost": {
+            "input": 6.884999999999999e-05,
+            "output": 1.034e-05,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 8.328599999999999e-05,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": null,
+        "text": "Q 3 6 3 (2 | 4, )1 5' 5 ||",
+        "seconds": 2.322
+      },
+      {
+        "row": 2,
+        "rows": [
+          "4 6' 7 3 | 1, 2 4 (1') ||"
+        ],
+        "usage": {
+          "input": 459,
+          "output": 23,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 738,
+          "cost": {
+            "input": 6.884999999999999e-05,
+            "output": 1.0809999999999998e-05,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 8.375599999999999e-05,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": null,
+        "text": "Q 4 6' 7 3 | 1, 2 4 (1') ||",
+        "seconds": 2.458
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 2,
+        "arc_rows": 1,
+        "exact_rows": 1
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "compressed-2.jpg",
+    "style": "compressed",
+    "rows": [
+      "(4 1' 2 1) | 1, 1 6 2 ||",
+      "3 6 (2 5 | 4, 3) 6' 1 ||",
+      "3 1' 1 2 | (5, 1 2 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "7 (6 5 | 4, 7) 4' ||",
+        "flags": [
+          "arc-endpoint",
+          "digit-margin",
+          "fragmented-arc",
+          "threshold-disagreement"
+        ],
+        "center_y": 111.5,
+        "height": 10.0
+      }
+    ],
+    "local_seconds": 0.0068,
+    "cloud": {
+      "rows": [
+        "4 '1 2 1 | .1 1 6 2 ||",
+        "3 (6 2 5 | .4 3) '6 1 ||",
+        "3 '1 1 2 | .(5 1 2 '1) ||"
+      ],
+      "usage": {
+        "input": 414,
+        "output": 63,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 733,
+        "cost": {
+          "input": 6.209999999999999e-05,
+          "output": 2.961e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 9.580599999999998e-05,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "Q 4 '1 2 1 | .1 1 6 2 ||\nQ 3 (6 2 5 | .4 3) '6 1 ||\nQ 3 '1 1 2 | .(5 1 2 '1) ||",
+      "seconds": 3.348
+    },
+    "hybrid": [
+      {
+        "row": 0,
+        "rows": [
+          "3 6 (2 5 | 4, 3) 6' 1 ||"
+        ],
+        "usage": {
+          "input": 466,
+          "output": 23,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 745,
+          "cost": {
+            "input": 6.989999999999999e-05,
+            "output": 1.0809999999999998e-05,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 8.480599999999999e-05,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": null,
+        "text": "Q 3 6 (2 5 | 4, 3) 6' 1 ||",
+        "seconds": 2.607
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 1,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 1,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 0,
+        "arc_rows": 1,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "tilted-1.jpg",
+    "style": "tilted",
+    "rows": [
+      "(5 1' 1 1) | 5, 7 4 4 ||",
+      "1 2 (2 6 | 1, 2) 6' 4 ||",
+      "2 1' 6 5 | (1, 1 6 2'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(5 1' 1 1) | 5, 7 4 4 ||",
+        "flags": [],
+        "center_y": 63.25,
+        "height": 19.5
+      },
+      {
+        "source": "1 2 (2 6 | 1, 2) 6' 4 ||",
+        "flags": [],
+        "center_y": 166.25,
+        "height": 19.5
+      },
+      {
+        "source": "2 1' 6 5 | (1, 1 6 2'') ||",
+        "flags": [],
+        "center_y": 269.25,
+        "height": 19.5
+      }
+    ],
+    "local_seconds": 0.0104,
+    "cloud": {
+      "rows": [
+        "5 (1 1 1 | 5, 7 4 4 ||",
+        "1 2 (2 6 | 1, 2 6' 4) ||",
+        "2 1' 6 5 | 1, 1 6 (2':"
+      ],
+      "usage": {
+        "input": 508,
+        "output": 66,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 830,
+        "cost": {
+          "input": 7.62e-05,
+          "output": 3.102e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.00011131599999999999,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "Q 5 (1 1 1 | 5, 7 4 4 ||\nQ 1 2 (2 6 | 1, 2 6' 4) ||\nQ 2 1' 6 5 | 1, 1 6 (2':",
+      "seconds": 3.101
+    },
+    "hybrid": [],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 1,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "tilted-2.jpg",
+    "style": "tilted",
+    "rows": [
+      "(6 6' 3 4) | 4, 4 5 4 ||",
+      "3 2 (6 2 | 6, 7) 1' 2 ||",
+      "4 1' 4 5 | (6, 4 2 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(6 6' 3 4) | 4, 4 5 4 ||",
+        "flags": [],
+        "center_y": 63.25,
+        "height": 19.0
+      },
+      {
+        "source": "3 2 (6 2 | 6, 7) 1' 2 ||",
+        "flags": [
+          "fragmented-arc"
+        ],
+        "center_y": 166.25,
+        "height": 19.0
+      },
+      {
+        "source": "4 1' 4 5 | (6, 4 2 1'') ||",
+        "flags": [],
+        "center_y": 269.25,
+        "height": 19.0
+      }
+    ],
+    "local_seconds": 0.0097,
+    "cloud": {
+      "rows": [
+        "6 '6 3 4 |(4 .) 4 5 4 ||",
+        "3 2 (6 2 |(6 .) 7 '1 2 ||",
+        "4 '1 4 5 |(6 .) 4 2 ''1 ||"
+      ],
+      "usage": {
+        "input": 508,
+        "output": 63,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 827,
+        "cost": {
+          "input": 7.62e-05,
+          "output": 2.961e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.00010990599999999999,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "Q 6 '6 3 4 |(4 .) 4 5 4 ||\nQ 3 2 (6 2 |(6 .) 7 '1 2 ||\nQ 4 '1 4 5 |(6 .) 4 2 ''1 ||",
+      "seconds": 3.137
+    },
+    "hybrid": [
+      {
+        "row": 1,
+        "rows": [
+          "3 2 (6 2 | 6, 7) 1' 2 ||"
+        ],
+        "usage": {
+          "input": 463,
+          "output": 23,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 742,
+          "cost": {
+            "input": 6.945e-05,
+            "output": 1.0809999999999998e-05,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 8.435599999999999e-05,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": null,
+        "text": "Q 3 2 (6 2 | 6, 7) 1' 2 ||",
+        "seconds": 2.666
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  }
+]

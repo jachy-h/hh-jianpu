@@ -1,0 +1,89 @@
+[
+  {
+    "file": "print-arxiv.png",
+    "style": "real-print",
+    "synthetic": false,
+    "source": "https://arxiv.org/html/2512.14758v1/fig01_jianpu.png",
+    "rows": [
+      "3/(5/ 3//2//1//2//) | 3/(3//5// 3) | (2/.3// 2//1//)(5,//6,//) 1 |"
+    ],
+    "local": [
+      {
+        "source": "2 3 (5 3 2 1 2) | 3 (3 5 3) | 3 (2 3 2 1) 5, 6, 1 |",
+        "flags": [],
+        "center_y": 213.5,
+        "height": 61.0
+      },
+      {
+        "source": "(4 | 4 0) |",
+        "flags": [
+          "arc-endpoint",
+          "digit-margin",
+          "fragmented-arc"
+        ],
+        "center_y": 253.0,
+        "height": 61.0
+      },
+      {
+        "source": "(0 0 (4) (4) 1) 4 (5' 0 7) 4 4 1 7",
+        "flags": [
+          "arc-endpoint",
+          "digit-margin",
+          "fragmented-arc",
+          "threshold-disagreement"
+        ],
+        "center_y": 379.5,
+        "height": 61.0
+      }
+    ],
+    "local_seconds": 0.0351,
+    "cloud": {
+      "rows": [],
+      "usage": null,
+      "error": "PI timed out after 95 s",
+      "seconds": 95.015
+    },
+    "hybrid": [
+      {
+        "row": 1,
+        "rows": [],
+        "usage": null,
+        "error": "PI timed out after 95 s",
+        "seconds": 95.014
+      },
+      {
+        "row": 2,
+        "rows": [],
+        "usage": null,
+        "error": "PI timed out after 95 s",
+        "seconds": 95.009
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 1,
+        "predicted_rows": 3,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      },
+      "hybrid": {
+        "rows": 1,
+        "predicted_rows": 3,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      },
+      "cloud": {
+        "rows": 1,
+        "predicted_rows": 0,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  }
+]

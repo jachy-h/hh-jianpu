@@ -1,0 +1,26 @@
+{
+  "rows": [
+    "(7 6' 7 1) | 3, 3 2 4 ||",
+    "5 2 (7 1 | 3, 4) 6' 4 ||",
+    "3 2' 1 4 | (6, 2 5 1') ||"
+  ],
+  "usage": {
+    "input": 642,
+    "output": 160,
+    "cacheRead": 256,
+    "cacheWrite": 0,
+    "totalTokens": 1058,
+    "cost": {
+      "input": 9.63e-05,
+      "output": 7.519999999999998e-05,
+      "cacheRead": 4.096e-06,
+      "cacheWrite": 0,
+      "total": 0.000175596,
+      "totalFromProvider": false
+    },
+    "cacheWrite1h": 0
+  },
+  "error": null,
+  "text": "[\n  {\"digits\":\"76713324\",\"octaves\":[0,1,0,0,-1,0,0,0],\"slurs\":[[1,4]],\"bars\":[4,8],\"end\":true},\n  {\"digits\":\"52713464\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[3,6]],\"bars\":[4,8],\"end\":true},\n  {\"digits\":\"32146251\",\"octaves\":[0,1,0,0,-1,0,0,1],\"slurs\":[[5,8]],\"bars\":[4,8],\"end\":true}\n]",
+  "seconds": 4.129
+}

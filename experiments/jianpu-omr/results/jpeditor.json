@@ -1,0 +1,4537 @@
+[
+  {
+    "file": "clean-1.jpg",
+    "style": "clean",
+    "rows": [
+      "(3 5' 4 4) | 2, 4 4 7 ||",
+      "3 7 (7 7 | 3, 7) 5' 4 ||",
+      "4 5' 3 2 | (2, 3 4 1'') ||"
+    ],
+    "synthetic": true,
+    "jpeditor_rows": [
+      "3 5' 4 4 | 2, 4 4 7 ||",
+      "3 7 7 7 | 3, 7 5' 4 ||",
+      "4 5' 3 2 | 2, 3 4 1'' ||"
+    ],
+    "seconds": 0.22609041700000002,
+    "score": {
+      "key": "C",
+      "fifths": 0,
+      "beats": 4,
+      "beatType": 4,
+      "rows": [
+        {
+          "topY": 63,
+          "bottomY": 86,
+          "barlineXs": [
+            299,
+            591,
+            597
+          ],
+          "nums": [
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 50,
+                "y": 63,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 119,
+                "y": 63,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 183,
+                "y": 63,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 252,
+                "y": 63,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 328,
+                "y": 63,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 389,
+                "y": 63,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 459,
+                "y": 63,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 535,
+                "y": 63,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            597
+          ]
+        },
+        {
+          "topY": 187,
+          "bottomY": 210,
+          "barlineXs": [
+            298,
+            591,
+            597
+          ],
+          "nums": [
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 44,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 114,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 190,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 252,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 327,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 396,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 467,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 534,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            597
+          ]
+        },
+        {
+          "topY": 311,
+          "bottomY": 334,
+          "barlineXs": [
+            296,
+            591,
+            597
+          ],
+          "nums": [
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 41,
+                "y": 311,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 118,
+                "y": 311,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 179,
+                "y": 311,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 252,
+                "y": 311,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 323,
+                "y": 311,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 396,
+                "y": 311,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 457,
+                "y": 311,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 527,
+                "y": 311,
+                "w": 9,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 2,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "finalBarline": "end"
+        }
+      ],
+      "dotDiam": 5
+    }
+  },
+  {
+    "file": "clean-2.jpg",
+    "style": "clean",
+    "rows": [
+      "(2 7' 3 5) | 2, 1 2 5 ||",
+      "2 4 (4 3 | 4, 7) 7' 7 ||",
+      "3 5' 2 6 | (4, 7 5 3'') ||"
+    ],
+    "synthetic": true,
+    "jpeditor_rows": [
+      "2 7' 3 5 | 2, 1 2 5 ||",
+      "2 4 (4 3) | (4, 7) 7' 7 ||",
+      "3 5' 2 6 | 4, 7 5 3'' ||"
+    ],
+    "seconds": 0.123844,
+    "score": {
+      "key": "C",
+      "fifths": 0,
+      "beats": 4,
+      "beatType": 4,
+      "rows": [
+        {
+          "topY": 63,
+          "bottomY": 86,
+          "barlineXs": [
+            300,
+            591,
+            597
+          ],
+          "nums": [
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 51,
+                "y": 63,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 113,
+                "y": 63,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 188,
+                "y": 63,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 260,
+                "y": 63,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 323,
+                "y": 63,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 392,
+                "y": 63,
+                "w": 9,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 465,
+                "y": 63,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 533,
+                "y": 63,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            597
+          ]
+        },
+        {
+          "topY": 187,
+          "bottomY": 210,
+          "barlineXs": [
+            293,
+            591,
+            597
+          ],
+          "nums": [
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 50,
+                "y": 187,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 111,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 188,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 250,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 317,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 387,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 463,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 532,
+                "y": 187,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            597
+          ]
+        },
+        {
+          "topY": 311,
+          "bottomY": 334,
+          "barlineXs": [
+            300,
+            591,
+            597
+          ],
+          "nums": [
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 51,
+                "y": 311,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 110,
+                "y": 311,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 181,
+                "y": 311,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 254,
+                "y": 311,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 327,
+                "y": 311,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 395,
+                "y": 311,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 459,
+                "y": 311,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 536,
+                "y": 311,
+                "w": 16,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 2,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "finalBarline": "end"
+        }
+      ],
+      "dotDiam": 5
+    }
+  },
+  {
+    "file": "serif-1.jpg",
+    "style": "serif",
+    "rows": [
+      "(7 6' 7 1) | 3, 3 2 4 ||",
+      "5 2 (7 1 | 3, 4) 6' 4 ||",
+      "3 2' 1 4 | (6, 2 5 1'') ||"
+    ],
+    "synthetic": true,
+    "jpeditor_rows": [
+      "7 6' 7 1 | 3, 3 2 4 ||",
+      "5 2 7 1 | 3, 4 6' 4 ||",
+      "3 2' 1 4 | 6, 2 5 1' ||"
+    ],
+    "seconds": 0.125897375,
+    "score": {
+      "key": "C",
+      "fifths": 0,
+      "beats": 4,
+      "beatType": 4,
+      "rows": [
+        {
+          "topY": 64,
+          "bottomY": 92,
+          "barlineXs": [
+            299,
+            591,
+            597
+          ],
+          "nums": [
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 44,
+                "y": 69,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 111,
+                "y": 64,
+                "w": 16,
+                "h": 22
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 183,
+                "y": 69,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 259,
+                "y": 68,
+                "w": 11,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 325,
+                "y": 68,
+                "w": 15,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 398,
+                "y": 68,
+                "w": 15,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 458,
+                "y": 68,
+                "w": 16,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 533,
+                "y": 68,
+                "w": 17,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            597
+          ]
+        },
+        {
+          "topY": 188,
+          "bottomY": 216,
+          "barlineXs": [
+            293,
+            591,
+            597
+          ],
+          "nums": [
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 53,
+                "y": 193,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 114,
+                "y": 192,
+                "w": 16,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 188,
+                "y": 193,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 255,
+                "y": 192,
+                "w": 11,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 317,
+                "y": 192,
+                "w": 15,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 386,
+                "y": 192,
+                "w": 17,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 463,
+                "y": 188,
+                "w": 16,
+                "h": 22
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 526,
+                "y": 192,
+                "w": 17,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            597
+          ]
+        },
+        {
+          "topY": 312,
+          "bottomY": 340,
+          "barlineXs": [
+            302,
+            591,
+            597
+          ],
+          "nums": [
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 41,
+                "y": 316,
+                "w": 15,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 113,
+                "y": 316,
+                "w": 16,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 192,
+                "y": 316,
+                "w": 11,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 259,
+                "y": 316,
+                "w": 17,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 326,
+                "y": 312,
+                "w": 16,
+                "h": 22
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 398,
+                "y": 316,
+                "w": 16,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 464,
+                "y": 317,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 530,
+                "y": 316,
+                "w": 11,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "finalBarline": "end"
+        }
+      ],
+      "dotDiam": 5
+    }
+  },
+  {
+    "file": "serif-2.jpg",
+    "style": "serif",
+    "rows": [
+      "(7 4' 6 2) | 2, 2 4 4 ||",
+      "1 5 (4 6 | 7, 6) 4' 2 ||",
+      "3 2' 2 7 | (3, 3 7 7'') ||"
+    ],
+    "synthetic": true,
+    "jpeditor_rows": [
+      "7 4' 6 2 | 2, 2 4 4 ||",
+      "1 5 4 6 | 7, 6 4' 2 ||",
+      "3 2' 2 7 | 3, 3 7 7' ||"
+    ],
+    "seconds": 0.10863820900000007,
+    "score": {
+      "key": "C",
+      "fifths": 0,
+      "beats": 4,
+      "beatType": 4,
+      "rows": [
+        {
+          "topY": 64,
+          "bottomY": 92,
+          "barlineXs": [
+            303,
+            591,
+            597
+          ],
+          "nums": [
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 51,
+                "y": 69,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 117,
+                "y": 68,
+                "w": 17,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 187,
+                "y": 64,
+                "w": 16,
+                "h": 22
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 259,
+                "y": 68,
+                "w": 16,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 329,
+                "y": 68,
+                "w": 16,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 392,
+                "y": 68,
+                "w": 16,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 462,
+                "y": 68,
+                "w": 17,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 527,
+                "y": 68,
+                "w": 17,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            597
+          ]
+        },
+        {
+          "topY": 188,
+          "bottomY": 216,
+          "barlineXs": [
+            295,
+            591,
+            597
+          ],
+          "nums": [
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 50,
+                "y": 192,
+                "w": 11,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 112,
+                "y": 193,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 186,
+                "y": 192,
+                "w": 17,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 252,
+                "y": 188,
+                "w": 16,
+                "h": 22
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 321,
+                "y": 193,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 390,
+                "y": 188,
+                "w": 16,
+                "h": 22
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 461,
+                "y": 192,
+                "w": 17,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 529,
+                "y": 192,
+                "w": 16,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            597
+          ]
+        },
+        {
+          "topY": 316,
+          "bottomY": 340,
+          "barlineXs": [
+            297,
+            591,
+            597
+          ],
+          "nums": [
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 44,
+                "y": 316,
+                "w": 15,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 111,
+                "y": 316,
+                "w": 16,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 184,
+                "y": 316,
+                "w": 16,
+                "h": 18
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 259,
+                "y": 317,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 318,
+                "y": 316,
+                "w": 15,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 398,
+                "y": 316,
+                "w": 15,
+                "h": 24
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 458,
+                "y": 317,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 529,
+                "y": 317,
+                "w": 15,
+                "h": 23
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "finalBarline": "end"
+        }
+      ],
+      "dotDiam": 5
+    }
+  },
+  {
+    "file": "compressed-1.jpg",
+    "style": "compressed",
+    "rows": [
+      "(7 5' 4 7) | 3, 1 4 3 ||",
+      "3 6 (3 2 | 4, 1) 5' 5 ||",
+      "4 6' 7 3 | (1, 2 4 1'') ||"
+    ],
+    "synthetic": true,
+    "jpeditor_rows": [
+      "(7 5' 4 7) | 3, 1 4 3 ||",
+      "3 6 3 2 | 4, 1 5' 5 ||",
+      "4 6' 7 3 | 1, 2 4 1 ||"
+    ],
+    "seconds": 0.09045095800000001,
+    "score": {
+      "key": "C",
+      "fifths": 0,
+      "beats": 4,
+      "beatType": 4,
+      "rows": [
+        {
+          "topY": 36,
+          "bottomY": 49,
+          "barlineXs": [
+            164,
+            331,
+            334
+          ],
+          "nums": [
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 25,
+                "y": 36,
+                "w": 7,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 64,
+                "y": 36,
+                "w": 7,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 102,
+                "y": 36,
+                "w": 9,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 141,
+                "y": 36,
+                "w": 8,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 179,
+                "y": 36,
+                "w": 6,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 219,
+                "y": 36,
+                "w": 4,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 258,
+                "y": 36,
+                "w": 9,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 300,
+                "y": 36,
+                "w": 8,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            334
+          ]
+        },
+        {
+          "topY": 105,
+          "bottomY": 118,
+          "barlineXs": [
+            165,
+            331,
+            334
+          ],
+          "nums": [
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 25,
+                "y": 106,
+                "w": 7,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 62,
+                "y": 105,
+                "w": 8,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 102,
+                "y": 106,
+                "w": 7,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 143,
+                "y": 106,
+                "w": 7,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 178,
+                "y": 105,
+                "w": 9,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 220,
+                "y": 105,
+                "w": 4,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 260,
+                "y": 106,
+                "w": 7,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 300,
+                "y": 105,
+                "w": 8,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            334
+          ]
+        },
+        {
+          "topY": 175,
+          "bottomY": 188,
+          "barlineXs": [
+            168,
+            331,
+            334
+          ],
+          "nums": [
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 26,
+                "y": 176,
+                "w": 8,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 65,
+                "y": 175,
+                "w": 9,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 102,
+                "y": 175,
+                "w": 8,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 146,
+                "y": 175,
+                "w": 8,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 182,
+                "y": 176,
+                "w": 5,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 216,
+                "y": 175,
+                "w": 8,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 255,
+                "y": 175,
+                "w": 8,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 298,
+                "y": 176,
+                "w": 5,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "finalBarline": "end"
+        }
+      ],
+      "dotDiam": 4
+    }
+  },
+  {
+    "file": "compressed-2.jpg",
+    "style": "compressed",
+    "rows": [
+      "(4 1' 2 1) | 1, 1 6 2 ||",
+      "3 6 (2 5 | 4, 3) 6' 1 ||",
+      "3 1' 1 2 | (5, 1 2 1'') ||"
+    ],
+    "synthetic": true,
+    "jpeditor_rows": [
+      "(4 1' 2/ 1) | | 1 6 2 ||",
+      "3 6 (2/ 5) | (4, 3) 6' 1 ||",
+      "3 1' 1 2 | 5, 1 2 1 ||"
+    ],
+    "seconds": 0.10438487500000009,
+    "score": {
+      "key": "C",
+      "fifths": 0,
+      "beats": 4,
+      "beatType": 4,
+      "rows": [
+        {
+          "topY": 36,
+          "bottomY": 49,
+          "barlineXs": [
+            163.5,
+            182.5,
+            331,
+            334
+          ],
+          "nums": [
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 24,
+                "y": 36,
+                "w": 8,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 69,
+                "y": 36,
+                "w": 4,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 108,
+                "y": 36,
+                "w": 7,
+                "h": 9
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 141,
+                "y": 36,
+                "w": 4,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 223,
+                "y": 36,
+                "w": 4,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 255,
+                "y": 36,
+                "w": 9,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 298,
+                "y": 36,
+                "w": 8,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            334
+          ]
+        },
+        {
+          "topY": 105,
+          "bottomY": 119,
+          "barlineXs": [
+            169,
+            331,
+            334
+          ],
+          "nums": [
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 24,
+                "y": 106,
+                "w": 8,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 66,
+                "y": 105,
+                "w": 8,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 102,
+                "y": 105,
+                "w": 7,
+                "h": 8
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 145,
+                "y": 106,
+                "w": 7,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 184,
+                "y": 105,
+                "w": 9,
+                "h": 14
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 218,
+                "y": 106,
+                "w": 7,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 256,
+                "y": 105,
+                "w": 8,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 296,
+                "y": 105,
+                "w": 5,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            334
+          ]
+        },
+        {
+          "topY": 175,
+          "bottomY": 188,
+          "barlineXs": [
+            166,
+            331,
+            334
+          ],
+          "nums": [
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 25,
+                "y": 175,
+                "w": 7,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 69,
+                "y": 176,
+                "w": 5,
+                "h": 12
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 108,
+                "y": 175,
+                "w": 5,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 140,
+                "y": 175,
+                "w": 8,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 184,
+                "y": 175,
+                "w": 7,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 224,
+                "y": 175,
+                "w": 5,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 257,
+                "y": 175,
+                "w": 8,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 297,
+                "y": 175,
+                "w": 5,
+                "h": 13
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "finalBarline": "end"
+        }
+      ],
+      "dotDiam": 4
+    }
+  },
+  {
+    "file": "tilted-1.jpg",
+    "style": "tilted",
+    "rows": [
+      "(5 1' 1 1) | 5, 7 4 4 ||",
+      "1 2 (2 6 | 1, 2) 6' 4 ||",
+      "2 1' 6 5 | (1, 1 6 2'') ||"
+    ],
+    "synthetic": true,
+    "jpeditor_rows": [
+      "(5 1' 1 1) | 5, 1 4 4 ||",
+      "1 2 2 6 | 1, 2 6' 4 ||",
+      "2 1' 6 5 | (1, 1 6 2') ||"
+    ],
+    "seconds": 0.08804325000000006,
+    "score": {
+      "key": "C",
+      "fifths": 0,
+      "beats": 4,
+      "beatType": 4,
+      "rows": [
+        {
+          "topY": 48,
+          "bottomY": 78,
+          "barlineXs": [
+            244.5,
+            488.5,
+            493.5
+          ],
+          "nums": [
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 34,
+                "y": 58,
+                "w": 10,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 93,
+                "y": 57,
+                "w": 8,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 149,
+                "y": 56,
+                "w": 8,
+                "h": 19
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 209,
+                "y": 54,
+                "w": 8,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 267,
+                "y": 53,
+                "w": 11,
+                "h": 19
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 328,
+                "y": 51,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 376,
+                "y": 50,
+                "w": 12,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 443,
+                "y": 48,
+                "w": 12,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            493.5
+          ]
+        },
+        {
+          "topY": 151,
+          "bottomY": 181,
+          "barlineXs": [
+            247.5,
+            491.5,
+            496.5
+          ],
+          "nums": [
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 39,
+                "y": 161,
+                "w": 8,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 94,
+                "y": 160,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 153,
+                "y": 159,
+                "w": 11,
+                "h": 19
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 212,
+                "y": 157,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 271,
+                "y": 156,
+                "w": 8,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 330,
+                "y": 154,
+                "w": 12,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 384,
+                "y": 153,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 444,
+                "y": 151,
+                "w": 12,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            496.5
+          ]
+        },
+        {
+          "topY": 254,
+          "bottomY": 284,
+          "barlineXs": [
+            250.5,
+            493.5,
+            498.5
+          ],
+          "nums": [
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 44,
+                "y": 264,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 100,
+                "y": 263,
+                "w": 8,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 161,
+                "y": 261,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 216,
+                "y": 260,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 272,
+                "y": 258,
+                "w": 7,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 330,
+                "y": 257,
+                "w": 8,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 391,
+                "y": 256,
+                "w": 11,
+                "h": 19
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 448,
+                "y": 254,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            }
+          ],
+          "finalBarline": "end"
+        }
+      ],
+      "dotDiam": 5
+    }
+  },
+  {
+    "file": "tilted-2.jpg",
+    "style": "tilted",
+    "rows": [
+      "(6 6' 3 4) | 4, 4 5 4 ||",
+      "3 2 (6 2 | 6, 7) 1' 2 ||",
+      "4 1' 4 5 | (6, 4 2 1'') ||"
+    ],
+    "synthetic": true,
+    "jpeditor_rows": [
+      "(6 6' 3 4) | 4, 4 5 4 ||",
+      "3 2 (6 2) | (6, 7) 1' 2 ||",
+      "4 1' 4 5 | (6, 4 2 1'') ||"
+    ],
+    "seconds": 0.09266191700000001,
+    "score": {
+      "key": "C",
+      "fifths": 0,
+      "beats": 4,
+      "beatType": 4,
+      "rows": [
+        {
+          "topY": 48,
+          "bottomY": 78,
+          "barlineXs": [
+            248.5,
+            488.5,
+            493.5
+          ],
+          "nums": [
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 36,
+                "y": 58,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 95,
+                "y": 57,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 147,
+                "y": 56,
+                "w": 11,
+                "h": 19
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 211,
+                "y": 54,
+                "w": 12,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 271,
+                "y": 52,
+                "w": 12,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 323,
+                "y": 51,
+                "w": 12,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 384,
+                "y": 50,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 437,
+                "y": 48,
+                "w": 12,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            493.5
+          ]
+        },
+        {
+          "topY": 151,
+          "bottomY": 181,
+          "barlineXs": [
+            247.5,
+            491.5,
+            496.5
+          ],
+          "nums": [
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 43,
+                "y": 161,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 97,
+                "y": 160,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 152,
+                "y": 159,
+                "w": 11,
+                "h": 19
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 213,
+                "y": 157,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 268,
+                "y": 156,
+                "w": 11,
+                "h": 19
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1
+            },
+            {
+              "digit": 7,
+              "bbox": {
+                "x": 330,
+                "y": 154,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 380,
+                "y": 153,
+                "w": 8,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 444,
+                "y": 151,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            }
+          ],
+          "doubleBarXs": [
+            496.5
+          ]
+        },
+        {
+          "topY": 254,
+          "bottomY": 284,
+          "barlineXs": [
+            251,
+            493.5,
+            498.5
+          ],
+          "nums": [
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 39,
+                "y": 264,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 105,
+                "y": 263,
+                "w": 8,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 155,
+                "y": 261,
+                "w": 12,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 216,
+                "y": 260,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 273,
+                "y": 259,
+                "w": 11,
+                "h": 19
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1
+            },
+            {
+              "digit": 4,
+              "bbox": {
+                "x": 328,
+                "y": 257,
+                "w": 12,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 386,
+                "y": 256,
+                "w": 11,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 440,
+                "y": 254,
+                "w": 8,
+                "h": 20
+              },
+              "dot": 0,
+              "octave": 2,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            }
+          ],
+          "finalBarline": "end"
+        }
+      ],
+      "dotDiam": 5.5
+    }
+  },
+  {
+    "file": "print-arxiv.png",
+    "style": "real-print",
+    "synthetic": false,
+    "source": "https://arxiv.org/html/2512.14758v1/fig01_jianpu.png",
+    "rows": [
+      "3/(5/ 3//2//1//2//) | 3/(3//5// 3) | (2/.3// 2//1//)(5,//6,//) 1 |"
+    ],
+    "jpeditor_rows": [
+      "3/ (5/ 3// 2// 1// 2//) | 3/ (3// 5// 3) | (2/. 3// 2// 1//) (5,// 6,//) 1 |"
+    ],
+    "seconds": 0.2654057499999999,
+    "score": {
+      "key": "C",
+      "fifths": 0,
+      "beats": 4,
+      "beatType": 4,
+      "rows": [
+        {
+          "topY": 182,
+          "bottomY": 245,
+          "barlineXs": [
+            710.5,
+            1205,
+            2153
+          ],
+          "nums": [
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 154,
+                "y": 183,
+                "w": 42,
+                "h": 62
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "timeChange": {
+                "beats": 2,
+                "beatType": 4
+              },
+              "lyrics": [
+                null,
+                "桃"
+              ]
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 253,
+                "y": 183,
+                "w": 42,
+                "h": 62
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1,
+              "lyrics": [
+                null,
+                "花"
+              ]
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 391,
+                "y": 183,
+                "w": 41,
+                "h": 61
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 451,
+                "y": 183,
+                "w": 38,
+                "h": 61
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 515,
+                "y": 183,
+                "w": 22,
+                "h": 62
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 570,
+                "y": 183,
+                "w": 39,
+                "h": 61
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 768,
+                "y": 183,
+                "w": 41,
+                "h": 61
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                null,
+                "红"
+              ]
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 868,
+                "y": 184,
+                "w": 39,
+                "h": 60
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1,
+              "lyrics": [
+                null,
+                "来"
+              ]
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 926,
+                "y": 183,
+                "w": 41,
+                "h": 62
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 1064,
+                "y": 183,
+                "w": 41,
+                "h": 61
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 1400,
+                "y": 183,
+                "w": 39,
+                "h": 60
+              },
+              "dot": 1,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "timeChange": {
+                "beats": 3,
+                "beatType": 4
+              },
+              "slurStart": 1,
+              "lyrics": [
+                "三",
+                "绿"
+              ]
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 1558,
+                "y": 183,
+                "w": 41,
+                "h": 60
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "二"
+              ]
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 1696,
+                "y": 182,
+                "w": 39,
+                "h": 61
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 1760,
+                "y": 182,
+                "w": 22,
+                "h": 61
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 1814,
+                "y": 182,
+                "w": 42,
+                "h": 62
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1,
+              "lyrics": [
+                null,
+                "柳"
+              ]
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 1874,
+                "y": 182,
+                "w": 42,
+                "h": 61
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 2017,
+                "y": 182,
+                "w": 22,
+                "h": 61
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                null,
+                "斜，"
+              ]
+            }
+          ],
+          "meters": [
+            {
+              "x": 60.5,
+              "beats": 2,
+              "beatType": 4,
+              "bbox": {
+                "x": 16,
+                "y": 146,
+                "w": 89,
+                "h": 131
+              }
+            },
+            {
+              "x": 1304,
+              "beats": 3,
+              "beatType": 4,
+              "bbox": {
+                "x": 1260,
+                "y": 144,
+                "w": 88,
+                "h": 131
+              }
+            }
+          ]
+        }
+      ],
+      "title": "中速",
+      "headerRegions": [
+        {
+          "text": "中速",
+          "bbox": {
+            "x": 136,
+            "y": 6,
+            "w": 129,
+            "h": 77
+          },
+          "chars": [
+            {
+              "text": "中",
+              "cx": 174.7
+            },
+            {
+              "text": "速",
+              "cx": 226.3
+            }
+          ]
+        }
+      ],
+      "lyricRegions": [
+        {
+          "text": "三",
+          "bbox": {
+            "x": 1302.9392523364486,
+            "y": 228.92309767943874,
+            "w": 229,
+            "h": 45.11980572045337
+          }
+        },
+        {
+          "text": "二",
+          "bbox": {
+            "x": 1364.9579439252336,
+            "y": 228.92309767943874,
+            "w": 229,
+            "h": 45.11980572045337
+          }
+        },
+        {
+          "text": "桃",
+          "bbox": {
+            "x": 141.00407239819003,
+            "y": 345.99838100377764,
+            "w": 67,
+            "h": 66.9910955207771
+          }
+        },
+        {
+          "text": "花",
+          "bbox": {
+            "x": 237.0635746606335,
+            "y": 345.99838100377764,
+            "w": 67,
+            "h": 66.9910955207771
+          }
+        },
+        {
+          "text": "红",
+          "bbox": {
+            "x": 749.123076923077,
+            "y": 345.99838100377764,
+            "w": 67,
+            "h": 66.9910955207771
+          }
+        },
+        {
+          "text": "来",
+          "bbox": {
+            "x": 844.1825791855204,
+            "y": 345.99838100377764,
+            "w": 67,
+            "h": 66.9910955207771
+          }
+        },
+        {
+          "text": "绿",
+          "bbox": {
+            "x": 1382.4673469387756,
+            "y": 345.9696438208311,
+            "w": 69,
+            "h": 66.04371289800326
+          }
+        },
+        {
+          "text": "柳",
+          "bbox": {
+            "x": 1791.2744897959183,
+            "y": 345.9696438208311,
+            "w": 69,
+            "h": 66.04371289800326
+          }
+        },
+        {
+          "text": "斜，",
+          "bbox": {
+            "x": 1995.404081632653,
+            "y": 345.9696438208311,
+            "w": 69,
+            "h": 66.04371289800326
+          }
+        }
+      ],
+      "dotDiam": 14.5
+    }
+  },
+  {
+    "file": "print-arxiv-dense.png",
+    "style": "real-print",
+    "synthetic": false,
+    "source": "https://arxiv.org/html/2512.14758v1/fig11_omr_validation.png",
+    "rows": [
+      "0/ 2 2/ 3 | 5. 3/ 2 | 5/.3// 2/3/ | 2/1/ 6, |",
+      "6,/1/ 2/2/ | ^5/3/(2//3//) 2 | 5/3//3// 2/3/ | 2/1/ 6, ||"
+    ],
+    "jpeditor_rows": [
+      "0/ 2 2/ 3 | 5. 3/ 2 | 5/. 3// 2/ 3/ | 2/ 1/ 6, |",
+      "6,/ 1/ 2/ 2/ | 0 ^5///3/ (2// 3//) 2 | 5/ 3// 3// 2/ 3/ | 2/ 1/ 6, ||"
+    ],
+    "seconds": 0.26358929199999986,
+    "score": {
+      "key": "C",
+      "fifths": 0,
+      "beats": 4,
+      "beatType": 4,
+      "rows": [
+        {
+          "topY": 82,
+          "bottomY": 125,
+          "barlineXs": [
+            650.5,
+            1142,
+            1783.5,
+            2155.5
+          ],
+          "nums": [
+            {
+              "digit": 0,
+              "bbox": {
+                "x": 178,
+                "y": 84,
+                "w": 28,
+                "h": 38
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "timeChange": {
+                "beats": 3,
+                "beatType": 4
+              }
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 302,
+                "y": 82,
+                "w": 27,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "买"
+              ]
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 426,
+                "y": 82,
+                "w": 27,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "的"
+              ]
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 549,
+                "y": 82,
+                "w": 28,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "买"
+              ]
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 721,
+                "y": 82,
+                "w": 29,
+                "h": 41
+              },
+              "dot": 1,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "带"
+              ]
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 917,
+                "y": 82,
+                "w": 29,
+                "h": 41
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "的"
+              ]
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 1042,
+                "y": 82,
+                "w": 27,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "带，"
+              ]
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 1341,
+                "y": 83,
+                "w": 28,
+                "h": 41
+              },
+              "dot": 1,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "timeChange": {
+                "beats": 2,
+                "beatType": 4
+              },
+              "lyrics": [
+                "带"
+              ]
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 1486,
+                "y": 84,
+                "w": 28,
+                "h": 39
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "到"
+              ]
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 1611,
+                "y": 83,
+                "w": 27,
+                "h": 41
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "家"
+              ]
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 1683,
+                "y": 84,
+                "w": 27,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "里"
+              ]
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 1856,
+                "y": 84,
+                "w": 26,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "没"
+              ]
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 1931,
+                "y": 84,
+                "w": 15,
+                "h": 41
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "白"
+              ]
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 2051,
+                "y": 84,
+                "w": 28,
+                "h": 41
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "买，"
+              ]
+            }
+          ],
+          "meters": [
+            {
+              "x": 70.5,
+              "beats": 3,
+              "beatType": 4,
+              "bbox": {
+                "x": 41,
+                "y": 57,
+                "w": 59,
+                "h": 86
+              }
+            },
+            {
+              "x": 1242,
+              "beats": 2,
+              "beatType": 4,
+              "bbox": {
+                "x": 1212,
+                "y": 58,
+                "w": 60,
+                "h": 86
+              }
+            }
+          ]
+        },
+        {
+          "topY": 333,
+          "bottomY": 391,
+          "barlineXs": [
+            489.5,
+            1051.5,
+            1704.5,
+            2146.5,
+            2157
+          ],
+          "nums": [
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 43,
+                "y": 347,
+                "w": 28,
+                "h": 41
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "能"
+              ]
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 138,
+                "y": 348,
+                "w": 16,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "烧"
+              ]
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 278,
+                "y": 348,
+                "w": 26,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "鱼"
+              ]
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 370,
+                "y": 348,
+                "w": 27,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "来"
+              ]
+            },
+            {
+              "digit": 0,
+              "bbox": {
+                "x": 555,
+                "y": 333,
+                "w": 23,
+                "h": 21
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": []
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 579,
+                "y": 348,
+                "w": 28,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "grace": [
+                {
+                  "digit": 5,
+                  "octave": 0,
+                  "div": 3,
+                  "bbox": {
+                    "x": 555,
+                    "y": 310,
+                    "w": 15,
+                    "h": 21
+                  }
+                }
+              ],
+              "lyrics": [
+                "能"
+              ]
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 698,
+                "y": 348,
+                "w": 26,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStart": 1,
+              "lyrics": [
+                "烧"
+              ]
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 789,
+                "y": 348,
+                "w": 27,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": [],
+              "slurStop": 1
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 932,
+                "y": 348,
+                "w": 27,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "肉，"
+              ]
+            },
+            {
+              "digit": 5,
+              "bbox": {
+                "x": 1142,
+                "y": 348,
+                "w": 28,
+                "h": 41
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "腌"
+              ]
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 1259,
+                "y": 349,
+                "w": 27,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "萝"
+              ]
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 1351,
+                "y": 349,
+                "w": 26,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 2,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "卜"
+              ]
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 1494,
+                "y": 349,
+                "w": 27,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "干"
+              ]
+            },
+            {
+              "digit": 3,
+              "bbox": {
+                "x": 1586,
+                "y": 350,
+                "w": 27,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "子"
+              ]
+            },
+            {
+              "digit": 2,
+              "bbox": {
+                "x": 1795,
+                "y": 351,
+                "w": 27,
+                "h": 39
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "下"
+              ]
+            },
+            {
+              "digit": 1,
+              "bbox": {
+                "x": 1891,
+                "y": 350,
+                "w": 15,
+                "h": 41
+              },
+              "dot": 0,
+              "octave": 0,
+              "div": 1,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "酱"
+              ]
+            },
+            {
+              "digit": 6,
+              "bbox": {
+                "x": 2030,
+                "y": 351,
+                "w": 27,
+                "h": 40
+              },
+              "dot": 0,
+              "octave": -1,
+              "div": 0,
+              "augment": 0,
+              "augmentRects": [],
+              "lyrics": [
+                "菜。"
+              ]
+            }
+          ],
+          "finalBarline": "end"
+        }
+      ],
+      "lyricRegions": [
+        {
+          "text": "买",
+          "bbox": {
+            "x": 294.06,
+            "y": 189.98238107223762,
+            "w": 43,
+            "h": 45.02114271331487
+          }
+        },
+        {
+          "text": "的",
+          "bbox": {
+            "x": 414.13,
+            "y": 189.98238107223762,
+            "w": 43,
+            "h": 45.02114271331487
+          }
+        },
+        {
+          "text": "买",
+          "bbox": {
+            "x": 533.2,
+            "y": 189.98238107223762,
+            "w": 43,
+            "h": 45.02114271331487
+          }
+        },
+        {
+          "text": "带",
+          "bbox": {
+            "x": 708.1233333333333,
+            "y": 189.98238107223762,
+            "w": 43,
+            "h": 45.02114271331487
+          }
+        },
+        {
+          "text": "的",
+          "bbox": {
+            "x": 908.0466666666667,
+            "y": 189.98238107223762,
+            "w": 43,
+            "h": 45.02114271331487
+          }
+        },
+        {
+          "text": "带，",
+          "bbox": {
+            "x": 1032.5026666666668,
+            "y": 190.00176189277624,
+            "w": 45,
+            "h": 46.00352378555246
+          }
+        },
+        {
+          "text": "带",
+          "bbox": {
+            "x": 1330.4606666666666,
+            "y": 190.00176189277624,
+            "w": 45,
+            "h": 46.00352378555246
+          }
+        },
+        {
+          "text": "到",
+          "bbox": {
+            "x": 1470.416,
+            "y": 190.00176189277624,
+            "w": 45,
+            "h": 46.00352378555246
+          }
+        },
+        {
+          "text": "家",
+          "bbox": {
+            "x": 1599.3722222222223,
+            "y": 190.00176189277624,
+            "w": 45,
+            "h": 46.00352378555246
+          }
+        },
+        {
+          "text": "里",
+          "bbox": {
+            "x": 1672.5755364806867,
+            "y": 192.00352378555246,
+            "w": 45,
+            "h": 44.05990435439216
+          }
+        },
+        {
+          "text": "没",
+          "bbox": {
+            "x": 1837.67660944206,
+            "y": 192.00352378555246,
+            "w": 45,
+            "h": 44.05990435439216
+          }
+        },
+        {
+          "text": "白",
+          "bbox": {
+            "x": 1915.4695278969957,
+            "y": 192.00352378555246,
+            "w": 45,
+            "h": 44.05990435439216
+          }
+        },
+        {
+          "text": "买，",
+          "bbox": {
+            "x": 2037.5706008583693,
+            "y": 192.00352378555246,
+            "w": 45,
+            "h": 44.05990435439216
+          }
+        },
+        {
+          "text": "能",
+          "bbox": {
+            "x": 34.06153846153846,
+            "y": 449,
+            "w": 45,
+            "h": 45.00176189277619
+          }
+        },
+        {
+          "text": "烧",
+          "bbox": {
+            "x": 119.78461538461539,
+            "y": 449,
+            "w": 45,
+            "h": 45.00176189277619
+          }
+        },
+        {
+          "text": "鱼",
+          "bbox": {
+            "x": 265.36153846153843,
+            "y": 449,
+            "w": 45,
+            "h": 45.00176189277619
+          }
+        },
+        {
+          "text": "来",
+          "bbox": {
+            "x": 359.9384615384615,
+            "y": 449,
+            "w": 45,
+            "h": 45.00176189277619
+          }
+        },
+        {
+          "text": "能",
+          "bbox": {
+            "x": 570.0542372881356,
+            "y": 449.9894286433426,
+            "w": 46,
+            "h": 44.06783287188517
+          }
+        },
+        {
+          "text": "烧",
+          "bbox": {
+            "x": 688.4474576271186,
+            "y": 449.9894286433426,
+            "w": 46,
+            "h": 44.06783287188517
+          }
+        },
+        {
+          "text": "肉，",
+          "bbox": {
+            "x": 919.1559322033899,
+            "y": 449.9894286433426,
+            "w": 46,
+            "h": 44.06783287188517
+          }
+        },
+        {
+          "text": "腌",
+          "bbox": {
+            "x": 1127.6033898305086,
+            "y": 449.9894286433426,
+            "w": 46,
+            "h": 44.06783287188517
+          }
+        },
+        {
+          "text": "萝",
+          "bbox": {
+            "x": 1251.9848739495799,
+            "y": 450.0140951422099,
+            "w": 44,
+            "h": 45.9920714825069
+          }
+        },
+        {
+          "text": "卜",
+          "bbox": {
+            "x": 1337.5647058823529,
+            "y": 450.0140951422099,
+            "w": 44,
+            "h": 45.9920714825069
+          }
+        },
+        {
+          "text": "干",
+          "bbox": {
+            "x": 1480.1344537815125,
+            "y": 450.0140951422099,
+            "w": 44,
+            "h": 45.9920714825069
+          }
+        },
+        {
+          "text": "子",
+          "bbox": {
+            "x": 1574.6991596638657,
+            "y": 450.0140951422099,
+            "w": 44,
+            "h": 45.9920714825069
+          }
+        },
+        {
+          "text": "下",
+          "bbox": {
+            "x": 1779.2689075630253,
+            "y": 450.0140951422099,
+            "w": 44,
+            "h": 45.9920714825069
+          }
+        },
+        {
+          "text": "酱",
+          "bbox": {
+            "x": 1863.993023255814,
+            "y": 450.9920714825069,
+            "w": 75,
+            "h": 45.03964258746538
+          }
+        },
+        {
+          "text": "菜。",
+          "bbox": {
+            "x": 1999.5790697674418,
+            "y": 450.9920714825069,
+            "w": 75,
+            "h": 45.03964258746538
+          }
+        }
+      ],
+      "dotDiam": 10.5
+    }
+  }
+]

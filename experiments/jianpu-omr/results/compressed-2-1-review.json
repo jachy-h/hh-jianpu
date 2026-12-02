@@ -1,0 +1,24 @@
+{
+  "rows": [
+    "3 6 (2 5) | (4, 3) 6' 1 ||"
+  ],
+  "usage": {
+    "input": 471,
+    "output": 6214,
+    "cacheRead": 384,
+    "cacheWrite": 0,
+    "reasoning": 6189,
+    "totalTokens": 7069,
+    "cost": {
+      "input": 7.065e-05,
+      "output": 0.0037283999999999998,
+      "cacheRead": 1.152e-06,
+      "cacheWrite": 0,
+      "total": 0.0038002019999999995,
+      "totalFromProvider": false
+    }
+  },
+  "error": null,
+  "text": "Q 3 6 (2 5) | (4, 3) 6' 1 ||",
+  "seconds": 47.094
+}

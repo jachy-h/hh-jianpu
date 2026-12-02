@@ -1,0 +1,24 @@
+{
+  "rows": [
+    "4 6' 7 3 | 1, 2 4 (1') ||"
+  ],
+  "usage": {
+    "input": 459,
+    "output": 23,
+    "cacheRead": 256,
+    "cacheWrite": 0,
+    "totalTokens": 738,
+    "cost": {
+      "input": 6.884999999999999e-05,
+      "output": 1.0809999999999998e-05,
+      "cacheRead": 4.096e-06,
+      "cacheWrite": 0,
+      "total": 8.375599999999999e-05,
+      "totalFromProvider": false
+    },
+    "cacheWrite1h": 0
+  },
+  "error": null,
+  "text": "Q 4 6' 7 3 | 1, 2 4 (1') ||",
+  "seconds": 2.458
+}

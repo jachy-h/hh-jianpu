@@ -30,7 +30,7 @@ function makeScore(text = source) {
 
 const semantic = (text: string) => getScoreVoices(makeScore(text)).map(voice => ({
   id: voice.id, name: voice.name,
-  measures: voice.measures.map(measure => ({ notes: measure.notes, lyrics: measure.lyrics, lineBreakBefore: measure.lineBreakBefore })),
+  measures: voice.measures.map(measure => ({ notes: measure.notes.map(({ sourceRange: _range, ...note }) => note), lyrics: measure.lyrics, lineBreakBefore: measure.lineBreakBefore })),
 }));
 
 describe('显式上下双声部', () => {
@@ -61,7 +61,7 @@ describe('显式上下双声部', () => {
     const short = parse('Q[upper] 1 2 3 4 |\nQ[lower] 1 2 3 |');
     expect(short.errors).toEqual(expect.arrayContaining([expect.objectContaining({ message: expect.stringContaining('[lower] 小节 1 时值不符'), position: expect.objectContaining({ line: 2 }) })]));
     expect(parse('Q[upper] 1 2 3 4 | 1 2 3 4 |\nQ[lower] 1 2 3 4 |').errors.some(error => error.message.includes('[lower] 缺少第 2 小节'))).toBe(true);
-    expect(parse('Q[upper] 1 2 3 4 |\nQ[lower] [1 3 5] 0 |').errors.length).toBeGreaterThan(0);
+    expect(parse('Q[upper] 1 2 3 4 |\nQ[lower] 1 3 5 0 0 |').errors.some(error => error.message.includes('[lower] 小节 1 时值不符'))).toBe(true);
   });
 
   it('schedules both voices on one 6-second timeline with distinct note indices', () => {

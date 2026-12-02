@@ -1,0 +1,22 @@
+{
+  "rows": [],
+  "usage": {
+    "input": 789,
+    "output": 2923,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "reasoning": 2709,
+    "totalTokens": 3712,
+    "cost": {
+      "input": 0.00011834999999999999,
+      "output": 0.0017538,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "total": 0.00187215,
+      "totalFromProvider": false
+    }
+  },
+  "error": "No Q rows or PI failed",
+  "text": "\n\n<｜DSML｜ calls>\n<｜DSML｜ invoke name=\"bash\">\n<｜DSML｜ parameter name=\"command\" string=\"true\">python3 - <<'PY'\nfrom PIL import Image\nim=Image.open('samples/tilted-1.jpg').convert('L')\nprint(im.size)\n# threshold\nimport numpy as np\na=np.array(im)\nmask=a<128\n# connected components\nfrom scipy import ndimage\nlab,n=ndimage.label(mask)\nobjs=ndimage.find_objects(lab)\ncomps=[]\nfor i,sl in enumerate(objs,1):\n    if sl is None: continue\n    ys,xs=sl\n    area=(lab[sl]==i).sum()\n    if area>5:\n        comps.append((xs.start,xs.stop,ys.start,ys.stop,area))\ncomps.sort(key=lambda t:(t[2],t[0]))\nfor c in comps:\n    print(c)\nPY</｜DSML｜ parameter>\n</｜DSML｜ invoke>\n</｜DSML｜ calls>",
+  "seconds": 22.913
+}

@@ -1,6 +1,7 @@
 import type { Note, Score, KeyName, FluteFingering } from '../types/index.js';
 import type { LyricsSyllable } from '../types/index.js';
 import { FLUTE_FINGERING_LOWEST_NOTE, KEY_SEMITONE_OFFSET } from '../types/index.js';
+import { isLyricNote } from '../music.js';
 
 const PITCH_OFFSET: Record<number, number> = {
   1: 0, // C
@@ -152,7 +153,16 @@ export function scoreToSource(score: Score): string {
     return lines.join('\n');
   }
 
+  // 组在小节末的最后一个元素结束后就应闭合，不能把右括号带到下一小节的元素前。
+  const continuesSlurAfter = (measureIndex: number, group: number): boolean =>
+    score.measures.slice(measureIndex + 1).some(next =>
+      next.notes.some(note => note.type === 'note' && note.slurGroup === group));
+  const continuesIntroAfter = (measureIndex: number, group: number): boolean =>
+    score.measures.slice(measureIndex + 1).some(next =>
+      next.notes.some(element => element.introGroup === group));
+
   let openSlurGroup: number | undefined;
+  let openIntroGroup: number | undefined;
   for (const [measureIndex, measure] of score.measures.entries()) {
     let measureStr = '';
 
@@ -171,19 +181,29 @@ export function scoreToSource(score: Score): string {
       if (token) {
         // 保留原始间距：hasSpaceBefore=false 表示与上一个音符紧连（共享连音线）
         const needSpace = (note as { hasSpaceBefore?: boolean }).hasSpaceBefore !== false;
-        // 休止和延长线不结束跨越它们的圆滑线。
+        // 休止和延长线不结束跨越它们的圆滑线；前奏组直接记录在每个元素上。
         const noteSlurGroup = note.type === 'note' ? note.slurGroup : openSlurGroup;
+        const noteIntroGroup = note.introGroup;
 
         // 关闭上一个圆滑线组（slurGroup 发生变化）
         if (openSlurGroup !== undefined && noteSlurGroup !== openSlurGroup) {
           measureStr += ')';
           openSlurGroup = undefined;
         }
+        // 关闭上一个前奏组（introGroup 发生变化）
+        if (openIntroGroup !== undefined && noteIntroGroup !== openIntroGroup) {
+          measureStr += ']';
+          openIntroGroup = undefined;
+        }
 
         // 在 token 前加空格或不加
         measureStr += needSpace ? ' ' : '';
 
-        // 开启新的圆滑线组
+        // 开启新的前奏组，再开启圆滑线组，保持 [( ... )] 的嵌套顺序。
+        if (noteIntroGroup !== undefined && openIntroGroup === undefined) {
+          measureStr += '[';
+          openIntroGroup = noteIntroGroup;
+        }
         if (noteSlurGroup !== undefined && openSlurGroup === undefined) {
           measureStr += '(';
           openSlurGroup = noteSlurGroup;
@@ -193,8 +213,13 @@ export function scoreToSource(score: Score): string {
       }
     }
 
-    if (measureIndex === score.measures.length - 1 && openSlurGroup !== undefined) {
+    if (openSlurGroup !== undefined && !continuesSlurAfter(measureIndex, openSlurGroup)) {
       measureStr += ')';
+      openSlurGroup = undefined;
+    }
+    if (openIntroGroup !== undefined && !continuesIntroAfter(measureIndex, openIntroGroup)) {
+      measureStr += ']';
+      openIntroGroup = undefined;
     }
 
     const joinedStart = measureIndex > 0 && score.measures[measureIndex - 1].combinedRepeat;
@@ -218,7 +243,7 @@ export function scoreToSource(score: Score): string {
       if (measureIndex > lastRow) return [];
       const row = measure.lyricLines?.[verse] ?? (verse === 0 ? measure.lyrics : undefined);
       const count = measureIndex === lastRow ? row?.syllables.length ?? 0
-        : measure.notes.filter(note => note.type === 'note' && !note.isGrace).length;
+        : measure.notes.filter(isLyricNote).length;
       return Array.from({ length: count }, (_, index) => row?.syllables[index]
         ?? { text: '', isPlaceholder: true, isGroup: false });
     });

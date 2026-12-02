@@ -1,0 +1,24 @@
+{
+  "rows": [
+    "(7 5' 4 7) | 3, 1 4 3 ||"
+  ],
+  "usage": {
+    "input": 847,
+    "output": 414,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "reasoning": 390,
+    "totalTokens": 1261,
+    "cost": {
+      "input": 0.00012705,
+      "output": 0.00024839999999999997,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "total": 0.00037544999999999994,
+      "totalFromProvider": false
+    }
+  },
+  "error": null,
+  "text": "Q (7 5' 4 7) | 3, 1 4 3 ||",
+  "seconds": 5.312
+}

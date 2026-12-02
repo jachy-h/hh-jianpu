@@ -48,8 +48,19 @@ export interface Duration {
 /** 变音记号 */
 export type Accidental = 'sharp' | 'flat' | 'natural';
 
+/** 元素在原文中的 UTF-16 范围，与编辑器位置一致。 */
+export interface SourceMappedElement {
+  sourceRange?: { from: number; to: number };
+}
+
+/** 可归入前奏括号组的元素（音符、休止、延长线、换气）。 */
+export interface GroupedElement {
+  /** 前奏组ID（渲染为小括号），组内元素不占歌词位 */
+  introGroup?: number;
+}
+
 /** 音符（发声） */
-export interface Note {
+export interface Note extends SourceMappedElement, GroupedElement {
   type: 'note';
   /** 音级 1-7 (do-si) */
   pitch: number;
@@ -77,7 +88,7 @@ export interface Note {
 }
 
 /** 休止符 */
-export interface Rest {
+export interface Rest extends SourceMappedElement, GroupedElement {
   type: 'rest';
   duration: Duration;
   /** 连音组ID（用于渲染连音线beam） */
@@ -87,13 +98,13 @@ export interface Rest {
 }
 
 /** 延音线（连接前一个音，表示延长） */
-export interface Tie {
+export interface Tie extends SourceMappedElement, GroupedElement {
   type: 'tie';
   duration: Duration;
 }
 
 /** 换气记号 */
-export interface Breath {
+export interface Breath extends SourceMappedElement, GroupedElement {
   type: 'breath';
   /** 紧邻小节线时锚定到所属小节的边界，不占横向空间。 */
   barlineSide?: 'start' | 'end';
@@ -235,6 +246,8 @@ export interface NotePosition {
   beamGroup?: number;
   /** 圆滑线组编号（用于渲染圆滑线 slur），相同编号的音符共享一条弧线 */
   slurGroup?: number;
+  /** 前奏组编号（渲染为小括号），相同编号的音符共享一对括号 */
+  introGroup?: number;
 }
 
 /** 边界框 */

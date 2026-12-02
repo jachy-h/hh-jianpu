@@ -1,0 +1,103 @@
+[
+  {
+    "file": "print-arxiv-dense.png",
+    "style": "real-print",
+    "synthetic": false,
+    "source": "https://arxiv.org/html/2512.14758v1/fig11_omr_validation.png",
+    "rows": [
+      "0/ 2 2/ 3 | 5. 3/ 2 | 5/.3// 2/3/ | 2/1/ 6, |",
+      "6,/1/ 2/2/ | ^5/3/(2//3//) 2 | 5/3//3// 2/3/ | 2/1/ 6, ||"
+    ],
+    "local": [
+      {
+        "source": "3 0 2 2 3 | 5 3 2 | 2 5 3 2 3 | 2 1 6, |",
+        "flags": [],
+        "center_y": 129.75,
+        "height": 51.0
+      },
+      {
+        "source": "4 | 0 4 0 0",
+        "flags": [
+          "digit-margin"
+        ],
+        "center_y": 162.0,
+        "height": 51.0
+      },
+      {
+        "source": "7 0 7 5 0 5 (7 5 7 2 1) (4 0) 7 4 7",
+        "flags": [
+          "arc-endpoint",
+          "digit-margin",
+          "fragmented-arc",
+          "threshold-disagreement"
+        ],
+        "center_y": 269.0,
+        "height": 51.0
+      },
+      {
+        "source": "6, 1 2 2 | 3 (2 3) 2 | 5 3 3 2 3 | 2 1 6, |",
+        "flags": [
+          "digit-margin"
+        ],
+        "center_y": 464.25,
+        "height": 51.0
+      },
+      {
+        "source": "(4' 0) (1 1) (4 0) 0 7 (4 7 6) (1 1) (7 6) 4' 0",
+        "flags": [
+          "arc-endpoint",
+          "digit-margin",
+          "fragmented-arc",
+          "threshold-disagreement"
+        ],
+        "center_y": 595.0,
+        "height": 51.0
+      }
+    ],
+    "local_seconds": 0.0402,
+    "cloud": {
+      "rows": [
+        "3/4 _0 2 _2 3 | 5. _3 2 | 2/4 (_5._3) (/2 3) | (/2 /1) .6 |",
+        "(./6 /1) (/2 /2) | /3 (^5_2 ^3^) /2 | (/5 /3^3^) (/2 /3) | (/2 /1) .6 ||"
+      ],
+      "usage": {
+        "input": 8,
+        "output": 95,
+        "cacheRead": 0,
+        "cacheWrite": 1557,
+        "totalTokens": 1660,
+        "cost": {
+          "input": 1.2e-06,
+          "output": 4.465e-05,
+          "cacheRead": 0,
+          "cacheWrite": 0.00031140000000000003,
+          "total": 0.00035725000000000004,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "Q: 3/4 _0 2 _2 3 | 5. _3 2 | 2/4 (_5._3) (/2 3) | (/2 /1) .6 |\nQ: (./6 /1) (/2 /2) | /3 (^5_2 ^3^) /2 | (/5 /3^3^) (/2 /3) | (/2 /1) .6 ||",
+      "seconds": 6.319
+    },
+    "hybrid": [],
+    "metrics": {
+      "local": {
+        "rows": 2,
+        "predicted_rows": 5,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      },
+      "cloud": {
+        "rows": 2,
+        "predicted_rows": 2,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  }
+]

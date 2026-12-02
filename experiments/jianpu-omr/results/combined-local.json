@@ -1,0 +1,316 @@
+[
+  {
+    "file": "clean-1.jpg",
+    "synthetic": true,
+    "expected": [
+      "(3 5' 4 4) | 2, 4 4 7 ||",
+      "3 7 (7 7 | 3, 7) 5' 4 ||",
+      "4 5' 3 2 | (2, 3 4 1'') ||"
+    ],
+    "route": "geometry",
+    "rows": [
+      "(3 5' 4 4) | 2, 4 4 7 ||",
+      "3 7 (7 7 | 3, 7) 5' 4 ||",
+      "4 5' 3 2 | (2, 3 4 1'') ||"
+    ],
+    "metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 3,
+      "arc_rows": 3,
+      "exact_rows": 3
+    },
+    "jpeditor_metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 3,
+      "arc_rows": 0,
+      "exact_rows": 0
+    },
+    "total_local_seconds": 0.25589041700000004
+  },
+  {
+    "file": "clean-2.jpg",
+    "synthetic": true,
+    "expected": [
+      "(2 7' 3 5) | 2, 1 2 5 ||",
+      "2 4 (4 3 | 4, 7) 7' 7 ||",
+      "3 5' 2 6 | (4, 7 5 3'') ||"
+    ],
+    "route": "geometry",
+    "rows": [
+      "(2 7' 3 5) | 2, 1 2 5 ||",
+      "2 4 (4 3 | 4, 7) 7' 7 ||",
+      "3 5' 2 6 | (4, 7 5 3'') ||"
+    ],
+    "metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 3,
+      "arc_rows": 3,
+      "exact_rows": 3
+    },
+    "jpeditor_metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 3,
+      "arc_rows": 0,
+      "exact_rows": 0
+    },
+    "total_local_seconds": 0.128644
+  },
+  {
+    "file": "serif-1.jpg",
+    "synthetic": true,
+    "expected": [
+      "(7 6' 7 1) | 3, 3 2 4 ||",
+      "5 2 (7 1 | 3, 4) 6' 4 ||",
+      "3 2' 1 4 | (6, 2 5 1'') ||"
+    ],
+    "route": "geometry",
+    "rows": [
+      "(7 6' 7 1) | 3, 3 2 4 ||",
+      "5 2 (7 1 | 3, 4) 6' 4 ||",
+      "3 2' 1 4 | (6, 2 5 1'') ||"
+    ],
+    "metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 3,
+      "arc_rows": 3,
+      "exact_rows": 3
+    },
+    "jpeditor_metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 2,
+      "arc_rows": 0,
+      "exact_rows": 0
+    },
+    "total_local_seconds": 0.130497375
+  },
+  {
+    "file": "serif-2.jpg",
+    "synthetic": true,
+    "expected": [
+      "(7 4' 6 2) | 2, 2 4 4 ||",
+      "1 5 (4 6 | 7, 6) 4' 2 ||",
+      "3 2' 2 7 | (3, 3 7 7'') ||"
+    ],
+    "route": "geometry",
+    "rows": [
+      "(7 4' 6 2) | 2, 2 4 4 ||",
+      "1 5 (4 6 | 7, 6) 4' 2 ||",
+      "3 2' 2 7 | (3, 3 7 7'') ||"
+    ],
+    "metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 3,
+      "arc_rows": 3,
+      "exact_rows": 3
+    },
+    "jpeditor_metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 2,
+      "arc_rows": 0,
+      "exact_rows": 0
+    },
+    "total_local_seconds": 0.11333820900000006
+  },
+  {
+    "file": "compressed-1.jpg",
+    "synthetic": true,
+    "expected": [
+      "(7 5' 4 7) | 3, 1 4 3 ||",
+      "3 6 (3 2 | 4, 1) 5' 5 ||",
+      "4 6' 7 3 | (1, 2 4 1'') ||"
+    ],
+    "route": "jpeditor",
+    "rows": [
+      "(7 5' 4 7) | 3, 1 4 3 ||",
+      "3 6 3 2 | 4, 1 5' 5 ||",
+      "4 6' 7 3 | 1, 2 4 1 ||"
+    ],
+    "metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 2,
+      "arc_rows": 1,
+      "exact_rows": 1
+    },
+    "jpeditor_metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 2,
+      "arc_rows": 1,
+      "exact_rows": 1
+    },
+    "total_local_seconds": 0.09455095800000002
+  },
+  {
+    "file": "compressed-2.jpg",
+    "synthetic": true,
+    "expected": [
+      "(4 1' 2 1) | 1, 1 6 2 ||",
+      "3 6 (2 5 | 4, 3) 6' 1 ||",
+      "3 1' 1 2 | (5, 1 2 1'') ||"
+    ],
+    "route": "jpeditor",
+    "rows": [
+      "(4 1' 2/ 1) | | 1 6 2 ||",
+      "3 6 (2/ 5) | (4, 3) 6' 1 ||",
+      "3 1' 1 2 | 5, 1 2 1 ||"
+    ],
+    "metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 2,
+      "octave_rows": 1,
+      "arc_rows": 0,
+      "exact_rows": 0
+    },
+    "jpeditor_metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 2,
+      "octave_rows": 1,
+      "arc_rows": 0,
+      "exact_rows": 0
+    },
+    "total_local_seconds": 0.10738487500000009
+  },
+  {
+    "file": "tilted-1.jpg",
+    "synthetic": true,
+    "expected": [
+      "(5 1' 1 1) | 5, 7 4 4 ||",
+      "1 2 (2 6 | 1, 2) 6' 4 ||",
+      "2 1' 6 5 | (1, 1 6 2'') ||"
+    ],
+    "route": "geometry",
+    "rows": [
+      "(5 1' 1 1) | 5, 7 4 4 ||",
+      "1 2 (2 6 | 1, 2) 6' 4 ||",
+      "2 1' 6 5 | (1, 1 6 2'') ||"
+    ],
+    "metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 3,
+      "arc_rows": 3,
+      "exact_rows": 3
+    },
+    "jpeditor_metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 2,
+      "octave_rows": 1,
+      "arc_rows": 1,
+      "exact_rows": 0
+    },
+    "total_local_seconds": 0.09264325000000007
+  },
+  {
+    "file": "tilted-2.jpg",
+    "synthetic": true,
+    "expected": [
+      "(6 6' 3 4) | 4, 4 5 4 ||",
+      "3 2 (6 2 | 6, 7) 1' 2 ||",
+      "4 1' 4 5 | (6, 4 2 1'') ||"
+    ],
+    "route": "geometry",
+    "rows": [
+      "(6 6' 3 4) | 4, 4 5 4 ||",
+      "3 2 (6 2 | 6, 7) 1' 2 ||",
+      "4 1' 4 5 | (6, 4 2 1'') ||"
+    ],
+    "metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 3,
+      "arc_rows": 3,
+      "exact_rows": 3
+    },
+    "jpeditor_metrics": {
+      "rows": 3,
+      "predicted_rows": 3,
+      "digit_rows": 3,
+      "octave_rows": 3,
+      "arc_rows": 2,
+      "exact_rows": 2
+    },
+    "total_local_seconds": 0.09756191700000001
+  },
+  {
+    "file": "print-arxiv.png",
+    "synthetic": false,
+    "expected": [
+      "3/(5/ 3//2//1//2//) | 3/(3//5// 3) | (2/.3// 2//1//)(5,//6,//) 1 |"
+    ],
+    "route": "jpeditor",
+    "rows": [
+      "3/ (5/ 3// 2// 1// 2//) | 3/ (3// 5// 3) | (2/. 3// 2// 1//) (5,// 6,//) 1 |"
+    ],
+    "metrics": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 1,
+      "arc_rows": 1,
+      "exact_rows": 1
+    },
+    "jpeditor_metrics": {
+      "rows": 1,
+      "predicted_rows": 1,
+      "digit_rows": 1,
+      "octave_rows": 1,
+      "arc_rows": 1,
+      "exact_rows": 1
+    },
+    "total_local_seconds": 0.3001057499999999
+  },
+  {
+    "file": "print-arxiv-dense.png",
+    "synthetic": false,
+    "expected": [
+      "0/ 2 2/ 3 | 5. 3/ 2 | 5/.3// 2/3/ | 2/1/ 6, |",
+      "6,/1/ 2/2/ | ^5/3/(2//3//) 2 | 5/3//3// 2/3/ | 2/1/ 6, ||"
+    ],
+    "route": "jpeditor",
+    "rows": [
+      "0/ 2 2/ 3 | 5. 3/ 2 | 5/. 3// 2/ 3/ | 2/ 1/ 6, |",
+      "6,/ 1/ 2/ 2/ | 0 ^5///3/ (2// 3//) 2 | 5/ 3// 3// 2/ 3/ | 2/ 1/ 6, ||"
+    ],
+    "metrics": {
+      "rows": 2,
+      "predicted_rows": 2,
+      "digit_rows": 1,
+      "octave_rows": 1,
+      "arc_rows": 1,
+      "exact_rows": 1
+    },
+    "jpeditor_metrics": {
+      "rows": 2,
+      "predicted_rows": 2,
+      "digit_rows": 1,
+      "octave_rows": 1,
+      "arc_rows": 1,
+      "exact_rows": 1
+    },
+    "total_local_seconds": 0.30568929199999983
+  }
+]

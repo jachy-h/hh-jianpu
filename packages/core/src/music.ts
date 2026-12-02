@@ -6,6 +6,11 @@ export function durationInBeats(note: NoteElement): number {
   return (4 / note.duration.base) * (2 - 1 / 2 ** note.duration.dots);
 }
 
+/** 是否消费歌词：普通发声音符且不属于前奏。 */
+export function isLyricNote(note: NoteElement): boolean {
+  return note.type === 'note' && !note.isGrace && note.introGroup === undefined;
+}
+
 export interface ScoreVoice {
   readonly id: VoiceId;
   readonly name: string;

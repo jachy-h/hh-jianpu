@@ -1,0 +1,5 @@
+__pycache__/
+samples/print-arxiv*.png
+results/print-arxiv-*-crop.png
+vendor/
+:memory:.ses

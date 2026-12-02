@@ -1,0 +1,853 @@
+[
+  {
+    "file": "clean-1.jpg",
+    "style": "clean",
+    "rows": [
+      "(3 5' 4 4) | 2, 4 4 7 ||",
+      "3 7 (7 7 | 3, 7) 5' 4 ||",
+      "4 5' 3 2 | (2, 3 4 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(3 5' 4 4) | 2, 4 4 7 ||",
+        "flags": [],
+        "center_y": 74.5,
+        "height": 23.0
+      },
+      {
+        "source": "3 7 (7 7 | 3, 7) 5' 4 ||",
+        "flags": [],
+        "center_y": 198.5,
+        "height": 23.0
+      },
+      {
+        "source": "4 5' 3 2 | (2, 3 4 1'') ||",
+        "flags": [],
+        "center_y": 322.5,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0549,
+    "cloud": {
+      "rows": [
+        "(3 5' 4 4) | 2, 4 4 7 ||",
+        "3 7 (7 7 | 3, 7) 5' 4 ||",
+        "4 5' 3 2 | (2, 3 4 1,) ||"
+      ],
+      "usage": {
+        "input": 641,
+        "output": 144,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 1041,
+        "cost": {
+          "input": 9.614999999999999e-05,
+          "output": 6.767999999999999e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.000167926,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "[{\"digits\":\"35442447\",\"octaves\":[0,1,0,0,-1,0,0,0],\"slurs\":[[1,4]],\"bars\":[4],\"end\":true},{\"digits\":\"37773754\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[3,6]],\"bars\":[4],\"end\":true},{\"digits\":\"45322341\",\"octaves\":[0,1,0,0,-1,0,0,-1],\"slurs\":[[5,8]],\"bars\":[4],\"end\":true}]",
+      "seconds": 4.182
+    },
+    "hybrid": [],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 2,
+        "arc_rows": 3,
+        "exact_rows": 2
+      }
+    }
+  },
+  {
+    "file": "clean-2.jpg",
+    "style": "clean",
+    "rows": [
+      "(2 7' 3 5) | 2, 1 2 5 ||",
+      "2 4 (4 3 | 4, 7) 7' 7 ||",
+      "3 5' 2 6 | (4, 7 5 3'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(2 7' 3 5) | 2, 1 2 5 ||",
+        "flags": [],
+        "center_y": 74.5,
+        "height": 23.0
+      },
+      {
+        "source": "2 4 (4 3 | 4, 7) 7' 7 ||",
+        "flags": [
+          "fragmented-arc"
+        ],
+        "center_y": 198.5,
+        "height": 23.0
+      },
+      {
+        "source": "3 5' 2 6 | (4, 7 5 3'') ||",
+        "flags": [],
+        "center_y": 322.5,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0547,
+    "cloud": {
+      "rows": [
+        "(2 7' 3 5) | 2, 1 2 5 ||",
+        "2 4 (4 3 | (4,) 7) 7' 7 ||",
+        "3 5' 2 6 | (4, 7 5 3') ||"
+      ],
+      "usage": {
+        "input": 641,
+        "output": 158,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 1055,
+        "cost": {
+          "input": 9.614999999999999e-05,
+          "output": 7.426e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.000174506,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "[\n  {\"digits\":\"27352125\",\"octaves\":[0,1,0,0,-1,0,0,0],\"slurs\":[[1,4]],\"bars\":[4],\"end\":true},\n  {\"digits\":\"24434777\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[3,5],[5,6]],\"bars\":[4],\"end\":true},\n  {\"digits\":\"35264753\",\"octaves\":[0,1,0,0,-1,0,0,1],\"slurs\":[[5,8]],\"bars\":[4],\"end\":true}\n]",
+      "seconds": 5.184
+    },
+    "hybrid": [
+      {
+        "row": 1,
+        "rows": [],
+        "usage": {
+          "input": 532,
+          "output": 223,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 1011,
+          "cost": {
+            "input": 7.98e-05,
+            "output": 0.00010481,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 0.000188706,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": "Invalid structured output: JSONDecodeError",
+        "text": "Let me carefully examine the image.\n\n- **digits**: `2443|47` + dotted 7 + plain 7 → `24434777`\n- **octaves**: first six = 0; the dot below the 5th digit (4) = -1; the dot above the 7th digit (7) = +1; last 7 = 0 → `[0,0,0,0,-1,0,1,0]`\n- **slurs**: one arc from the 3rd digit (4) to the 6th digit (7) → `[[3,6]]`\n- **bars**: 4 notes before barline → `[4]`\n- **end**: double barline → true\n\n```json\n[{\"digits\":\"24434777\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[3,6]],\"bars\":[4],\"end\":true}]\n```",
+        "seconds": 4.666
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 2,
+        "arc_rows": 2,
+        "exact_rows": 1
+      }
+    }
+  },
+  {
+    "file": "serif-1.jpg",
+    "style": "serif",
+    "rows": [
+      "(7 6' 7 1) | 3, 3 2 4 ||",
+      "5 2 (7 1 | 3, 4) 6' 4 ||",
+      "3 2' 1 4 | (6, 2 5 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(7 6' 7 1) | 3, 3 2 4 ||",
+        "flags": [],
+        "center_y": 80.0,
+        "height": 23.0
+      },
+      {
+        "source": "5 2 (7 1 | 3, 4) 6' 4 ||",
+        "flags": [],
+        "center_y": 204.0,
+        "height": 23.0
+      },
+      {
+        "source": "3 2' 1 4 | (6, 2 5 1'') ||",
+        "flags": [],
+        "center_y": 325.0,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0543,
+    "cloud": {
+      "rows": [
+        "(7 6' 7 1) | 3, 3 2 4 ||",
+        "5 2 (7 1 | 3, 4) 6' 4 ||",
+        "3 2' 1 4 | (6, 2 5 1') ||"
+      ],
+      "usage": {
+        "input": 642,
+        "output": 160,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 1058,
+        "cost": {
+          "input": 9.63e-05,
+          "output": 7.519999999999998e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.000175596,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "[\n  {\"digits\":\"76713324\",\"octaves\":[0,1,0,0,-1,0,0,0],\"slurs\":[[1,4]],\"bars\":[4,8],\"end\":true},\n  {\"digits\":\"52713464\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[3,6]],\"bars\":[4,8],\"end\":true},\n  {\"digits\":\"32146251\",\"octaves\":[0,1,0,0,-1,0,0,1],\"slurs\":[[5,8]],\"bars\":[4,8],\"end\":true}\n]",
+      "seconds": 4.129
+    },
+    "hybrid": [],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 2,
+        "arc_rows": 3,
+        "exact_rows": 2
+      }
+    }
+  },
+  {
+    "file": "serif-2.jpg",
+    "style": "serif",
+    "rows": [
+      "(7 4' 6 2) | 2, 2 4 4 ||",
+      "1 5 (4 6 | 7, 6) 4' 2 ||",
+      "3 2' 2 7 | (3, 3 7 7'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(7 4' 6 2) | 2, 2 4 4 ||",
+        "flags": [],
+        "center_y": 78.5,
+        "height": 23.0
+      },
+      {
+        "source": "1 5 (4 6 | 7, 6) 4' 2 ||",
+        "flags": [
+          "fragmented-arc"
+        ],
+        "center_y": 202.5,
+        "height": 23.0
+      },
+      {
+        "source": "3 2' 2 7 | (3, 3 7 7'') ||",
+        "flags": [],
+        "center_y": 328.0,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0102,
+    "cloud": {
+      "rows": [
+        "(7 4' 6 2) | 2, 2 4 4 ||",
+        "1 5 (4 6 | 7,) (6 4' 2) ||",
+        "3 2' 2 7 | (3, 3 7 7,) ||"
+      ],
+      "usage": {
+        "input": 642,
+        "output": 153,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 1051,
+        "cost": {
+          "input": 9.63e-05,
+          "output": 7.191e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.000172306,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "```json\n[{\"digits\":\"74622244\",\"octaves\":[0,1,0,0,-1,0,0,0],\"slurs\":[[1,4]],\"bars\":[4],\"end\":true},{\"digits\":\"15467642\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[3,5],[6,8]],\"bars\":[4],\"end\":true},{\"digits\":\"32273377\",\"octaves\":[0,1,0,0,-1,0,0,-1],\"slurs\":[[5,8]],\"bars\":[4],\"end\":true}]\n```",
+      "seconds": 4.434
+    },
+    "hybrid": [
+      {
+        "row": 1,
+        "rows": [
+          "1 5 (4 6 | 7, 6 | 4' 2) ||"
+        ],
+        "usage": {
+          "input": 533,
+          "output": 52,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 841,
+          "cost": {
+            "input": 7.994999999999999e-05,
+            "output": 2.4439999999999996e-05,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 0.00010848599999999999,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": null,
+        "text": "[{\"digits\":\"15467642\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[3,8]],\"bars\":[4,6],\"end\":true}]",
+        "seconds": 3.249
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 2,
+        "exact_rows": 2
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 2,
+        "arc_rows": 2,
+        "exact_rows": 1
+      }
+    }
+  },
+  {
+    "file": "compressed-1.jpg",
+    "style": "compressed",
+    "rows": [
+      "(7 5' 4 7) | 3, 1 4 3 ||",
+      "3 6 (3 2 | 4, 1) 5' 5 ||",
+      "4 6' 7 3 | (1, 2 4 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(7 5' 4 7) | 4, | 4 1 ||",
+        "flags": [
+          "digit-margin",
+          "threshold-disagreement"
+        ],
+        "center_y": 42.0,
+        "height": 11.0
+      },
+      {
+        "source": "7 (6 | 1,) 5' 5 ||",
+        "flags": [
+          "arc-endpoint",
+          "digit-margin",
+          "threshold-disagreement"
+        ],
+        "center_y": 111.0,
+        "height": 11.0
+      },
+      {
+        "source": "4 6' 1 (4 | 4) ||",
+        "flags": [
+          "arc-endpoint",
+          "threshold-disagreement"
+        ],
+        "center_y": 181.5,
+        "height": 11.0
+      }
+    ],
+    "local_seconds": 0.0049,
+    "cloud": {
+      "rows": [
+        "(7 5' 4 7) | 3' 1 4 3 ||",
+        "3 (6 3 2 | 4, 1 5') 5 ||",
+        "4 6' 7 3 | (1, 2 4 1') ||"
+      ],
+      "usage": {
+        "input": 478,
+        "output": 144,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 878,
+        "cost": {
+          "input": 7.17e-05,
+          "output": 6.767999999999999e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.000143476,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "[{\"digits\":\"75473143\",\"octaves\":[0,1,0,0,1,0,0,0],\"slurs\":[[1,4]],\"bars\":[4],\"end\":true},{\"digits\":\"36324155\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[2,7]],\"bars\":[4],\"end\":true},{\"digits\":\"46731241\",\"octaves\":[0,1,0,0,-1,0,0,1],\"slurs\":[[5,8]],\"bars\":[4],\"end\":true}]",
+      "seconds": 6.837
+    },
+    "hybrid": [
+      {
+        "row": 0,
+        "rows": [
+          "(7 5' 4 7) | 3, 1 4 3 ||"
+        ],
+        "usage": {
+          "input": 531,
+          "output": 50,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 837,
+          "cost": {
+            "input": 7.965e-05,
+            "output": 2.35e-05,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 0.000107246,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": null,
+        "text": "[{\"digits\":\"75473143\",\"octaves\":[0,1,0,0,-1,0,0,0],\"slurs\":[[1,4]],\"bars\":[4],\"end\":true}]",
+        "seconds": 3.569
+      },
+      {
+        "row": 1,
+        "rows": [
+          "3 (6 3 2 | 4, 1) | 5' 5 ||"
+        ],
+        "usage": {
+          "input": 525,
+          "output": 52,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 833,
+          "cost": {
+            "input": 7.874999999999999e-05,
+            "output": 2.4439999999999996e-05,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 0.00010728599999999999,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": null,
+        "text": "[{\"digits\":\"36324155\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[2,6]],\"bars\":[4,6],\"end\":true}]",
+        "seconds": 2.716
+      },
+      {
+        "row": 2,
+        "rows": [
+          "4 6' 7 3 | (1, 2 4 1') ||"
+        ],
+        "usage": {
+          "input": 525,
+          "output": 50,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 831,
+          "cost": {
+            "input": 7.874999999999999e-05,
+            "output": 2.35e-05,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 0.00010634599999999999,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": null,
+        "text": "[{\"digits\":\"46731241\",\"octaves\":[0,1,0,0,-1,0,0,1],\"slurs\":[[5,8]],\"bars\":[4],\"end\":true}]",
+        "seconds": 2.57
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 2,
+        "arc_rows": 2,
+        "exact_rows": 1
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 1,
+        "arc_rows": 2,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "compressed-2.jpg",
+    "style": "compressed",
+    "rows": [
+      "(4 1' 2 1) | 1, 1 6 2 ||",
+      "3 6 (2 5 | 4, 3) 6' 1 ||",
+      "3 1' 1 2 | (5, 1 2 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "7 (6 5 | 4, 7) 4' ||",
+        "flags": [
+          "arc-endpoint",
+          "digit-margin",
+          "fragmented-arc",
+          "threshold-disagreement"
+        ],
+        "center_y": 111.5,
+        "height": 10.0
+      }
+    ],
+    "local_seconds": 0.0046,
+    "cloud": {
+      "rows": [],
+      "usage": {
+        "input": 478,
+        "output": 216,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 950,
+        "cost": {
+          "input": 7.17e-05,
+          "output": 0.00010151999999999999,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.00017731599999999998,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": "Invalid structured output: JSONDecodeError",
+      "text": "I'll examine the image carefully.\n\n```json\n[{\"digits\":\"4121\",\"octaves\":[0,1,0,0],\"slurs\":[[1,4]],\"bars\":[4],\"end\":false},{\"digits\":\"1162\",\"octaves\":[-1,0,0,0],\"slurs\":[],\"bars\":[4],\"end\":true},{\"digits\":\"3625\",\"octaves\":[0,0,0,0],\"slurs\":[[1,4]],\"bars\":[4],\"end\":false},{\"digits\":\"4361\",\"octaves\":[-1,0,1,0],\"slurs\":[[2,3]],\"bars\":[4],\"end\":true},{\"digits\":\"3112\",\"octaves\":[0,1,0,0],\"slurs\":[],\"bars\":[4],\"end\":false},{\"digits\":\"5121\",\"octaves\":[-1,0,0,1],\"slurs\":[[1,4]],\"bars\":[4],\"end\":true}]\n```",
+      "seconds": 4.59
+    },
+    "hybrid": [
+      {
+        "row": 0,
+        "rows": [],
+        "usage": {
+          "input": 532,
+          "output": 308,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 1096,
+          "cost": {
+            "input": 7.98e-05,
+            "output": 0.00014476,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 0.00022865600000000001,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": "Invalid structured output: JSONDecodeError",
+        "text": "Looking at the image:\n\n- Notes left to right: `3 6 2 5 | 4 3 6 1 ||`\n- Octaves: all 0 except `6` which has a dot above → +1. The `4` has a dot below → -1.\n- Slurs (arcs): one arc spans from `2` over `5` and `|` to `4` → positions 3–6? Let's check carefully. The arc appears to start around note `2` and end around note `4` (the dotted one). Actually there seem to be two arcs. First arc starts above `2`, ends above `5`/`4`. Second arc continues to `4`. Given they're broken by barline, treat as slurs: [3,6] possibly split. The draft suggests Q7 with slur covering 6→4'. I'll record slur from position 3 (`2`) to position 6 (`4`).\n\ndigits: \"36254361\", octaves: [0,0,0,0,-1,0,1,0], slurs: [[3,6]], bars: [4], end: true\n\n[{\"digits\":\"36254361\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[3,6]],\"bars\":[4],\"end\":true}]",
+        "seconds": 7.24
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 1,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 1,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 0,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "tilted-1.jpg",
+    "style": "tilted",
+    "rows": [
+      "(5 1' 1 1) | 5, 7 4 4 ||",
+      "1 2 (2 6 | 1, 2) 6' 4 ||",
+      "2 1' 6 5 | (1, 1 6 2'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(5 1' 1 1) | 5, 7 4 4 ||",
+        "flags": [],
+        "center_y": 63.25,
+        "height": 19.5
+      },
+      {
+        "source": "1 2 (2 6 | 1, 2) 6' 4 ||",
+        "flags": [],
+        "center_y": 166.25,
+        "height": 19.5
+      },
+      {
+        "source": "2 1' 6 5 | (1, 1 6 2'') ||",
+        "flags": [],
+        "center_y": 269.25,
+        "height": 19.5
+      }
+    ],
+    "local_seconds": 0.0096,
+    "cloud": {
+      "rows": [
+        "(5 1' 1 1) | 5, 7 4 4 ||",
+        "1 2 (2 6 | 1, 2 6') 4 ||",
+        "2 1' 6 5 | (1, 1 6 2') ||"
+      ],
+      "usage": {
+        "input": 572,
+        "output": 154,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 982,
+        "cost": {
+          "input": 8.58e-05,
+          "output": 7.238e-05,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.00016227600000000002,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "[\n  {\"digits\":\"51115744\",\"octaves\":[0,1,0,0,-1,0,0,0],\"slurs\":[[1,4]],\"bars\":[4],\"end\":true},\n  {\"digits\":\"12261264\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[3,7]],\"bars\":[4],\"end\":true},\n  {\"digits\":\"21651162\",\"octaves\":[0,1,0,0,-1,0,0,1],\"slurs\":[[5,8]],\"bars\":[4],\"end\":true}\n]",
+      "seconds": 4.132
+    },
+    "hybrid": [],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 2,
+        "arc_rows": 2,
+        "exact_rows": 1
+      }
+    }
+  },
+  {
+    "file": "tilted-2.jpg",
+    "style": "tilted",
+    "rows": [
+      "(6 6' 3 4) | 4, 4 5 4 ||",
+      "3 2 (6 2 | 6, 7) 1' 2 ||",
+      "4 1' 4 5 | (6, 4 2 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(6 6' 3 4) | 4, 4 5 4 ||",
+        "flags": [],
+        "center_y": 63.25,
+        "height": 19.0
+      },
+      {
+        "source": "3 2 (6 2 | 6, 7) 1' 2 ||",
+        "flags": [
+          "fragmented-arc"
+        ],
+        "center_y": 166.25,
+        "height": 19.0
+      },
+      {
+        "source": "4 1' 4 5 | (6, 4 2 1'') ||",
+        "flags": [],
+        "center_y": 269.25,
+        "height": 19.0
+      }
+    ],
+    "local_seconds": 0.0058,
+    "cloud": {
+      "rows": [
+        "(6 6' 3 4) | 4, 4 5 4 ||",
+        "3 2 (6 2) | (6, 7) 1' 2 ||",
+        "4 1' 4 5 | 6, (4 2 1') ||"
+      ],
+      "usage": {
+        "input": 572,
+        "output": 241,
+        "cacheRead": 256,
+        "cacheWrite": 0,
+        "totalTokens": 1069,
+        "cost": {
+          "input": 8.58e-05,
+          "output": 0.00011326999999999999,
+          "cacheRead": 4.096e-06,
+          "cacheWrite": 0,
+          "total": 0.00020316599999999999,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 0
+      },
+      "error": null,
+      "text": "[\n  {\n    \"digits\": \"66344454\",\n    \"octaves\": [0, 1, 0, 0, -1, 0, 0, 0],\n    \"slurs\": [[1, 4]],\n    \"bars\": [4],\n    \"end\": true\n  },\n  {\n    \"digits\": \"32626712\",\n    \"octaves\": [0, 0, 0, 0, -1, 0, 1, 0],\n    \"slurs\": [[3, 4], [5, 6]],\n    \"bars\": [4],\n    \"end\": true\n  },\n  {\n    \"digits\": \"41456421\",\n    \"octaves\": [0, 1, 0, 0, -1, 0, 0, 1],\n    \"slurs\": [[6, 8]],\n    \"bars\": [4],\n    \"end\": true\n  }\n]",
+      "seconds": 5.187
+    },
+    "hybrid": [
+      {
+        "row": 1,
+        "rows": [],
+        "usage": {
+          "input": 529,
+          "output": 937,
+          "cacheRead": 256,
+          "cacheWrite": 0,
+          "totalTokens": 1722,
+          "cost": {
+            "input": 7.934999999999999e-05,
+            "output": 0.00044039,
+            "cacheRead": 4.096e-06,
+            "cacheWrite": 0,
+            "total": 0.000523836,
+            "totalFromProvider": false
+          },
+          "cacheWrite1h": 0
+        },
+        "error": "Invalid structured output: JSONDecodeError",
+        "text": "Based on a careful review of the image:\n\n1.  **Digits**: Reading from left to right, the notes are `3`, `2`, `6`, `2`, `6` (after the bar), `7`, `1` (with dot above), `2`. This gives `\"32626712\"`.\n2.  **Octaves**:\n    *   The first `6` is normal (0).\n    *   The second `6` has a dot below it (-1).\n    *   The `1` has a dot above it (+1).\n    *   Others are normal (0).\n    *   Array: `[0, 0, 0, 0, -1, 0, 1, 0]`\n3.  **Bars**: There is one bar line after the 4th note (`2`). So bars array is `[4]`.\n4.  **End**: The line ends with a double bar line (`||`). `end` is `true`.\n5.  **Slurs**: There are two slur arcs visible at the top.\n    *   The first arc starts above the `6` (index 3) and ends above the `2` (index 4). Wait, looking closer at the crop, the first arc seems to span from the `6` to the `2` before the bar line? Or perhaps it's connecting the `2` (note 2) and `6` (note 3)? Let's re-examine the image.\n    *   The image shows an arc starting over the space between `2` and `6`, going up and coming down over `6`. It looks like it connects the previous note or is just a single long slur. Actually, standard notation usually puts slurs over tied notes or phrases.\n    *   Looking at the provided text draft: `(6 2 | 6, 7)`. This suggests a slur group.\n    *   Let's look at the pixels.\n        *   Arc 1: Starts around x=80 (above '6'), goes right to x=160 (above '2' before bar?). No, that doesn't make sense musically if they are separate beats unless tied. But these are jianpu digits. Usually slurs indicate legato or ties.\n        *   Let's look at the spacing. `3 2` then `6 2`. Then `|`. Then `6 7` then `1' 2`.\n        *   There is a clear arc spanning from the `6` (3rd digit) to the `2` (4th digit).\n        *   There is another arc spanning from the `6` (5th digit) to the `7` (6th digit).\n    *   Let's re-read the visual cues carefully.\n        *   Left side: `3`, `2`, `6`, `2`. Above the `6` and `2`, there is a curved line connecting them. Indices: 3 and 4.\n        *   Right side: `6`, `7`, `1` (dot), `2`. Above the `6` and `7`, there is a curved line connecting them. Indices: 5 and 6.\n    *   Slurs pairs: `[[3, 4], [5, 6]]`.\n\nRefining the octave for the 2nd `6`: In the image, there is a distinct dot under the `6` after the bar line. So index 5 (1-based) is -1.\nRefining the octave for `1`: Dot is clearly above. Index 7 is +1.\n\nLet's double check the indices.\n1: 3\n2: 2\n3: 6\n4: 2\n5: 6 (dot below -> -1)\n6: 7\n7: 1 (dot above -> +1)\n8: 2\n\nSlur 1: Connects 3 and 4.\nSlur 2: Connects 5 and 6.\n\nFinal JSON construction.\n\n[{\"digits\":\"32626712\",\"octaves\":[0,0,0,0,-1,0,1,0],\"slurs\":[[3,4],[5,6]],\"bars\":[4],\"end\":true}]",
+        "seconds": 13.417
+      }
+    ],
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "hybrid": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      },
+      "cloud": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 2,
+        "arc_rows": 1,
+        "exact_rows": 1
+      }
+    }
+  }
+]

@@ -24,7 +24,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, backLabel = '返回', 
   const navigate = useNavigate();
 
   return (
-    <header className="flex items-center justify-between px-4 py-2 border-b border-barline bg-white/80 backdrop-blur flex-shrink-0">
+    <header className="relative z-30 flex items-center justify-between px-4 py-2 border-b border-barline bg-white/80 backdrop-blur flex-shrink-0">
       {/* 左侧 */}
       <div className="flex items-center gap-2">
         {backTo ? (

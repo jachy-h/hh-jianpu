@@ -4,11 +4,18 @@ import { createLayout, getScoreVoices } from '@hh-jianpu/core';
 import type { Score, PlaybackPosition, TimeCursor } from '@hh-jianpu/core';
 import { PlaybackCursor } from './PlaybackCursor.js';
 import { createSlurSegments } from './slur-segments.js';
+import { createIntroSegments } from './intro-segments.js';
 import MeasureView from './MeasureView.js';
 import { isPlaybackJump, playbackScrollTop, shouldRepositionCursor } from './playback-scroll.js';
 import { createFollowResumeTimer } from './follow-resume.js';
 
 interface ScoreViewProps {
+  /** 编辑器选区（UTF-16），与播放高亮独立。 */
+  selectedSourceRange?: { from: number; to: number } | null;
+  /** 点击音符或小节时返回原文范围，支持键盘确认。 */
+  onSourceRangeSelect?: (range: { from: number; to: number }) => void;
+  /** 手动滚动时报告视口顶部谱行的首小节。 */
+  onScrollMeasure?: (number: number, voiceId?: 'upper' | 'lower') => void;
   score: Score;
   currentNoteIndex: number;
   activeNoteIndices?: number[];
@@ -34,6 +41,9 @@ interface ScoreViewProps {
 
 const ScoreView: React.FC<ScoreViewProps> = ({
   score,
+  selectedSourceRange,
+  onSourceRangeSelect,
+  onScrollMeasure,
   currentNoteIndex,
   activeNoteIndices,
   width,
@@ -57,6 +67,8 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   // 容器引用，用于滚动
   const containerRef = useRef<HTMLDivElement>(null);
   const [viewportHeight, setViewportHeight] = useState(0);
+  const userScroll = useRef(false);
+  const lastVisibleMeasure = useRef<number>();
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const interactionHeld = useRef(false);
   const previousScroll = useRef<{ layout: ReturnType<typeof createLayout>; line: number; measure: number; height: number } | null>(null);
@@ -146,6 +158,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
     .sort((a, b) => (b.startBeat ?? 0) - (a.startBeat ?? 0))[0];
 
   const slurs = useMemo(() => createSlurSegments(layout, noteFontSize), [layout, noteFontSize]);
+  const intros = useMemo(() => createIntroSegments(layout, noteFontSize), [layout, noteFontSize]);
 
   useEffect(() => {
     if (currentNoteIndex < 0) setFollowPlayback(true);
@@ -209,9 +222,25 @@ const ScoreView: React.FC<ScoreViewProps> = ({
       : Math.max(0, line.y - 20);
     const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const behavior = jump || reducedMotion ? 'auto' : 'smooth';
-    if (typeof container.scrollTo === 'function') container.scrollTo({ top, left, behavior });
+    userScroll.current = false;
+    lastVisibleMeasure.current = undefined;
+    if (typeof container.scrollTo === 'function') container.scrollTo({ top, left, behavior: isPlayback ? behavior : 'auto' });
     else { container.scrollTop = top; container.scrollLeft = left; }
   }, [scrollToMeasure, layout, currentNoteIndex, playbackMeasure, followPlayback, viewportHeight, layoutMode, scoreOffset, noteFontSize, latestActive, readPlaybackPosition]);
+
+  // 暂停播放后仍允许源码驱动预览定位，不被保留的播放索引覆盖。
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || isPlaying || scrollToMeasure === undefined) return;
+    const line = layout.lines.find(item => item.measures.some(measure => measure.measure.number === scrollToMeasure));
+    if (!line) return;
+    const measure = line.measures.find(item => item.measure.number === scrollToMeasure);
+    userScroll.current = false;
+    lastVisibleMeasure.current = undefined;
+    container.scrollTo({ top: Math.max(0, line.y - 20),
+      ...(layoutMode === 'time' && measure ? { left: Math.max(0, measure.x + scoreOffset - 20) } : {}),
+      behavior: 'auto' });
+  }, [scrollToMeasure, layout, isPlaying, layoutMode, scoreOffset]);
 
   return (
     <div className="score-frame">
@@ -220,7 +249,17 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           恢复播放跟随
         </button>
       )}
-      <div ref={containerRef} className="score-view" onWheel={() => setFollowPlayback(false)} onTouchStart={(event) => {
+      <div ref={containerRef} className="score-view" onPointerDown={() => { userScroll.current = true; }} onScroll={() => {
+        const container = containerRef.current;
+        if (!container || !userScroll.current || isPlaying) return;
+        const line = layout.lines.find(item => item.y + item.height > container.scrollTop + 20) ?? layout.lines[layout.lines.length - 1];
+        const measure = line?.measures[0];
+        if (measure && lastVisibleMeasure.current !== measure.measure.number) {
+          lastVisibleMeasure.current = measure.measure.number;
+          onScrollMeasure?.(measure.measure.number, measure.voiceId);
+        }
+      }} onWheel={() => { userScroll.current = true; setFollowPlayback(false); }} onTouchStart={(event) => {
+        userScroll.current = true;
         const touch = event.touches[0];
         touchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
       }} onTouchMove={(event) => {
@@ -231,6 +270,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           touchStart.current = null;
         }
       }} onTouchEnd={() => { touchStart.current = null; }} onTouchCancel={() => { touchStart.current = null; }} onKeyDown={(event) => {
+        userScroll.current = true;
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) setFollowPlayback(false);
       }} tabIndex={0} aria-label="曲谱预览">
       <svg
@@ -310,8 +350,18 @@ const ScoreView: React.FC<ScoreViewProps> = ({
                   next.voiceId === measureLayout.voiceId && next.measure.number === measureLayout.measure.number + 1 && next.measure.repeatStart))}
                 currentNoteIndex={voiceIndex(measureLayout.voiceId)}
                 noteFontSize={noteFontSize}
-                onNoteClick={onNoteClick}
-                onMeasureClick={onMeasureClick}
+                selectedSourceRange={selectedSourceRange}
+                onNoteClick={onSourceRangeSelect ? index => {
+                  const range = layout.allNotes[index]?.note.sourceRange;
+                  if (range) onSourceRangeSelect(range);
+                  onNoteClick?.(index);
+                } : onNoteClick}
+                onMeasureClick={onSourceRangeSelect ? (number, voiceId) => {
+                  const range = (voiceId === 'lower' ? score.secondaryVoice?.measures : score.measures)
+                    ?.find(item => item.number === number)?.sourceRange;
+                  if (range) onSourceRangeSelect(range);
+                  onMeasureClick?.(number, voiceId);
+                } : onMeasureClick}
                 isLoopSelected={Boolean(loopSelection && measureLayout.measure.number >= loopSelection.startMeasure && measureLayout.measure.number <= (loopSelection.endMeasure ?? loopSelection.startMeasure))}
               />
             ))}
@@ -320,6 +370,18 @@ const ScoreView: React.FC<ScoreViewProps> = ({
 
         {layoutMode === 'time' && readPlaybackPosition && <PlaybackCursor layout={layout} status={playbackStatus}
           readPosition={readPlaybackPosition} onPosition={handleCursorPosition} />}
+        {/* 前奏小括号（源码方括号，按行成对渲染） */}
+        {intros.flatMap((segment) => {
+          const current = voiceIndex(segment.voiceId);
+          const hasActive = segment.notes.some((note) => note.index === current);
+          const hasPlayed = segment.notes.some((note) => current >= 0 && note.index < current);
+          const stroke = hasActive ? '#2563EB' : hasPlayed ? '#94A3B8' : '#1C1917';
+          const key = `intro-${segment.voiceId ?? 'upper'}-${segment.group}-${segment.line}`;
+          return [
+            <path key={`${key}-open`} d={segment.openPath} fill="none" stroke={stroke} strokeWidth={1.5} strokeLinecap="round" opacity={0.8} />,
+            <path key={`${key}-close`} d={segment.closePath} fill="none" stroke={stroke} strokeWidth={1.5} strokeLinecap="round" opacity={0.8} />,
+          ];
+        })}
         {/* 圆滑线（在所有音符之上渲染，支持跨小节） */}
         {slurs.map((segment) => {
           const current = voiceIndex(segment.voiceId);

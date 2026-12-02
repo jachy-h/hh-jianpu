@@ -1,0 +1,339 @@
+[
+  {
+    "file": "clean-1.jpg",
+    "style": "clean",
+    "rows": [
+      "(3 5' 4 4) | 2, 4 4 7 ||",
+      "3 7 (7 7 | 3, 7) 5' 4 ||",
+      "4 5' 3 2 | (2, 3 4 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(3 5' 4 4) | 2, 4 4 7 ||",
+        "flags": [],
+        "center_y": 74.5,
+        "height": 23.0
+      },
+      {
+        "source": "3 7 (7 7 | 3, 7) 5' 4 ||",
+        "flags": [],
+        "center_y": 198.5,
+        "height": 23.0
+      },
+      {
+        "source": "4 5' 3 2 | (2, 3 4 1'') ||",
+        "flags": [],
+        "center_y": 322.5,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0298,
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      }
+    }
+  },
+  {
+    "file": "clean-2.jpg",
+    "style": "clean",
+    "rows": [
+      "(2 7' 3 5) | 2, 1 2 5 ||",
+      "2 4 (4 3 | 4, 7) 7' 7 ||",
+      "3 5' 2 6 | (4, 7 5 3'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(2 7' 3 5) | 2, 1 2 5 ||",
+        "flags": [],
+        "center_y": 74.5,
+        "height": 23.0
+      },
+      {
+        "source": "2 4 (4 3 | 4, 7) 7' 7 ||",
+        "flags": [
+          "fragmented-arc"
+        ],
+        "center_y": 198.5,
+        "height": 23.0
+      },
+      {
+        "source": "3 5' 2 6 | (4, 7 5 3'') ||",
+        "flags": [],
+        "center_y": 322.5,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0048,
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      }
+    }
+  },
+  {
+    "file": "serif-1.jpg",
+    "style": "serif",
+    "rows": [
+      "(7 6' 7 1) | 3, 3 2 4 ||",
+      "5 2 (7 1 | 3, 4) 6' 4 ||",
+      "3 2' 1 4 | (6, 2 5 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(7 6' 7 1) | 3, 3 2 4 ||",
+        "flags": [],
+        "center_y": 80.0,
+        "height": 23.0
+      },
+      {
+        "source": "5 2 (7 1 | 3, 4) 6' 4 ||",
+        "flags": [],
+        "center_y": 204.0,
+        "height": 23.0
+      },
+      {
+        "source": "3 2' 1 4 | (6, 2 5 1'') ||",
+        "flags": [],
+        "center_y": 325.0,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0046,
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      }
+    }
+  },
+  {
+    "file": "serif-2.jpg",
+    "style": "serif",
+    "rows": [
+      "(7 4' 6 2) | 2, 2 4 4 ||",
+      "1 5 (4 6 | 7, 6) 4' 2 ||",
+      "3 2' 2 7 | (3, 3 7 7'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(7 4' 6 2) | 2, 2 4 4 ||",
+        "flags": [],
+        "center_y": 78.5,
+        "height": 23.0
+      },
+      {
+        "source": "1 5 (4 6 | 7, 6) 4' 2 ||",
+        "flags": [
+          "fragmented-arc"
+        ],
+        "center_y": 202.5,
+        "height": 23.0
+      },
+      {
+        "source": "3 2' 2 7 | (3, 3 7 7'') ||",
+        "flags": [],
+        "center_y": 328.0,
+        "height": 23.0
+      }
+    ],
+    "local_seconds": 0.0047,
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      }
+    }
+  },
+  {
+    "file": "compressed-1.jpg",
+    "style": "compressed",
+    "rows": [
+      "(7 5' 4 7) | 3, 1 4 3 ||",
+      "3 6 (3 2 | 4, 1) 5' 5 ||",
+      "4 6' 7 3 | (1, 2 4 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(7 5' 4 7) | 4, | 4 1 ||",
+        "flags": [
+          "digit-margin",
+          "threshold-disagreement"
+        ],
+        "center_y": 42.0,
+        "height": 11.0
+      },
+      {
+        "source": "7 (6 | 1,) 5' 5 ||",
+        "flags": [
+          "arc-endpoint",
+          "digit-margin",
+          "threshold-disagreement"
+        ],
+        "center_y": 111.0,
+        "height": 11.0
+      },
+      {
+        "source": "4 6' 1 (4 | 4) ||",
+        "flags": [
+          "arc-endpoint",
+          "threshold-disagreement"
+        ],
+        "center_y": 181.5,
+        "height": 11.0
+      }
+    ],
+    "local_seconds": 0.0041,
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "compressed-2.jpg",
+    "style": "compressed",
+    "rows": [
+      "(4 1' 2 1) | 1, 1 6 2 ||",
+      "3 6 (2 5 | 4, 3) 6' 1 ||",
+      "3 1' 1 2 | (5, 1 2 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "7 (6 5 | 4, 7) 4' ||",
+        "flags": [
+          "arc-endpoint",
+          "digit-margin",
+          "fragmented-arc",
+          "threshold-disagreement"
+        ],
+        "center_y": 111.5,
+        "height": 10.0
+      }
+    ],
+    "local_seconds": 0.003,
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 1,
+        "digit_rows": 0,
+        "octave_rows": 0,
+        "arc_rows": 0,
+        "exact_rows": 0
+      }
+    }
+  },
+  {
+    "file": "tilted-1.jpg",
+    "style": "tilted",
+    "rows": [
+      "(5 1' 1 1) | 5, 7 4 4 ||",
+      "1 2 (2 6 | 1, 2) 6' 4 ||",
+      "2 1' 6 5 | (1, 1 6 2'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(5 1' 1 1) | 5, 7 4 4 ||",
+        "flags": [],
+        "center_y": 63.25,
+        "height": 19.5
+      },
+      {
+        "source": "1 2 (2 6 | 1, 2) 6' 4 ||",
+        "flags": [],
+        "center_y": 166.25,
+        "height": 19.5
+      },
+      {
+        "source": "2 1' 6 5 | (1, 1 6 2'') ||",
+        "flags": [],
+        "center_y": 269.25,
+        "height": 19.5
+      }
+    ],
+    "local_seconds": 0.0046,
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      }
+    }
+  },
+  {
+    "file": "tilted-2.jpg",
+    "style": "tilted",
+    "rows": [
+      "(6 6' 3 4) | 4, 4 5 4 ||",
+      "3 2 (6 2 | 6, 7) 1' 2 ||",
+      "4 1' 4 5 | (6, 4 2 1'') ||"
+    ],
+    "synthetic": true,
+    "local": [
+      {
+        "source": "(6 6' 3 4) | 4, 4 5 4 ||",
+        "flags": [],
+        "center_y": 63.25,
+        "height": 19.0
+      },
+      {
+        "source": "3 2 (6 2 | 6, 7) 1' 2 ||",
+        "flags": [
+          "fragmented-arc"
+        ],
+        "center_y": 166.25,
+        "height": 19.0
+      },
+      {
+        "source": "4 1' 4 5 | (6, 4 2 1'') ||",
+        "flags": [],
+        "center_y": 269.25,
+        "height": 19.0
+      }
+    ],
+    "local_seconds": 0.0049,
+    "metrics": {
+      "local": {
+        "rows": 3,
+        "predicted_rows": 3,
+        "digit_rows": 3,
+        "octave_rows": 3,
+        "arc_rows": 3,
+        "exact_rows": 3
+      }
+    }
+  }
+]

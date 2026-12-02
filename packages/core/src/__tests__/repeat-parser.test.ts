@@ -7,7 +7,7 @@ const semantic = (source: string) => {
   const result = parse(source);
   expect(result.errors).toEqual([]);
   return result.score!.measures.map(measure => ({
-    start: Boolean(measure.repeatStart), end: Boolean(measure.repeatEnd), notes: measure.notes,
+    start: Boolean(measure.repeatStart), end: Boolean(measure.repeatEnd), notes: measure.notes.map(({ sourceRange: _range, ...note }) => note),
   }));
 };
 

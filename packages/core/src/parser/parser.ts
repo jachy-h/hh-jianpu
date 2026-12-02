@@ -3,6 +3,7 @@
 // ============================================================
 
 import { tokenize, type Token } from './tokenizer.js';
+import { isLyricNote } from '../music.js';
 import type {
   Metadata,
   Measure,
@@ -185,7 +186,7 @@ function associateLyricsToMeasures(
   const verseCount = Math.max(1, ...verses.keys());
   const cursors = Array<number>(verseCount).fill(0);
   for (const measure of measures) {
-    const count = measure.notes.filter(note => note.type === 'note' && !note.isGrace).length;
+    const count = measure.notes.filter(isLyricNote).length;
     const rows = Array.from({ length: verseCount }, (_, index) => {
       const syllables = (parsedVerses.get(index + 1) ?? []).slice(cursors[index], cursors[index] + count);
       cursors[index] += count;
@@ -262,7 +263,8 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
       && measures.length > 0;
 
     // 遇到 BARLINE 后，用第一个内容 token 的行号作为新小节起始行号
-    if (pendingNewMeasure && !breathOnPreviousBarline && token.type !== 'SLUR_START' && token.type !== 'SLUR_END') {
+    if (pendingNewMeasure && !breathOnPreviousBarline && token.type !== 'SLUR_START' && token.type !== 'SLUR_END'
+      && token.type !== 'INTRO_START' && token.type !== 'INTRO_END') {
       if (measureStartLine !== token.line) measureStartOffset = token.offset;
       measureStartLine = token.line;
       pendingNewMeasure = false;
@@ -336,6 +338,7 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
           const note = noteResult.note;
           const articulationToken = bodyTokens.slice(noteIndex + 1, noteResult.nextIndex).find(item => item.type === 'STACCATO');
           if (articulationToken) articulationPositions.set(note, articulationToken);
+          note.sourceRange = { from: token.offset, to: note.sourceRange?.to ?? token.offset + token.value.length };
           note.isGrace = true; // 标记为倚音
           note.hasSpaceBefore = token.hasSpaceBefore || false;
           
@@ -383,6 +386,11 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
           let checkBack = i - 1;
           while (checkBack >= 0) {
             const pt = bodyTokens[checkBack];
+            // 前奏边界始终断开减时线分组，避免 beam 跨越小括号。
+            if (pt.type === 'INTRO_START' || pt.type === 'INTRO_END') {
+              noteHasSpaceBefore = true;
+              break;
+            }
             if (pt.type === 'SHARP' || pt.type === 'FLAT' || pt.type === 'OCTAVE_UP' || pt.type === 'OCTAVE_DOWN' || pt.type === 'TRILL' || pt.type === 'DOT' || pt.type === 'SLUR_START') {
               if (pt.hasSpaceBefore) {
                 noteHasSpaceBefore = true;
@@ -464,6 +472,7 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
           });
           i++;
         }
+        rest.sourceRange = { from: token.offset, to: bodyTokens[i - 1].offset + bodyTokens[i - 1].value.length };
         reportUnsupportedDuration(bodyTokens, restStart, i, errors);
         break;
       }
@@ -471,6 +480,7 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
       case 'TIE': {
         const tie: Tie = {
           type: 'tie',
+          sourceRange: { from: token.offset, to: token.offset + token.value.length },
           duration: { base: 4, dots: 0 },
         };
         currentNotes.push(tie);
@@ -481,6 +491,7 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
       case 'BREATH': {
         const breath: Breath = {
           type: 'breath',
+          sourceRange: { from: token.offset, to: token.offset + token.value.length },
         };
         const previous = bodyTokens[i - 1];
         const next = bodyTokens[i + 1];
@@ -524,7 +535,9 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
 
       case 'SLUR_START':
       case 'SLUR_END':
-        // 圆滑线括号在后续统一处理
+      case 'INTRO_START':
+      case 'INTRO_END':
+        // 圆滑线与前奏括号在后续统一处理
         i++;
         break;
 
@@ -589,8 +602,24 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
     errors.push({ message: '圆滑线左括号未闭合', position: { line: token.line, column: token.column, offset: token.offset }, length: 1 });
   }
 
+  // 验证前奏方括号配对。
+  const introStack: Token[] = [];
+  for (const token of bodyTokens) {
+    if (token.type === 'INTRO_START') introStack.push(token);
+    if (token.type === 'INTRO_END') {
+      if (introStack.length > 0) introStack.pop();
+      else errors.push({ message: '前奏右方括号没有对应的左方括号', position: { line: token.line, column: token.column, offset: token.offset }, length: 1 });
+    }
+  }
+  for (const token of introStack) {
+    errors.push({ message: '前奏左方括号未闭合', position: { line: token.line, column: token.column, offset: token.offset }, length: 1 });
+  }
+
   // 识别圆滑线组（基于括号）
   assignSlurGroups(measures, bodyTokens);
+
+  // 识别前奏组（基于方括号）
+  assignIntroGroups(measures, bodyTokens);
 
   // 暂不支持短顿音与倚音、波音或圆滑线组合。
   for (const measure of measures) {
@@ -675,51 +704,60 @@ function assignBeamGroups(measures: Measure[]): void {
   }
 }
 
+const NOTE_TOKENS: ReadonlySet<Token['type']> = new Set(['NOTE']);
+const ELEMENT_TOKENS: ReadonlySet<Token['type']> = new Set(['NOTE', 'REST', 'TIE', 'BREATH']);
+
 /**
- * 识别并标记圆滑线组
- * 规则：括号 () 内的所有音符属于同一个圆滑线组，可以跨小节
+ * 按起止符号给元素分组。
+ * 元素与 token 按出现顺序一一对应；具体标记哪些 token 由 `elementTypes` 决定。
+ * 一对起止符号内的元素属于同一组，可以跨小节；嵌套只取最外层。
  */
-function assignSlurGroups(measures: Measure[], tokens: Token[]): void {
-  let globalSlurGroupId = 0;
-  let slurDepth = 0; // 当前嵌套深度（支持嵌套括号）
-  let currentSlurGroupId = 0;
+function assignTokenGroups<T>(
+  tokens: Token[],
+  elements: readonly T[],
+  elementTypes: ReadonlySet<Token['type']>,
+  startType: Token['type'],
+  endType: Token['type'],
+  assign: (element: T, group: number) => void
+): void {
+  let globalGroupId = 0;
+  let depth = 0;
+  let currentGroupId = 0;
+  let elementIndex = 0;
 
-  // 扁平化所有音符用于标记
-  const allNotes: Note[] = [];
-  for (const measure of measures) {
-    for (const note of measure.notes) {
-      if (note.type === 'note') {
-        allNotes.push(note);
-      }
-    }
-  }
-
-  // 遍历 tokens，根据括号标记音符
-  let currentNoteIdx = 0;
   for (const token of tokens) {
-    if (token.type === 'SLUR_START') {
-      slurDepth++;
-      if (slurDepth === 1) {
-        // 新的圆滑线组开始
-        globalSlurGroupId++;
-        currentSlurGroupId = globalSlurGroupId;
+    if (token.type === startType) {
+      depth++;
+      if (depth === 1) {
+        globalGroupId++;
+        currentGroupId = globalGroupId;
       }
-    } else if (token.type === 'SLUR_END') {
-      slurDepth--;
-      if (slurDepth === 0) {
-        currentSlurGroupId = 0;
+    } else if (token.type === endType) {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) currentGroupId = 0;
+    } else if (elementTypes.has(token.type)) {
+      if (currentGroupId > 0 && elementIndex < elements.length) {
+        assign(elements[elementIndex], currentGroupId);
       }
-    } else if (token.type === 'NOTE' && currentSlurGroupId > 0) {
-      // 在圆滑线组内的音符，标记 slurGroup
-      if (currentNoteIdx < allNotes.length) {
-        allNotes[currentNoteIdx].slurGroup = currentSlurGroupId;
-      }
-      currentNoteIdx++;
-    } else if (token.type === 'NOTE') {
-      // 不在圆滑线组内的音符，跳过
-      currentNoteIdx++;
+      elementIndex++;
     }
   }
+}
+
+/** 圆滑线组：() 内的音符共享一条弧线，休止和延长线不参与端点。 */
+function assignSlurGroups(measures: Measure[], tokens: Token[]): void {
+  const notes = measures.flatMap(measure => measure.notes.filter((note): note is Note => note.type === 'note'));
+  assignTokenGroups(tokens, notes, NOTE_TOKENS, 'SLUR_START', 'SLUR_END', (note, group) => {
+    note.slurGroup = group;
+  });
+}
+
+/** 前奏组：[] 内的所有元素都属于括号组，渲染为小括号，且音符不占歌词位。 */
+function assignIntroGroups(measures: Measure[], tokens: Token[]): void {
+  const elements = measures.flatMap(measure => measure.notes);
+  assignTokenGroups(tokens, elements, ELEMENT_TOKENS, 'INTRO_START', 'INTRO_END', (element, group) => {
+    element.introGroup = group;
+  });
 }
 
 /**
@@ -744,7 +782,7 @@ function parseNote(tokens: Token[], startIndex: number, prefixStartIndex: number
       octave++;
     } else if (prevToken.type === 'OCTAVE_DOWN') {
       octave--;
-    } else if (prevToken.type === 'BARLINE' || prevToken.type === 'REPEAT_START' || prevToken.type === 'REPEAT_END' || prevToken.type === 'NOTE' || prevToken.type === 'REST' || prevToken.type === 'SLUR_START' || prevToken.type === 'GRACE_PREFIX') {
+    } else if (prevToken.type === 'BARLINE' || prevToken.type === 'REPEAT_START' || prevToken.type === 'REPEAT_END' || prevToken.type === 'NOTE' || prevToken.type === 'REST' || prevToken.type === 'SLUR_START' || prevToken.type === 'INTRO_START' || prevToken.type === 'GRACE_PREFIX') {
       break;
     } else {
       checkIdx--;
@@ -752,6 +790,8 @@ function parseNote(tokens: Token[], startIndex: number, prefixStartIndex: number
     }
     checkIdx--;
   }
+
+  const sourceStart = tokens[checkIdx + 1].offset;
 
   // 当前 token 是 NOTE
   const pitch = parseInt(tokens[i].value, 10);
@@ -812,6 +852,7 @@ function parseNote(tokens: Token[], startIndex: number, prefixStartIndex: number
   return {
     note: {
       type: 'note',
+      sourceRange: { from: sourceStart, to: tokens[i - 1].offset + tokens[i - 1].value.length },
       pitch,
       octave,
       accidental,

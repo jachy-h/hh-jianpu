@@ -1,0 +1,26 @@
+{
+  "rows": [
+    "(6 6' 3 4) | 4, 4 5 4 ||",
+    "3 2 (6 2) | (6, 7) 1' 2 ||",
+    "4 1' 4 5 | 6, (4 2 1') ||"
+  ],
+  "usage": {
+    "input": 572,
+    "output": 241,
+    "cacheRead": 256,
+    "cacheWrite": 0,
+    "totalTokens": 1069,
+    "cost": {
+      "input": 8.58e-05,
+      "output": 0.00011326999999999999,
+      "cacheRead": 4.096e-06,
+      "cacheWrite": 0,
+      "total": 0.00020316599999999999,
+      "totalFromProvider": false
+    },
+    "cacheWrite1h": 0
+  },
+  "error": null,
+  "text": "[\n  {\n    \"digits\": \"66344454\",\n    \"octaves\": [0, 1, 0, 0, -1, 0, 0, 0],\n    \"slurs\": [[1, 4]],\n    \"bars\": [4],\n    \"end\": true\n  },\n  {\n    \"digits\": \"32626712\",\n    \"octaves\": [0, 0, 0, 0, -1, 0, 1, 0],\n    \"slurs\": [[3, 4], [5, 6]],\n    \"bars\": [4],\n    \"end\": true\n  },\n  {\n    \"digits\": \"41456421\",\n    \"octaves\": [0, 1, 0, 0, -1, 0, 0, 1],\n    \"slurs\": [[6, 8]],\n    \"bars\": [4],\n    \"end\": true\n  }\n]",
+  "seconds": 5.187
+}

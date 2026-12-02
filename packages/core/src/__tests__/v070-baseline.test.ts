@@ -82,14 +82,15 @@ describe('v0.7.0 semantic round trips', () => {
         lyrics: measure.lyrics,
         notes: measure.notes.map((note) => {
           if (note.type === 'note') {
-            const { hasSpaceBefore: _space, ...rest } = note;
+            const { sourceRange: _range, hasSpaceBefore: _space, ...rest } = note;
             return rest;
           }
           if (note.type === 'rest') {
-            const { hasSpaceBefore: _space, ...rest } = note;
+            const { sourceRange: _range, hasSpaceBefore: _space, ...rest } = note;
             return rest;
           }
-          return note;
+          const { sourceRange: _range, ...rest } = note;
+          return rest;
         }),
       })),
     });

@@ -86,6 +86,19 @@ describe('播放音色偏好', () => {
   });
 });
 
+describe('新建曲谱', () => {
+  it('生成可解析的空白曲谱，不显示解析错误', async () => {
+    const { useStore } = await setup();
+
+    useStore.getState().newScore();
+
+    const state = useStore.getState();
+    expect(state.source).toContain('Q 1 2 3 1 |');
+    expect(state.parseErrors).toEqual([]);
+    expect(state.score?.metadata.title).toBe('未命名曲谱');
+  });
+});
+
 describe('文档保存与切换', () => {
   it('防抖结束前从 A 切到 B，会保存 A 的快照且不会覆盖 B', async () => {
     const { useStore, library } = await setup();

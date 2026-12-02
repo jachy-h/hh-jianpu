@@ -1,0 +1,24 @@
+{
+  "rows": [
+    "(7 5' 4 7) | 3, 1 4 3 ||"
+  ],
+  "usage": {
+    "input": 531,
+    "output": 50,
+    "cacheRead": 256,
+    "cacheWrite": 0,
+    "totalTokens": 837,
+    "cost": {
+      "input": 7.965e-05,
+      "output": 2.35e-05,
+      "cacheRead": 4.096e-06,
+      "cacheWrite": 0,
+      "total": 0.000107246,
+      "totalFromProvider": false
+    },
+    "cacheWrite1h": 0
+  },
+  "error": null,
+  "text": "[{\"digits\":\"75473143\",\"octaves\":[0,1,0,0,-1,0,0,0],\"slurs\":[[1,4]],\"bars\":[4],\"end\":true}]",
+  "seconds": 3.569
+}

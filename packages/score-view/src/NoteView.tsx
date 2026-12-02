@@ -44,7 +44,15 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
     return (
       <g
         className="score-breath"
-        onClick={() => onClick?.(index)}
+        onClick={(event) => { if (onClick) { event.stopPropagation(); onClick(index); } }}
+        role={onClick ? 'button' : undefined}
+        tabIndex={onClick ? 0 : undefined}
+        aria-label={onClick ? `选择音符 ${display}` : undefined}
+        onKeyDown={event => {
+          if (onClick && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault(); event.stopPropagation(); onClick(index);
+          }
+        }}
         style={{ cursor: 'pointer' }}
       >
         <text
@@ -99,7 +107,15 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
   return (
     <g
       className="score-note"
-      onClick={() => onClick?.(index)}
+      onClick={(event) => { if (onClick) { event.stopPropagation(); onClick(index); } }}
+        role={onClick ? 'button' : undefined}
+        tabIndex={onClick ? 0 : undefined}
+        aria-label={onClick ? `选择音符 ${display}` : undefined}
+        onKeyDown={event => {
+          if (onClick && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault(); event.stopPropagation(); onClick(index);
+          }
+        }}
       style={{ cursor: 'pointer' }}
     >
       {/* 高亮背景 */}

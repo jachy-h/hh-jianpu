@@ -3,6 +3,7 @@ import type { MeasureLayout } from '@hh-jianpu/core';
 import NoteView from './NoteView.js';
 
 interface MeasureViewProps {
+  selectedSourceRange?: { from: number; to: number } | null;
   layout: MeasureLayout;
   currentNoteIndex: number;
   noteFontSize?: number;
@@ -13,7 +14,7 @@ interface MeasureViewProps {
   joinedRepeatEnd?: boolean;
 }
 
-const MeasureView: React.FC<MeasureViewProps> = ({ layout, currentNoteIndex, noteFontSize = 18, onNoteClick, onMeasureClick, isLoopSelected = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
+const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, onNoteClick, onMeasureClick, isLoopSelected = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
   const { measure, x, y, width, notes } = layout;
   const barTop = y + 8;
   const barBottom = y + (layout.height ?? Math.max(60, noteFontSize * 3.3)) - 8;
@@ -34,6 +35,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, currentNoteIndex, not
     <g
       onClick={() => onMeasureClick?.(measure.number, layout.voiceId)}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           onMeasureClick?.(measure.number, layout.voiceId);
@@ -41,7 +43,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, currentNoteIndex, not
       }}
       role={onMeasureClick ? 'button' : undefined}
       tabIndex={onMeasureClick ? 0 : undefined}
-      aria-label={onMeasureClick ? `选择第 ${measure.number} 小节循环` : undefined}
+      aria-label={onMeasureClick ? `选择第 ${measure.number} 小节` : undefined}
       className={onMeasureClick ? 'cursor-pointer' : undefined}
     >
       {onMeasureClick && (
@@ -176,6 +178,16 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, currentNoteIndex, not
         );
       })}
 
+      {/* 编辑选区与播放状态独立，支持跨小节、双声部。 */}
+      {selectedSourceRange && notes.filter(({ note }) => {
+        const range = note.sourceRange;
+        return range && (selectedSourceRange.from === selectedSourceRange.to
+          ? selectedSourceRange.from >= range.from && selectedSourceRange.from < range.to
+          : selectedSourceRange.from < range.to && selectedSourceRange.to > range.from);
+      }).map(position => <rect key={`selection-${position.index}`} data-source-selected="true"
+        x={position.x - noteFontSize * 0.65} y={y + 4} width={noteFontSize * 1.3}
+        height={(layout.height ?? Math.max(60, noteFontSize * 3.3)) - 8}
+        rx={4} fill="#2563EB" opacity={0.16} pointerEvents="none" />)}
       {/* 音符 */}
       {notes.map((notePos) => (
         <NoteView

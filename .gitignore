@@ -8,6 +8,9 @@ dist/
 .worktrees/
 screenshots/
 artifacts/
+/local-data/
+/local-runs/
+/:memory:.ses
 apps/minitool/audio-probe-dist/
 apps/minitool/build/
 packages/score-library/src/resources.generated.ts

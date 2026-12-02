@@ -51,7 +51,7 @@ describe('小节线上的换气记号', () => {
           }
           const reparsed = parse(scoreToSource(score));
           expect(reparsed.errors).toEqual([]);
-          expect(reparsed.score!.measures.map(measure => measure.notes.filter(note => note.type === 'breath'))).toEqual(score.measures.map(measure => measure.notes.filter(note => note.type === 'breath')));
+          expect(reparsed.score!.measures.map(measure => measure.notes.filter(note => note.type === 'breath').map(({ sourceRange: _range, ...note }) => note))).toEqual(score.measures.map(measure => measure.notes.filter(note => note.type === 'breath').map(({ sourceRange: _range, ...note }) => note)));
         });
       }
     }

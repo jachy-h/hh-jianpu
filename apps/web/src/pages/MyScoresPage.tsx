@@ -1,8 +1,11 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { parse } from '@hh-jianpu/core';
+import type { Score } from '@hh-jianpu/core';
 import { useStore } from '../store/useStore';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { ScoreImportModal } from '../components/ScoreImport/ScoreImportModal';
+import { ShareCardModal } from '../components/ShareCard';
 import TopBar from '../components/Layout/TopBar';
 import ButtonTip from '../components/ui/ButtonTip';
 import type { MyScore } from '../services/myScores';
@@ -15,6 +18,8 @@ import {
   abandonStorage,
   type StorageLocation,
 } from '../services/storageLocation';
+
+const QUICK_START_DISMISSED_KEY = 'hh-jianpu:quick-start-dismissed';
 
 /** 格式化时间戳 */
 function formatTime(ts: number): string {
@@ -35,7 +40,23 @@ const MyScoresPage: React.FC = () => {
   const [libraryTab, setLibraryTab] = useState(SCORE_CATEGORIES[0]?.id ?? '');
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
-  const visibleScores = myScores.filter((score) => score.title.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()));
+  const [shareScore, setShareScore] = useState<Score | null>(null);
+  const [isQuickStartVisible, setIsQuickStartVisible] = useState(() => {
+    try {
+      return localStorage.getItem(QUICK_START_DISMISSED_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const searchRef = useRef<HTMLInputElement>(null);
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  const isSearching = normalizedQuery.length > 0;
+  const visibleScores = myScores.filter((score) => score.title.toLocaleLowerCase().includes(normalizedQuery));
+  const libraryMatches = SCORE_CATEGORIES.flatMap(category =>
+    category.scores
+      .filter(score => score.name.toLocaleLowerCase().includes(normalizedQuery))
+      .map(score => ({ category, score }))
+  );
 
   // ---- 存储位置 ----
   const [storageLocation, setStorageLocation] = useState<StorageLocation>({ type: 'localStorage' });
@@ -78,6 +99,21 @@ const MyScoresPage: React.FC = () => {
     };
     void init();
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ---- Cmd/Ctrl + K 聚焦搜索 ----
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+      const target = event.target as HTMLElement | null;
+      if (target && target !== searchRef.current && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
   // ---- 重命名 ----
@@ -129,11 +165,29 @@ const MyScoresPage: React.FC = () => {
     [loadMyScore, navigate]
   );
 
+  const handleShareScore = useCallback((score: MyScore) => {
+    const parsed = parse(score.source);
+    if (!parsed.score || parsed.errors.length > 0) {
+      setBackupMessage('这首曲谱还有解析错误，修正后再分享');
+      return;
+    }
+    setShareScore(parsed.score);
+  }, []);
+
   // ---- 新建 ----
   const handleNew = useCallback(() => {
     newScore();
     navigate('/edit', { state: { openEditor: true } });
   }, [newScore, navigate]);
+
+  const handleDismissQuickStart = useCallback(() => {
+    setIsQuickStartVisible(false);
+    try {
+      localStorage.setItem(QUICK_START_DISMISSED_KEY, '1');
+    } catch {
+      // 存储不可用时只在本次页面隐藏。
+    }
+  }, []);
 
   const downloadFile = (text: string, fileName: string) => {
     const blob = new Blob([text], { type: 'application/json' });
@@ -260,81 +314,172 @@ const MyScoresPage: React.FC = () => {
       <main className="flex-1 overflow-y-auto">
         <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
 
+          {/* 首次使用 / 快速开始 */}
+          {isQuickStartVisible && (
+            <section
+              aria-labelledby="quick-start-heading"
+              className="relative rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white px-4 py-4 sm:px-5"
+            >
+              <button
+                type="button"
+                onClick={handleDismissQuickStart}
+                aria-label="关闭快速开始"
+                className="absolute right-2 top-2 rounded-md p-1 text-gray-400 transition-colors hover:bg-blue-100/60 hover:text-gray-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+              >
+                <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+                </svg>
+              </button>
+              <div className="flex flex-col gap-3 pr-6 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <h2 id="quick-start-heading" className="text-sm font-semibold text-gray-800">
+                    第一次用？先听一首《小星星》
+                  </h2>
+                  <p className="mt-1 text-xs leading-5 text-gray-500">
+                    点播放，音符会逐个高亮；想自己写谱，可以先看一遍 30 秒上手。
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleLoadLibraryScore('examples', 'twinkle')}
+                    className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+                  >
+                    试试小星星
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/help')}
+                    className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition-colors hover:border-blue-300 hover:text-blue-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+                  >
+                    看帮助
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* 公共曲谱分类（由资源配置生成） */}
           <section aria-labelledby="score-library-heading">
             <h2 id="score-library-heading" className="sr-only">曲谱库</h2>
-            <div
-              role="tablist"
-              aria-label="曲谱库"
-              className="mb-3 flex items-center gap-1 border-b border-gray-200"
-            >
-              {SCORE_CATEGORIES.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  id={`library-tab-${tab.id}`}
-                  aria-selected={libraryTab === tab.id}
-                  aria-controls={`library-panel-${tab.id}`}
-                  onClick={() => setLibraryTab(tab.id)}
-                  className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold transition-colors ${
-                    libraryTab === tab.id
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700'
-                  }`}
-                >
-                  {tab.name}
-                </button>
-              ))}
+            <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-gray-200">
+              <div
+                role="tablist"
+                aria-label="曲谱库"
+                className="flex min-w-0 items-center gap-1 overflow-x-auto"
+              >
+                {SCORE_CATEGORIES.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    id={`library-tab-${tab.id}`}
+                    aria-selected={!isSearching && libraryTab === tab.id}
+                    aria-controls={isSearching ? undefined : `library-panel-${tab.id}`}
+                    title={isSearching ? '清除搜索并查看该分类' : undefined}
+                    onClick={() => {
+                      setLibraryTab(tab.id);
+                      if (isSearching) setSearchQuery('');
+                    }}
+                    className={`-mb-px shrink-0 border-b-2 px-4 py-2 text-sm font-semibold transition-colors ${
+                      !isSearching && libraryTab === tab.id
+                        ? 'border-blue-500 text-blue-600'
+                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                    }`}
+                  >
+                    {tab.name}
+                  </button>
+                ))}
+              </div>
+              <label className="relative ml-auto w-full sm:w-60">
+                <span className="sr-only">按标题搜索曲谱</span>
+                <svg aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-4-4" strokeLinecap="round" />
+                </svg>
+                <input
+                  ref={searchRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="按标题搜索曲谱"
+                  aria-label="按标题搜索曲谱"
+                  aria-keyshortcuts="Meta+K Control+K"
+                  autoComplete="off"
+                  className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-8 pr-14 text-sm outline-none transition-colors focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                />
+                <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-[10px] text-gray-400 sm:inline-block" title="Command / Ctrl + K">
+                  ⌘K
+                </kbd>
+              </label>
             </div>
 
-            {SCORE_CATEGORIES.map(category => (
-              <div
-                key={category.id}
-                role="tabpanel"
-                id={`library-panel-${category.id}`}
-                aria-labelledby={`library-tab-${category.id}`}
-                hidden={libraryTab !== category.id}
-              >
-                {category.scores.length === 0 ? (
+            {isSearching ? (
+              <div aria-live="polite">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <p className="text-xs text-gray-500">公共曲谱中匹配「{searchQuery.trim()}」的曲谱</p>
+                  <span className="shrink-0 text-xs text-gray-400">{libraryMatches.length} 首</span>
+                </div>
+                {libraryMatches.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-gray-200 bg-white px-4 py-5 text-sm text-gray-400">
-                    {category.name}曲谱待补充
+                    没有匹配的公共曲谱
                   </p>
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {category.scores.map(score => (
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {libraryMatches.map(({ category, score }) => (
                       <ButtonTip
-                        key={score.id}
+                        key={`${category.id}-${score.id}`}
                         tipContent={`加载${category.name}：${score.name}${score.attribution ? `（${score.attribution}）` : ''}`}
                         position="top"
                         onClick={() => handleLoadLibraryScore(category.id, score.id)}
                         variant="ghost"
-                        className="flex items-center gap-2 px-4 py-3 bg-white border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition-colors text-sm text-left w-full"
+                        className="flex w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-left text-sm transition-colors hover:border-blue-300 hover:bg-blue-50"
                       >
                         <span className="text-base">🎵</span>
-                        <span className="text-gray-700 truncate">{score.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-gray-700">{score.name}</span>
+                        <span className="shrink-0 text-[10px] text-gray-400">{category.name}</span>
                       </ButtonTip>
                     ))}
                   </div>
                 )}
               </div>
-            ))}
+            ) : (
+              SCORE_CATEGORIES.map(category => (
+                <div
+                  key={category.id}
+                  role="tabpanel"
+                  id={`library-panel-${category.id}`}
+                  aria-labelledby={`library-tab-${category.id}`}
+                  hidden={libraryTab !== category.id}
+                >
+                  {category.scores.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-gray-200 bg-white px-4 py-5 text-sm text-gray-400">
+                      {category.name}曲谱待补充
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {category.scores.map(score => (
+                        <ButtonTip
+                          key={score.id}
+                          tipContent={`加载${category.name}：${score.name}${score.attribution ? `（${score.attribution}）` : ''}`}
+                          position="top"
+                          onClick={() => handleLoadLibraryScore(category.id, score.id)}
+                          variant="ghost"
+                          className="flex items-center gap-2 px-4 py-3 bg-white border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition-colors text-sm text-left w-full"
+                        >
+                          <span className="text-base">🎵</span>
+                          <span className="text-gray-700 truncate">{score.name}</span>
+                        </ButtonTip>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
           </section>
 
           {/* 我的谱谱区 */}
           <section>
-            {myScores.length > 0 && (
-              <label className="block mb-3">
-                <span className="sr-only">搜索曲谱</span>
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="按标题搜索曲谱"
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-                />
-              </label>
-            )}
             <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-2">
@@ -493,6 +638,7 @@ const MyScoresPage: React.FC = () => {
 
                       {/* 操作按钮 */}
                       <div className="flex flex-wrap items-center justify-end gap-1 flex-shrink-0">
+                        <ButtonTip tipContent="生成一张可分享的练习卡" onClick={() => handleShareScore(score)} variant="ghost" size="sm">分享</ButtonTip>
                         <ButtonTip tipContent="下载 JSONC 曲谱文件，可通过“导入曲谱”重新导入" onClick={() => handleDownloadSingle(score)} variant="ghost" size="sm">下载</ButtonTip>
                         {isConfirmingDelete ? (
                           <>
@@ -612,6 +758,8 @@ const MyScoresPage: React.FC = () => {
       )}
 
       {isImportOpen && <ScoreImportModal onClose={() => setIsImportOpen(false)} onImport={handleImportScore} />}
+
+      {shareScore && <ShareCardModal isOpen onClose={() => setShareScore(null)} score={shareScore} />}
     </div>
   );
 };

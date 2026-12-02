@@ -7,6 +7,14 @@
 
 <!-- 在此下方追加经验条目 -->
 
+## [LRN-20261202-001] 分组括号在小节末的序列化顺序
+
+**状态**: resolved
+
+- 前奏 `[]` 和圆滑线 `()` 只在音符上存组号；写回源码时如果只在“下一个音符组号变化”时闭合括号，组正好结束在小节末音时会把右括号写到下一小节的小节线之后，得到 `[1 2 | ] 3`。
+- 应在每个小节末尾检查后续是否还有同组音符，没有就先把括号补在小节线前，再输出小节线。
+- 回归：`scoreToSource` 往返后音符的 `introGroup`/`slurGroup` 保持一致，覆盖见 `packages/core/src/__tests__/intro.test.ts`。
+
 ## [LRN-20261123-003] 无限路径循环边界与移动端下拉
 
 **状态**: resolved
@@ -197,3 +205,31 @@ measureStr += (needSpace ? ' ' : '') + token;
 - 来源: user_request
 - 关联文件: apps/web/vite.lab-3d-minitool.config.ts, apps/web/vite-plugin-glb-inline.ts, apps/web/labs/beat-visualizer-3d/legacyRuntime.ts
 - 标签: minitool, three, chrome61, vite, gltf, csp
+
+---
+
+## [LRN-20261202-001] insight
+
+**记录时间**: 2026-12-02T22:45:00+08:00
+**记录者**: opencode
+**优先级**: high
+**状态**: resolved
+**领域**: recognition
+
+### 摘要
+图片识谱把 `1/2/` 输出成 `1/ 2/`，不是训练模型的问题；空格来自本地 OMR 序列化时的 Beam 猜测。
+
+### 详情
+**背景**：识谱实验页的初稿由 `apps/web/server/recognition/local.mjs` 序列化。两个带减时线的相邻音符若被插入空格，Parser 会把它们分到不同 `beamGroup`，渲染成两条断开的减时线。
+
+**原因**：`shareBeam` 在拿不到减时线几何时，按音符间距 `<= 中位宽 * 0.85` 猜测是否共梁。歌词谱的音符间距常常大于这个阈值，即使原图减时线连续，也会被拆开。低八度点模型只改八度，不生成源码空格。
+
+**正确做法**：
+- 优先使用 `recognition_input.py` 已算出的 `printed.beams` 判断共梁，只有几何缺失或为空时才退回间距猜测。
+- 用 `omr:eval` 的 `beam` 分类做回归：本机 `虫儿飞` 样本由 24/38 提升到 35/38。
+- 若以后训练端到端文本模型，训练标注也必须保留“共用减时线的音符之间不加空格”。
+
+### 元数据
+- 来源: user_feedback
+- 关联文件: apps/web/server/recognition/local.mjs, experiments/jianpu-omr/recognition_input.py, apps/web/server/recognition/local.test.mjs
+- 标签: omr, beam, 减时线, recognition, shareBeam

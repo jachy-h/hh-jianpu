@@ -726,7 +726,7 @@ export const useStore = create<AppState>((set, get) => {
 速度：98
 ---
 
-Q | |`;
+Q 1 2 3 1 |`;
       get().setSourceImmediate(emptySource);
       savePersistedState(buildPersistedState(emptySource, get().tempo, get().playDelay, null));
     },

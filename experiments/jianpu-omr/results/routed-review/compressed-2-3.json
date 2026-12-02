@@ -1,0 +1,24 @@
+{
+  "rows": [
+    "3 1' 1 2 | (5, 1 2 1') ||"
+  ],
+  "usage": {
+    "input": 453,
+    "output": 1493,
+    "cacheRead": 384,
+    "cacheWrite": 0,
+    "reasoning": 1469,
+    "totalTokens": 2330,
+    "cost": {
+      "input": 6.795e-05,
+      "output": 0.0008958,
+      "cacheRead": 1.152e-06,
+      "cacheWrite": 0,
+      "total": 0.000964902,
+      "totalFromProvider": false
+    }
+  },
+  "error": null,
+  "text": "Q 3 1' 1 2 | (5, 1 2 1') ||",
+  "seconds": 11.997
+}
