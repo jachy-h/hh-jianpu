@@ -16,16 +16,11 @@ describe('BoundingBox Cache', () => {
       dot: false,
     };
     
-    const start1 = performance.now();
     const bbox1 = calculateNoteBoundingBox(note, 18, 0, 0);
-    const time1 = performance.now() - start1;
-    
-    const start2 = performance.now();
     const bbox2 = calculateNoteBoundingBox(note, 18, 0, 0);
-    const time2 = performance.now() - start2;
-    
-    // 第二次调用应该更快（因为缓存）
-    expect(time2).toBeLessThan(time1 * 0.5); // 至少快一倍
+
+    // 缓存命中时应直接返回同一个对象，而不是重新计算。
+    expect(bbox2).toBe(bbox1);
     expect(bbox1).toEqual(bbox2);
   });
 
@@ -38,16 +33,13 @@ describe('BoundingBox Cache', () => {
       dot: false,
     };
     
-    calculateNoteBoundingBox(note, 18, 0, 0);
+    const beforeClear = calculateNoteBoundingBox(note, 18, 0, 0);
     clearBoundingBoxCache();
-    
-    // 缓存应该被清空
-    const start = performance.now();
-    calculateNoteBoundingBox(note, 18, 0, 0);
-    const time = performance.now() - start;
-    
-    // 应该重新计算，时间应该比有缓存时长
-    expect(time).toBeGreaterThan(0.001); // 至少1微秒
+
+    // 缓存清空后应重新计算并创建新对象。
+    const afterClear = calculateNoteBoundingBox(note, 18, 0, 0);
+    expect(afterClear).not.toBe(beforeClear);
+    expect(afterClear).toEqual(beforeClear);
   });
 
   it('should cache different notes separately', () => {
