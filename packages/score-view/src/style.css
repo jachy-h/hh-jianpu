@@ -1,14 +1,19 @@
 .score-frame {
   position:relative;
+  width:100%;
+  max-width:100%;
   height:100%;
   min-height:0
 }
 
 .score-view {
+  width:100%;
+  max-width:100%;
   height:100%;
   overflow:auto;
   -webkit-overflow-scrolling:touch;
-  overscroll-behavior:contain
+  overscroll-behavior:contain;
+  touch-action:pan-x pan-y
 }
 
 .score-svg {

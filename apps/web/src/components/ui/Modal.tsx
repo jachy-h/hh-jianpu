@@ -20,7 +20,7 @@ interface ModalProps {
 
 const INTERACTIVE_SELECTOR = 'button, a, input, textarea, select, [contenteditable="true"], [data-modal-enter-ignore]';
 
-const DIALOG_BASE_CLASS = 'm-auto max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl border border-barline bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/40 open:flex';
+const DIALOG_BASE_CLASS = 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl border border-barline bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/40 open:flex';
 
 const isInteractiveTarget = (target: EventTarget | null): boolean => (
   target instanceof HTMLElement && Boolean(target.closest(INTERACTIVE_SELECTOR))

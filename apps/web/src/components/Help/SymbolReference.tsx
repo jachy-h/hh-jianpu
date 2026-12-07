@@ -18,7 +18,7 @@ const ReferenceKeyboard: React.FC<ReferenceKeyboardProps> = ({ activeSymbol }) =
           <span className="font-medium text-ink">输入键位</span>
           <span className="text-stone-500">英文输入 · 美式键盘</span>
         </div>
-        <div aria-hidden="true" className="space-y-1">
+        <div aria-hidden="true" className="hidden space-y-1 sm:block">
           {KEYBOARD_ROWS.map((row, index) => (
             <div key={index} className="grid grid-cols-[repeat(30,minmax(0,1fr))] gap-0.5 sm:gap-1">
               {row.map(key => (
@@ -35,7 +35,7 @@ const ReferenceKeyboard: React.FC<ReferenceKeyboardProps> = ({ activeSymbol }) =
           <p className="text-xs font-medium text-ink"><code className="mr-2 font-mono text-blue-700">{activeSymbol.symbol}</code>{activeSymbol.name}</p>
           <div className="mt-1 h-14 overflow-y-auto text-xs leading-5 text-stone-600">
             {activeSymbol.tip ? <p>{activeSymbol.tip}</p> : (
-              <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-1" aria-label="按键输入顺序">
+              <div className="flex flex-wrap items-center gap-1 pb-1" aria-label="按键输入顺序">
                 {strokes.map((stroke, index) => {
                   const key = KEYBOARD_ROWS.flat().find(item => item.code === stroke.code);
                   return (
@@ -124,7 +124,10 @@ const SymbolReference: React.FC<SymbolReferenceProps> = ({ scrollContainerRef })
 
   return (
     <div ref={referenceRef} className="relative">
-      <p className="mb-5 mt-3 text-sm leading-7 text-stone-600">悬停某一行，查看符号在哪个键上。也可以用 Tab 聚焦符号，或直接点选。</p>
+      <p className="mb-5 mt-3 text-sm leading-7 text-stone-600">
+        <span className="sm:hidden">点选下方符号，查看输入键位。</span>
+        <span className="hidden sm:inline">悬停某一行，查看符号在哪个键上。也可以用 Tab 聚焦符号，或直接点选。</span>
+      </p>
       <div ref={anchorRef} className="relative -mx-1" style={keyboardLayout.height ? { height: keyboardLayout.height } : undefined}>
         <div ref={keyboardRef} data-symbol-keyboard data-scroll-progress={keyboardLayout.progress}
           className="relative z-20 origin-top-left bg-paper px-1 pb-4 pt-2" style={keyboardLayout.style}>

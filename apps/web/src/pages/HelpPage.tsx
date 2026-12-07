@@ -30,7 +30,7 @@ interface ExampleProps {
 const Example: React.FC<ExampleProps> = ({ children, label = '输入示例' }) => (
   <div className="my-4 min-w-0 overflow-hidden rounded-xl border border-barline bg-paper">
     <p className="border-b border-barline px-4 py-2 text-xs text-stone-500">{label}</p>
-    <pre className="overflow-x-auto p-4 font-mono text-sm leading-7 text-ink"><code>{children}</code></pre>
+    <pre className="whitespace-pre-wrap break-words p-4 font-mono text-sm leading-7 text-ink"><code>{children}</code></pre>
   </div>
 );
 
@@ -135,7 +135,7 @@ const HelpPage: React.FC = () => {
           </nav>
         </aside>
 
-        <main ref={mainRef} onScroll={handleScroll} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
+        <main ref={mainRef} onScroll={handleScroll} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
           <div className="mx-auto max-w-3xl px-5 py-8 sm:px-10 sm:py-12">
             <header className="mb-7 sm:mb-10">
               <p className="mb-3 text-xs font-medium tracking-widest text-blue-700">写谱 · 听谱 · 练习</p>
@@ -164,7 +164,7 @@ const HelpPage: React.FC = () => {
                     <span className="text-sm font-medium">试写《小星星》</span>
                     <button type="button" onClick={handleCopy} className="rounded-md bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-highlight">复制示例</button>
                   </div>
-                  <pre className="overflow-x-auto px-5 py-4 font-mono text-sm leading-7"><code>{FIRST_SCORE}</code></pre>
+                  <pre className="whitespace-pre-wrap break-words px-5 py-4 font-mono text-sm leading-7"><code>{FIRST_SCORE}</code></pre>
                 </div>
                 <p role="status" className="mt-2 min-h-5 text-xs text-blue-700">{copyStatus}</p>
                 <p className="mt-1 text-sm leading-7 text-stone-600">数字是音符，<code>|</code> 是小节线，<code>-</code> 让前一个音多唱一拍。<br />以 <code>C</code> 开头的行是歌词，不想写歌词时可以省略。</p>

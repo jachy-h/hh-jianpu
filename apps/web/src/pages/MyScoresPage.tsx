@@ -369,11 +369,11 @@ const MyScoresPage: React.FC = () => {
   }, [loadLibraryScore, navigate]);
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50">
+    <div className="flex h-dvh flex-col bg-gray-50">
       <TopBar />
 
-      <main className="flex-1 overflow-y-auto">
-        <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+      <main className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+        <div className="mx-auto max-w-3xl space-y-6 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           {DesktopUpdates && <Suspense fallback={null}><DesktopUpdates /></Suspense>}
 
           {/* 首次使用 / 快速开始 */}
@@ -428,7 +428,7 @@ const MyScoresPage: React.FC = () => {
               <div
                 role="tablist"
                 aria-label="曲谱库"
-                className="flex min-w-0 items-center gap-1 overflow-x-auto"
+                className="flex min-w-0 flex-wrap items-center gap-1"
               >
                 {SCORE_CATEGORIES.map((tab) => (
                   <button
@@ -580,7 +580,7 @@ const MyScoresPage: React.FC = () => {
                   {storageLocation.type === 'localStorage'
                     ? '浏览器缓存(默认)'
                     : <>
-                      `📁 ${storageLocation.directoryName}`
+                      📁 {storageLocation.directoryName}
                       <ButtonTip
                         tipContent="删除所有本地存储内容并清空存储设置（不可恢复）"
                         position="top"
@@ -659,54 +659,54 @@ const MyScoresPage: React.FC = () => {
                   return (
                     <li
                       key={score.id}
-                      className={`flex items-center gap-3 px-4 py-3 bg-white border rounded-lg transition-colors ${
+                      className={`flex flex-col gap-2 rounded-lg border bg-white px-3 py-3 transition-colors sm:flex-row sm:items-center sm:gap-3 sm:px-4 ${
                         isActive
                           ? 'border-blue-300 bg-blue-50/40'
                           : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50/50'
                       }`}
                     >
-                      {/* 当前指示器 */}
-                      <span
-                        className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                          isActive ? 'bg-blue-500' : 'bg-gray-200'
-                        }`}
-                      />
-
-                      {/* 标题区域 */}
-                      <div className="flex-1 min-w-0">
-                        {isRenaming ? (
-                          <input
-                            autoFocus
-                            value={renameValue}
-                            onChange={(e) => setRenameValue(e.target.value)}
-                            onBlur={handleRenameConfirm}
-                            onKeyDown={handleRenameKeyDown}
-                            className="w-full border border-blue-400 rounded px-2 py-0.5 text-sm outline-none focus:ring-2 focus:ring-blue-300"
-                          />
-                        ) : (
-                          <div className="flex min-w-0 items-center gap-2">
-                            <p
-                              className="min-w-0 shrink truncate text-sm font-medium text-gray-800 cursor-pointer hover:text-blue-600"
-                              onClick={() => handleOpen(score.id)}
-                              title={score.title}
-                            >
-                              {score.title}
-                              {isActive && (
-                                <span className="ml-2 text-xs text-blue-400 font-normal">
-                                  上次编辑
-                                </span>
-                              )}
-                            </p>
-                            <PracticeCount count={practiceCount} />
-                          </div>
-                        )}
-                        <p className="text-xs text-gray-400 mt-0.5">
-                          {practiceIsLatest ? '练习于' : '更新于'} {formatTime(latestAt)}
-                        </p>
+                      {/* 当前指示器 + 标题区域 */}
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <span
+                          className={`h-2 w-2 flex-shrink-0 rounded-full ${
+                            isActive ? 'bg-blue-500' : 'bg-gray-200'
+                          }`}
+                        />
+                        <div className="min-w-0 flex-1">
+                          {isRenaming ? (
+                            <input
+                              autoFocus
+                              value={renameValue}
+                              onChange={(e) => setRenameValue(e.target.value)}
+                              onBlur={handleRenameConfirm}
+                              onKeyDown={handleRenameKeyDown}
+                              className="w-full rounded border border-blue-400 px-2 py-0.5 text-sm outline-none focus:ring-2 focus:ring-blue-300"
+                            />
+                          ) : (
+                            <div className="flex min-w-0 items-center gap-2">
+                              <p
+                                className="min-w-0 shrink cursor-pointer truncate text-sm font-medium text-gray-800 hover:text-blue-600"
+                                onClick={() => handleOpen(score.id)}
+                                title={score.title}
+                              >
+                                {score.title}
+                                {isActive && (
+                                  <span className="ml-2 text-xs font-normal text-blue-400">
+                                    上次编辑
+                                  </span>
+                                )}
+                              </p>
+                              <PracticeCount count={practiceCount} />
+                            </div>
+                          )}
+                          <p className="mt-0.5 text-xs text-gray-400">
+                            {practiceIsLatest ? '练习于' : '更新于'} {formatTime(latestAt)}
+                          </p>
+                        </div>
                       </div>
 
-                      {/* 操作按钮 */}
-                      <div className="flex flex-wrap items-center justify-end gap-1 flex-shrink-0">
+                      {/* 操作按钮：移动端单独占一行，避免挤压标题。 */}
+                      <div className="flex flex-wrap items-center justify-end gap-1 pl-5 sm:shrink-0 sm:pl-0">
                         <ButtonTip tipContent="生成一张可分享的练习卡" onClick={() => handleShareScore(score)} variant="ghost" size="sm">分享</ButtonTip>
                         <ButtonTip tipContent="下载 JSONC 曲谱文件，可通过“导入曲谱”重新导入" onClick={() => handleDownloadSingle(score)} variant="ghost" size="sm">下载</ButtonTip>
                         {libraryCategories && (

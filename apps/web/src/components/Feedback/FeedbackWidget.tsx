@@ -133,7 +133,7 @@ const FeedbackWidget: React.FC = () => {
         labelledBy="feedback-title"
         className="z-50 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200"
       >
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full mx-4 overflow-hidden animate-in zoom-in-95 duration-200">
+          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl animate-in zoom-in-95 duration-200">
             {/* 标题栏 */}
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
               <h3 id="feedback-title" className="text-lg font-semibold text-gray-800">💬 建议和反馈</h3>
@@ -149,13 +149,13 @@ const FeedbackWidget: React.FC = () => {
             </div>
 
             {/* 内容区 */}
-            <div className="px-6 py-8">
-              {/* 左右布局 */}
-              <div className="flex gap-6">
+            <div className="px-4 py-6 sm:px-6 sm:py-8">
+              {/* 移动端上下布局，桌面端左右布局 */}
+              <div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
 
                 {/* 左侧：开发者寄语 */}
-                <div className="flex-1 flex flex-col justify-center">
-                  <div className="bg-blue-50 rounded-lg p-4 mb-4">
+                <div className="flex flex-1 flex-col justify-center">
+                  <div className="mb-0 rounded-lg bg-blue-50 p-4 sm:mb-4">
                     <p className="text-sm text-gray-700 leading-relaxed">
                       <span className="font-medium text-blue-600">👋 哈喽！请用小红书扫码反馈。</span>
                       <br />
@@ -172,13 +172,13 @@ const FeedbackWidget: React.FC = () => {
                 </div>
                 
                 {/* 右侧：二维码 */}
-                <div className="flex-shrink-0">
+                <div className="flex flex-col items-center sm:flex-shrink-0 sm:items-start">
                   <img
                     src="/xhs.jpg"
                     alt="小红书二维码"
-                    className="w-40 rounded-lg shadow-md border border-gray-200"
+                    className="w-32 rounded-lg border border-gray-200 shadow-md sm:w-40"
                   />
-                  <p className="text-gray-500 text-xs mt-1">
+                  <p className="mt-1 text-xs text-gray-500">
                     Jachy出发了&nbsp;2729682925
                   </p>
                 </div>

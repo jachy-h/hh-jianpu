@@ -2,9 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html,
+body {
+  max-width: 100%;
+  /* 页面层不允许横向滚动；曲谱内部的横向浏览由 score-view 自行处理。 */
+  overflow-x: clip;
+}
+
+@supports not (overflow: clip) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+}
+
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
+}
+
+#root {
+  min-height: 100%;
+}
+
+button,
+[role='button'],
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+img,
+video {
+  max-width: 100%;
 }
 
 /* ── CodeMirror 全高适配 ──────────────────────────────────── */

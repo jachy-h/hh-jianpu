@@ -7,6 +7,16 @@
 
 <!-- 在此下方追加经验条目 -->
 
+## [LRN-20261207-004] 移动端禁止页面横向滚动与底栏收纳
+
+**状态**: resolved
+
+- 页面层在 `html, body` 设置 `max-width:100%` + `overflow-x:clip`（旧内核回退 `hidden`），并给主滚动区补 `overflow-x-hidden`；曲谱时值排版内部仍允许横向浏览，由 `score-view` 自己的 `overflow:auto` 承担。
+- `flex` 布局里必须同时给容器 `min-w-0`、给右侧操作组 `shrink-0`，否则 Logo、副标题或按钮会把页面撑宽。编辑器顶栏在移动端把副标题/保存状态单独放第二行；390/320px 均验证 `scrollWidth === innerWidth`。
+- 播放底栏移动端不把音色、延迟、字号、排版、声部全部铺开，而是只保留录音/停止/播放/循环/设置，其余收进原生 dialog 设置面板；循环提示改为 `absolute bottom-full` 浮层，避免底栏因状态文字再次变高。
+- 浮动节拍器在移动端默认收成 `120 BPM` 小按钮，点开后再显示完整面板并带收起按钮，避免遮挡曲谱和编辑器。
+- 固定/绝对定位元素不一定计入 `scrollWidth`，检查时要同时扫 `getBoundingClientRect().left/right`；用本地静态服务验证 Vite 构建时务必硬刷新，否则 Web 更新提示未生效前浏览器仍运行旧 hash 资源。
+
 ## [LRN-20261207-001] 播放栏录音：静音只改 Web 适配器输出增益
 
 **状态**: resolved

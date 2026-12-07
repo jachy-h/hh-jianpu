@@ -132,15 +132,15 @@ const EditorPage: React.FC = () => {
   };
 
   return (
-    <div className="h-screen flex flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden">
       {/* 顶部栏 */}
       <TopBar
         backTo="/"
         backLabel="我的谱谱"
         subtitle={
-          <span className="flex items-center gap-2">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {score?.metadata.title && (
-              <span className="text-sm text-played">— {score.metadata.title}</span>
+              <span className="min-w-0 max-w-full truncate text-sm text-played">— {score.metadata.title}</span>
             )}
             {playbackError && (
               <span className="flex items-center gap-2 text-xs text-error" role="alert">
@@ -189,7 +189,7 @@ const EditorPage: React.FC = () => {
       />
 
       {/* 主内容区 */}
-      <main className="flex-1 overflow-hidden flex flex-col pb-32 sm:pb-24">
+      <main className="flex flex-1 flex-col overflow-hidden pb-[calc(3.75rem+env(safe-area-inset-bottom))] sm:pb-24">
         <div className="flex-1 overflow-hidden">
           <ResizablePanels
             defaultExpanded={openEditor}

@@ -100,7 +100,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
       labelledBy="transpose-title"
       className="max-w-[560px]"
     >
-        <div className="flex shrink-0 items-center justify-between border-b px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b px-4 py-4 sm:px-6">
           <h2 id="transpose-title" className="text-lg font-semibold">移调设置</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -109,7 +109,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
           <div className="bg-gray-50 rounded-lg p-4">
             <div className="text-sm font-medium text-gray-700 mb-2">📝 当前谱面信息</div>
               {hasInvalidDuet && <p role="alert" className="text-sm text-error">请先修正双声部语法或小节时值错误，再移调。</p>}
@@ -157,7 +157,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
 
             <div>
               <div className="text-xs text-gray-500 mb-2">适配笛子指法</div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {FINGERING_OPTIONS.map((opt) => (
                   <button
                     key={opt.value}
@@ -191,7 +191,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
           </div>
         </div>
 
-        <div className="flex shrink-0 justify-end gap-3 border-t bg-gray-50 px-6 py-4">
+        <div className="flex shrink-0 justify-end gap-3 border-t bg-gray-50 px-4 py-4 sm:px-6">
           <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">
             取消
           </button>

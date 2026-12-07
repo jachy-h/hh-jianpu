@@ -23,6 +23,8 @@ export interface MagneticArcMenuProps {
   disabled?: boolean;
   className?: string;
   trigger?: React.ReactNode;
+  /** 触发器为自定义节点时的无障碍名称。 */
+  triggerAriaLabel?: string;
   onOpenChange?: (open: boolean) => void;
   debug?: boolean;
 }
@@ -71,7 +73,7 @@ const MagneticItem: React.FC<MagneticItemProps> = ({ item, point, index, open, p
 };
 
 /** 可独立使用的弧形操作菜单；角度以度数表示，默认 100°–170°。 */
-export const MagneticArcMenu: React.FC<MagneticArcMenuProps> = ({ items, radius = 120, startAngle = 100, endAngle = 170, direction = 'up', magneticRange = 75, magneticStrength = 10, closeDelay = 200, disabled = false, className = '', trigger, onOpenChange, debug = false }) => {
+export const MagneticArcMenu: React.FC<MagneticArcMenuProps> = ({ items, radius = 120, startAngle = 100, endAngle = 170, direction = 'up', magneticRange = 75, magneticStrength = 10, closeDelay = 200, disabled = false, className = '', trigger, triggerAriaLabel, onOpenChange, debug = false }) => {
   const reducedMotion = useReducedMotion();
   const pointerX = useMotionValue(-10000);
   const pointerY = useMotionValue(-10000);
@@ -134,7 +136,7 @@ export const MagneticArcMenu: React.FC<MagneticArcMenuProps> = ({ items, radius 
   const resetMagnet = () => { pointerX.set(-10000); pointerY.set(-10000); };
   const bounds = { left: Math.min(-32, ...points.map(p => p.x - 70)), right: Math.max(32, ...points.map(p => p.x + 70)), top: Math.min(-32, ...points.map(p => p.y - 32)), bottom: Math.max(32, ...points.map(p => p.y + 32)) };
   return <>
-    <button ref={triggerRef} type="button" className={`magnetic-arc-trigger ${className}`} disabled={disabled} aria-label={typeof trigger === 'string' ? trigger : "操作菜单"} aria-expanded={open} aria-controls={id} onPointerEnter={event => { if (event.pointerType === 'mouse') { cancelClose(); updateOrigin(); setMenuOpen(true); } }} onPointerLeave={event => { if (event.pointerType === 'mouse') closeLater(); }} onClick={() => { cancelClose(); updateOrigin(); setMenuOpen(!open); }}><span className={open ? 'magnetic-arc-plus is-open' : 'magnetic-arc-plus'}>{trigger ?? '+'}</span></button>
+    <button ref={triggerRef} type="button" className={`magnetic-arc-trigger ${className}`} disabled={disabled} aria-label={triggerAriaLabel ?? (typeof trigger === 'string' ? trigger : '操作菜单')} aria-expanded={open} aria-controls={id} onPointerEnter={event => { if (event.pointerType === 'mouse') { cancelClose(); updateOrigin(); setMenuOpen(true); } }} onPointerLeave={event => { if (event.pointerType === 'mouse') closeLater(); }} onClick={() => { cancelClose(); updateOrigin(); setMenuOpen(!open); }}><span className={open ? 'magnetic-arc-plus is-open' : 'magnetic-arc-plus'}>{trigger ?? '+'}</span></button>
     {createPortal(<div ref={layerRef} id={id} className={`magnetic-arc-layer ${className} ${open ? 'is-open' : ''}`} style={{ left: origin.x + bounds.left, top: origin.y + bounds.top, width: bounds.right - bounds.left, height: bounds.bottom - bounds.top }} onPointerEnter={cancelClose} onPointerLeave={() => { resetMagnet(); closeLater(); }} onPointerMove={handleMove} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== triggerRef.current) closeLater(); }}>
       {debug && open && <svg aria-hidden="true" style={{ position: 'absolute', overflow: 'visible', left: -bounds.left, top: -bounds.top, pointerEvents: 'none' }}><circle cx={effectiveRadius} r={effectiveRadius} fill="none" stroke={collision ? 'red' : '#60a5fa'} strokeDasharray="4 4" /><text x="8" y="-8" fill={collision ? 'red' : '#2563eb'}>{collision ? '轻微重叠' : '无碰撞'}</text></svg>}
       {items.map((item, index) => <div key={item.id} className="magnetic-arc-anchor" style={{ left: -bounds.left, top: -bounds.top }}><MagneticItem item={item} point={points[index]} index={index} open={open} pointerX={pointerX} pointerY={pointerY} range={magneticRange} strength={magneticStrength} reduced={reducedMotion} onMeasure={onMeasure} debug={debug} onSelect={() => { item.onClick?.(); setMenuOpen(false); triggerRef.current?.focus(); }} /></div>)}

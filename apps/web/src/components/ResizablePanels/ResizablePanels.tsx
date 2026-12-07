@@ -119,7 +119,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   }, [isDragging, handleMouseMove, handleMouseUp]);
 
   return (
-    <div ref={containerRef} className="h-full min-h-0 flex flex-col md:flex-row relative">
+    <div ref={containerRef} className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden md:flex-row">
       <div className="flex shrink-0 gap-1 border-b border-barline bg-paper p-2 md:hidden" role="tablist" aria-label="编辑与预览">
         {(['editor', 'preview'] as const).map((panel) => (
           <button
@@ -130,7 +130,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
             aria-selected={mobilePanel === panel}
             aria-controls={`panel-${panel}`}
             onClick={() => handleMobilePanelChange(panel)}
-            className={`flex-1 rounded-md px-4 py-2 text-sm transition-colors ${mobilePanel === panel ? 'bg-ink text-paper shadow-sm' : 'text-played hover:bg-stone-100'}`}
+            className={`min-w-0 flex-1 truncate rounded-md px-4 py-2.5 text-sm transition-colors ${mobilePanel === panel ? 'bg-ink text-paper shadow-sm' : 'text-played hover:bg-stone-100'}`}
           >
             {panel === 'editor' ? '编辑简谱' : '曲谱预览'}
           </button>
@@ -149,7 +149,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
       <div
         id="panel-editor"
         aria-labelledby="panel-tab-editor"
-        className={`${mobilePanel === 'editor' ? 'block' : 'hidden'} w-full flex-1 md:flex-none ${isCollapsed ? 'md:hidden' : 'md:block'} md:w-[var(--panel-width)] border-r border-barline min-h-0 md:pt-11`}
+        className={`${mobilePanel === 'editor' ? 'block' : 'hidden'} w-full min-w-0 flex-1 md:flex-none ${isCollapsed ? 'md:hidden' : 'md:block'} md:w-[var(--panel-width)] border-r border-barline min-h-0 md:pt-11`}
         style={{ '--panel-width': `${leftWidth}%` } as React.CSSProperties}
       >
         {left}
@@ -174,7 +174,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
       <div
         id="panel-preview"
         aria-labelledby="panel-tab-preview"
-        className={`${mobilePanel === 'preview' ? 'block' : 'hidden'} w-full flex-1 md:block md:w-auto min-w-0 overflow-auto p-2 sm:p-4 min-h-0 ${isCollapsed ? 'md:pt-12' : ''}`}
+        className={`${mobilePanel === 'preview' ? 'block' : 'hidden'} w-full min-w-0 flex-1 overflow-hidden p-2 sm:p-4 min-h-0 md:block md:w-auto ${isCollapsed ? 'md:pt-12' : ''}`}
 
       >
         {right}

@@ -260,7 +260,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
         position="top"
         variant="nude"
         size="sm"
-        className={`!p-2 rounded-lg transition-colors ${
+        className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg !p-0 transition-colors ${
           isRecording ? 'bg-red-50 text-error hover:bg-red-100' : 'text-ink hover:bg-gray-100'
         }`}
       >

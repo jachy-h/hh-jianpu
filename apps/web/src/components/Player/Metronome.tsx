@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { PlaybackStatus } from '@hh-jianpu/core';
 import { useStore } from '../../store/useStore';
 import { MetronomeCat } from '@hh-jianpu/score-view';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import './metronome-cat.css';
 
 interface MetronomeProps {
@@ -19,9 +20,11 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
   const countdownValue = useStore((s) => s.countdownValue);
   const isMetronomeActive = useStore((s) => s.isMetronomeActive);
 
+  const isDesktop = useMediaQuery('(min-width: 640px)');
   const [currentBeat, setCurrentBeat] = useState(0);
   const [tick, setTick] = useState(0);
   const [enabled, setEnabled] = useState(true);
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; left: number; top: number; moved: boolean } | null>(null);
@@ -76,8 +79,29 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
 
   const shouldShowBeat = (isPlaying && currentBeat > 0) || (isMetronomeActive && countdownValue > 0);
 
+  // 移动端默认收成一个轻量按钮，避免浮动节拍器遮挡曲谱或编辑器。
+  if (!isDesktop && !mobilePanelOpen) {
+    return (
+      <button
+        type="button"
+        onClick={() => setMobilePanelOpen(true)}
+        aria-label={`打开节拍器，当前速度 ${tempo} BPM`}
+        title="节拍器"
+        className="fixed right-3 z-50 flex items-center gap-1.5 rounded-full border border-barline bg-white/95 px-3 py-2 text-xs font-medium text-ink shadow-lg backdrop-blur"
+        style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom))' }}
+      >
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 3h6l3 18H6L9 3Z" />
+          <path d="m12 8 3 6" />
+        </svg>
+        <span className="font-mono tabular-nums text-highlight">{tempo}</span>
+        <span className="text-played">BPM</span>
+      </button>
+    );
+  }
+
   return (
-    <div ref={panelRef} className={`fixed z-50 flex flex-col items-end gap-2 ${position ? '' : 'bottom-24 right-6'}`}
+    <div ref={panelRef} className={`fixed z-50 flex flex-col items-end gap-2 ${position ? '' : isDesktop ? 'bottom-24 right-6' : 'bottom-[calc(4rem+env(safe-area-inset-bottom))] right-3'}`}
       style={position ? { left: position.x, top: position.y } : undefined}
       onPointerDown={event => {
         if (event.button !== 0 || !(event.target as Element).closest('.cat-metronome')) return;
@@ -104,6 +128,19 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
         setPosition(clampPosition(rect.left + offset[0], rect.top + offset[1]));
       }}
       onClickCapture={event => { if (suppressClick.current) { event.preventDefault(); event.stopPropagation(); suppressClick.current = false; } }}>
+      {!isDesktop && (
+        <div className="flex items-center gap-2 rounded-full border border-barline bg-white/95 px-3 py-1.5 text-xs shadow-md backdrop-blur">
+          <span className="font-medium text-ink">节拍器</span>
+          <button
+            type="button"
+            onClick={() => setMobilePanelOpen(false)}
+            aria-label="收起节拍器"
+            className="rounded-full px-1.5 text-played hover:bg-stone-100 hover:text-ink"
+          >
+            ✕
+          </button>
+        </div>
+      )}
       <div className="cat-speed-menu" role="group" aria-label="练习倍速">
         <span>练习倍速</span>
         {[0.5, 0.75, 1, 1.25, 1.5].map(speed => (
