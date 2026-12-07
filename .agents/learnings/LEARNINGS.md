@@ -39,6 +39,17 @@
 - MediaRecorder 生成的 webm 在 Chrome 里 `audio.duration` 可能是 `Infinity`；试听进度不能放在 `duration` 校验之后上报，否则蓝线永远停在起点。用 `requestAnimationFrame` 直接读 `currentTime` 推进，约 25fps 节流。
 - 点击录音时先建议切到「时值排版」（横轴按拍长），确认后再开始；排版按钮直接显示当前模式名称。
 
+## [LRN-20261207-004] Web 版本更新提示：同源 version.json + 查询参数强制刷新
+
+**状态**: resolved
+
+- GitHub Pages 的 `index.html` 与 hash 资源都带 `cache-control: max-age=600`；普通 `location.reload()` 在有效期内可能继续拿旧入口，必须换成带随机查询参数的地址才能让浏览器和 CDN 同时重新取。
+- 版本检测用构建时生成的同源 `version.json`，不要用 GitHub API：GitHub 未登录限流、仓库内容不等于线上部署，且当前只有 tag 没有 release。
+- `version.json` 自身也会被 CDN 缓存；请求要同时 `cache: 'no-store'`（浏览器）和 `?t=<时间戳>`（CDN 缓存键）。当前 Cloudflare 实测带查询参数为 `x-cache: MISS`。
+- 当前页面自己的构建指纹写在 `index.html` 的 meta 里；比较用 `buildId`，没有时回退版本号。用“不相等”而不是 semver 大于，回滚部署同样需要提示。
+- 刷新地址保留 hash 路由：`/?__v=<buildId>#/edit/xxx`；新页面确认 buildId 一致后再 `history.replaceState` 去掉 `__v`。
+- 构建插件同时写 `dist/version.json` 和注入 meta，二者必须来自同一个模块级常量，避免版本号和指纹错位。
+
 ## [LRN-20261202-001] 分组括号在小节末的序列化顺序
 
 **状态**: resolved

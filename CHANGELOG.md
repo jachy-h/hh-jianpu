@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-07
+
+### Added
+- Web 端新增版本更新提示：页面加载后校验构建版本，发现线上有新部署时提示刷新；确认后绕过页面缓存加载最新版本，并保留当前曲谱路由。
+
 ## [0.9.0] - 2026-12-07
 
 ### Added

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import glbInline from './vite-plugin-glb-inline';
 import audioInline from './vite-plugin-audio-inline';
+import appVersion from './vite-plugin-app-version';
 import { createRecognitionMiddleware } from './server/recognition/api.mjs';
 import { createScoreLibraryMiddleware } from './server/score-library/api.mjs';
 
@@ -11,6 +12,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     glbInline(),
     audioInline(),
+    appVersion(),
     react(),
     mode !== 'desktop' && {
       name: 'web-hosted-services',

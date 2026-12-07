@@ -12,6 +12,7 @@ import MyScoresPage from './pages/MyScoresPage';
 import EditorPage from './pages/EditorPage';
 import HelpPage from './pages/HelpPage';
 import LabsPage from './pages/LabsPage';
+import WebUpdatePrompt from './components/WebUpdate/WebUpdatePrompt';
 
 const App: React.FC = () => {
   return (
@@ -44,6 +45,7 @@ const App: React.FC = () => {
         {/* 其他路由重定向到首页 */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <WebUpdatePrompt />
     </HashRouter>
   );
 };
