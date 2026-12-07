@@ -5,10 +5,12 @@ import type { Score } from '@hh-jianpu/core';
 import { useStore } from '../store/useStore';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { ScoreImportModal } from '../components/ScoreImport/ScoreImportModal';
+import { ScoreLibrarySaveModal } from '../components/ScoreLibrarySave';
 import { ShareCardModal } from '../components/ShareCard';
 import TopBar from '../components/Layout/TopBar';
 import ButtonTip from '../components/ui/ButtonTip';
 import type { MyScore } from '../services/myScores';
+import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
 import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, serializeMyScoresBackup, serializeScoreFile, importScoreFile, getFilesystemSyncError } from '../services/myScores';
 import {
   getStorageLocation,
@@ -20,6 +22,7 @@ import {
 } from '../services/storageLocation';
 
 const QUICK_START_DISMISSED_KEY = 'hh-jianpu:quick-start-dismissed';
+const LIBRARY_SAVE_MESSAGE_KEY = 'hh-jianpu:library-save-message';
 
 /** 格式化时间戳 */
 function formatTime(ts: number): string {
@@ -41,6 +44,8 @@ const MyScoresPage: React.FC = () => {
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [shareScore, setShareScore] = useState<Score | null>(null);
+  const [libraryCategories, setLibraryCategories] = useState<readonly LibraryCategorySummary[] | null>(null);
+  const [librarySaveTarget, setLibrarySaveTarget] = useState<{ readonly title: string; readonly source: string } | null>(null);
   const [isQuickStartVisible, setIsQuickStartVisible] = useState(() => {
     try {
       return localStorage.getItem(QUICK_START_DISMISSED_KEY) !== '1';
@@ -99,6 +104,29 @@ const MyScoresPage: React.FC = () => {
     };
     void init();
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ---- 本机开发环境：探测公共曲谱保存接口 ----
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    let cancelled = false;
+    void probeScoreLibraryEditor().then((categories) => {
+      if (!cancelled && categories) setLibraryCategories(categories);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  // ---- 保存到曲谱库并刷新后，恢复提示信息 ----
+  useEffect(() => {
+    try {
+      const message = sessionStorage.getItem(LIBRARY_SAVE_MESSAGE_KEY);
+      if (message) {
+        sessionStorage.removeItem(LIBRARY_SAVE_MESSAGE_KEY);
+        setBackupMessage(message);
+      }
+    } catch {
+      // sessionStorage 不可用时忽略。
+    }
   }, []);
 
   // ---- Cmd/Ctrl + K 聚焦搜索 ----
@@ -221,6 +249,30 @@ const MyScoresPage: React.FC = () => {
     downloadFile(serializeScoreFile({ ...score, ...(current.currentScoreId === score.id ? { source: current.source, updatedAt: Date.now() } : {}) }), createDownloadFileName(score.title));
     setBackupMessage('曲谱已下载为 JSONC，可通过“导入曲谱”重新导入');
   };
+
+  // ---- 存入公共曲谱库（仅本机开发环境） ----
+  const handleOpenLibrarySave = useCallback((score: MyScore) => {
+    const current = useStore.getState();
+    setLibrarySaveTarget({
+      title: score.title,
+      source: current.currentScoreId === score.id ? current.source : score.source,
+    });
+  }, []);
+
+  const handleLibrarySaved = useCallback((result: SaveScoreToLibraryResult) => {
+    setLibrarySaveTarget(null);
+    const message = `已复制到「${result.category.name}」：${result.path}`;
+    try {
+      if (result.ready) {
+        sessionStorage.setItem(LIBRARY_SAVE_MESSAGE_KEY, `${message}（页面已刷新）`);
+        window.location.reload();
+        return;
+      }
+    } catch {
+      // 无法写入 sessionStorage 时，退化为页面内提示。
+    }
+    setBackupMessage(result.ready ? message : `${message}；开发服务器仍在重建，请稍后手动刷新查看`);
+  }, []);
 
   const handleDownloadBackup = () => {
     const state = useStore.getState();
@@ -640,6 +692,18 @@ const MyScoresPage: React.FC = () => {
                       <div className="flex flex-wrap items-center justify-end gap-1 flex-shrink-0">
                         <ButtonTip tipContent="生成一张可分享的练习卡" onClick={() => handleShareScore(score)} variant="ghost" size="sm">分享</ButtonTip>
                         <ButtonTip tipContent="下载 JSONC 曲谱文件，可通过“导入曲谱”重新导入" onClick={() => handleDownloadSingle(score)} variant="ghost" size="sm">下载</ButtonTip>
+                        {libraryCategories && (
+                          <ButtonTip
+                            tipContent="复制一份到公共曲谱库（仅本机开发环境可用）"
+                            position="top"
+                            onClick={() => handleOpenLibrarySave(score)}
+                            variant="ghost"
+                            size="sm"
+                            className="text-blue-600 border border-blue-200 hover:bg-blue-50"
+                          >
+                            存入曲谱库
+                          </ButtonTip>
+                        )}
                         {isConfirmingDelete ? (
                           <>
                             <span className="text-xs text-red-500 mr-1 hidden sm:inline">
@@ -758,6 +822,16 @@ const MyScoresPage: React.FC = () => {
       )}
 
       {isImportOpen && <ScoreImportModal onClose={() => setIsImportOpen(false)} onImport={handleImportScore} />}
+
+      {librarySaveTarget && libraryCategories && (
+        <ScoreLibrarySaveModal
+          title={librarySaveTarget.title}
+          source={librarySaveTarget.source}
+          categories={libraryCategories}
+          onClose={() => setLibrarySaveTarget(null)}
+          onSaved={handleLibrarySaved}
+        />
+      )}
 
       {shareScore && <ShareCardModal isOpen onClose={() => setShareScore(null)} score={shareScore} />}
     </div>
