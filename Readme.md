@@ -79,6 +79,10 @@ pnpm recognition:down   # 停止
 
 构建环境、签名配置和原型验收步骤见[桌面客户端说明](apps/desktop/README.md)。
 
+### 自动部署
+
+只有推送 `v*` 版本标签才会触发 GitHub Actions：依次运行 lint、共享包构建、测试、模块边界检查、Web 构建，并部署到 GitHub Pages。普通提交、PR 和手动操作都不会触发。客户端不在 Actions 中构建，需要时使用 `pnpm build:desktop` 在本机构建。
+
 ---
 
 ## 📖 简谱格式

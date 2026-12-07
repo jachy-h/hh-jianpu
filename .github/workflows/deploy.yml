@@ -1,12 +1,11 @@
 name: Deploy to GitHub Pages
 
+# 只有版本标签会触发 Web 构建和部署；普通提交、PR 和手动操作都不触发。
 on:
   push:
-    branches:
-      - main  # 当推送到 main 分支时触发
-  workflow_dispatch:  # 允许手动触发
+    tags:
+      - 'v*'
 
-# 设置 GitHub Token 的权限
 permissions:
   contents: read
   pages: write
@@ -20,27 +19,27 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-      
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 9
-      
+
       - name: Get pnpm store directory
         id: pnpm-cache
         shell: bash
         run: |
-          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
-      
+          echo "STORE_PATH=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+
       - name: Setup pnpm cache
         uses: actions/cache@v4
         with:
@@ -48,16 +47,25 @@ jobs:
           key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: |
             ${{ runner.os }}-pnpm-store-
-      
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      
-      - name: Build core package
-        run: pnpm build:core
-      
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Build shared packages
+        run: pnpm build:shared
+
+      - name: Run tests
+        run: pnpm test
+
+      - name: Check module boundaries
+        run: pnpm check:boundaries
+
       - name: Build web application
         run: pnpm build:web
-      
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
@@ -66,11 +74,11 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    
+
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
