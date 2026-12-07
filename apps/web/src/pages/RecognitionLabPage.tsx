@@ -13,7 +13,7 @@ import { ReviewSettings } from '../features/recognition-lab/ReviewSettings';
 import { FloatingScoreImage } from '../features/recognition-lab/FloatingScoreImage';
 import { CalibrationSave } from '../features/recognition-lab/CalibrationSave';
 import { TrainingProgress } from '../features/recognition-lab/TrainingProgress';
-import RecognitionCapabilities, { type RecognitionMode } from '../features/recognition-lab/RecognitionCapabilities';
+import LocalRecognitionService from '../features/recognition-lab/LocalRecognitionService';
 import {
   cropLabRow, loadLabImage, loadLocalRecognitionApi, melodyLines, normalizeLocalRecognitionApi, requestRecognition,
   saveLocalRecognitionApi, slashWhitespaceFix, type LabImage, type RecognitionDraft, type ServiceStatus,
@@ -32,7 +32,6 @@ const RecognitionLabPage: React.FC = () => {
   const [draft, setDraft] = useState<RecognitionDraft | null>(null);
   const [pendingDraft, setPendingDraft] = useState<RecognitionDraft | null>(null);
   const [service, setService] = useState<ServiceStatus | null>(null);
-  const [mode, setMode] = useState<RecognitionMode>('cloud');
   const [localApi, setLocalApi] = useState(() => loadLocalRecognitionApi());
   const [checkingService, setCheckingService] = useState(true);
   const [serviceVersion, setServiceVersion] = useState(0);
@@ -164,12 +163,7 @@ const RecognitionLabPage: React.FC = () => {
       setPendingDraft(null);
       setReview(null);
       setCollapsed(window.matchMedia('(max-width: 767px)').matches);
-      setBusy(null);
-      if (mode === 'local') {
-        await recognizeImage(nextImage);
-      } else {
-        setNotice('图片已载入。云识谱不会自动识别：复制 Prompt 发给 AI，或切换到本地识谱。');
-      }
+      await recognizeImage(nextImage);
     } catch (failure) {
       if (!request.signal.aborted) {
         setError(failure instanceof Error && failure.name === 'Error' ? failure.message : '无法打开图片，请选择 JPG、PNG 或 WebP。');
@@ -177,7 +171,7 @@ const RecognitionLabPage: React.FC = () => {
     } finally {
       if (!request.signal.aborted) setBusy(null);
     }
-  }, [mode, recognizeImage]);
+  }, [recognizeImage]);
 
   const handleSaveLocalApi = useCallback((value: string | null) => {
     let next: string;
@@ -354,7 +348,7 @@ const RecognitionLabPage: React.FC = () => {
         </div>
       </header>
 
-      <RecognitionCapabilities mode={mode} onModeChange={setMode} localApi={localApi}
+      <LocalRecognitionService localApi={localApi}
         service={service} checking={checkingService} disabled={busy !== null}
         onSaveLocalApi={handleSaveLocalApi} onRefresh={() => setServiceVersion(value => value + 1)} />
 
@@ -389,12 +383,12 @@ const RecognitionLabPage: React.FC = () => {
                   <button className="recognition-action" onClick={() => input.current?.click()}>选择简谱图片</button>
                 </>}
               </div>}
-              {busy === 'recognize' && <div className="recognition-transcribing" aria-hidden="true">
+              {(busy === 'loading' || busy === 'recognize') && <div className="recognition-transcribing" aria-hidden="true">
                 <div className="recognition-transcribing-notes">
                   <span>1</span><span>2</span><span>3</span><span>4</span>
                   <i />
                 </div>
-                <p>正在转写简谱…</p>
+                <p>{busy === 'loading' ? '正在读取图片…' : '正在转写简谱…'}</p>
               </div>}
             </div>
           </div>} />
@@ -403,7 +397,7 @@ const RecognitionLabPage: React.FC = () => {
       <section className="recognition-checks" aria-label="诊断与复核">
         <div className="recognition-check-header">
           <h2>诊断与复核</h2>
-          {mode === 'local' && image && <button type="button" className="recognition-action"
+          {image && <button type="button" className="recognition-action"
             disabled={busy !== null} onClick={() => void recognizeImage(image)}>识别当前图</button>}
           <button type="button" className="recognition-action" onClick={() => setTrainingOpen(true)}>本地模型进度</button>
           <button type="button" className="recognition-action" onClick={() => setSettingsOpen(true)}>
@@ -414,8 +408,8 @@ const RecognitionLabPage: React.FC = () => {
             (checking ? '正在校验源码…' : source ? `${errors.length} 个语法诊断` : '等待乐谱')}</span>
         </div>
         {error && <p className="recognition-error" role="alert">{error}</p>}
-        {mode === 'local' && service && !service.local && <p className="recognition-hint">
-          本地识谱服务未连接。请在上方「本地识谱」中启动容器并填写服务地址；也可以改用云识谱。
+        {service && !service.local && <p className="recognition-hint">
+          本地识谱服务未连接。请在上方「服务设置」中启动容器并填写服务地址。
         </p>}
         {pendingDraft && <div className="recognition-row-review">
           <span>已生成新初稿。应用后会替换当前源码。</span>

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-07
+
+### Changed
+- 图片识谱实验室移除云识谱与本地识谱的方式选择，统一为本地容器识谱：粘贴、拖入或选择图片后自动请求识别，并显示读取与转写中的加载状态。
+
 ## [0.9.1] - 2026-12-07
 
 ### Added

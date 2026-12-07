@@ -195,13 +195,13 @@ export async function requestRecognition<T>(
   } catch (error) {
     if (signal.aborted) throw error;
     throw new Error(local
-      ? `无法连接本地识谱服务 ${endpoint}。请确认容器已启动，或改用云识谱。`
-      : '识谱服务未连接。可先手动编辑，或连接本地识谱服务后重试。');
+      ? `无法连接本地识谱服务 ${endpoint}。请确认容器已启动。`
+      : '识谱服务未连接。请先启动本地识谱容器后重试。');
   }
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Error(local
       ? `本地识谱服务 ${endpoint} 没有返回 JSON。请确认地址指向识谱容器。`
-      : '识谱服务未连接。可先手动编辑，或连接本地识谱服务后重试。');
+      : '识谱服务未连接。请确认地址指向识谱容器。');
   }
   const result = await response.json();
   if (!response.ok) throw new Error(result.error);

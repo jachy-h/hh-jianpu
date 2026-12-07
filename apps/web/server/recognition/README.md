@@ -1,11 +1,6 @@
 # 图片识谱实验页
 
-入口为 `/#/labs/recognition`。页面并列提供两种识谱方式：
-
-- **云识谱（推荐）**：复制 AI 转写 Prompt，把 Prompt 和简谱截图交给支持图片的模型，再把源码粘回编辑器。无需安装，识别能力随模型升级。
-- **本地识谱（过渡方案）**：通过 Docker 在本机启动识谱 API，复用固定版本 jpeditor 与 OpenCV 几何识别器。图片只在本机处理，可离线使用。
-
-本地识谱是视觉模型尚未完全成熟阶段的补充。随着 AI 能力提升，会完全推荐云识谱。
+入口为 `/#/labs/recognition`。页面只做本地识谱：通过 Docker 在本机启动识谱 API，复用固定版本 jpeditor 与 OpenCV 几何识别器；粘贴或拖入图片后自动转写，图片只在本机处理，可离线使用。
 
 Vite 开发服务内置同源识谱接口，用于 CPU 识谱、本机样本保存、获取模型目录、测试连接和云端复核。发起云端复核时，识谱后端将对应谱行的裁图和源码发给所选服务商。
 
@@ -25,7 +20,7 @@ pnpm recognition:logs
 pnpm recognition:down
 ```
 
-页面「本地识谱」中填写 `http://127.0.0.1:4310`，保存后即可检查连接和识别图片。线上页面通过跨域访问本机服务，默认放行 `https://jachy-h.github.io` 与本机开发地址。部署到其他域名时：
+页面「服务设置」中填写 `http://127.0.0.1:4310`，保存后即可检查连接和识别图片。线上页面通过跨域访问本机服务，默认放行 `https://jachy-h.github.io` 与本机开发地址。部署到其他域名时：
 
 ```sh
 JIANPU_RECOGNITION_ALLOWED_ORIGINS=https://your-site.example docker compose -f docker-compose.recognition.yml up -d

@@ -5,12 +5,11 @@
 **设计人**: 技术架构师  
 **设计原则**: 最小侵入、纯前端、模块独立
 
-> **当前实现（v0.9）**：本文保留 v0.2 的设计背景，实际识谱能力已拆成两条路径。
+> **当前实现**：本文保留 v0.2 的设计背景，实际识谱能力由本地容器提供。
 >
-> - **云识谱（推荐）**：浏览器复制 AI 转写 Prompt，用户把 Prompt 和截图交给外部视觉模型，再把源码粘回编辑器。不经过本项目的服务器，能力随模型升级。
-> - **本地识谱（过渡方案）**：`apps/web/server/recognition` 提供识谱 API，可用 Docker 容器在本机运行 Node API、Python/OpenCV 几何复核与固定版本 jpeditor CPU OMR。线上页面通过 CORS 连接 `http://127.0.0.1:4310`，图片只在本机处理。
+> `apps/web/server/recognition` 提供识谱 API，可用 Docker 容器在本机运行 Node API、Python/OpenCV 几何复核与固定版本 jpeditor CPU OMR。线上页面通过 CORS 连接 `http://127.0.0.1:4310`，图片只在本机处理；粘贴或拖入图片后页面会自动请求识别。
 >
-> 本地识谱是 AI 能力尚未完全成熟阶段的补充。模型能力更强的明天，会完全推荐云识谱。容器构建、CORS 白名单和手动安装见 [`apps/web/server/recognition/README.md`](../../apps/web/server/recognition/README.md)。
+> 容器构建、CORS 白名单和手动安装见 [`apps/web/server/recognition/README.md`](../../apps/web/server/recognition/README.md)。
 
 ---
 
