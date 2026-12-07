@@ -16,8 +16,8 @@ const easeOutCubic = (progress: number) => 1 - (1 - progress) ** 3;
 const PracticeCount: React.FC<PracticeCountProps> = ({ count }) => {
   const [displayed, setDisplayed] = useState(0);
   const [encouragement, setEncouragement] = useState<string | null>(null);
-  const [pulse, setPulse] = useState(0);
   const frameRef = useRef<number | null>(null);
+  const numberRef = useRef<HTMLSpanElement>(null);
 
   const animate = useCallback(() => {
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
@@ -48,16 +48,25 @@ const PracticeCount: React.FC<PracticeCountProps> = ({ count }) => {
 
   if (count <= 0) return null;
 
+  // 重播 pop 动画但不重建节点，避免 hover 中的 DOM 替换引发指针 leave/enter 循环
+  const restartPop = () => {
+    const element = numberRef.current;
+    if (!element) return;
+    element.style.animation = 'none';
+    void element.offsetWidth;
+    element.style.animation = '';
+  };
+
   const showTip = () => {
     setEncouragement(practiceEncouragementForCount(count));
-    setPulse(value => value + 1);
+    restartPop();
     animate();
   };
   const hideTip = () => setEncouragement(null);
 
   return (
     <span
-      className="relative inline-flex shrink-0 items-center"
+      className="relative inline-grid shrink-0 place-items-center"
       onMouseEnter={showTip}
       onMouseLeave={hideTip}
       onFocus={showTip}
@@ -65,7 +74,14 @@ const PracticeCount: React.FC<PracticeCountProps> = ({ count }) => {
       tabIndex={0}
       aria-label={`练习 ${count} 遍`}
     >
-      <span key={pulse} className="practice-count" aria-hidden="true">{displayed}</span>
+      {/*
+        用最终数字作为不可见的占位，保证 hover 时数字从 0 计数、且 pop 动画缩放期间
+        外层尺寸不变。否则指针可能因宽度/缩放变化短暂离开再进入，导致计数和 tooltip 反复重启。
+      */}
+      <span className="practice-count-sizer col-start-1 row-start-1" aria-hidden="true">
+        {count}
+      </span>
+      <span ref={numberRef} className="practice-count col-start-1 row-start-1" aria-hidden="true">{displayed}</span>
       {encouragement && (
         <span
           role="tooltip"

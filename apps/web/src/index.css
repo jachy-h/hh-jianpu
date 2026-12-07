@@ -126,7 +126,8 @@ body {
 }
 
 /* 练习次数：Orbitron 游戏 HUD 数字 */
-.practice-count {
+.practice-count,
+.practice-count-sizer {
   display: inline-block;
   font-family: 'Orbitron', 'JetBrains Mono', monospace;
   font-size: 0.95rem;
@@ -134,6 +135,13 @@ body {
   line-height: 1;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
+}
+
+.practice-count-sizer {
+  visibility: hidden;
+}
+
+.practice-count {
   background: linear-gradient(180deg, #2563eb 0%, #06b6d4 100%);
   -webkit-background-clip: text;
   background-clip: text;

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-07
+
+### Fixed
+- 修复「我的谱谱」练习次数在悬停时数字计数与提示语反复跳动、闪烁的问题。
+
 ## [0.9.3] - 2026-12-07
 
 ### Fixed
