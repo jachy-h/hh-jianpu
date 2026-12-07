@@ -14,6 +14,8 @@
 .labs-item-main { display:grid; gap:9px; }
 .labs-title { font-size:22px; }
 .labs-description { font-size:14px; color:#78887d; }
+.labs-capabilities { display:flex; flex-wrap:wrap; gap:6px; }
+.labs-capabilities span { padding:1px 7px; border:1px solid #c9d5ca; border-radius:999px; font:10px sans-serif; letter-spacing:.05em; color:#4c6b58; }
 .labs-arrow { font:24px sans-serif; color:#879d8c; }
 .labs-footer { border-top:1px solid #dce1d8; padding-top:20px; }
 @media(max-width:600px) { .labs-item { grid-template-columns:32px 1fr 24px; gap:12px; } .labs-tag { display:none; } .labs-description { line-height:1.6; } }

@@ -11,10 +11,46 @@ const MAX_SAMPLE_BODY = 48 * 1024 * 1024;
 const PNG_HEADER = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const LOOPBACK_PEERS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const LOOPBACK_HOST = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
+const LOOPBACK_ORIGIN = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
+/** 线上页面默认允许连接本机容器；部署到其他域名时用环境变量追加。 */
+const DEFAULT_ALLOWED_ORIGINS = ['https://jachy-h.github.io'];
+
+/**
+ * 判断页面来源能否调用识谱服务。
+ * 本机页面（开发服务器、127.0.0.1、localhost）始终允许；线上页面必须在允许列表中。
+ */
+export function isAllowedRecognitionOrigin(origin) {
+  if (!origin) return true;
+  if (!LOOPBACK_ORIGIN.test(origin)) {
+    try {
+      const { origin: normalized } = new URL(origin);
+      const allowed = (process.env.JIANPU_RECOGNITION_ALLOWED_ORIGINS ?? DEFAULT_ALLOWED_ORIGINS.join(','))
+        .split(',').map(value => value.trim()).filter(Boolean)
+        .map(value => { try { return new URL(value).origin; } catch { return value; } });
+      if (!allowed.includes(normalized)) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
 
 function send(response, status, data) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   response.end(JSON.stringify(data));
+}
+
+function allowCrossOrigin(request, response) {
+  const origin = request.headers.origin;
+  const host = request.headers.host;
+  const sameOrigin = origin === `http://${host}` || origin === `https://${host}`;
+  if (!origin || (!sameOrigin && !isAllowedRecognitionOrigin(origin))) return null;
+  response.setHeader('Access-Control-Allow-Origin', origin);
+  response.setHeader('Vary', 'Origin');
+  if (request.headers['access-control-request-private-network'] === 'true') {
+    response.setHeader('Access-Control-Allow-Private-Network', 'true');
+  }
+  return origin;
 }
 
 async function readJson(request, limit = MAX_BODY) {
@@ -48,8 +84,22 @@ export function createRecognitionMiddleware({ sampleDataset = process.env.JIANPU
     const path = request.url.split('?')[0];
     const base = '/api/recognition-lab/';
     if (!path.startsWith(base)) return next();
+    const allowedOrigin = allowCrossOrigin(request, response);
+    if (request.method === 'OPTIONS') {
+      if (!allowedOrigin) return send(response, 403, { error: '该页面未获准连接本地识谱服务。' });
+      response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      response.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Opencode-Session');
+      response.setHeader('Access-Control-Max-Age', '86400');
+      response.writeHead(204);
+      response.end();
+      return;
+    }
     const host = request.headers.host;
-    const sampleStorage = LOOPBACK_PEERS.has(request.socket.remoteAddress) && LOOPBACK_HOST.test(host);
+    const origin = request.headers.origin;
+    const localOrigin = !origin || LOOPBACK_ORIGIN.test(origin)
+      || origin === `http://${host}` || origin === `https://${host}`;
+    const sampleStorage = LOOPBACK_PEERS.has(request.socket.remoteAddress)
+      && LOOPBACK_HOST.test(host) && localOrigin;
     if (request.method === 'GET' && path === base + 'status') {
       return send(response, 200, { ...await getLocalStatus(), sampleStorage });
     }
@@ -71,12 +121,12 @@ export function createRecognitionMiddleware({ sampleDataset = process.env.JIANPU
     if (request.method !== 'POST' || (!cloud && action !== 'recognize' && action !== 'save-sample')) {
       return send(response, 404, { error: '识谱接口不存在。' });
     }
-    if (request.headers['sec-fetch-site'] === 'cross-site' ||
+    if (request.headers['sec-fetch-site'] === 'cross-site' && !allowedOrigin ||
         request.headers['content-type']?.split(';')[0] !== 'application/json') {
       return send(response, 403, { error: '请从识谱实验页发起请求。' });
     }
     if (action === 'save-sample') {
-      if (!sampleStorage || ![`http://${host}`, `https://${host}`].includes(request.headers.origin)) {
+      if (!sampleStorage) {
         return send(response, 403, { error: '请在本机识谱实验页保存样本。' });
       }
       try {
@@ -142,7 +192,8 @@ export function createRecognitionMiddleware({ sampleDataset = process.env.JIANPU
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const handle = createRecognitionMiddleware();
   const port = Number(process.env.JIANPU_RECOGNITION_PORT || 4310);
+  const host = process.env.JIANPU_RECOGNITION_HOST || '127.0.0.1';
   createServer((req, res) => {
     void handle(req, res, () => send(res, 404, { error: '识谱接口不存在。' }));
-  }).listen(port, '127.0.0.1', () => console.log(`识谱服务监听 127.0.0.1:${port}`));
+  }).listen(port, host, () => console.log(`识谱服务监听 ${host}:${port}`));
 }

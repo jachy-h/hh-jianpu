@@ -8,11 +8,12 @@ interface Experiment {
   readonly title: string;
   readonly description: string;
   readonly tag: string;
+  readonly capabilities?: readonly string[];
   readonly external?: boolean;
 }
 
 const experiments: readonly Experiment[] = [
-  { path: '/labs/recognition', number: '07', title: '图片识谱', description: '上传简谱，按原图校对并编辑转写结果。', tag: 'NOTATION' },
+  { path: '/labs/recognition', number: '07', title: '图片识谱', description: '云端 AI 复制 Prompt 转写，或用 Docker 在本机运行识谱容器。', tag: 'NOTATION', capabilities: ['云识谱', '本地识谱'] },
   { path: '/labs/layout', number: '03', title: '曲谱排版', description: '对比字号、排版模式与谱面间距。', tag: 'NOTATION' },
   { path: '/labs/beat-visualizer', number: '01', title: '节拍可视化', description: '探索节拍、节奏与动态视觉的关系。', tag: 'MUSIC' },
   { path: '/labs/beat-visualizer-3d/', number: '05', title: '三维微缩世界', description: '低多边形飞岛、跳跃小球与节拍音频组成的独立 3D 页面。', tag: '3D', external: true },
@@ -28,6 +29,11 @@ const ExperimentItem: React.FC<{ experiment: Experiment }> = ({ experiment }) =>
       <span className="labs-item-main">
         <span className="labs-title">{experiment.title}</span>
         <span className="labs-description">{experiment.description}</span>
+        {experiment.capabilities?.length ? (
+          <span className="labs-capabilities" aria-label="识谱能力">
+            {experiment.capabilities.map(capability => <span key={capability}>{capability}</span>)}
+          </span>
+        ) : null}
       </span>
       <span className="labs-tag">{experiment.tag}</span>
       <span className="labs-arrow" aria-hidden="true">↗</span>

@@ -1,8 +1,41 @@
 # 图片识谱实验页
 
-入口为 `/#/labs/recognition`。Vite 开发服务提供同源接口，用于 CPU 识谱、本机样本保存、获取模型目录、测试连接和云端复核。发起云端复核时，识谱后端将对应谱行的裁图和源码发给所选服务商。
+入口为 `/#/labs/recognition`。页面并列提供两种识谱方式：
 
-## 本机运行
+- **云识谱（推荐）**：复制 AI 转写 Prompt，把 Prompt 和简谱截图交给支持图片的模型，再把源码粘回编辑器。无需安装，识别能力随模型升级。
+- **本地识谱（过渡方案）**：通过 Docker 在本机启动识谱 API，复用固定版本 jpeditor 与 OpenCV 几何识别器。图片只在本机处理，可离线使用。
+
+本地识谱是视觉模型尚未完全成熟阶段的补充。随着 AI 能力提升，会完全推荐云识谱。
+
+Vite 开发服务内置同源识谱接口，用于 CPU 识谱、本机样本保存、获取模型目录、测试连接和云端复核。发起云端复核时，识谱后端将对应谱行的裁图和源码发给所选服务商。
+
+## 本地识谱容器
+
+线上页面可以直接连接本机容器；容器只暴露识谱 API，不托管网页。
+
+```sh
+docker compose -f docker-compose.recognition.yml up -d --build
+```
+
+首次构建会克隆固定版本的 jpeditor，安装 npm 与 Python 依赖，耗时较长。容器默认监听 `127.0.0.1:4310`，也可在根目录使用：
+
+```sh
+pnpm recognition:up
+pnpm recognition:logs
+pnpm recognition:down
+```
+
+页面「本地识谱」中填写 `http://127.0.0.1:4310`，保存后即可检查连接和识别图片。线上页面通过跨域访问本机服务，默认放行 `https://jachy-h.github.io` 与本机开发地址。部署到其他域名时：
+
+```sh
+JIANPU_RECOGNITION_ALLOWED_ORIGINS=https://your-site.example docker compose -f docker-compose.recognition.yml up -d
+```
+
+多个来源用英文逗号分隔。服务只放行允许列表中的页面来源，并支持浏览器对本地网络的预检请求；不会记录请求体或密钥。公开部署时仍应在反向代理配置访问控制和配额。
+
+容器内包含 Node API、Python/OpenCV 几何复核和 jpeditor CPU OMR。固定版本与手动安装相同，见下方说明。
+
+## 手动运行（开发调试）
 
 本地识别复用 [识谱实验](/experiments/jianpu-omr/README.md) 的固定版本 jpeditor 和 OpenCV 几何识别器。已经跑过实验时可直接启动。首次运行从仓库根目录安装这两部分：
 
@@ -31,7 +64,7 @@ pnpm dev
 node apps/web/server/recognition/api.mjs
 ```
 
-独立服务默认监听 `127.0.0.1:4310`，可通过 `JIANPU_RECOGNITION_PORT` 修改。静态页面的托管环境需要将同源的 `/api/recognition-lab/` 转发给服务。公开使用时在反向代理配置访问控制和配额，且避免记录请求体。自定义服务默认要求公网 HTTPS。需要访问本机或内网模型时，部署者可在后端的 `JIANPU_REVIEW_TRUSTED_ORIGINS` 中配置精确的可信来源，例如 `http://127.0.0.1:11434`。多个来源用英文逗号分隔。免费手动校谱可以直接使用静态页面。
+独立服务默认监听 `127.0.0.1:4310`，可通过 `JIANPU_RECOGNITION_PORT` 修改，通过 `JIANPU_RECOGNITION_HOST` 指定绑定地址（容器内为 `0.0.0.0`）。静态页面的托管环境需要将同源的 `/api/recognition-lab/` 转发给服务，或让页面直接连接本机服务。直接连接时使用 `JIANPU_RECOGNITION_ALLOWED_ORIGINS` 放行页面来源，多个来源用英文逗号分隔。公开使用时在反向代理配置访问控制和配额，且避免记录请求体。自定义服务默认要求公网 HTTPS。需要访问本机或内网模型时，部署者可在后端的 `JIANPU_REVIEW_TRUSTED_ORIGINS` 中配置精确的可信来源，例如 `http://127.0.0.1:11434`。多个来源用英文逗号分隔。免费手动校谱可以直接使用静态页面。
 
 ## 校对流程
 

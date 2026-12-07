@@ -4,7 +4,8 @@ import { applyImageRepair, checkRowRepair, enforceMeasureScope, errorTargets, me
 import { catalogEndpoint, completionEndpoint, reviewCatalog } from '../features/recognition-lab/review-providers';
 import { reviewLine } from '../features/recognition-lab/review-prompt.mjs';
 import { parse } from '@hh-jianpu/core';
-import { additionalDiagnostics, melodyLines, replaceLine, slashWhitespaceFix } from '../features/recognition-lab/recognition';
+import { additionalDiagnostics, loadLocalRecognitionApi, melodyLines, normalizeLocalRecognitionApi, recognitionEndpoint, replaceLine, saveLocalRecognitionApi, slashWhitespaceFix } from '../features/recognition-lab/recognition';
+import { TestStorage } from './test-storage';
 
 describe('recognition lab source edits', () => {
   it('accepts reviewed intro brackets with nested slurs and validates cross-row groups in the full score', () => {
@@ -35,6 +36,28 @@ describe('recognition lab source edits', () => {
     expect(changed).toBe(source.replace('Q 5', 'Q (5'));
     expect(additionalDiagnostics(parse(source).errors, parse(changed).errors).map(item => item.message))
       .toContain('圆滑线左括号未闭合');
+  });
+});
+
+describe('local recognition service settings', () => {
+  it('normalizes a container address and keeps an optional proxy path', () => {
+    expect(normalizeLocalRecognitionApi(' http://127.0.0.1:4310/ ')).toBe('http://127.0.0.1:4310');
+    expect(normalizeLocalRecognitionApi('https://example.com/recognition/')).toBe('https://example.com/recognition');
+    expect(() => normalizeLocalRecognitionApi('ftp://127.0.0.1:4310')).toThrow('HTTP 或 HTTPS');
+  });
+
+  it('saves and clears the local service address', () => {
+    const storage = new TestStorage();
+    expect(saveLocalRecognitionApi('http://127.0.0.1:4310', storage)).toBe(true);
+    expect(loadLocalRecognitionApi(storage)).toBe('http://127.0.0.1:4310');
+    expect(saveLocalRecognitionApi(null, storage)).toBe(true);
+    expect(loadLocalRecognitionApi(storage)).toBe('');
+  });
+
+  it('uses the same-origin API when no container address is configured', () => {
+    expect(recognitionEndpoint('status', '')).toBe('/api/recognition-lab/status');
+    expect(recognitionEndpoint('recognize', 'http://127.0.0.1:4310'))
+      .toBe('http://127.0.0.1:4310/api/recognition-lab/recognize');
   });
 });
 
