@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import type { MyScore } from '../../services/myScores';
 import ButtonTip from '../ui/ButtonTip';
+import Modal from '../ui/Modal';
 
 interface MyScoresModalProps {
   isOpen: boolean;
@@ -85,20 +86,11 @@ export const MyScoresModal: React.FC<MyScoresModalProps> = ({
     onClose();
   }, [onNew, onClose]);
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-      onClick={onClose}
-    >
-      <div
-        className="bg-white rounded-lg shadow-2xl w-[90vw] max-w-2xl max-h-[80vh] flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Modal open={isOpen} onClose={onClose} labelledBy="my-scores-title" className="max-w-2xl">
         {/* 标题栏 */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-          <h2 className="text-xl font-bold text-gray-800">🎼 我的谱谱</h2>
+        <div className="flex shrink-0 items-center justify-between border-b border-gray-200 px-6 py-4">
+          <h2 id="my-scores-title" className="text-xl font-bold text-gray-800">🎼 我的谱谱</h2>
           <div className="flex items-center gap-2">
             <ButtonTip
               tipContent="创建新曲谱"
@@ -126,7 +118,7 @@ export const MyScoresModal: React.FC<MyScoresModalProps> = ({
         </div>
 
         {/* 列表 */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto">
           {myScores.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-48 gap-3 text-gray-400">
               <span className="text-4xl">🎵</span>
@@ -248,12 +240,11 @@ export const MyScoresModal: React.FC<MyScoresModalProps> = ({
         </div>
 
         {/* 底部提示 */}
-        <div className="px-6 py-3 border-t border-gray-100 bg-gray-50">
+        <div className="shrink-0 border-t border-gray-100 bg-gray-50 px-6 py-3">
           <p className="text-xs text-gray-400">
             💡 编辑区域内容变化后将自动保存 · 加载示例后编辑会自动另存为新谱
           </p>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

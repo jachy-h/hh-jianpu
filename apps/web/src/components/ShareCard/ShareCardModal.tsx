@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Score } from '@hh-jianpu/core';
 import { createShareCardBlob } from '@hh-jianpu/score-view';
 import type { ShareCardFormat } from '@hh-jianpu/score-view';
+import Modal from '../ui/Modal';
 import { SHARE_CARD_BRAND, SHARE_CARD_FORMATS, SHARE_CARD_SITE_URL, SHARE_CARD_TAGLINE, shareCardFileName } from './share-card-utils';
 
 type ShareCardStatus = 'generating' | 'ready' | 'error';
@@ -14,7 +15,6 @@ interface ShareCardModalProps {
 
 /** 分享卡预览；图片全部在本地生成，不上传曲谱。 */
 export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose, score }) => {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const generationRef = useRef(0);
   const isOpenRef = useRef(isOpen);
   const [status, setStatus] = useState<ShareCardStatus>('generating');
@@ -73,15 +73,6 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!isOpen || !dialog) return;
-    if (!dialog.open) dialog.showModal();
-    return () => { if (dialog.open) dialog.close(); };
-  }, [isOpen]);
-
-  if (!isOpen) return null;
-
   const canCopy = typeof navigator !== 'undefined'
     && typeof navigator.clipboard !== 'undefined'
     && typeof navigator.clipboard.write === 'function'
@@ -138,14 +129,14 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby="share-card-title"
-      onCancel={event => { event.preventDefault(); onClose(); }}
-      onClick={event => { if (event.target === dialogRef.current) onClose(); }}
-      className="max-h-[92vh] w-[calc(100%-2rem)] max-w-2xl flex-col overflow-hidden rounded-2xl border border-barline bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/40 open:flex"
+    <Modal
+      open={isOpen}
+      onClose={onClose}
+      onConfirm={handleDownload}
+      labelledBy="share-card-title"
+      className="max-w-2xl"
     >
-      <div className="flex items-start justify-between gap-4 border-b border-barline px-5 py-4 sm:px-6">
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-barline px-5 py-4 sm:px-6">
         <div>
           <h2 id="share-card-title" className="text-base font-semibold">分享这张练习卡</h2>
           <p className="mt-1 text-xs leading-5 text-played">本地生成，不会上传曲谱。</p>
@@ -212,7 +203,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
         )}
       </div>
 
-      <div className="border-t border-barline px-5 py-4 sm:px-6">
+      <div className="shrink-0 border-t border-barline px-5 py-4 sm:px-6">
         {notice && <p role="status" className="mb-2 text-xs text-blue-700">{notice}</p>}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button
@@ -252,6 +243,6 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
           </button>
         </div>
       </div>
-    </dialog>
+    </Modal>
   );
 };

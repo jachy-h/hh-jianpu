@@ -9,9 +9,12 @@ import { ScoreLibrarySaveModal } from '../components/ScoreLibrarySave';
 import { ShareCardModal } from '../components/ShareCard';
 import TopBar from '../components/Layout/TopBar';
 import ButtonTip from '../components/ui/ButtonTip';
+import Modal from '../components/ui/Modal';
+import PracticeCount from '../components/MyScores/PracticeCount';
 import type { MyScore } from '../services/myScores';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
 import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, serializeMyScoresBackup, serializeScoreFile, importScoreFile, getFilesystemSyncError } from '../services/myScores';
+import { clearAllRecordings, migrateRecordingsToFileSystem, prepareRecordingDirectory } from '../services/recordings';
 import {
   getStorageLocation,
   pickStorageDirectory,
@@ -321,8 +324,10 @@ const MyScoresPage: React.FC = () => {
       // 加载已有句柄，让 picker 默认定位到当前目录
       const currentHandle = await getSavedDirectoryHandle();
       const location = await pickStorageDirectory(currentHandle);
-      // 迁移现有数据到新目录
+      // 迁移现有数据到新目录（曲谱/录音两个子目录）
       await migrateScoresToFileSystem();
+      await prepareRecordingDirectory().catch(() => undefined);
+      await migrateRecordingsToFileSystem().catch(() => undefined);
       setStorageLocation(location);
       const backupError = getFilesystemSyncError();
       setStorageError(backupError ? `浏览器曲谱已保存，但目录备份失败：${backupError}` : null);
@@ -346,6 +351,7 @@ const MyScoresPage: React.FC = () => {
     setIsAbandoning(true);
     try {
       await abandonStorage();
+      await clearAllRecordings();
       clearAllScores();
       setStorageLocation({ type: 'localStorage' });
       setIsAbandonDialogOpen(false);
@@ -645,6 +651,10 @@ const MyScoresPage: React.FC = () => {
                   const isActive = score.id === currentScoreId;
                   const isRenaming = renamingId === score.id;
                   const isConfirmingDelete = deleteConfirmId === score.id;
+                  const practiceCount = score.practiceCount ?? 0;
+                  const practicedAt = score.lastPracticedAt ?? 0;
+                  const practiceIsLatest = practicedAt > score.updatedAt;
+                  const latestAt = practiceIsLatest ? practicedAt : score.updatedAt;
 
                   return (
                     <li
@@ -674,21 +684,24 @@ const MyScoresPage: React.FC = () => {
                             className="w-full border border-blue-400 rounded px-2 py-0.5 text-sm outline-none focus:ring-2 focus:ring-blue-300"
                           />
                         ) : (
-                          <p
-                            className="text-sm font-medium text-gray-800 truncate cursor-pointer hover:text-blue-600"
-                            onClick={() => handleOpen(score.id)}
-                            title={score.title}
-                          >
-                            {score.title}
-                            {isActive && (
-                              <span className="ml-2 text-xs text-blue-400 font-normal">
-                                上次编辑
-                              </span>
-                            )}
-                          </p>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <p
+                              className="min-w-0 shrink truncate text-sm font-medium text-gray-800 cursor-pointer hover:text-blue-600"
+                              onClick={() => handleOpen(score.id)}
+                              title={score.title}
+                            >
+                              {score.title}
+                              {isActive && (
+                                <span className="ml-2 text-xs text-blue-400 font-normal">
+                                  上次编辑
+                                </span>
+                              )}
+                            </p>
+                            <PracticeCount count={practiceCount} />
+                          </div>
                         )}
                         <p className="text-xs text-gray-400 mt-0.5">
-                          更新于 {formatTime(score.updatedAt)}
+                          {practiceIsLatest ? '练习于' : '更新于'} {formatTime(latestAt)}
                         </p>
                       </div>
 
@@ -779,13 +792,18 @@ const MyScoresPage: React.FC = () => {
       </footer> */}
 
       {/* 放弃存储确认弹框 */}
-      {isAbandonDialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-sm mx-4 space-y-4">
+      <Modal
+        open={isAbandonDialogOpen}
+        onClose={() => { setIsAbandonDialogOpen(false); setAbandonInput(''); }}
+        onConfirm={() => void handleAbandonStorage()}
+        labelledBy="abandon-storage-title"
+        className="max-w-sm"
+      >
+          <div className="overflow-y-auto space-y-4 p-6">
             <div className="flex items-start gap-3">
               <span className="text-2xl">⚠️</span>
               <div>
-                <h3 className="font-semibold text-gray-900">放弃存储</h3>
+                <h3 id="abandon-storage-title" className="font-semibold text-gray-900">放弃存储</h3>
                 <p className="text-sm text-gray-500 mt-1">
                   此操作将<strong>删除本地目录中所有曲谱文件</strong>，并清除浏览器中的所有曲谱数据与存储设置。
                   <br />此操作<strong>不可恢复</strong>。
@@ -797,7 +815,7 @@ const MyScoresPage: React.FC = () => {
                 请输入 <span className="font-mono font-bold text-red-500">DELETE</span> 以确认：
               </label>
               <input
-                autoFocus
+                data-modal-autofocus
                 type="text"
                 value={abandonInput}
                 onChange={(e) => setAbandonInput(e.target.value)}
@@ -822,8 +840,7 @@ const MyScoresPage: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
-      )}
+      </Modal>
 
       {isImportOpen && <ScoreImportModal onClose={() => setIsImportOpen(false)} onImport={handleImportScore} />}
 

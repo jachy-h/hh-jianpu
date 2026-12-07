@@ -20,8 +20,10 @@ import {
   createMyScore,
   updateMyScore,
   deleteMyScore,
+  recordScorePractice,
   type MyScore,
 } from '../services/myScores';
+import { deleteRecordingsForScore } from '../services/recordings';
 
 /** 视图模式 */
 export type ViewMode = 'edit';
@@ -123,6 +125,8 @@ interface AppState {
   isMetronomeActive: boolean; // 节拍器是否处于预热阶段
   setPlayDelay: (beats: number) => void;
   loopSelection: LoopSelection | null;
+  loopModeActive: boolean;
+  toggleLoopMode: () => void;
   selectLoopMeasure: (measure: number) => void;
   clearLoopSelection: () => void;
   cancelCountdown: () => void;
@@ -163,6 +167,7 @@ interface AppState {
   loadMyScore: (id: string) => void;
   deleteScore: (id: string) => void;
   renameScore: (id: string, title: string) => void;
+  recordPractice: (id: string) => void;
   newScore: () => void;
   refreshMyScores: () => void;
   saveAsNewScore: (source: string, titleSuffix?: string) => void;
@@ -298,9 +303,9 @@ export const useStore = create<AppState>((set, get) => {
   return {
     source: initialSource,
     setSource: (s: string) => {
-      if (get().loopSelection) {
+      if (get().loopSelection || get().loopModeActive) {
         get().player.setLoopRange(null);
-        set({ loopSelection: null });
+        set({ loopSelection: null, loopModeActive: false });
       }
       if (debounceTimer) {
         clearTimeout(debounceTimer);
@@ -351,7 +356,7 @@ export const useStore = create<AppState>((set, get) => {
       if (scoreTempo) {
         player.setTempo(Math.round(scoreTempo * get().practiceSpeed));
       }
-      set({ source: s, score, parseErrors, loopSelection: null, ...(scoreTempo ? { tempo: scoreTempo } : {}) });
+      set({ source: s, score, parseErrors, loopSelection: null, loopModeActive: false, ...(scoreTempo ? { tempo: scoreTempo } : {}) });
       // setSourceImmediate 用于加载示例/已存曲谱，不触发自动保存流程
       const currentId = get().currentScoreId;
       const persisted = savePersistedState(buildPersistedState(s, scoreTempo ?? get().tempo, get().playDelay, currentId));
@@ -421,7 +426,17 @@ export const useStore = create<AppState>((set, get) => {
 
     playDelay: initialPlayDelay,
     loopSelection: null,
+    loopModeActive: false,
+    toggleLoopMode: () => {
+      const active = get().loopModeActive;
+      if (active) {
+        if (get().player.status !== 'idle') get().player.stop();
+        get().player.setLoopRange(null);
+      }
+      set({ loopModeActive: !active, loopSelection: null });
+    },
     selectLoopMeasure: (measure: number) => {
+      if (!get().loopModeActive) return;
       const current = get().loopSelection;
       if (!current || current.endMeasure !== null) {
         get().player.setLoopRange(null);
@@ -440,7 +455,7 @@ export const useStore = create<AppState>((set, get) => {
     clearLoopSelection: () => {
       if (get().player.status !== 'idle') get().player.stop();
       get().player.setLoopRange(null);
-      set({ loopSelection: null });
+      set({ loopSelection: null, loopModeActive: false });
     },
     countdownValue: 0,
     isMetronomeActive: false,
@@ -585,6 +600,7 @@ export const useStore = create<AppState>((set, get) => {
         parseErrors,
         tempo,
         loopSelection: null,
+        loopModeActive: false,
         currentNoteIndex: -1,
         activeNoteIndices: [],
         isAutoSaving: false,
@@ -668,7 +684,7 @@ export const useStore = create<AppState>((set, get) => {
       const found = scores.find((s) => s.id === id);
       if (!found) return;
       get().player.setLoopRange(null);
-      set({ loopSelection: null });
+      set({ loopSelection: null, loopModeActive: false });
       set({ currentScoreId: id });
       get().setSourceImmediate(found.source);
       savePersistedState(buildPersistedState(found.source, get().tempo, get().playDelay, id));
@@ -682,6 +698,8 @@ export const useStore = create<AppState>((set, get) => {
         set({ saveStatus: 'error', saveError: '删除未保存，请重试或下载备份。' });
         return;
       }
+      // 录音与曲谱同生命周期；清理失败不阻塞曲谱删除。
+      void deleteRecordingsForScore(id).catch(() => undefined);
       const updated = loadMyScores();
       if (get().currentScoreId === id) {
         set({ currentScoreId: null, myScores: updated });
@@ -714,10 +732,19 @@ export const useStore = create<AppState>((set, get) => {
       set({ myScores: loadMyScores() });
     },
 
+    recordPractice: (id: string) => {
+      try {
+        const updated = recordScorePractice(id);
+        if (updated) set({ myScores: loadMyScores() });
+      } catch {
+        // 练习统计不影响录音本身，写入失败时静默保留录音。
+      }
+    },
+
     newScore: () => {
       if (!flushPendingEdit()) return;
       player.setLoopRange(null);
-      set({ loopSelection: null });
+      set({ loopSelection: null, loopModeActive: false });
       set({ currentScoreId: null });
       const emptySource = `---
 标题：未命名曲谱
@@ -757,7 +784,7 @@ Q 1 2 3 1 |`;
       try {
         created = createMyScore(finalSource, title);
       } catch {
-        set({ source: finalSource, score, parseErrors, currentScoreId: null, loopSelection: null, saveStatus: 'error', saveError: '另存失败，已保留新稿，请重试或下载备份。' });
+        set({ source: finalSource, score, parseErrors, currentScoreId: null, loopSelection: null, loopModeActive: false, saveStatus: 'error', saveError: '另存失败，已保留新稿，请重试或下载备份。' });
         savePersistedState(buildPersistedState(finalSource, get().tempo, get().playDelay, null));
         return;
       }
@@ -767,6 +794,7 @@ Q 1 2 3 1 |`;
       }
       set({
         loopSelection: null,
+        loopModeActive: false,
         saveStatus: 'saved',
         saveError: null,
         source: finalSource,

@@ -7,6 +7,7 @@ import { useStore } from '../../store/useStore';
 import { ImagePreview } from './ImagePreview';
 import { RecognitionResult } from './RecognitionResult';
 import { validateImage } from '../../services/ocr';
+import Modal from '../ui/Modal';
 
 interface ImageImportModalProps {
   isOpen: boolean;
@@ -86,15 +87,21 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
     handleClose();
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-      <div className="bg-paper w-full max-w-2xl rounded-lg shadow-xl max-h-[90vh] overflow-y-auto">
+    <Modal
+      open={isOpen}
+      onClose={handleClose}
+      onConfirm={() => {
+        if (ocrStatus !== 'idle' && ocrStatus !== 'error') return;
+        void handleRecognize();
+      }}
+      labelledBy="image-import-title"
+      className="max-w-2xl"
+    >
         {/* 标题栏 */}
-        <div className="sticky top-0 bg-paper border-b border-barline px-6 py-4">
+        <div className="shrink-0 border-b border-barline bg-paper px-6 py-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-ink">📷 从图片识别简谱</h2>
+            <h2 id="image-import-title" className="text-xl font-semibold text-ink">📷 从图片识别简谱</h2>
             <button
               onClick={handleClose}
               className="text-played hover:text-ink transition-colors"
@@ -113,7 +120,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
         </div>
 
         {/* 内容区域 */}
-        <div className="px-6 py-6">
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
           {/* 未识别时：上传区域 */}
           {!ocrResult && ocrStatus !== 'done' && (
             <div className="space-y-4">
@@ -193,7 +200,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
 
         {/* 底部操作栏（仅在未识别时显示） */}
         {!ocrResult && ocrStatus !== 'done' && (
-          <div className="sticky bottom-0 bg-paper border-t border-barline px-6 py-4 flex justify-end gap-3">
+          <div className="flex shrink-0 justify-end gap-3 border-t border-barline bg-paper px-6 py-4">
             <button
               onClick={handleClose}
               className="px-4 py-2 border border-barline text-ink rounded-md hover:bg-gray-50 transition-colors"
@@ -214,7 +221,6 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
             </button>
           </div>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 };

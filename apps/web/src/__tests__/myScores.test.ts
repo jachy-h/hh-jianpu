@@ -1,6 +1,7 @@
 import { parse as parseJsonc } from 'jsonc-parser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestStorage } from './test-storage';
+import { TestDirectory } from './test-directory';
 import type { MyScore } from '../services/myScores';
 
 const location = vi.hoisted(() => ({
@@ -12,41 +13,12 @@ vi.mock('../services/storageLocation', () => ({
   getStorageLocation: vi.fn(async () => ({ type: location.type })),
 }));
 
-class TestDirectory {
-  readonly files = new Map<string, string>();
-  readonly writes: string[] = [];
-  readonly deletes: string[] = [];
-  failWrites = false;
-  failDeletes = false;
-
-  async getFileHandle(name: string, options?: { create?: boolean }) {
-    if (!this.files.has(name) && !options?.create) throw new Error('NotFoundError');
-    return {
-      kind: 'file', name,
-      getFile: async () => ({ text: async () => this.files.get(name) ?? '' }),
-      createWritable: async () => ({
-        write: async (text: string) => {
-          if (this.failWrites) throw new Error('NotAllowedError');
-          this.writes.push(name);
-          this.files.set(name, text);
-        },
-        close: async () => undefined,
-      }),
-    };
-  }
-
-  async removeEntry(name: string) {
-    if (this.failDeletes) throw new Error('NotAllowedError');
-    this.deletes.push(name);
-    this.files.delete(name);
-  }
-
-  async *[Symbol.asyncIterator]() {
-    for (const name of [...this.files.keys()]) yield [name, await this.getFileHandle(name)];
-  }
-}
-
 const score = (id: string, source = '1 2 3 4', updatedAt = 1): MyScore => ({ id, source, title: '同名曲谱', createdAt: 1, updatedAt });
+const scoresDir = (directory: TestDirectory): TestDirectory => {
+  const dir = directory.directories.get('曲谱');
+  if (!dir) throw new Error('曲谱 目录尚未创建');
+  return dir;
+};
 let storage: TestStorage;
 beforeEach(() => {
   vi.resetModules();
@@ -134,7 +106,66 @@ describe('JSON/JSONC 曲谱文件', () => {
   });
 });
 
+describe('练习统计', () => {
+  it('录音练习只更新练习时间和次数，不改变曲谱更新时间', async () => {
+    const service = await import('../services/myScores');
+    const original = service.createMyScore('1 2 3 4', '练习曲');
+    const practicedAt = original.updatedAt + 5_000;
+    const first = service.recordScorePractice(original.id, practicedAt)!;
+    expect(first.updatedAt).toBe(original.updatedAt);
+    expect(first.lastPracticedAt).toBe(practicedAt);
+    expect(first.practiceCount).toBe(1);
+
+    const second = service.recordScorePractice(original.id, practicedAt + 1_000)!;
+    expect(second.updatedAt).toBe(original.updatedAt);
+    expect(second.lastPracticedAt).toBe(practicedAt + 1_000);
+    expect(second.practiceCount).toBe(2);
+  });
+
+  it('列表按最近编辑或练习排序，并保留练习字段的导出导入', async () => {
+    const service = await import('../services/myScores');
+    const a = service.createMyScore('1 2 3 4', 'A');
+    const b = service.createMyScore('5 6 7 1', 'B');
+    service.recordScorePractice(a.id, Date.now() + 10_000);
+    expect(service.loadMyScores()[0].id).toBe(a.id);
+
+    const text = service.serializeScoreFile(service.findMyScore(a.id)!);
+    storage.clear();
+    expect(service.importScoreFile(text)).toEqual({ imported: 1, skipped: 0 });
+    const restored = service.findMyScore(a.id)!;
+    expect(restored.practiceCount).toBe(1);
+    expect(restored.lastPracticedAt).toBeGreaterThan(restored.updatedAt);
+    expect(service.loadMyScores()[0].id).toBe(a.id);
+    expect(b.id).not.toBe(a.id);
+  });
+});
+
 describe('目录备份与恢复', () => {
+  it('曲谱写入“曲谱”子目录，并清理同 ID 的旧版根目录副本', async () => {
+    const directory = new TestDirectory();
+    location.handle = directory;
+    location.type = 'fileSystem';
+    const service = await import('../services/myScores');
+    const a = service.createMyScore('1 2 3 4', '旧版目录曲谱');
+    directory.files.set(`${a.id}.jsonc`, `// 请在 http://hh-jianpu.jinyu.cool/ 中导入使用\n\n${JSON.stringify(a)}`);
+
+    await service.retryFilesystemSync();
+    expect(scoresDir(directory).files.has(`${a.id}.jsonc`)).toBe(true);
+    expect(directory.files.has(`${a.id}.jsonc`)).toBe(false);
+  });
+
+  it('同时读取根目录旧版曲谱与“曲谱”子目录曲谱', async () => {
+    const directory = new TestDirectory();
+    directory.files.set('旧版.jsonc', JSON.stringify(score('score-legacy')));
+    (await directory.getDirectoryHandle('曲谱', { create: true })).files.set('score-new.jsonc', JSON.stringify(score('score-new')));
+    location.handle = directory;
+    const service = await import('../services/myScores');
+
+    const result = await service.scanScoresFromFileSystem();
+    expect(result.scores.map(item => item.id)).toEqual(expect.arrayContaining(['score-legacy', 'score-new']));
+    expect(scoresDir(directory).files.has('score-new.jsonc')).toBe(true);
+  });
+
   it('同名曲谱以 ID 分别写入，连续同步保留最新内容，并保留无关文件', async () => {
     const directory = new TestDirectory();
     directory.files.set('unrelated.jsonc', '{"personal":true}');
@@ -145,11 +176,11 @@ describe('目录备份与恢复', () => {
     const b = service.createMyScore('5 6 7 1', '同名');
     service.updateMyScore(a.id, { source: '2 2 2 2' });
     await service.retryFilesystemSync();
-    expect(directory.files.get(`${a.id}.jsonc`)).toContain('2 2 2 2');
-    expect(directory.files.get(`${b.id}.jsonc`)).toContain('5 6 7 1');
+    expect(scoresDir(directory).files.get(`${a.id}.jsonc`)).toContain('2 2 2 2');
+    expect(scoresDir(directory).files.get(`${b.id}.jsonc`)).toContain('5 6 7 1');
     service.deleteMyScore(a.id);
     await service.retryFilesystemSync();
-    expect(directory.files.has(`${a.id}.jsonc`)).toBe(false);
+    expect(scoresDir(directory).files.has(`${a.id}.jsonc`)).toBe(false);
     expect(directory.files.get('unrelated.jsonc')).toBe('{"personal":true}');
     expect(directory.deletes).not.toContain('unrelated.jsonc');
   });
@@ -160,13 +191,13 @@ describe('目录备份与恢复', () => {
     const service = await import('../services/myScores');
     const a = service.createMyScore('1 2 3 4', '原题');
     await service.retryFilesystemSync();
-    const initialWrites = directory.writes.filter((name) => name === `${a.id}.jsonc`).length;
+    const initialWrites = scoresDir(directory).writes.filter((name) => name === `${a.id}.jsonc`).length;
     await service.retryFilesystemSync();
-    expect(directory.writes.filter((name) => name === `${a.id}.jsonc`)).toHaveLength(initialWrites);
+    expect(scoresDir(directory).writes.filter((name) => name === `${a.id}.jsonc`)).toHaveLength(initialWrites);
     service.updateMyScore(a.id, { title: '新题' });
     await service.retryFilesystemSync();
-    expect(directory.files.get(`${a.id}.jsonc`)).toContain('新题');
-    expect([...directory.files.keys()].filter((name) => name.endsWith('.jsonc'))).toEqual([`${a.id}.jsonc`]);
+    expect(scoresDir(directory).files.get(`${a.id}.jsonc`)).toContain('新题');
+    expect([...scoresDir(directory).files.keys()].filter((name) => name.endsWith('.jsonc'))).toEqual([`${a.id}.jsonc`]);
   });
 
   it('删除失败的 ID 写入墓碑，扫描时连旧标题文件也不会复活', async () => {
@@ -177,6 +208,7 @@ describe('目录备份与恢复', () => {
     await service.retryFilesystemSync();
     directory.files.set('旧标题.jsonc', JSON.stringify(a));
     directory.failDeletes = true;
+    scoresDir(directory).failDeletes = true;
     service.deleteMyScore(a.id);
     await service.retryFilesystemSync();
     const manifest = JSON.parse(directory.files.get('hh-jianpu-manifest.json')!);
@@ -196,7 +228,7 @@ describe('目录备份与恢复', () => {
     expect(service.findMyScore('score-a')?.source).toBe('1 2 3 4');
     expect(first.scores.find((item) => item.id !== 'score-a')?.source).toBe('5 6 7 1');
     expect(directory.files.has('旧标题.jsonc')).toBe(true);
-    expect(directory.files.has('score-a.jsonc')).toBe(true);
+    expect(scoresDir(directory).files.has('score-a.jsonc')).toBe(true);
     expect(directory.files.has('hh-jianpu-manifest.json')).toBe(true);
     const second = await service.scanScoresFromFileSystem();
     expect(second.conflictCopies).toBe(0);
@@ -220,6 +252,6 @@ describe('目录备份与恢复', () => {
     await service.retryFilesystemSync();
     expect(service.getFilesystemSyncState().status).toBe('saved');
     expect(service.getFilesystemSyncState().error).toBeNull();
-    expect(directory.files.has(`${a.id}.jsonc`)).toBe(true);
+    expect(scoresDir(directory).files.has(`${a.id}.jsonc`)).toBe(true);
   });
 });

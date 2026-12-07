@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import Modal from '../ui/Modal';
 
 interface MenuItem {
   label: string;
@@ -125,18 +125,18 @@ const FeedbackWidget: React.FC = () => {
       </div>
 
       {/* 反馈弹窗 */}
-      {showFeedbackModal && createPortal((
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm animate-in fade-in duration-200"
-          onClick={() => setShowFeedbackModal(false)}
-        >
-          <div
-            className="bg-white rounded-2xl shadow-2xl max-w-lg w-full mx-4 overflow-hidden animate-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
+      <Modal
+        open={showFeedbackModal}
+        variant="overlay"
+        onClose={() => setShowFeedbackModal(false)}
+        onConfirm={() => setShowFeedbackModal(false)}
+        labelledBy="feedback-title"
+        className="z-50 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200"
+      >
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full mx-4 overflow-hidden animate-in zoom-in-95 duration-200">
             {/* 标题栏 */}
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-gray-800">💬 建议和反馈</h3>
+              <h3 id="feedback-title" className="text-lg font-semibold text-gray-800">💬 建议和反馈</h3>
               <button
                 onClick={() => setShowFeedbackModal(false)}
                 className="text-gray-400 hover:text-gray-600 transition-colors"
@@ -197,8 +197,7 @@ const FeedbackWidget: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
-      ), document.body)}
+      </Modal>
     </>
   );
 };

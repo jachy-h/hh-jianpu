@@ -8,12 +8,15 @@ import { createIntroSegments } from './intro-segments.js';
 import MeasureView from './MeasureView.js';
 import { isPlaybackJump, playbackScrollTop, shouldRepositionCursor } from './playback-scroll.js';
 import { createFollowResumeTimer } from './follow-resume.js';
+import { PitchOverlay, type PitchOverlaySource } from './pitch-overlay.js';
 
 interface ScoreViewProps {
   /** 编辑器选区（UTF-16），与播放高亮独立。 */
   selectedSourceRange?: { from: number; to: number } | null;
   /** 点击音符或小节时返回原文范围，支持键盘确认。 */
   onSourceRangeSelect?: (range: { from: number; to: number }) => void;
+  /** 点击谱面空白处时清除选区。 */
+  onClearSourceRange?: () => void;
   /** 手动滚动时报告视口顶部谱行的首小节。 */
   onScrollMeasure?: (number: number, voiceId?: 'upper' | 'lower') => void;
   score: Score;
@@ -37,12 +40,15 @@ interface ScoreViewProps {
   loopSelection?: { startMeasure: number; endMeasure: number | null } | null;
   /** 滚动到指定小节编号（从 1 开始） */
   scrollToMeasure?: number;
+  /** 录音音高叠加层；双声部曲谱暂不渲染。 */
+  pitchOverlay?: PitchOverlaySource | null;
 }
 
 const ScoreView: React.FC<ScoreViewProps> = ({
   score,
   selectedSourceRange,
   onSourceRangeSelect,
+  onClearSourceRange,
   onScrollMeasure,
   currentNoteIndex,
   activeNoteIndices,
@@ -60,6 +66,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   onMeasureClick,
   loopSelection,
   scrollToMeasure,
+  pitchOverlay = null,
 }) => {
   // 响应式：根据预览容器宽度自动调整
   const [containerWidth, setContainerWidth] = useState(width || 800);
@@ -249,7 +256,11 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           恢复播放跟随
         </button>
       )}
-      <div ref={containerRef} className="score-view" onPointerDown={() => { userScroll.current = true; }} onScroll={() => {
+      <div ref={containerRef} className="score-view" onClick={(event) => {
+        const target = event.target;
+        if (target instanceof Element && target.closest('[role="button"]')) return;
+        onClearSourceRange?.();
+      }} onPointerDown={() => { userScroll.current = true; }} onScroll={() => {
         const container = containerRef.current;
         if (!container || !userScroll.current || isPlaying) return;
         const line = layout.lines.find(item => item.y + item.height > container.scrollTop + 20) ?? layout.lines[layout.lines.length - 1];
@@ -389,6 +400,9 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           const hasPlayed = segment.notes.some((note) => current >= 0 && note.index < current);
           return <path key={`slur-${segment.voiceId}-${segment.group}-${segment.line}`} d={segment.path} fill="none" stroke={hasActive ? '#2563EB' : hasPlayed ? '#94A3B8' : '#1C1917'} strokeWidth={1.5} opacity={0.8} />;
         })}
+        {pitchOverlay && !score.secondaryVoice && (
+          <PitchOverlay layout={layout} score={score} noteFontSize={noteFontSize} source={pitchOverlay} />
+        )}
         </g>
       </svg>
       </div>

@@ -11,6 +11,7 @@
 import { parse as parseJsonc, printParseErrorCode } from 'jsonc-parser';
 import type { ParseError } from 'jsonc-parser';
 import { getActiveDirectoryHandle, getStorageLocation } from '../storageLocation';
+import { MANIFEST_FILE_NAME, SCORES_DIRECTORY_NAME } from '../storageLayout';
 
 const STORAGE_KEY = 'hh-jianpu-my-scores';
 
@@ -19,7 +20,7 @@ function safeFileName(id: string): string {
   return `${encodeURIComponent(id).replace(/\./g, '%2E')}.jsonc`;
 }
 
-const MANIFEST_FILE = 'hh-jianpu-manifest.json';
+const MANIFEST_FILE = MANIFEST_FILE_NAME;
 let filesystemSyncQueue: Promise<void> = Promise.resolve();
 let lastFilesystemSyncError: string | null = null;
 export type FilesystemSyncStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -63,6 +64,33 @@ export interface MyScore {
   source: string;
   createdAt: number;
   updatedAt: number;
+  /** 最近一次录音练习时间；与 updatedAt 分开，录音不改变“更新于”。 */
+  lastPracticedAt?: number;
+  /** 已完成的录音练习遍数。 */
+  practiceCount?: number;
+}
+
+/** 列表排序和“最新时间”展示都取编辑与练习中较晚的那个。 */
+export function scoreActivityAt(score: MyScore): number {
+  const practicedAt = typeof score.lastPracticedAt === 'number' && Number.isFinite(score.lastPracticedAt)
+    ? score.lastPracticedAt : 0;
+  return Math.max(score.updatedAt, practicedAt);
+}
+
+function normalizeStoredScore(score: MyScore): MyScore {
+  const lastPracticedAt = typeof score.lastPracticedAt === 'number'
+    && Number.isFinite(score.lastPracticedAt) && score.lastPracticedAt > 0 ? score.lastPracticedAt : undefined;
+  const practiceCount = typeof score.practiceCount === 'number'
+    && Number.isFinite(score.practiceCount) && score.practiceCount > 0 ? Math.floor(score.practiceCount) : undefined;
+  return {
+    id: score.id,
+    title: score.title,
+    source: score.source,
+    createdAt: score.createdAt,
+    updatedAt: score.updatedAt,
+    ...(lastPracticedAt !== undefined ? { lastPracticedAt } : {}),
+    ...(practiceCount !== undefined ? { practiceCount } : {}),
+  };
 }
 
 export interface FilesystemScanResult {
@@ -92,6 +120,8 @@ export function serializeScoreFile(score: MyScore): string {
     source: score.source.split('\n'),
     createdAt: score.createdAt,
     updatedAt: score.updatedAt,
+    ...(score.lastPracticedAt !== undefined ? { lastPracticedAt: score.lastPracticedAt } : {}),
+    ...(score.practiceCount !== undefined ? { practiceCount: score.practiceCount } : {}),
   }, null, 2) + '\n';
 }
 
@@ -110,9 +140,15 @@ function normalizeScoreFile(value: Record<string, unknown>): MyScore {
   if (source === undefined || typeof title !== 'string' || !title.trim()) {
     throw new Error('曲谱文件需要非空的 name（或 title），以及 source（谱文字符串或逐行数组）');
   }
+  const lastPracticedAt = typeof value.lastPracticedAt === 'number' && Number.isFinite(value.lastPracticedAt) && value.lastPracticedAt > 0
+    ? value.lastPracticedAt : undefined;
+  const practiceCount = typeof value.practiceCount === 'number' && Number.isFinite(value.practiceCount) && value.practiceCount > 0
+    ? Math.floor(value.practiceCount) : undefined;
   const score = {
     id: value.id ?? generateId(), title, source,
     createdAt: value.createdAt ?? Date.now(), updatedAt: value.updatedAt ?? Date.now(),
+    ...(lastPracticedAt !== undefined ? { lastPracticedAt } : {}),
+    ...(practiceCount !== undefined ? { practiceCount } : {}),
   };
   if (!isBackupScore(score)) throw new Error('曲谱 ID 或时间戳格式不正确');
   return score;
@@ -187,7 +223,9 @@ export function loadMyScores(): MyScore[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter(isBackupScore).sort((a, b) => b.updatedAt - a.updatedAt) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter(isBackupScore).map(normalizeStoredScore).sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a))
+      : [];
   } catch {
     return [];
   }
@@ -203,6 +241,58 @@ function persistMyScores(scores: MyScore[]): void {
 // 文件系统同步
 // ============================================================
 
+async function getScoresDirectory(
+  handle: FileSystemDirectoryHandle,
+  create: boolean
+): Promise<FileSystemDirectoryHandle | null> {
+  try {
+    return await handle.getDirectoryHandle(SCORES_DIRECTORY_NAME, { create });
+  } catch {
+    return null;
+  }
+}
+
+/** 读取目录（旧根目录或「曲谱」目录）中的所有 .jsonc 曲谱文件。 */
+async function readScoreEntries(
+  directory: FileSystemDirectoryHandle,
+  managedIds: Set<string> | null,
+  deletedIds: Set<string>
+): Promise<MyScore[]> {
+  const result: MyScore[] = [];
+  // FileSystemDirectoryHandle 是 AsyncIterable<[string, FileSystemHandle]>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for await (const [, entry] of directory as any) {
+    const fileEntry = entry as FileSystemHandle;
+    if (fileEntry.kind !== 'file' || !fileEntry.name.endsWith('.jsonc')) continue;
+    const managedId = fileEntry.name.match(/^(score-[\w-]+)\.jsonc$/)?.[1];
+    if (managedId && managedIds && (!managedIds.has(managedId) || deletedIds.has(managedId))) continue;
+    try {
+      const file = await (fileEntry as FileSystemFileHandle).getFile();
+      const score = parseScoreJsonc(await file.text());
+      if (isBackupScore(score) && !deletedIds.has(score.id)) result.push(score);
+    } catch {
+      // 跳过格式错误的文件
+    }
+  }
+  return result;
+}
+
+/** 旧版目录把曲谱放在根目录；新内容写入「曲谱」后清理同 ID 的旧副本。 */
+async function removeLegacyRootCopy(
+  handle: FileSystemDirectoryHandle,
+  fileName: string,
+  id: string
+): Promise<void> {
+  try {
+    const file = await (await handle.getFileHandle(fileName)).getFile();
+    const parsed = parseScoreJsonc(await file.text());
+    if (typeof parsed === 'object' && parsed !== null && (parsed as { id?: unknown }).id === id) {
+      await handle.removeEntry(fileName);
+    }
+  } catch {
+    // 没有旧副本时忽略
+  }
+}
 
 /**
  * 按稳定 ID 串行备份曲谱，只重写内容变化的文件，并维护删除墓碑。
@@ -235,26 +325,31 @@ async function syncToFileSystem(scores: MyScore[]): Promise<void> {
       // First sync or a legacy directory without a manifest.
     }
 
+    const scoresDirectory = await handle.getDirectoryHandle(SCORES_DIRECTORY_NAME, { create: true });
     for (const score of scores) {
       const fileName = safeFileName(score.id);
-      const fileHandle = await handle.getFileHandle(fileName, { create: true });
+      const fileHandle = await scoresDirectory.getFileHandle(fileName, { create: true });
       const content = JSON.stringify(score, null, 2);
       const fullContent = `// 请在 http://hh-jianpu.jinyu.cool/ 中导入使用\n\n${content}`;
 
-      if (await (await fileHandle.getFile()).text() === fullContent) continue;
-      const writable = await fileHandle.createWritable();
-      await writable.write(fullContent);
-      await writable.close();
+      if (await (await fileHandle.getFile()).text() !== fullContent) {
+        const writable = await fileHandle.createWritable();
+        await writable.write(fullContent);
+        await writable.close();
+      }
+      await removeLegacyRootCopy(handle, fileName, score.id);
     }
     const currentIds = new Set(scores.map((score) => score.id));
     const failedDeletes: string[] = [];
     for (const oldId of previousIds) {
       if (!currentIds.has(oldId)) {
         try {
-          await handle.removeEntry(safeFileName(oldId));
+          await scoresDirectory.removeEntry(safeFileName(oldId));
         } catch {
           failedDeletes.push(oldId);
         }
+        // 旧版根目录副本也一并清理；失败时由清单墓碑兜底。
+        await handle.removeEntry(safeFileName(oldId)).catch(() => undefined);
       }
     }
     const manifestHandle = await handle.getFileHandle(MANIFEST_FILE, { create: true });
@@ -311,6 +406,21 @@ export function updateMyScore(
   return scores[index];
 }
 
+/** 记录一次完成的录音练习；只更新练习信息，不改变曲谱“更新于”。 */
+export function recordScorePractice(id: string, practicedAt = Date.now()): MyScore | null {
+  const scores = loadMyScores();
+  const index = scores.findIndex((score) => score.id === id);
+  if (index === -1) return null;
+  const current = scores[index];
+  scores[index] = {
+    ...current,
+    practiceCount: (current.practiceCount ?? 0) + 1,
+    lastPracticedAt: practicedAt,
+  };
+  persistMyScores(scores);
+  return scores[index];
+}
+
 /** 删除曲谱 */
 export function deleteMyScore(id: string): void {
   const scores = loadMyScores().filter((s) => s.id !== id);
@@ -336,7 +446,6 @@ export async function scanScoresFromFileSystem(): Promise<FilesystemScanResult> 
       return { scores: loadMyScores(), conflictCopies: 0 };
     }
 
-    const scanned: MyScore[] = [];
     let managedIds: Set<string> | null = null;
     let deletedIds = new Set<string>();
     try {
@@ -348,26 +457,22 @@ export async function scanScoresFromFileSystem(): Promise<FilesystemScanResult> 
       // Legacy folders without a manifest remain importable.
     }
 
-    // FileSystemDirectoryHandle 是 AsyncIterable<[string, FileSystemHandle]>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    for await (const [, entry] of handle as any) {
-      const fileEntry = entry as FileSystemHandle;
-      if (fileEntry.kind !== 'file' || !fileEntry.name.endsWith('.jsonc')) continue;
-      const managedId = fileEntry.name.match(/^(score-[\w-]+)\.jsonc$/)?.[1];
-      if (managedId && managedIds && (!managedIds.has(managedId) || deletedIds.has(managedId))) continue;
-      try {
-        const file = await (fileEntry as FileSystemFileHandle).getFile();
-        const text = await file.text();
-        const score = parseScoreJsonc(text);
-        if (isBackupScore(score) && !deletedIds.has(score.id)) scanned.push(score);
-      } catch {
-        // 跳过格式错误的文件
-      }
+    // 兼容旧版根目录曲谱，同时读取新版「曲谱」目录；同 ID 以最近编辑/练习时间较新者为准。
+    const scoresDirectory = await getScoresDirectory(handle, false);
+    const candidates = [
+      ...await readScoreEntries(handle, managedIds, deletedIds),
+      ...(scoresDirectory ? await readScoreEntries(scoresDirectory, managedIds, deletedIds) : []),
+    ];
+    const scannedById = new Map<string, MyScore>();
+    for (const candidate of candidates) {
+      const previous = scannedById.get(candidate.id);
+      if (!previous || scoreActivityAt(candidate) > scoreActivityAt(previous)) scannedById.set(candidate.id, candidate);
     }
+    const scanned = [...scannedById.values()];
 
     if (scanned.length === 0) return { scores: loadMyScores(), conflictCopies: 0 };
 
-    // 合并规则：ID 相同时保留 updatedAt 较新的版本
+    // 合并规则：ID 相同时保留内容最近更新的版本，练习信息取较晚的一份。
     const existing = loadMyScores();
     const mergeMap = new Map<string, MyScore>(existing.map((s) => [s.id, s]));
     let conflictCopies = 0;
@@ -394,11 +499,11 @@ export async function scanScoresFromFileSystem(): Promise<FilesystemScanResult> 
         mergeMap.set(s.id, current);
         mergeMap.set(conflictCopy.id, conflictCopy);
         conflictCopies++;
-      } else if (s.updatedAt > ex.updatedAt) {
+      } else if (scoreActivityAt(s) > scoreActivityAt(ex)) {
         mergeMap.set(s.id, s);
       }
     }
-    const merged = Array.from(mergeMap.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+    const merged = Array.from(mergeMap.values()).sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a));
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
     // 扫描到旧标题命名文件时，保留原文件作为恢复副本，并补写稳定 ID 文件与 manifest。

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   parse,
   getScoreVoices,
@@ -10,6 +10,7 @@ import {
   FLUTE_FINGERING_LOWEST_NOTE,
   KEY_SEMITONE_OFFSET,
 } from '@hh-jianpu/core';
+import Modal from '../ui/Modal';
 
 interface TransposeModalProps {
   isOpen: boolean;
@@ -61,16 +62,6 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
   const [selectedFingering, setSelectedFingering] = useState<FluteFingering>('5');
   const [mode, setMode] = useState<'key' | 'fingering'>('fingering');
 
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [isOpen, onClose]);
-
   const parsed = useMemo(() => parse(source), [source]);
   const currentScore = parsed.score;
   const hasInvalidDuet = Boolean(currentScore?.secondaryVoice && parsed.errors.length);
@@ -101,13 +92,16 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
     onClose();
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-white rounded-lg shadow-xl w-[560px] max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between px-6 py-4 border-b shrink-0">
-          <h2 className="text-lg font-semibold">移调设置</h2>
+    <Modal
+      open={isOpen}
+      onClose={onClose}
+      onConfirm={handleApply}
+      labelledBy="transpose-title"
+      className="max-w-[560px]"
+    >
+        <div className="flex shrink-0 items-center justify-between border-b px-6 py-4">
+          <h2 id="transpose-title" className="text-lg font-semibold">移调设置</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -115,7 +109,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
           </button>
         </div>
 
-        <div className="p-6 space-y-6 overflow-y-auto flex-1">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6">
           <div className="bg-gray-50 rounded-lg p-4">
             <div className="text-sm font-medium text-gray-700 mb-2">📝 当前谱面信息</div>
               {hasInvalidDuet && <p role="alert" className="text-sm text-error">请先修正双声部语法或小节时值错误，再移调。</p>}
@@ -197,7 +191,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
           </div>
         </div>
 
-        <div className="flex justify-end gap-3 px-6 py-4 border-t bg-gray-50">
+        <div className="flex shrink-0 justify-end gap-3 border-t bg-gray-50 px-6 py-4">
           <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">
             取消
           </button>
@@ -209,8 +203,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
             确认移调
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };
 

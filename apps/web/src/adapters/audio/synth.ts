@@ -1,3 +1,4 @@
+import type * as Tone from 'tone';
 import { Player as SharedPlayer } from '@hh-jianpu/core';
 import type { BeatTransport, PlaybackRuntime } from '@hh-jianpu/core';
 import { createPlaybackOutput } from './audio-output';
@@ -11,23 +12,53 @@ export interface PlayerOptions {
   readonly onInstrumentProgress?: (progress: number | null) => void;
 }
 
+interface OutputState {
+  gain: Tone.Gain | null;
+  muted: boolean;
+}
+
+function applyOutputMute(state: OutputState): void {
+  const param = state.gain?.gain;
+  if (param) param.value = state.muted ? 0 : 1;
+}
+
 /** Web 音频门面：音乐编排仍由 core Player 负责，Tone 只负责执行。 */
 export class Player extends SharedPlayer {
+  private outputState: OutputState;
+
   constructor(options: PlayerOptions = {}) {
     const instruments = options.instruments ?? [TRIANGLE_INSTRUMENT];
+    // 运行时在首次播放时才创建，用闭包持有混音增益，避免把静音能力泄漏进 core。
+    const outputState: OutputState = { gain: null, muted: false };
     super({ instruments, instrumentId: options.instrumentId, onInstrumentProgress: options.onInstrumentProgress,
-      runtime: () => createToneRuntime(instruments) });
+      runtime: () => createToneRuntime(instruments, {
+        onOutputReady: gain => { outputState.gain = gain; applyOutputMute(outputState); },
+        onOutputDisposed: () => { outputState.gain = null; },
+      }) });
+    this.outputState = outputState;
+  }
+
+  /** 录音时静音扬声器输出，但保留 Transport 时间轴、高亮与节拍动画。 */
+  setOutputMuted(muted: boolean): void {
+    this.outputState.muted = muted;
+    applyOutputMute(this.outputState);
   }
 }
 
 let transportOwner: symbol | null = null;
 
-async function createToneRuntime(instruments: readonly InstrumentDefinition[]): Promise<PlaybackRuntime> {
+interface OutputHooks {
+  readonly onOutputReady?: (gain: Tone.Gain) => void;
+  readonly onOutputDisposed?: () => void;
+}
+
+async function createToneRuntime(instruments: readonly InstrumentDefinition[], hooks: OutputHooks = {}): Promise<PlaybackRuntime> {
   const tone = await import('tone');
   const source = tone.getTransport();
   const token = Symbol('web-playback');
   const ownsTransport = () => transportOwner === token;
   const output = createPlaybackOutput(tone);
+  hooks.onOutputReady?.(output.input);
   const click = new tone.Synth({ oscillator: { type: 'triangle' }, envelope: {
     attack: 0.001, decay: 0.04, sustain: 0, release: 0.04,
   } }).connect(output.input);
@@ -65,6 +96,6 @@ async function createToneRuntime(instruments: readonly InstrumentDefinition[]): 
       if (!definition) throw new Error('未知播放音色');
       return definition.load(tone, output.input, onProgress);
     },
-    dispose: () => { transport.stop(); click.dispose(); output.dispose(); },
+    dispose: () => { transport.stop(); click.dispose(); output.dispose(); hooks.onOutputDisposed?.(); },
   };
 }

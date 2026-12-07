@@ -1,4 +1,4 @@
-export { scheduleNotes, noteToFrequency, selectMeasureSegment, createPlaybackOrder } from './scheduler.js';
+export { scheduleNotes, noteToFrequency, noteToAbsoluteMidi, selectMeasureSegment, createPlaybackOrder } from './scheduler.js';
 export { Player } from './synth.js';
 export type { InstrumentNote, PlaybackInstrument, InstrumentBank } from './instrument.js';
 export type { PlaybackRuntime, BeatTransport, InstrumentInfo } from './contracts.js';

@@ -1,0 +1,667 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useStore } from '../../store/useStore';
+import { migrateScoresToFileSystem } from '../../services/myScores';
+import {
+  getActiveDirectoryHandle,
+  getSavedDirectoryHandle,
+  getStorageLocation,
+  pickStorageDirectory,
+  requestDirectoryPermission,
+} from '../../services/storageLocation';
+import {
+  RecordingStorageError,
+  deleteRecordingClip,
+  ensureRecordingStorage,
+  loadRecordingClips,
+  migrateRecordingsToFileSystem,
+  prepareRecordingDirectory,
+  saveRecordingClip,
+} from '../../services/recordings';
+import { describeMicrophoneError, selectRecordingMimeType } from '../../services/recording';
+import { createPitchSampler, type PitchSampler } from '../../services/pitch';
+import { getPitchOverlayStore } from '../../services/pitchOverlay';
+import { scoreRecording, type RecordingScore } from '../../services/recordingScore';
+import type { PitchOverlaySource, PitchSample } from '@hh-jianpu/score-view';
+import type { Score } from '@hh-jianpu/core';
+
+export interface RecordingClip {
+  readonly id: string;
+  readonly scoreId: string;
+  readonly url: string;
+  readonly durationSec: number;
+  readonly createdAt: number;
+  readonly pitchTrack: readonly PitchSample[];
+}
+
+export type RecordingPhase = 'idle' | 'arming' | 'recording' | 'paused';
+
+interface RecordingSession {
+  readonly recorder: MediaRecorder;
+  readonly stream: MediaStream;
+  readonly scoreId: string;
+  /** 录制开始时的曲谱快照，用于把音高采样对应回正确音符。 */
+  readonly score: Score | null;
+  readonly chunks: Blob[];
+  /** 录制过程中的音高轨迹。 */
+  readonly pitchTrack: PitchSample[];
+  sampler: PitchSampler | null;
+  /** 当前录音段的起始时间；暂停时为 null。 */
+  startedAt: number | null;
+  /** 已累计的有效录音时长（毫秒），不含暂停时间。 */
+  accumulatedMs: number;
+  canceled: boolean;
+  /** 已调用 stop，等待 onstop 完成收尾。 */
+  stopping: boolean;
+  finalized: boolean;
+}
+
+export interface RecordingResultState {
+  readonly clipId: string;
+  readonly score: RecordingScore;
+  readonly createdAt: number;
+}
+
+export interface RecordingController {
+  readonly phase: RecordingPhase;
+  readonly clips: RecordingClip[];
+  readonly elapsedSec: number;
+  /** 最近一次录音的评分结果，用于评分动效。 */
+  readonly lastResult: RecordingResultState | null;
+  readonly error: string | null;
+  /** 需要先选择本地存储位置时弹出引导。 */
+  readonly storagePromptOpen: boolean;
+  /** 已选目录但浏览器尚未授权，录音需要重新授权才能读取/写入。 */
+  readonly needsDirectoryPermission: boolean;
+  /** 谱面音高叠加层数据源。 */
+  readonly pitchOverlay: PitchOverlaySource;
+  toggleRecording: () => void;
+  selectStorageDirectory: () => void;
+  authorizeDirectory: () => void;
+  dismissStoragePrompt: () => void;
+  showClipPitch: (clip: RecordingClip, playing: boolean, currentTime: number) => void;
+  deleteClip: (id: string) => void;
+  dismissError: () => void;
+  dismissResult: () => void;
+}
+
+const RECORD_TIMESLICE_MS = 250;
+const ARMING_TIMEOUT_MS = 30_000;
+const MIN_CLIP_SECONDS = 0.3;
+/** play() 异步启动时，status 可能短暂停留在 idle；留出宽限期再判定失败。 */
+const PLAYBACK_IDLE_GRACE_MS = 500;
+
+const createClipId = (): string => (
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? `clip-${crypto.randomUUID()}`
+    : `clip-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+);
+
+/**
+ * 录音控制：静音播放动画的同时录制麦克风。
+ *
+ * - 首次录音前确认本地存储位置（曲谱/录音子目录）；
+ * - 录音按曲谱 ID 持久化，切换曲谱时加载对应片段；
+ * - 播放暂停时同步暂停录音，恢复时继续；
+ * - 播放自然结束、按停止或再次点击录音时收尾，生成可试听片段。
+ */
+export function useRecording(): RecordingController {
+  const status = useStore(state => state.playbackStatus);
+  const isLoading = useStore(state => state.isLoading);
+  const isMetronomeActive = useStore(state => state.isMetronomeActive);
+  const scoreId = useStore(state => state.currentScoreId);
+
+  const [phase, setPhaseState] = useState<RecordingPhase>('idle');
+  const phaseRef = useRef<RecordingPhase>('idle');
+  const readPhase = useCallback((): RecordingPhase => phaseRef.current, []);
+  const setPhase = useCallback((next: RecordingPhase) => {
+    phaseRef.current = next;
+    setPhaseState(next);
+  }, []);
+
+  const [clips, setClips] = useState<RecordingClip[]>([]);
+  const clipsRef = useRef<RecordingClip[]>([]);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [lastResult, setLastResult] = useState<RecordingResultState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [storagePromptOpen, setStoragePromptOpen] = useState(false);
+  const [savedDirectory, setSavedDirectory] = useState<FileSystemDirectoryHandle | null>(null);
+  const [needsDirectoryPermission, setNeedsDirectoryPermission] = useState(false);
+
+  const sessionRef = useRef<RecordingSession | null>(null);
+  /** 让仍在等待麦克风授权的请求失效。 */
+  const requestRef = useRef(0);
+  const tickerRef = useRef<number | null>(null);
+  /** 尚未落盘的录音；删除前先等它写完，避免片段被后台写入复活。 */
+  const pendingSavesRef = useRef(new Map<string, Promise<unknown>>());
+
+  const pitchOverlay = getPitchOverlayStore();
+  const activePitchClipIdRef = useRef<string | null>(null);
+  /** 是否已经经历过预备拍，用于在倒计时结束时静音。 */
+  const warmupSeenRef = useRef(false);
+
+  const stopTicker = useCallback(() => {
+    if (tickerRef.current !== null) {
+      window.clearInterval(tickerRef.current);
+      tickerRef.current = null;
+    }
+  }, []);
+
+  const measureElapsed = useCallback(() => {
+    const session = sessionRef.current;
+    if (!session) return;
+    const activeMs = session.startedAt === null ? 0 : performance.now() - session.startedAt;
+    setElapsedSec((session.accumulatedMs + activeMs) / 1000);
+  }, []);
+
+  const startTicker = useCallback(() => {
+    stopTicker();
+    measureElapsed();
+    tickerRef.current = window.setInterval(measureElapsed, 200);
+  }, [measureElapsed, stopTicker]);
+
+  const replaceClips = useCallback((next: RecordingClip[]) => {
+    const keep = new Set(next.map(clip => clip.id));
+    for (const clip of clipsRef.current) {
+      if (!keep.has(clip.id)) URL.revokeObjectURL(clip.url);
+    }
+    clipsRef.current = next;
+    setClips(next);
+  }, []);
+
+  /** 重新读取当前曲谱的录音（切换或授权目录后使用），保留尚未落盘的片段。 */
+  const reloadClips = useCallback(async () => {
+    const targetScoreId = useStore.getState().currentScoreId;
+    if (!targetScoreId) return;
+    const records = await loadRecordingClips(targetScoreId).catch(() => null);
+    if (!records || useStore.getState().currentScoreId !== targetScoreId) return;
+    const loaded = records.map(record => ({
+      id: record.id,
+      scoreId: record.scoreId,
+      url: URL.createObjectURL(record.blob),
+      durationSec: record.durationSec,
+      createdAt: record.createdAt,
+      pitchTrack: record.pitchTrack,
+    }));
+    replaceClips([
+      ...loaded,
+      ...clipsRef.current.filter(clip => clip.scoreId === targetScoreId && !loaded.some(item => item.id === clip.id)),
+    ]);
+  }, [replaceClips]);
+
+  const finalizeSession = useCallback((session: RecordingSession) => {
+    if (session.finalized) return;
+    session.finalized = true;
+    session.stream.getTracks().forEach(track => track.stop());
+    if (sessionRef.current === session) sessionRef.current = null;
+    if (session.canceled) return;
+
+    const durationSec = session.accumulatedMs / 1000;
+    const blob = new Blob(session.chunks, { type: session.recorder.mimeType || 'audio/webm' });
+    if (blob.size === 0 || durationSec < MIN_CLIP_SECONDS) {
+      setError('没有录到声音，请检查麦克风后重试');
+      return;
+    }
+
+    const id = createClipId();
+    const createdAt = Date.now();
+    // 一次完整录音计作一遍练习；不修改曲谱的 updatedAt。
+    useStore.getState().recordPractice(session.scoreId);
+    // 若录制期间已切换到别的曲谱，只保存文件，不把片段塞进当前曲谱列表。
+    if (useStore.getState().currentScoreId === session.scoreId) {
+      replaceClips([{
+        id,
+        scoreId: session.scoreId,
+        url: URL.createObjectURL(blob),
+        durationSec,
+        createdAt,
+        pitchTrack: session.pitchTrack,
+      }, ...clipsRef.current]);
+      if (session.pitchTrack.length > 0) {
+        activePitchClipIdRef.current = id;
+        pitchOverlay.set({ active: true, samples: session.pitchTrack, revealTime: null });
+      }
+      const result = scoreRecording(session.score, session.pitchTrack);
+      if (result) setLastResult({ clipId: id, score: result, createdAt });
+    }
+
+    const saveTask = saveRecordingClip({
+      id,
+      scoreId: session.scoreId,
+      mimeType: blob.type || session.recorder.mimeType || 'audio/webm',
+      durationSec,
+      createdAt,
+      blob,
+      pitchTrack: session.pitchTrack,
+    }).then(result => {
+      if (result.warning) setError(result.warning);
+    }).catch(saveError => {
+      setError(saveError instanceof Error ? `录音保存失败：${saveError.message}` : '录音保存失败');
+    }).finally(() => {
+      pendingSavesRef.current.delete(id);
+    });
+    pendingSavesRef.current.set(id, saveTask);
+  }, [pitchOverlay, replaceClips]);
+
+  const finishRecording = useCallback((canceled: boolean) => {
+    const session = sessionRef.current;
+    if (!session) {
+      // 可能还在等待麦克风授权，作废这次请求。
+      requestRef.current++;
+      setPhase('idle');
+      setElapsedSec(0);
+      useStore.getState().player.setOutputMuted(false);
+      return;
+    }
+    if (session.stopping) return;
+    session.stopping = true;
+    session.canceled = canceled;
+    session.sampler?.stop();
+    session.sampler = null;
+    if (canceled) {
+      activePitchClipIdRef.current = null;
+      pitchOverlay.reset();
+    }
+    if (session.startedAt !== null) {
+      session.accumulatedMs += performance.now() - session.startedAt;
+      session.startedAt = null;
+    }
+    stopTicker();
+    setPhase('idle');
+    setElapsedSec(0);
+    useStore.getState().player.setOutputMuted(false);
+    try {
+      if (session.recorder.state === 'inactive') finalizeSession(session);
+      else session.recorder.stop();
+    } catch {
+      finalizeSession(session);
+    }
+  }, [finalizeSession, pitchOverlay, setPhase, stopTicker]);
+
+  const startPitchSampling = useCallback((session: RecordingSession) => {
+    // 双声部暂不支持音高可视化，避免把单条旋律线误配到两个声部。
+    if (useStore.getState().score?.secondaryVoice) return;
+    try {
+      const sampler = createPitchSampler(session.stream, midi => {
+        if (session.startedAt === null || session.stopping) return;
+        const elapsed = (session.accumulatedMs + performance.now() - session.startedAt) / 1000;
+        const state = useStore.getState();
+        const beat = state.player.playbackBeat;
+        const noteIndex = state.currentNoteIndex;
+        if (!Number.isFinite(beat) || beat < 0) return;
+        session.pitchTrack.push({
+          t: Number(elapsed.toFixed(2)),
+          m: Number(midi.toFixed(1)),
+          b: Number(beat.toFixed(2)),
+          ...(noteIndex >= 0 ? { n: noteIndex } : {}),
+        });
+      });
+      session.sampler = sampler;
+      sampler?.start();
+    } catch {
+      session.sampler = null;
+    }
+  }, []);
+
+  const openStoragePrompt = useCallback(() => {
+    setStoragePromptOpen(true);
+    void getSavedDirectoryHandle().then(handle => setSavedDirectory(handle)).catch(() => setSavedDirectory(null));
+  }, []);
+
+  const checkDirectoryPermission = useCallback(async () => {
+    try {
+      if ((await getStorageLocation()).type !== 'fileSystem') {
+        setNeedsDirectoryPermission(false);
+        return;
+      }
+      if (await getActiveDirectoryHandle()) {
+        setNeedsDirectoryPermission(false);
+        return;
+      }
+      setNeedsDirectoryPermission(Boolean(await getSavedDirectoryHandle()));
+    } catch {
+      setNeedsDirectoryPermission(false);
+    }
+  }, []);
+
+  const authorizeDirectory = useCallback(async () => {
+    const handle = savedDirectory ?? await getSavedDirectoryHandle().catch(() => null);
+    setSavedDirectory(handle);
+    if (!handle) {
+      openStoragePrompt();
+      return;
+    }
+    if (!await requestDirectoryPermission(handle)) {
+      setError('未获得本地目录权限，请重新选择存储位置');
+      openStoragePrompt();
+      return;
+    }
+    setNeedsDirectoryPermission(false);
+    await reloadClips();
+  }, [openStoragePrompt, reloadClips, savedDirectory]);
+
+  const beginRecording = useCallback(async () => {
+    if (phaseRef.current !== 'idle') return;
+    const existing = sessionRef.current;
+    if (existing && !existing.stopping) return;
+
+    const store = useStore.getState();
+    if (store.playbackStatus !== 'idle' || store.isMetronomeActive) store.stop();
+    setError(null);
+    setLastResult(null);
+    activePitchClipIdRef.current = null;
+    pitchOverlay.reset();
+    setPhase('arming');
+
+    try {
+      await ensureRecordingStorage();
+    } catch (storageError) {
+      setPhase('idle');
+      if (storageError instanceof RecordingStorageError && storageError.code === 'needs-directory') {
+        openStoragePrompt();
+      } else {
+        setError(storageError instanceof Error ? storageError.message : '录音存储位置不可用');
+      }
+      return;
+    }
+    // 等待授权期间可能已被取消（超时或再次点击录音）。
+    if (readPhase() !== 'arming') return;
+
+    let state = useStore.getState();
+    if (!state.currentScoreId) {
+      state.retrySave();
+      state = useStore.getState();
+    }
+    if (!state.currentScoreId) {
+      setPhase('idle');
+      setError('曲谱尚未保存，无法关联录音');
+      return;
+    }
+    if (readPhase() !== 'arming') return;
+    const recordingScoreId = state.currentScoreId;
+
+    if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices
+      || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      setPhase('idle');
+      setError('当前浏览器不支持录音');
+      return;
+    }
+
+    const request = ++requestRef.current;
+    let stream: MediaStream | null = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+      });
+      if (request !== requestRef.current || readPhase() !== 'arming') {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+
+      const mimeType = selectRecordingMimeType(
+        type => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(type),
+      );
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
+
+      const session: RecordingSession = {
+        recorder,
+        stream,
+        scoreId: recordingScoreId,
+        score: state.score,
+        chunks: [],
+        pitchTrack: [],
+        sampler: null,
+        startedAt: null,
+        accumulatedMs: 0,
+        canceled: false,
+        stopping: false,
+        finalized: false,
+      };
+      sessionRef.current = session;
+      recorder.ondataavailable = event => { if (event.data.size > 0) session.chunks.push(event.data); };
+      recorder.onstop = () => finalizeSession(session);
+      recorder.onerror = () => {
+        setError('录音中断，请重试');
+        finishRecording(true);
+        useStore.getState().stop();
+      };
+
+      // 有预备拍时先让节拍器出声；倒计时结束、真正开始播放时再静音。
+      if (useStore.getState().playDelay === 0) useStore.getState().player.setOutputMuted(true);
+      // 录音器在 status 变为 playing 时才真正开始，避免录入倒计时空白。
+      void useStore.getState().play();
+    } catch (err) {
+      stream?.getTracks().forEach(track => track.stop());
+      useStore.getState().player.setOutputMuted(false);
+      if (request !== requestRef.current) return;
+      setPhase('idle');
+      setError(describeMicrophoneError(err));
+    }
+  }, [finalizeSession, finishRecording, openStoragePrompt, pitchOverlay, readPhase, setPhase]);
+
+  const selectStorageDirectory = useCallback(async () => {
+    try {
+      // 必须在本函数内直接调用 picker，才能保留用户手势。
+      await pickStorageDirectory(savedDirectory);
+      setNeedsDirectoryPermission(false);
+      await migrateScoresToFileSystem().catch(() => undefined);
+      await prepareRecordingDirectory().catch(() => undefined);
+      await migrateRecordingsToFileSystem().catch(() => undefined);
+      await reloadClips();
+      setStoragePromptOpen(false);
+      await beginRecording();
+    } catch (storageError) {
+      setStoragePromptOpen(false);
+      if ((storageError as Error)?.name === 'AbortError') return;
+      setError('选择存储位置失败，请重试');
+    }
+  }, [beginRecording, reloadClips, savedDirectory]);
+
+  const dismissStoragePrompt = useCallback(() => setStoragePromptOpen(false), []);
+
+  const toggleRecording = useCallback(() => {
+    if (phaseRef.current === 'idle') {
+      void beginRecording();
+      return;
+    }
+    const captured = phaseRef.current === 'recording' || phaseRef.current === 'paused';
+    if (captured) {
+      // 先停播放再解除静音，避免收尾瞬间漏出声音。
+      useStore.getState().stop();
+      finishRecording(false);
+    } else {
+      // 仍在等待麦克风或播放启动，直接放弃本次录音。
+      finishRecording(true);
+      useStore.getState().stop();
+    }
+  }, [beginRecording, finishRecording]);
+
+  const deleteClip = useCallback((id: string) => {
+    const target = clipsRef.current.find(clip => clip.id === id);
+    if (!target) return;
+    replaceClips(clipsRef.current.filter(clip => clip.id !== id));
+    if (activePitchClipIdRef.current === id) {
+      activePitchClipIdRef.current = null;
+      pitchOverlay.reset();
+    }
+    const pendingSave = pendingSavesRef.current.get(id);
+    void (pendingSave ? pendingSave.catch(() => undefined) : Promise.resolve())
+      .then(() => deleteRecordingClip(target.scoreId, id))
+      .catch(() => setError('删除录音失败，请重试'));
+  }, [pitchOverlay, replaceClips]);
+
+  const showClipPitch = useCallback((clip: RecordingClip, playing: boolean, currentTime: number) => {
+    // 录音/准备录音时让实时轨迹独占谱面，试听事件不抢占。
+    if (phaseRef.current !== 'idle') return;
+    if (clip.pitchTrack.length === 0) {
+      if (activePitchClipIdRef.current === clip.id) {
+        activePitchClipIdRef.current = null;
+        pitchOverlay.reset();
+      }
+      return;
+    }
+    activePitchClipIdRef.current = clip.id;
+    pitchOverlay.set({
+      active: true,
+      samples: clip.pitchTrack,
+      revealTime: playing ? Math.max(0, currentTime) : null,
+    });
+  }, [pitchOverlay]);
+
+  const dismissError = useCallback(() => setError(null), []);
+  const dismissResult = useCallback(() => setLastResult(null), []);
+
+  // 切换曲谱时加载对应录音；离开页面时释放试听地址。
+  useEffect(() => {
+    replaceClips([]);
+    pitchOverlay.reset();
+    activePitchClipIdRef.current = null;
+    if (!scoreId) return;
+    let cancelled = false;
+    void loadRecordingClips(scoreId).then(records => {
+      if (cancelled) return;
+      const loaded = records.map(record => ({
+        id: record.id,
+        scoreId: record.scoreId,
+        url: URL.createObjectURL(record.blob),
+        durationSec: record.durationSec,
+        createdAt: record.createdAt,
+        pitchTrack: record.pitchTrack,
+      }));
+      replaceClips([...loaded, ...clipsRef.current.filter(clip => !loaded.some(item => item.id === clip.id))]);
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [scoreId, pitchOverlay, replaceClips]);
+
+  // 已选目录但权限缺失时，给按钮上方一个重新授权入口。
+  useEffect(() => { void checkDirectoryPermission(); }, [checkDirectoryPermission, scoreId]);
+
+  // 播放状态驱动录音启停：playing 开始/继续，paused 暂停，idle 收尾。
+  useEffect(() => {
+    const session = sessionRef.current;
+    const current = phaseRef.current;
+
+    if (current === 'arming') {
+      if (status !== 'playing' || !session) return;
+      // 正式播放开始时静音；预备拍的节拍器在倒计时阶段保持可听。
+      useStore.getState().player.setOutputMuted(true);
+      try {
+        session.recorder.start(RECORD_TIMESLICE_MS);
+      } catch {
+        setError('录音启动失败，请重试');
+        finishRecording(true);
+        useStore.getState().stop();
+        return;
+      }
+      session.startedAt = performance.now();
+      setPhase('recording');
+      startTicker();
+      startPitchSampling(session);
+      return;
+    }
+
+    if (!session || session.stopping) return;
+    if (status === 'playing' && current === 'paused') {
+      if (typeof session.recorder.resume === 'function' && session.recorder.state === 'paused') {
+        session.recorder.resume();
+      }
+      session.sampler?.resume();
+      session.startedAt = performance.now();
+      setPhase('recording');
+      startTicker();
+    } else if (status === 'paused' && current === 'recording') {
+      if (typeof session.recorder.pause === 'function' && session.recorder.state === 'recording') {
+        session.recorder.pause();
+      }
+      session.sampler?.pause();
+      if (session.startedAt !== null) {
+        session.accumulatedMs += performance.now() - session.startedAt;
+        session.startedAt = null;
+      }
+      stopTicker();
+      measureElapsed();
+      setPhase('paused');
+    } else if (status === 'idle') {
+      finishRecording(false);
+    }
+  }, [status, finishRecording, measureElapsed, setPhase, startTicker, startPitchSampling, stopTicker]);
+
+  // 预备拍结束时静音；刚开始录音时还不能静音，否则节拍器预备拍会没声音。
+  useEffect(() => {
+    if (phase !== 'arming') {
+      warmupSeenRef.current = false;
+      return;
+    }
+    if (isMetronomeActive) {
+      warmupSeenRef.current = true;
+      return;
+    }
+    if (!warmupSeenRef.current) return;
+    warmupSeenRef.current = false;
+    useStore.getState().player.setOutputMuted(true);
+  }, [phase, isMetronomeActive]);
+
+  // 播放没有成功启动（曲谱错误、用户取消倒计时等）时放弃本次录音。
+  // 只在录音器已创建后启用，避免等待麦克风授权时被误判。
+  useEffect(() => {
+    if (phase !== 'arming' || !sessionRef.current) return;
+    if (status !== 'idle' || isLoading || isMetronomeActive) return;
+    const timer = window.setTimeout(() => {
+      if (phaseRef.current !== 'arming') return;
+      const store = useStore.getState();
+      if (store.playbackStatus === 'idle' && !store.isLoading && !store.isMetronomeActive) {
+        finishRecording(true);
+      }
+    }, PLAYBACK_IDLE_GRACE_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase, status, isLoading, isMetronomeActive, finishRecording]);
+
+  // 长时间等不到 playing（例如音色加载卡住）时兜底退出。
+  useEffect(() => {
+    if (phase !== 'arming') return;
+    const timer = window.setTimeout(() => {
+      if (phaseRef.current !== 'arming') return;
+      setError('录音准备超时，请重试');
+      finishRecording(true);
+      useStore.getState().stop();
+    }, ARMING_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase, finishRecording]);
+
+  // 离开页面时放弃未完成的录音并释放试听地址。
+  useEffect(() => () => {
+    requestRef.current++;
+    finishRecording(true);
+    pitchOverlay.reset();
+    for (const clip of clipsRef.current) URL.revokeObjectURL(clip.url);
+    clipsRef.current = [];
+  }, [finishRecording, pitchOverlay]);
+
+  return {
+    phase,
+    clips,
+    elapsedSec,
+    lastResult,
+    error,
+    storagePromptOpen,
+    needsDirectoryPermission,
+    pitchOverlay,
+    toggleRecording,
+    selectStorageDirectory,
+    authorizeDirectory,
+    dismissStoragePrompt,
+    showClipPitch,
+    deleteClip,
+    dismissError,
+    dismissResult,
+  };
+}

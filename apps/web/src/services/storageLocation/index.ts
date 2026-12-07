@@ -8,6 +8,8 @@
  * 目录句柄持久化在 IndexedDB 中，浏览器重启后可恢复。
  */
 
+import { MANIFEST_FILE_NAME, RECORDINGS_DIRECTORY_NAME, SCORES_DIRECTORY_NAME } from '../storageLayout';
+
 // ============================================================
 // 常量
 // ============================================================
@@ -220,8 +222,11 @@ export async function abandonStorage(): Promise<void> {
   try {
     const handle = await loadHandleFromIDB();
     if (handle) {
+      // 兼容旧版根目录曲谱与新版「曲谱」子目录。
+      const scoresDirectory = await handle.getDirectoryHandle(SCORES_DIRECTORY_NAME)
+        .catch(() => null);
       try {
-        const manifestEntry = await handle.getFileHandle('hh-jianpu-manifest.json');
+        const manifestEntry = await handle.getFileHandle(MANIFEST_FILE_NAME);
         const manifestFile = await manifestEntry.getFile();
         const manifest = JSON.parse(await manifestFile.text()) as { scoreIds?: unknown; deletedIds?: unknown };
         if (Array.isArray(manifest.scoreIds)) {
@@ -229,12 +234,16 @@ export async function abandonStorage(): Promise<void> {
             if (typeof id !== 'string') continue;
             const safeId = id.replace(/[^\w-]/g, '_');
             await handle.removeEntry(`${safeId}.jsonc`).catch(() => undefined);
+            await scoresDirectory?.removeEntry(`${safeId}.jsonc`).catch(() => undefined);
           }
         }
-        await handle.removeEntry('hh-jianpu-manifest.json');
+        await handle.removeEntry(MANIFEST_FILE_NAME);
       } catch {
         // No valid manifest: leave files untouched.
       }
+      // 只在「曲谱」目录为空时移除；录音目录由应用独占，可整目录清理。
+      await handle.removeEntry(SCORES_DIRECTORY_NAME).catch(() => undefined);
+      await handle.removeEntry(RECORDINGS_DIRECTORY_NAME, { recursive: true }).catch(() => undefined);
     }
   } catch {
     // 忽略（可能因权限变更或目录已被删除）

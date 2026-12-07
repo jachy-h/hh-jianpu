@@ -7,6 +7,7 @@ import Editor from '../components/Editor/Editor';
 import ScoreView from '../components/ScoreView/ScoreView';
 import PlayerBar from '../components/Player/PlayerBar';
 import Metronome from '../components/Player/Metronome';
+import { getPitchOverlayStore } from '../services/pitchOverlay';
 import { ResizablePanels } from '../components/ResizablePanels';
 import { ImageImportModal, ImageImportButton } from '../components/ImageImport';
 import { ShareCardButton, ShareCardModal } from '../components/ShareCard';
@@ -92,6 +93,8 @@ const EditorPage: React.FC = () => {
     noteFontSize,
     setNoteFontSize,
     loopSelection,
+    loopModeActive,
+    toggleLoopMode,
     selectLoopMeasure,
     clearLoopSelection,
   } = useStore();
@@ -106,6 +109,7 @@ const EditorPage: React.FC = () => {
 
   const [filesystemSync, setFilesystemSync] = useState<FilesystemSyncState>(getFilesystemSyncState());
   const playButtonRef = useRef<HTMLButtonElement>(null);
+  const pitchOverlay = getPitchOverlayStore();
 
   useEffect(() => subscribeFilesystemSync(setFilesystemSync), []);
 
@@ -189,7 +193,7 @@ const EditorPage: React.FC = () => {
         <div className="flex-1 overflow-hidden">
           <ResizablePanels
             defaultExpanded={openEditor}
-          left={<Editor value={source} onChange={setSource} parseErrors={parseErrors} isAutoSaving={isAutoSaving} lastSavedAt={lastSavedAt} onTransposeApply={(s) => saveAsNewScore(s, '移调版')} onFocus={() => setIsEditorFocused(true)} onBlur={() => setIsEditorFocused(false)} onScroll={sync.handleEditorScroll} scrollToLine={sync.scrollToLine} onSelectionChange={sync.handleSelectionChange} sourceRangeToLocate={sync.sourceRangeToLocate} />}
+          left={<Editor value={source} onChange={setSource} parseErrors={parseErrors} isAutoSaving={isAutoSaving} lastSavedAt={lastSavedAt} onTransposeApply={(s) => saveAsNewScore(s, '移调版')} onFocus={() => setIsEditorFocused(true)} onBlur={() => setIsEditorFocused(false)} onScroll={sync.handleEditorScroll} scrollToLine={sync.scrollToLine} clearSelectionToken={sync.clearSelectionToken} onSelectionChange={sync.handleSelectionChange} sourceRangeToLocate={sync.sourceRangeToLocate} />}
             right={
               score ? (
                 <div className="h-full flex flex-col">
@@ -205,7 +209,7 @@ const EditorPage: React.FC = () => {
                   )}
                   {/* 曲谱预览 */}
                   <div className="flex-1 min-h-0 overflow-hidden">
-                    <ScoreView score={score} currentNoteIndex={currentNoteIndex} activeNoteIndices={activeNoteIndices} noteFontSize={noteFontSize} scrollToMeasure={sync.scrollToMeasure} selectedSourceRange={sync.selectedSourceRange} onSourceRangeSelect={sync.handleSourceRangeSelect} onScrollMeasure={sync.handlePreviewScroll} loopSelection={loopSelection} onMeasureClick={handlePreviewMeasureClick} isPlaying={playbackStatus === 'playing'} playbackStatus={playbackStatus} readPlaybackPosition={readPlaybackPosition} followResumeDelayMs={2000} respectSourceLineBreaks={respectSourceLineBreaks} layoutMode={layoutMode} />
+                    <ScoreView score={score} currentNoteIndex={currentNoteIndex} activeNoteIndices={activeNoteIndices} noteFontSize={noteFontSize} scrollToMeasure={sync.scrollToMeasure} selectedSourceRange={sync.selectedSourceRange} onSourceRangeSelect={sync.handleSourceRangeSelect} onClearSourceRange={sync.clearSourceRange} onScrollMeasure={sync.handlePreviewScroll} loopSelection={loopSelection} onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined} isPlaying={playbackStatus === 'playing'} playbackStatus={playbackStatus} readPlaybackPosition={readPlaybackPosition} followResumeDelayMs={2000} respectSourceLineBreaks={respectSourceLineBreaks} layoutMode={layoutMode} pitchOverlay={pitchOverlay} />
                   </div>
                 </div>
               ) : (
@@ -257,6 +261,8 @@ const EditorPage: React.FC = () => {
           onStop={stop}
           onPlayDelayChange={setPlayDelay}
           loopSelection={loopSelection}
+          loopModeActive={loopModeActive}
+          onToggleLoopMode={toggleLoopMode}
           onClearLoopSelection={clearLoopSelection}
         />
 

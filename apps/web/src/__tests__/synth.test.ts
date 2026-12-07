@@ -17,6 +17,7 @@ const audio = vi.hoisted(() => {
 vi.mock('tone', () => {
   class Voice {
     volume = { value: 0 };
+    gain = { value: 1 };
     constructor() { audio.voices(); }
     envelope = { release: 0.4 };
     toDestination() { return this; }

@@ -1,0 +1,26 @@
+[
+  {
+    "grade": "perfect",
+    "text": "Perfect",
+    "file": "/Users/jachy/work/open-source/hh-jianpu/apps/web/public/audio/feedback/upbeat-woman/perfect.mp3",
+    "duration": 0.972
+  },
+  {
+    "grade": "great",
+    "text": "Great",
+    "file": "/Users/jachy/work/open-source/hh-jianpu/apps/web/public/audio/feedback/upbeat-woman/great.mp3",
+    "duration": 0.936
+  },
+  {
+    "grade": "good",
+    "text": "Good",
+    "file": "/Users/jachy/work/open-source/hh-jianpu/apps/web/public/audio/feedback/upbeat-woman/good.mp3",
+    "duration": 0.864
+  },
+  {
+    "grade": "keep-going",
+    "text": "Keep going",
+    "file": "/Users/jachy/work/open-source/hh-jianpu/apps/web/public/audio/feedback/upbeat-woman/keep-going.mp3",
+    "duration": 0.972
+  }
+]

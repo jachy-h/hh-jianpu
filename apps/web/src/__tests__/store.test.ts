@@ -364,13 +364,16 @@ describe('公共曲谱模板加载', () => {
     const a = library.createMyScore(source('A'), 'A');
     useStore.getState().loadMyScore(a.id);
     useStore.getState().setSource(source('A 最新编辑'));
-    useStore.getState().selectLoopMeasure(0);
+    useStore.getState().toggleLoopMode();
+    useStore.getState().selectLoopMeasure(1);
+    useStore.getState().selectLoopMeasure(2);
+    expect(useStore.getState().loopSelection).toEqual({ startMeasure: 1, endMeasure: 2 });
     useStore.setState({ countdownValue: 4, isMetronomeActive: true, currentNoteIndex: 2, activeNoteIndices: [2] });
     expect(useStore.getState().loadTemplate(lesson)).toBe(true);
     expect(library.findMyScore(a.id)?.source).toBe(source('A 最新编辑'));
     expect(library.loadMyScores()).toHaveLength(1);
     expect(useStore.getState()).toMatchObject({
-      source: lesson.source, currentScoreId: null, loopSelection: null,
+      source: lesson.source, currentScoreId: null, loopSelection: null, loopModeActive: false,
       countdownValue: 0, isMetronomeActive: false, currentNoteIndex: -1, activeNoteIndices: [],
     });
     expect(useStore.getState().player.stop).toHaveBeenCalled();
@@ -447,5 +450,40 @@ describe('公共曲谱模板加载', () => {
     expect(useStore.getState().loadLibraryScore('examples', 'twinkle')).toBe(true);
     expect(useStore.getState().currentScoreId).toBeNull();
     expect(library.loadMyScores()).toHaveLength(0);
+  });
+});
+
+describe('循环练习', () => {
+  it('点击循环按钮开启后才允许点击小节设置选段', async () => {
+    const { useStore } = await setup();
+
+    useStore.getState().selectLoopMeasure(1);
+    expect(useStore.getState().loopSelection).toBeNull();
+
+    useStore.getState().toggleLoopMode();
+    expect(useStore.getState().loopModeActive).toBe(true);
+
+    useStore.getState().selectLoopMeasure(1);
+    expect(useStore.getState().loopSelection).toEqual({ startMeasure: 1, endMeasure: null });
+    useStore.getState().selectLoopMeasure(3);
+    expect(useStore.getState().loopSelection).toEqual({ startMeasure: 1, endMeasure: 3 });
+    expect(useStore.getState().player.setLoopRange).toHaveBeenCalledWith({ startMeasure: 1, endMeasure: 3 });
+
+    useStore.getState().clearLoopSelection();
+    expect(useStore.getState().loopSelection).toBeNull();
+    expect(useStore.getState().loopModeActive).toBe(false);
+    expect(useStore.getState().player.setLoopRange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('关闭循环按钮会清除已设置的选段', async () => {
+    const { useStore } = await setup();
+    useStore.getState().toggleLoopMode();
+    useStore.getState().selectLoopMeasure(2);
+    useStore.getState().selectLoopMeasure(4);
+
+    useStore.getState().toggleLoopMode();
+    expect(useStore.getState().loopModeActive).toBe(false);
+    expect(useStore.getState().loopSelection).toBeNull();
+    expect(useStore.getState().player.setLoopRange).toHaveBeenLastCalledWith(null);
   });
 });

@@ -7,6 +7,8 @@ export type { IntroSegment } from './intro-segments.js';
 export { createScoreExcerpt, createShareCardBlob, createShareCardDataUrl, getShareCardSize } from './share-card.js';
 export type { ShareCardFormat, ShareCardOptions } from './share-card.js';
 export { MetronomeCat } from './MetronomeCat.js';
+export { PitchOverlay } from './pitch-overlay.js';
+export type { PitchSample, PitchOverlaySnapshot, PitchOverlaySource } from './pitch-overlay.js';
 
 export { RunningCat } from './RunningCat.js';
 export type { RunningCatProps } from './RunningCat.js';

@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { parse } from '@hh-jianpu/core';
 import ButtonTip from '../ui/ButtonTip';
+import Modal from '../ui/Modal';
 import {
   saveScoreToLibrary,
   type LibraryCategorySummary,
@@ -30,7 +31,7 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
   onClose,
   onSaved,
 }) => {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const enabledCategories = useMemo(() => categories.filter(category => category.enabled), [categories]);
   const [name, setName] = useState(title);
   const [categoryId, setCategoryId] = useState(() => enabledCategories[0]?.id ?? NEW_CATEGORY_VALUE);
@@ -39,12 +40,6 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const savingRef = useRef(false);
   const isCreatingCategory = categoryId === NEW_CATEGORY_VALUE;
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
 
   const handleClose = () => {
     if (!savingRef.current) onClose();
@@ -90,18 +85,16 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby="score-library-save-title"
-      aria-describedby="score-library-save-description"
-      onCancel={(event) => {
-        event.preventDefault();
-        handleClose();
-      }}
-      className="w-[calc(100%_-_2rem)] max-w-lg rounded-2xl border border-barline bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/40"
+    <Modal
+      open
+      onClose={handleClose}
+      onConfirm={() => formRef.current?.requestSubmit()}
+      labelledBy="score-library-save-title"
+      describedBy="score-library-save-description"
+      className="max-w-lg"
     >
-      <form onSubmit={(event) => void handleSubmit(event)}>
-        <div className="flex items-start justify-between gap-4 border-b border-barline px-6 py-5">
+      <form ref={formRef} className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => void handleSubmit(event)}>
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-barline px-6 py-5">
           <div>
             <h2 id="score-library-save-title" className="text-lg font-semibold">存入曲谱库</h2>
             <p id="score-library-save-description" className="mt-1 text-sm text-played">
@@ -119,7 +112,7 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
           </button>
         </div>
 
-        <div className="space-y-4 p-6" aria-busy={isSaving}>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6" aria-busy={isSaving}>
           <label className="block space-y-1.5">
             <span className="text-sm font-medium text-ink">曲谱名称</span>
             <input
@@ -127,7 +120,7 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
               value={name}
               onChange={(event) => setName(event.target.value)}
               maxLength={120}
-              autoFocus
+              data-modal-autofocus
               disabled={isSaving}
               className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
             />
@@ -173,7 +166,7 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
           {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-error">{error}</p>}
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-barline px-6 py-4">
+        <div className="flex shrink-0 justify-end gap-2 border-t border-barline px-6 py-4">
           <ButtonTip type="button" tipContent="关闭窗口" variant="ghost" disabled={isSaving} onClick={handleClose}>
             取消
           </ButtonTip>
@@ -182,6 +175,6 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
           </ButtonTip>
         </div>
       </form>
-    </dialog>
+    </Modal>
   );
 };

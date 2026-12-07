@@ -125,16 +125,22 @@ const KEY_OFFSET: Record<string, number> = {
 };
 
 /**
+ * 将音符音级 + 八度 + 调号转换为绝对 MIDI 音高。
+ */
+export function noteToAbsoluteMidi(note: Note, keyOffset: number): number {
+  const semitone = PITCH_TO_SEMITONE[note.pitch] ?? 0;
+  const octaveOffset = note.octave * 12;
+  const accidentalOffset = note.accidental === 'sharp' ? 1 : note.accidental === 'flat' ? -1 : 0;
+  // C4 = MIDI 60, A4 = MIDI 69
+  return 60 + keyOffset + semitone + octaveOffset + accidentalOffset;
+}
+
+/**
  * 将音符音级 + 八度 + 调号转换为频率（Hz）
  * 基于 A4 = 440Hz
  */
 export function noteToFrequency(note: Note, keyOffset: number): number {
-  const semitone = PITCH_TO_SEMITONE[note.pitch] ?? 0;
-  const octaveOffset = note.octave * 12;
-  const accidentalOffset = note.accidental === 'sharp' ? 1 : note.accidental === 'flat' ? -1 : 0;
-
-  // C4 = MIDI 60, A4 = MIDI 69
-  const midi = 60 + keyOffset + semitone + octaveOffset + accidentalOffset;
+  const midi = noteToAbsoluteMidi(note, keyOffset);
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 

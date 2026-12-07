@@ -199,6 +199,8 @@ interface EditorProps {
   /** 从预览点击小节时定位到的文档范围 */
   scrollToLine?: { line: number } | null;
   sourceRangeToLocate?: { from: number; to: number } | null;
+  /** 每次递增时把编辑器选区折叠到光标处，用于点击预览空白处取消选中。 */
+  clearSelectionToken?: number;
   onSelectionChange?: (range: { from: number; to: number } | null) => void;
 }
 
@@ -210,7 +212,7 @@ function formatDelay(ms: number): string {
 /**
  * 简谱文本编辑器（CodeMirror 6）
  */
-const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, scrollToLine, onSelectionChange }) => {
+const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, clearSelectionToken, scrollToLine, onSelectionChange }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [copied, setCopied] = useState(false);
@@ -322,6 +324,15 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
       effects: EditorView.scrollIntoView(from, { y: 'center' }),
     });
   }, [sourceRangeToLocate]);
+
+  const lastClearSelectionToken = useRef(0);
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !clearSelectionToken || clearSelectionToken === lastClearSelectionToken.current) return;
+    lastClearSelectionToken.current = clearSelectionToken;
+    // 折叠选区会触发 onSelectionChange，预览据此一并清除高亮。
+    view.dispatch({ selection: { anchor: view.state.selection.main.head } });
+  }, [clearSelectionToken]);
 
   useEffect(() => {
     const view = viewRef.current;

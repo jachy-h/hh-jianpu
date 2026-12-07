@@ -7,6 +7,38 @@
 
 <!-- 在此下方追加经验条目 -->
 
+## [LRN-20261207-001] 播放栏录音：静音只改 Web 适配器输出增益
+
+**状态**: resolved
+
+- “录音时只保留动画、不出声”不需要改动 core `Player` 契约：`apps/web/src/adapters/audio/synth.ts` 在 Tone 运行时创建时通过 `onOutputReady` 拿到混音 `Gain`，`setOutputMuted` 把增益设为 0/1 即可静音旋律与节拍器咔哒声，Transport 时间轴、高亮和节拍回调不受影响。
+- 录音开始必须等 `playbackStatus` 变为 `playing` 再 `MediaRecorder.start()`：`playDelay` 预热、`loadScore()` 内部的 `stop()` 都会让状态短暂回到 `idle`，直接按 `idle` 收尾会误判。
+- 先 `stop()` 再解除静音（手动结束录音时），否则收尾瞬间会漏出几十毫秒声音。
+- `synth.test.ts` 里的 Tone mock 用同一个 `Voice` 类冒充 `Gain`/`WaveShaper`/`Synth`；给 mock 补 `gain = { value: 1 }`，并在真实代码里用 `state.gain?.gain` 判空，避免测试环境缺参数时抛未处理异常。
+
+## [LRN-20261207-002] 录音跟随曲谱存储：曲谱/录音双目录 + 旧版根目录兼容
+
+**状态**: resolved
+
+- 用户所选目录 `path_a` 下固定为 `曲谱/`、`录音/` 与根目录 manifest。曲谱仍是 localStorage 为主、目录为镜像；录音是 IndexedDB 为主、目录为镜像，因此权限暂失或刷新后仍能试听。
+- 旧版目录（曲谱直接放在根目录）继续被扫描；新写入统一进 `曲谱/`，同步时删除同 ID 的旧根副本。标题命名的旧文件保留，靠 manifest 墓碑防止删除后复活。
+- 录音落盘为 `<clipId>.<ext>` + `<clipId>.json` 元数据，扩展名由 MIME 推导（webm/m4a/ogg）；列表不依赖浏览器解析音频时长，时长直接读元数据。
+- 首次录音前用 `ensureRecordingStorage` 要求选择/授权目录；`pickStorageDirectory` 必须在用户手势中直接调用。存储引导弹窗用 `createPortal` 挂到 body——播放条带 transform，`fixed` 子元素会被困在条内。
+- 删除曲谱时删除对应 `录音/<scoreId>/`；删除单条录音前先等待未完成的保存 Promise，避免 IndexedDB 写入赛后把片段“复活”。
+
+## [LRN-20261207-003] 谱面音高叠加层：拍点映射到音符格 + 外部 store
+
+**状态**: resolved
+
+- 自然排版的横轴不是等时的，不能把录音时间直接映射成 x。做法是用 `createPlaybackOrder` 展开反复段，按每个音符/休止的时值累计拍点，再映射到该元素到下一个元素（或小节末）的横向格内比例。
+- 录音采样同时保存 `t`（录音时间，用于试听逐步显示）和 `b`（`player.playbackBeat`，用于横向定位）。暂停时两者一起暂停，因此试听时间线与录音时间线仍对齐。
+- 每秒 16 次左右的采样更新不能放进 EditorPage 的 React state：使用 `useSyncExternalStore` + 模块级 `pitchOverlay` store，只让 `ScoreView` 内部的叠加层重绘，避免整张谱反复渲染。
+- 双声部按用户要求暂不支持：`ScoreView` 跳过叠加层，录音状态机也不启动音高采样。
+- 实时检测用归一化自相关；麦克风流先两两平均降到约 22kHz，再做 60ms 一次的检测，兼顾低音窗口和主线程开销。纯函数 `detectPitchMidi` 用正弦/谐波测试。
+- 录制过程中谱面不显示音高线；录制结束立即显示完整绿线+蓝线。试听时绿线始终显示，蓝线按播放进度逐步描出。录音前置的节拍器预备拍保持可听，正式播放/录制开始时才静音（`playDelay === 0` 时则一开始就静音，用 `warmupSeenRef` 避免把预备拍也静音）。
+- MediaRecorder 生成的 webm 在 Chrome 里 `audio.duration` 可能是 `Infinity`；试听进度不能放在 `duration` 校验之后上报，否则蓝线永远停在起点。用 `requestAnimationFrame` 直接读 `currentTime` 推进，约 25fps 节流。
+- 点击录音时先建议切到「时值排版」（横轴按拍长），确认后再开始；排版按钮直接显示当前模式名称。
+
 ## [LRN-20261202-001] 分组括号在小节末的序列化顺序
 
 **状态**: resolved

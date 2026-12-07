@@ -34,6 +34,11 @@
   cursor:pointer
 }
 
+/* 可点击音符/小节已有自身高亮反馈，去掉浏览器紧贴元素的外侧焦点框。 */
+.score-svg [role="button"]:focus {
+  outline:none
+}
+
 
 
 /* 四张等尺寸帧共享同一爪子锚点，播放线的位置由音频时钟控制。 */

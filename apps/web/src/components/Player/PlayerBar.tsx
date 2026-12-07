@@ -1,9 +1,16 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { MagneticArcMenu } from '../MagneticArcMenu/MagneticArcMenu';
+import RecordingControl from './RecordingControl';
+import Modal from '../ui/Modal';
 import type { PlaybackStatus } from "@hh-jianpu/core";
 import { PLAYBACK_INSTRUMENTS, DEFAULT_INSTRUMENT_ID } from '../../services/playbackInstruments';
 
 const DELAY_BEATS = [0, 4, 8, 16] as const;
+const LAYOUT_LABELS = {
+  natural: '自然排版',
+  aligned: '小节对齐',
+  time: '时值排版',
+} as const;
 const FONT_SIZES = [
   { label: "中杯", value: 18 },
   { label: "大杯", value: 24 },
@@ -36,6 +43,8 @@ interface PlayerBarProps {
   onStop: () => void;
   onPlayDelayChange: (beats: number) => void;
   loopSelection?: { startMeasure: number; endMeasure: number | null } | null;
+  loopModeActive?: boolean;
+  onToggleLoopMode?: () => void;
   onClearLoopSelection?: () => void;
 }
 
@@ -65,16 +74,12 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   onStop,
   onPlayDelayChange,
   loopSelection = null,
+  loopModeActive = false,
+  onToggleLoopMode,
   onClearLoopSelection,
 }) => {
   const [isPinned, setIsPinned] = useState(pinned);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (settingsOpen) dialog?.showModal();
-    return () => dialog?.close();
-  }, [settingsOpen]);
   const isCollapsed = collapsed && !isPinned;
 
   const handlePlayClick = () => {
@@ -109,6 +114,8 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
 
       {/* 按钮区域右移，留出pin按钮空间 */}
       <div className="ml-7 flex flex-wrap items-center justify-center gap-2 sm:gap-4">
+        <RecordingControl layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} />
+
         <button
           onClick={onStop}
           className="p-2 rounded-lg hover:bg-gray-100 text-ink"
@@ -170,17 +177,16 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
           className={`rounded border px-2 py-1 text-xs ${mutedVoices.includes(voice.id) ? 'border-barline text-played' : 'border-blue-200 bg-blue-50 text-highlight'}`}>
           {voice.name} {mutedVoices.includes(voice.id) ? '静音' : '发声'}
         </button>)}
-        <button type="button" title="排版设置" aria-label="排版设置" onClick={() => setSettingsOpen(true)}
+        <button type="button" title="排版设置" aria-label={`排版设置：${LAYOUT_LABELS[layoutMode]}`} onClick={() => setSettingsOpen(true)}
           className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-highlight transition-colors hover:border-blue-300 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-highlight">
-          排版
+          {LAYOUT_LABELS[layoutMode]}
         </button>
-        {settingsOpen && <dialog ref={dialogRef} aria-labelledby="layout-settings-title" onCancel={event => { event.preventDefault(); setSettingsOpen(false); }}
-          className="w-[calc(100%_-_2rem)] max-w-md rounded-2xl border border-barline bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/40">
-          <div className="flex items-start justify-between border-b border-barline px-6 py-5">
+        <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} labelledBy="layout-settings-title" className="max-w-md">
+          <div className="flex shrink-0 items-start justify-between border-b border-barline px-6 py-5">
             <div><h2 id="layout-settings-title" className="text-lg font-semibold">排版设置</h2><p className="mt-1 text-sm text-played">调整曲谱的排列方式</p></div>
             <button type="button" aria-label="关闭设置" onClick={() => setSettingsOpen(false)} className="rounded px-2 py-1 text-played hover:bg-stone-100">✕</button>
           </div>
-          <div className="space-y-5 px-6 py-5">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
             <fieldset><legend className="mb-3 text-sm font-semibold">排版模式</legend>
               <div className="grid gap-2">
                 {([{ value: 'natural', label: '自然排版', description: '根据内容和节奏灵活分配空间' }, { value: 'aligned', label: '小节对齐', description: '各行对应小节和相同拍点对齐' }, { value: 'time', label: '时值排版', description: '音符间距与时值成比例' }] as const).map(option =>
@@ -192,19 +198,30 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
             </fieldset>
             <label className="flex cursor-pointer items-center justify-between gap-4 border-t border-barline pt-4"><span><span className="block text-sm font-medium">按源码换行</span><span className="mt-1 block text-xs text-played">保留谱文中指定的换行位置</span></span><input type="checkbox" checked={respectSourceLineBreaks} onChange={event => onRespectSourceLineBreaksChange(event.target.checked)} className="h-4 w-4 accent-blue-600" /></label>
           </div>
-        </dialog>}
-        <div className={`flex flex-wrap items-center gap-2 rounded-md px-2 py-1 text-xs ${loopSelection ? 'border border-blue-200 bg-blue-50 font-semibold text-highlight' : 'text-played'}`} role="status">
-          <span>
-            {loopSelection
-              ? loopSelection.endMeasure === null
-                ? `已选循环起点：第 ${loopSelection.startMeasure} 小节，请再点击终点小节`
-                : `已设置循环：第 ${loopSelection.startMeasure}–${loopSelection.endMeasure} 小节（按书写顺序）`
-              : '点击小节设置循环段'}
-          </span>
-          {loopSelection && (
-            <button type="button" onClick={onClearLoopSelection} className="rounded border border-red-200 bg-red-50 px-2 py-1 font-semibold text-error hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-500" title="清除循环">清除循环</button>
-          )}
-        </div>
+        </Modal>
+        <button type="button" aria-pressed={loopModeActive} onClick={onToggleLoopMode}
+          aria-label={loopModeActive ? '退出循环练习' : '开启循环练习'}
+          title={loopModeActive ? '退出循环练习' : '开启循环练习'}
+          className={`flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-highlight ${loopModeActive ? 'border-blue-300 bg-blue-50 text-highlight' : 'border-barline text-played hover:bg-stone-50'}`}>
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M17 2l4 4-4 4" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v2a4 4 0 0 1-4 4H3" />
+          </svg>
+          循环
+        </button>
+        {loopModeActive && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-semibold text-highlight" role="status">
+            <span>
+              {loopSelection
+                ? loopSelection.endMeasure === null
+                  ? `已选循环起点：第 ${loopSelection.startMeasure} 小节，请再点击终点小节`
+                  : `已设置循环：第 ${loopSelection.startMeasure}–${loopSelection.endMeasure} 小节（按书写顺序）`
+                : '点击小节设置循环段'}
+            </span>
+            {loopSelection && (
+              <button type="button" onClick={onClearLoopSelection} className="rounded border border-red-200 bg-red-50 px-2 py-1 font-semibold text-error hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-500" title="清除循环">清除循环</button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

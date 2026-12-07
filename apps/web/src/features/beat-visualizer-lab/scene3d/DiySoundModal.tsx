@@ -12,6 +12,7 @@ import {
 } from './diyAudio';
 import type { DecodedWav, RecordedAudio } from './diyAudio';
 import type { DiySaveResult, DiySoundKind, DiyStorageStatus } from './diySoundStorage';
+import { describeMicrophoneError } from '../../../services/recording';
 import { useForcedLandscape } from './ForcedLandscapeContext';
 
 interface SideState {
@@ -238,15 +239,6 @@ const emptySide = (): SideState => ({
   messageTone: 'info',
   error: null,
 });
-
-const describeMicError = (error: unknown): string => {
-  if (!error || typeof error !== 'object') return '录音启动失败，请重试';
-  const name = (error as { name?: unknown }).name;
-  if (name === 'NotAllowedError' || name === 'SecurityError') return '麦克风权限被拒绝';
-  if (name === 'NotFoundError') return '没有找到可用的麦克风';
-  if (name === 'NotReadableError') return '麦克风被其他应用占用';
-  return '录音启动失败，请重试';
-};
 
 const storageNote = (status: DiyStorageStatus): string => {
   if (status === 'loading') return '正在读取云存储…';
@@ -478,7 +470,7 @@ export const DiySoundModal: React.FC<DiySoundModalProps> = ({
       return stream;
     } catch (error) {
       setMicState('error');
-      setMicError(describeMicError(error));
+      setMicError(describeMicrophoneError(error));
       return null;
     }
   }, []);

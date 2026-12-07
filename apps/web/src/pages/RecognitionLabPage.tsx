@@ -378,7 +378,7 @@ const RecognitionLabPage: React.FC = () => {
                 <ScoreView score={parsed.score} currentNoteIndex={activeNotes[0] ?? -1} activeNoteIndices={activeNotes}
                   isPlaying={status === 'playing'} playbackStatus={status} noteFontSize={28} respectSourceLineBreaks
                   selectedSourceRange={sync.selectedSourceRange} scrollToMeasure={sync.scrollToMeasure}
-                  onScrollMeasure={sync.handlePreviewScroll} onSourceRangeSelect={range => {
+                  onScrollMeasure={sync.handlePreviewScroll} onSourceRangeSelect={(range: { from: number; to: number }) => {
                     setLocation(null);
                     sync.handleSourceRangeSelect(range);
                   }} />
