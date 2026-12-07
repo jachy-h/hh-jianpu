@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && vite build --config vite.lab-3d.config.ts",
+    "build:desktop": "tsc -b && vite build --mode desktop && vite build --mode desktop --config vite.lab-3d.config.ts",
     "build:lab-3d": "vite build --config vite.lab-3d.config.ts",
     "preview": "vite preview",
     "lint": "eslint src/ labs/",
@@ -24,6 +25,8 @@
     "@hh-jianpu/score-library": "workspace:*",
     "@hh-jianpu/score-view": "workspace:*",
     "@lezer/highlight": "^1.2.3",
+    "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-updater": "2.14.1",
     "jsonc-parser": "^3.3.1",
     "motion": "^14.8.0",
     "react": "^18.3.0",

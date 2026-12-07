@@ -16,7 +16,7 @@ const here = dirname(fileURLToPath(import.meta.url));
  * `dist/labs/beat-visualizer-3d/`。使用相对 base，并把图片、模型与字体
  * 内联进产物，整个目录可以直接拷走部署。
  */
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root: resolve(here, 'labs/beat-visualizer-3d'),
   base: './',
   publicDir: false,
@@ -30,11 +30,11 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: resolve(here, 'dist/labs/beat-visualizer-3d'),
+    outDir: resolve(here, mode === 'desktop' ? 'desktop-dist' : 'dist', 'labs/beat-visualizer-3d'),
     emptyOutDir: true,
     target: ['es2017', 'chrome61'],
     cssTarget: 'chrome61',
     assetsInlineLimit: 1024 * 1024,
     sourcemap: false,
   },
-});
+}));

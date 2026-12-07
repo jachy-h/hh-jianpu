@@ -24,4 +24,6 @@ export function buildShared({ clean = false } = {}) {
   run(['scripts/validate-library.mjs']);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) buildShared({ clean: true });
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  buildShared({ clean: !process.argv.includes('--no-clean') });
+}

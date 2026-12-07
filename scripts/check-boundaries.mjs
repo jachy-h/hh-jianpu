@@ -4,7 +4,7 @@ import ts from '../packages/core/node_modules/typescript/lib/typescript.js';
 const root = process.cwd();
 const failures = [];
 const files = directory => fs.readdirSync(directory, { withFileTypes: true }).flatMap(item => {
-  if (['node_modules', 'dist', 'build', 'audio-probe-dist'].includes(item.name)) return [];
+  if (['node_modules', 'dist', 'build', 'audio-probe-dist', 'desktop-dist', 'target'].includes(item.name)) return [];
   const file = path.join(directory, item.name);
   return item.isDirectory() ? files(file) : /\.(?:[cm]?js|tsx?|json)$/.test(file) ? [file] : [];
 });

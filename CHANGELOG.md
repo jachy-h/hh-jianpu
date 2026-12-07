@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 新增哈哈简谱 Windows 客户端原型，复用现有编辑器及内置音色，提供 NSIS 安装程序构建流程。
+- Windows 客户端的曲谱首页支持检查更新，找到新版后下载并验签，由用户确认安装。
+
 ## [0.8.20] - 2026-11-26
 
 ### Added

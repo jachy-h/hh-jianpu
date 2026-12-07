@@ -8,6 +8,10 @@
     "build": "pnpm build:shared && pnpm --filter @hh-jianpu/web build && pnpm --filter @hh-jianpu/minitool build",
     "build:core": "pnpm --filter @hh-jianpu/core build",
     "build:web": "pnpm build:shared && pnpm --filter @hh-jianpu/web build",
+    "build:desktop:frontend": "node scripts/build-shared.mjs --no-clean && pnpm --filter @hh-jianpu/web build:desktop",
+    "dev:desktop": "node scripts/desktop.mjs dev",
+    "build:desktop": "pnpm --filter @hh-jianpu/desktop build",
+    "release:desktop": "node scripts/desktop.mjs release",
     "build:lab-3d": "pnpm --filter @hh-jianpu/web build:lab-3d",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
@@ -41,6 +45,7 @@
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.26",
     "globals": "^15.15.0",
+    "semver": "7.8.5",
     "tsx": "^4.21.0",
     "typescript-eslint": "^8.72.0",
     "acorn": "^8.15.0"

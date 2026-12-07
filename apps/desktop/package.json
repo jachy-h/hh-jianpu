@@ -1,0 +1,12 @@
+{
+  "name": "@hh-jianpu/desktop",
+  "version": "0.9.0-alpha.1",
+  "private": true,
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build --target x86_64-pc-windows-msvc --bundles nsis -- --locked"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

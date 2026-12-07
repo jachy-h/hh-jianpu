@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { parse } from '@hh-jianpu/core';
 import type { Score } from '@hh-jianpu/core';
@@ -20,6 +20,9 @@ import {
 } from '../services/storageLocation';
 
 const QUICK_START_DISMISSED_KEY = 'hh-jianpu:quick-start-dismissed';
+const DesktopUpdates = import.meta.env.MODE === 'desktop'
+  ? lazy(() => import('../components/DesktopUpdates/DesktopUpdates'))
+  : null;
 
 /** 格式化时间戳 */
 function formatTime(ts: number): string {
@@ -313,6 +316,7 @@ const MyScoresPage: React.FC = () => {
 
       <main className="flex-1 overflow-y-auto">
         <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+          {DesktopUpdates && <Suspense fallback={null}><DesktopUpdates /></Suspense>}
 
           {/* 首次使用 / 快速开始 */}
           {isQuickStartVisible && (

@@ -56,6 +56,13 @@ pnpm dev:minitool  # H5：http://127.0.0.1:4001
 pnpm build
 ```
 
+### Windows 客户端开发
+
+- `pnpm dev:desktop` 启动本地桌面调试窗口，使用独立的 4002 端口。
+- `pnpm release:desktop <版本号>` 构建、验签并发布 Windows x64 预览版到 Gitee。加上 `--build-only` 可在本机生成签名制品。
+
+构建环境、签名配置和原型验收步骤见[桌面客户端说明](apps/desktop/README.md)。
+
 ---
 
 ## 📖 简谱格式
