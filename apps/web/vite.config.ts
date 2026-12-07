@@ -5,24 +5,43 @@ import audioInline from './vite-plugin-audio-inline';
 import { createRecognitionMiddleware } from './server/recognition/api.mjs';
 import { createScoreLibraryMiddleware } from './server/score-library/api.mjs';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   // GitHub Pages 部署时使用仓库名作为 base 路径, 这里用子域名了，所以直接设置为根路径
   base: '/',
-  plugins: [glbInline(), audioInline(), react(), {
-    name: 'recognition-lab',
-    configureServer(server) {
-      server.middlewares.use(createRecognitionMiddleware());
-      if (server.config.mode !== 'desktop') {
+  plugins: [
+    glbInline(),
+    audioInline(),
+    react(),
+    mode !== 'desktop' && {
+      name: 'web-hosted-services',
+      configureServer(server) {
+        server.middlewares.use(createRecognitionMiddleware());
         server.middlewares.use(createScoreLibraryMiddleware({
           // 资源文件在 Vite root 之外，写入后主动失效模块缓存，确保刷新能读到新数据。
           onLibraryUpdated: () => server.moduleGraph.invalidateAll(),
         }));
-      }
+      },
+      transformIndexHtml() {
+        return [
+          { tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.googleapis.com' } },
+          { tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: true } },
+          { tag: 'link', attrs: { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap' } },
+          {
+            tag: 'script',
+            attrs: {
+              defer: true,
+              src: 'https://static.cloudflareinsights.com/beacon.min.js',
+              'data-cf-beacon': JSON.stringify({ token: 'f304920afc06447d822aab215c630631' }),
+            },
+          },
+        ];
+      },
     },
-  }],
+  ],
+  build: { outDir: mode === 'desktop' ? 'desktop-dist' : 'dist' },
   server: {
     host: '127.0.0.1',
-    port: 4000,
+    port: mode === 'desktop' ? 4002 : 4000,
     strictPort: true,
   },
   resolve: {
@@ -31,4 +50,4 @@ export default defineConfig({
       '@': '/src',
     },
   }
-});
+}));

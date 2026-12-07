@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 图片识谱页并列提供云识谱和本地识谱：云识谱复制 Prompt 交给视觉模型，本地识谱通过 Docker 容器在本机运行。
 - 新增识谱容器与 `pnpm recognition:*` 命令，容器只暴露识谱 API，并允许线上页面按白名单跨域连接本机服务。
 - 页面说明本地识谱是 AI 能力过渡期的补充，模型能力成熟后完全推荐云识谱。
+- 新增哈哈简谱 Windows 客户端原型，复用现有编辑器及内置音色，提供 NSIS 安装程序构建流程。
+- Windows 客户端的曲谱首页支持检查更新，找到新版后下载并验签，由用户确认安装。
 
 ## [0.8.20] - 2026-11-26
 

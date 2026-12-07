@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { buildShared, workspace } from './build-shared.mjs';
 
 const target = process.argv[2] ?? 'web';
-if (!['web', 'minitool', 'all'].includes(target)) throw new Error(`未知开发目标：${target}`);
+if (!['web', 'minitool', 'desktop', 'all'].includes(target)) throw new Error(`未知开发目标：${target}`);
 const targets = target === 'all' ? ['web', 'minitool'] : [target];
 const args = process.argv.slice(3).filter(arg => arg !== '--');
 if (target === 'all' && args.length) throw new Error('dev:all 不支持额外参数；自定义端口请分别启动');
@@ -57,11 +57,12 @@ try {
     copyFileSync(resolve(workspace, 'packages/score-view/src/style.css'), resolve(workspace, 'packages/score-view/dist/style.css'));
   }));
   for (const name of targets) {
-    const directory = resolve(workspace, 'apps', name);
+    const directory = resolve(workspace, 'apps', name === 'desktop' ? 'web' : name);
     const require = createRequire(resolve(directory, 'package.json'));
     const vite = resolve(dirname(require.resolve('vite/package.json')), 'bin/vite.js');
     console.log(`[dev] 启动 ${name}`);
-    start([vite, ...args], directory);
+    const modeArgs = name === 'desktop' ? ['--mode', 'desktop'] : [];
+    start([vite, ...modeArgs, ...args], directory);
   }
 } catch (error) {
   console.error(`[dev] 启动失败：${error.message}`);

@@ -1,0 +1,14 @@
+{
+  "bundle": {
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDY5OUFCREQ4Qzk3QTQ1NjUKUldSbFJYckoyTDJhYVNmUHVhTnNpY3AyK3BjWEM1YzJ0VVlDWjY4UlduQW9CankrQWRTblZZTVoK",
+      "endpoints": [
+        "https://gitee.com/mammoth777/hh-jianpu-artifacts/raw/master/latest.json"
+      ],
+      "requireSignedVersion": true
+    }
+  }
+}

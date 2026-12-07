@@ -72,6 +72,13 @@ pnpm recognition:down   # 停止
 
 线上页面可直接连接本机容器。部署到其他域名时，用 `JIANPU_RECOGNITION_ALLOWED_ORIGINS` 放行页面来源。容器构建、CORS 和手动安装说明见[识谱服务说明](apps/web/server/recognition/README.md)。
 
+### Windows 客户端开发
+
+- `pnpm dev:desktop` 启动本地桌面调试窗口，使用独立的 4002 端口。
+- `pnpm release:desktop <版本号>` 构建、验签并发布 Windows x64 预览版到 Gitee。加上 `--build-only` 可在本机生成签名制品。
+
+构建环境、签名配置和原型验收步骤见[桌面客户端说明](apps/desktop/README.md)。
+
 ---
 
 ## 📖 简谱格式
