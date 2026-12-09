@@ -109,6 +109,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
 
   return (
     <div
+      data-page-pet-floor
       className={`fixed inset-x-0 bottom-0 z-40 flex items-center justify-center border-t border-barline bg-white/85 px-2 pt-1.5 backdrop-blur transition-transform duration-300 ease-in-out sm:gap-2 sm:px-2 sm:pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] sm:pb-2 ${
         isCollapsed ? "translate-y-full" : "translate-y-0"
       }`}
@@ -262,7 +263,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         </div>
       )}
 
-      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} labelledBy="layout-settings-title" className="max-w-md">
+      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} labelledBy="layout-settings-title" className="h-[calc(100dvh-2rem)] max-w-md sm:h-auto">
         <div className="flex shrink-0 items-start justify-between border-b border-barline px-5 py-4 sm:px-6 sm:py-5">
           <div><h2 id="layout-settings-title" className="text-lg font-semibold">播放与排版设置</h2><p className="mt-1 text-sm text-played">调整音色、准备拍和曲谱显示</p></div>
           <button type="button" aria-label="关闭设置" onClick={() => setSettingsOpen(false)} className="rounded px-2 py-1 text-played hover:bg-stone-100">✕</button>

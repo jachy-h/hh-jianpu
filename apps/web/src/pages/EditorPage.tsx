@@ -12,7 +12,8 @@ import { ResizablePanels } from '../components/ResizablePanels';
 import { ImageImportModal, ImageImportButton } from '../components/ImageImport';
 import { ShareCardButton, ShareCardModal } from '../components/ShareCard';
 import TopBar from '../components/Layout/TopBar';
-import { getFilesystemSyncState, retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState } from '../services/myScores';
+import DirectoryPermissionHint from '../components/ui/DirectoryPermissionHint';
+import { getFilesystemSyncState, reauthorizeFilesystemSync, retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState } from '../services/myScores';
 
 const readPlaybackPosition = () => useStore.getState().player.getPlaybackPosition();
 
@@ -136,7 +137,7 @@ const EditorPage: React.FC = () => {
       {/* 顶部栏 */}
       <TopBar
         backTo="/"
-        backLabel="我的谱谱"
+        backLabel="我的谱子"
         subtitle={
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {score?.metadata.title && (
@@ -164,9 +165,20 @@ const EditorPage: React.FC = () => {
               <span className="text-xs text-gray-400">目录备份中…</span>
             )}
             {filesystemSync.status === 'error' && filesystemSync.error && (
-              <span className="flex items-center gap-2 text-xs text-error" role="status">
-                目录备份失败：{filesystemSync.error}
-                <button onClick={() => void retryFilesystemSync()} className="underline hover:no-underline">重试</button>
+              <span className="text-xs text-error" role="status">
+                {filesystemSync.permissionDenied ? (
+                  <>
+                    目录备份失败：<DirectoryPermissionHint
+                      message={filesystemSync.error}
+                      onReauthorize={() => void reauthorizeFilesystemSync()}
+                    />
+                  </>
+                ) : (
+                  <>
+                    目录备份失败：{filesystemSync.error}{' '}
+                    <button onClick={() => void retryFilesystemSync()} className="underline hover:no-underline">重试</button>
+                  </>
+                )}
               </span>
             )}
             {filesystemSync.status === 'saved' && (

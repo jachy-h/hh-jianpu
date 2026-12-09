@@ -194,8 +194,28 @@ async function readBrowserRecordings(scoreId: string): Promise<StoredRecording[]
   }
 }
 
-async function readAllBrowserRecordings(): Promise<StoredRecording[]> {
+async function listBrowserRecordingIds(scoreId: string): Promise<string[]> {
   let db: IDBDatabase;
+  try {
+    db = await openRecordingDB();
+  } catch {
+    return [];
+  }
+  try {
+    return await new Promise<string[]>((resolve, reject) => {
+      const request = db.transaction(STORE_NAME, 'readonly')
+        .objectStore(STORE_NAME).index(SCORE_INDEX).getAllKeys(scoreId);
+      request.onsuccess = () => resolve(request.result.filter((key): key is string => typeof key === 'string'));
+      request.onerror = () => reject(request.error ?? new Error('读取录音失败'));
+    });
+  } catch {
+    return [];
+  } finally {
+    db.close();
+  }
+}
+
+async function readAllBrowserRecordings(): Promise<StoredRecording[]> {  let db: IDBDatabase;
   try {
     db = await openRecordingDB();
   } catch {
@@ -364,6 +384,28 @@ async function readDirectoryRecordings(scoreId: string): Promise<StoredRecording
   return recordings;
 }
 
+async function listDirectoryRecordingIds(scoreId: string): Promise<string[]> {
+  const root = await getRecordingsRoot(false);
+  if (!root) return [];
+  const scoreDirectory = await getScoreRecordingDirectory(root, scoreId, false);
+  if (!scoreDirectory) return [];
+
+  const ids: string[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for await (const [, entry] of scoreDirectory as any) {
+    const handle = entry as FileSystemHandle;
+    if (handle.kind !== 'file' || !handle.name.endsWith('.json')) continue;
+    try {
+      const metaFile = await (handle as FileSystemFileHandle).getFile();
+      const metadata: unknown = JSON.parse(await metaFile.text());
+      if (isRecordingMetadata(metadata) && metadata.scoreId === scoreId) ids.push(metadata.id);
+    } catch {
+      // 跳过损坏或不完整的录音
+    }
+  }
+  return ids;
+}
+
 async function deleteDirectoryRecording(scoreId: string, clipId: string): Promise<void> {
   const root = await getRecordingsRoot(false);
   if (!root) return;
@@ -412,6 +454,39 @@ export async function loadRecordingClips(scoreId: string): Promise<StoredRecordi
     // 等浏览器副本落盘后再返回，避免刚加载就删除时被后台写入复活。
     await putBrowserRecording(recording).catch(() => undefined);
   }
+  return [...byId.values()].sort((a, b) => b.createdAt - a.createdAt);
+}
+
+/** 只统计某首曲谱的录音数量，不读取音频内容；目录与浏览器副本按录音 ID 去重。 */
+export async function countRecordingClips(scoreId: string): Promise<number> {
+  if (!isSafeStorageSegment(scoreId)) return 0;
+  const ids = new Set(await listBrowserRecordingIds(scoreId));
+  for (const id of await listDirectoryRecordingIds(scoreId).catch(() => [])) ids.add(id);
+  return ids.size;
+}
+
+/**
+ * 读取全部录音，用于「我的录音」聚合入口。
+ * 浏览器副本优先；已授权目录中尚未同步的录音会补写进浏览器副本。
+ */
+export async function loadAllRecordingClips(): Promise<StoredRecording[]> {
+  const byId = new Map<string, StoredRecording>();
+  for (const recording of await readAllBrowserRecordings()) byId.set(recording.id, recording);
+
+  const root = await getRecordingsRoot(false);
+  if (root) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    for await (const [name, entry] of root as any) {
+      const handle = entry as FileSystemHandle;
+      if (handle.kind !== 'directory' || !isSafeStorageSegment(name)) continue;
+      for (const recording of await readDirectoryRecordings(name).catch(() => [])) {
+        if (byId.has(recording.id)) continue;
+        byId.set(recording.id, recording);
+        await putBrowserRecording(recording).catch(() => undefined);
+      }
+    }
+  }
+
   return [...byId.values()].sort((a, b) => b.createdAt - a.createdAt);
 }
 

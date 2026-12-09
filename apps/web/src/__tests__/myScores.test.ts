@@ -6,10 +6,14 @@ import type { MyScore } from '../services/myScores';
 
 const location = vi.hoisted(() => ({
   handle: null as unknown,
+  savedHandle: null as unknown,
+  permissionGranted: true,
   type: 'localStorage',
 }));
 vi.mock('../services/storageLocation', () => ({
   getActiveDirectoryHandle: vi.fn(async () => location.handle),
+  getSavedDirectoryHandle: vi.fn(async () => location.savedHandle),
+  requestDirectoryPermission: vi.fn(async () => location.permissionGranted),
   getStorageLocation: vi.fn(async () => ({ type: location.type })),
 }));
 
@@ -25,6 +29,8 @@ beforeEach(() => {
   storage = new TestStorage();
   vi.stubGlobal('localStorage', storage);
   location.handle = null;
+  location.savedHandle = null;
+  location.permissionGranted = true;
   location.type = 'localStorage';
 });
 
@@ -120,6 +126,22 @@ describe('练习统计', () => {
     expect(second.updatedAt).toBe(original.updatedAt);
     expect(second.lastPracticedAt).toBe(practicedAt + 1_000);
     expect(second.practiceCount).toBe(2);
+  });
+
+  it('全量备份携带每日练习记录，导入后合并恢复', async () => {
+    const service = await import('../services/myScores');
+    const { loadPracticeLog } = await import('../services/practiceLog');
+    const original = service.createMyScore('1 2 3 4', '备份练习');
+    service.recordScorePractice(original.id, new Date(2026, 11, 8, 10, 0).getTime());
+    expect(loadPracticeLog()['2026-12-08']).toBe(1);
+
+    const backup = service.serializeMyScoresBackup();
+    expect(backup).toContain('"practiceLog"');
+
+    storage.clear();
+    expect(loadPracticeLog()).toEqual({});
+    expect(service.importScoreFile(backup)).toEqual({ imported: 1, skipped: 0 });
+    expect(loadPracticeLog()['2026-12-08']).toBe(1);
   });
 
   it('列表按最近编辑或练习排序，并保留练习字段的导出导入', async () => {
@@ -233,6 +255,33 @@ describe('目录备份与恢复', () => {
     const second = await service.scanScoresFromFileSystem();
     expect(second.conflictCopies).toBe(0);
     expect(second.scores).toHaveLength(2);
+  });
+
+  it('权限丢失时标记可重新授权，授权成功后恢复目录备份', async () => {
+    location.type = 'fileSystem';
+    const service = await import('../services/myScores');
+    const a = service.createMyScore('1 2 3 4', '待授权');
+    await service.retryFilesystemSync();
+    expect(service.getFilesystemSyncState().status).toBe('error');
+    expect(service.getFilesystemSyncState().permissionDenied).toBe(true);
+    expect(service.getFilesystemSyncState().error).toContain('需要授权');
+    expect(service.getFilesystemSyncState().error).toContain('重新授权');
+
+    const directory = new TestDirectory();
+    location.savedHandle = directory;
+    location.handle = null;
+    location.permissionGranted = false;
+    expect(await service.reauthorizeFilesystemSync()).toBe(false);
+    expect(service.getFilesystemSyncState().permissionDenied).toBe(true);
+    expect(service.getFilesystemSyncState().status).toBe('error');
+    expect(service.findMyScore(a.id)?.source).toBe('1 2 3 4');
+
+    location.handle = directory;
+    location.permissionGranted = true;
+    expect(await service.reauthorizeFilesystemSync()).toBe(true);
+    expect(service.getFilesystemSyncState().status).toBe('saved');
+    expect(service.getFilesystemSyncState().permissionDenied).toBe(false);
+    expect(scoresDir(directory).files.has(`${a.id}.jsonc`)).toBe(true);
   });
 
   it('权限丢失和写入失败显示目录错误，重试成功后恢复且不影响浏览器副本', async () => {

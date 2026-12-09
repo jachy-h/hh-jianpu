@@ -90,7 +90,7 @@ export const MyScoresModal: React.FC<MyScoresModalProps> = ({
     <Modal open={isOpen} onClose={onClose} labelledBy="my-scores-title" className="max-w-2xl">
         {/* 标题栏 */}
         <div className="flex shrink-0 items-center justify-between border-b border-gray-200 px-6 py-4">
-          <h2 id="my-scores-title" className="text-xl font-bold text-gray-800">🎼 我的谱谱</h2>
+          <h2 id="my-scores-title" className="text-xl font-bold text-gray-800">🎼 我的谱子</h2>
           <div className="flex items-center gap-2">
             <ButtonTip
               tipContent="创建新曲谱"

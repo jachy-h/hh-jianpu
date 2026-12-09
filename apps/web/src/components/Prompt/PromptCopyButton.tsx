@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import ButtonTip from '../ui/ButtonTip';
+import TopBarActionButton from '../Layout/TopBarActionButton';
 
 /** AI 识谱 Prompt 的静态资源地址，随 Vite base 部署。 */
 const PROMPT_URL = `${import.meta.env.BASE_URL}prompts/hh-jianpu-transcribe.md`;
@@ -12,13 +12,6 @@ const BUTTON_LABELS: Record<CopyState, string> = {
   loading: '复制中…',
   copied: '已复制',
   error: '复制失败',
-};
-
-const SHORT_LABELS: Record<CopyState, string> = {
-  idle: 'Prompt',
-  loading: '…',
-  copied: '已复制',
-  error: '失败',
 };
 
 const TIPS: Record<CopyState, string> = {
@@ -58,24 +51,24 @@ const PromptCopyButton: React.FC = () => {
   }, [copyState]);
 
   return (
-    <ButtonTip
-      tipContent={TIPS[copyState]}
-      position="bottom"
+    <TopBarActionButton
+      icon={(
+        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="9" y="9" width="11" height="11" rx="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+      )}
+      label={BUTTON_LABELS[copyState]}
+      tip={TIPS[copyState]}
       onClick={() => void handleCopy()}
-      variant="nude"
-      aria-label={`复制 AI 识谱 Prompt（Beta）：${BUTTON_LABELS[copyState]}`}
-      className="flex shrink-0 items-center gap-1 rounded-full border border-barline bg-white px-2.5 py-1 text-xs text-stone-600 shadow-sm transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
-    >
-      <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="9" y="9" width="11" height="11" rx="2" />
-        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-      </svg>
-      <span className="hidden sm:inline">{BUTTON_LABELS[copyState]}</span>
-      <span className="sm:hidden">{SHORT_LABELS[copyState]}</span>
-      <span className="rounded bg-amber-100 px-1 py-px text-[9px] font-semibold leading-none tracking-wide text-amber-700">
-        BETA
-      </span>
-    </ButtonTip>
+      ariaLabel={`复制 AI 识谱 Prompt（Beta）：${BUTTON_LABELS[copyState]}`}
+      className="max-sm:hidden"
+      badge={(
+        <span className="rounded bg-amber-100 px-1 py-px text-[9px] font-semibold leading-none tracking-wide text-amber-700">
+          BETA
+        </span>
+      )}
+    />
   );
 };
 

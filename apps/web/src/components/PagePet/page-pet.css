@@ -1,0 +1,144 @@
+/* ── 页面宠物：推长条旗的小黑猫（仅在「我的谱子」列表页） ───────── */
+/* 位于内容层以下、页面背景之上，因此只会在留白里露出，或被卡片自然遮住。 */
+.page-pet-layer {
+  position: sticky;
+  top: 0;
+  z-index: 0;
+  height: var(--page-pet-stage-height, 0px);
+  margin-bottom: calc(-1 * var(--page-pet-stage-height, 0px));
+  overflow: clip;
+  pointer-events: none;
+}
+
+.page-pet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform;
+  transform-origin: 50% 100%;
+  transition: opacity 0.18s ease, visibility 0s linear 0.18s;
+}
+
+.page-pet--visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.18s ease;
+}
+
+.page-pet__hit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.page-pet__hit--active {
+  pointer-events: auto;
+}
+
+.page-pet__hit--dragging {
+  cursor: grabbing;
+}
+
+.page-pet__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* 四帧跑动与谱面里的 RunningCat 同源，但单独控制，避免互相影响。 */
+.page-pet__frame {
+  opacity: 0;
+  animation: page-pet-frame 0.64s steps(1, end) infinite;
+}
+
+.page-pet__frame--0 { animation-delay: 0s; }
+.page-pet__frame--1 { animation-delay: -0.48s; }
+.page-pet__frame--2 { animation-delay: -0.32s; }
+.page-pet__frame--3 { animation-delay: -0.16s; }
+
+@keyframes page-pet-frame {
+  0% { opacity: 1; }
+  25%, 100% { opacity: 0; }
+}
+
+.page-pet__pose--star,
+.page-pet__pose--swat {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.page-pet__pose--star {
+  animation: page-pet-star 320ms ease-out;
+}
+
+.page-pet__pose--swat {
+  animation: page-pet-swat 300ms ease-in-out;
+}
+
+@keyframes page-pet-star {
+  38% { transform: translateY(-4px) scale(1.08); }
+  72% { transform: scale(1.03, 0.97); }
+}
+
+@keyframes page-pet-swat {
+  36% { transform: scale(1.08, 0.94); }
+}
+
+/* ── 躲进 Logo 后露出的尾巴 ─────────────────────────────── */
+.page-pet-den {
+  position: relative;
+  display: inline-flex;
+}
+
+.page-pet-den__tail {
+  position: absolute;
+  left: -7px;
+  bottom: -7px;
+  z-index: -1;
+  width: 18px;
+  height: 23px;
+  pointer-events: none;
+  transform-origin: 85% 90%;
+  animation: page-pet-tail-wag 3.2s ease-in-out infinite;
+}
+
+.page-pet-den__tail svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes page-pet-tail-wag {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(-10deg); }
+  70% { transform: rotate(3deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-pet__frame {
+    animation: none;
+    opacity: 0;
+  }
+
+  .page-pet__frame--0 { opacity: 1; }
+
+  .page-pet-den__tail {
+    animation: none;
+  }
+
+  .page-pet__pose {
+    animation: none;
+  }
+
+  .page-pet {
+    transition: none;
+  }
+}

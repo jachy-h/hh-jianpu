@@ -63,12 +63,31 @@ const TextTip: React.FC<TextTipProps> = ({
     }
   }, [isOpen, update]);
 
+  // 触屏设备没有 hover，提示气泡只应服务鼠标用户。
+  const canHover = typeof window === 'undefined'
+    || typeof window.matchMedia !== 'function'
+    || window.matchMedia('(hover: hover)').matches;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutsidePointer = (event: PointerEvent) => {
+      if (!referenceRef.current?.contains(event.target as Node)) setIsOpen(false);
+    };
+    document.addEventListener('pointerdown', handleOutsidePointer);
+    return () => document.removeEventListener('pointerdown', handleOutsidePointer);
+  }, [isOpen]);
+
   const handleMouseEnter = () => {
-    setIsOpen(true);
+    if (canHover) setIsOpen(true);
   };
 
   const handleMouseLeave = () => {
     setIsOpen(false);
+  };
+
+  const handleClick = () => {
+    setIsOpen(false);
+    onClick?.();
   };
 
   return (
@@ -79,7 +98,7 @@ const TextTip: React.FC<TextTipProps> = ({
         style={color ? { color } : {}}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        onClick={onClick}
+        onClick={handleClick}
       >
         {children}
       </span>

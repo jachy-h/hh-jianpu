@@ -77,8 +77,23 @@ const ButtonTip: React.FC<ButtonTipProps> = ({
     }
   }, [isOpen, update]);
 
+  // 触屏设备没有 hover，提示气泡只应服务鼠标用户。
+  const canHover = typeof window === 'undefined'
+    || typeof window.matchMedia !== 'function'
+    || window.matchMedia('(hover: hover)').matches;
+
+  // 点击页面其他位置时关闭，避免移动端提示残留。
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutsidePointer = (event: PointerEvent) => {
+      if (!referenceRef.current?.contains(event.target as Node)) setIsOpen(false);
+    };
+    document.addEventListener('pointerdown', handleOutsidePointer);
+    return () => document.removeEventListener('pointerdown', handleOutsidePointer);
+  }, [isOpen]);
+
   const handleMouseEnter = () => {
-    if (!disabled) {
+    if (!disabled && canHover) {
       setIsOpen(true);
     }
   };
@@ -87,7 +102,13 @@ const ButtonTip: React.FC<ButtonTipProps> = ({
     setIsOpen(false);
   };
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    props.onPointerDown?.(e);
+    if (e.pointerType !== 'mouse') setIsOpen(false);
+  };
+
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    setIsOpen(false);
     if (!disabled && onClick) {
       onClick(e);
     }
@@ -102,10 +123,11 @@ const ButtonTip: React.FC<ButtonTipProps> = ({
         ref={referenceRef}
         className={buttonClassName}
         disabled={disabled}
+        {...props}
         onClick={handleClick}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        {...props}
+        onPointerDown={handlePointerDown}
       >
         {children}
       </button>

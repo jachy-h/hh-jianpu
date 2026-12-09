@@ -1,128 +1,52 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Modal from '../ui/Modal';
+import TopBarActionButton from '../Layout/TopBarActionButton';
 
-interface MenuItem {
-  label: string;
-  icon: string;
-  onClick: () => void;
-}
-
-const MENU_CLOSE_DELAY_MS = 1500;
-
+/**
+ * 顶栏「文档」「反馈」入口
+ * - 文档：跳转使用帮助页
+ * - 反馈：打开反馈弹窗
+ */
 const FeedbackWidget: React.FC = () => {
-  const [isOpen, setIsOpen] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const navigate = useNavigate();
 
-  const handleCloseMenu = useCallback(() => {
-    clearTimeout(closeTimerRef.current);
-    setIsOpen(false);
-  }, []);
-
-  const handleOpenMenu = () => {
-    clearTimeout(closeTimerRef.current);
-    setIsOpen(true);
-  };
-
-  const handleMouseLeave = () => {
-    clearTimeout(closeTimerRef.current);
-    closeTimerRef.current = setTimeout(handleCloseMenu, MENU_CLOSE_DELAY_MS);
-  };
-
-  useEffect(() => () => clearTimeout(closeTimerRef.current), []);
-
-  // 点击外部关闭菜单
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        handleCloseMenu();
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [handleCloseMenu]);
-
-  // ESC 键关闭
+  // ESC 键关闭弹窗
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        handleCloseMenu();
-        setShowFeedbackModal(false);
-      }
+      if (event.key === 'Escape') setShowFeedbackModal(false);
     };
 
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
-  }, [handleCloseMenu]);
-
-  const menuItems: MenuItem[] = [
-    {
-      label: '查看帮助文档',
-      icon: '📖',
-      onClick: () => {
-        handleCloseMenu();
-        navigate('/help');
-      },
-    },
-    {
-      label: '建议和反馈',
-      icon: '💬',
-      onClick: () => {
-        handleCloseMenu();
-        setShowFeedbackModal(true);
-      },
-    }
-  ];
+  }, []);
 
   return (
     <>
-      <div
-        className="relative z-50 shrink-0"
-        ref={menuRef}
-        onMouseEnter={handleOpenMenu}
-        onMouseLeave={handleMouseLeave}
-        onFocus={handleOpenMenu}
-      >
-        {/* 菜单 */}
-        {isOpen && (
-          <div className="absolute top-full right-0 min-w-[160px] pt-2">
-            <div className="bg-white rounded-lg shadow-xl border border-gray-200 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
-              {menuItems.map((item, index) => (
-                <button
-                  key={index}
-                  onClick={item.onClick}
-                  className="w-full px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-3 transition-colors first:rounded-t-lg last:rounded-b-lg"
-                >
-                  <span className="text-base">{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* 主按钮 */}
-        <button
-          onClick={handleOpenMenu}
-          className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 ${
-            isOpen
-              ? 'bg-blue-50 text-blue-700'
-              : 'text-gray-500 hover:bg-blue-50 hover:text-blue-600'
-          }`}
-          aria-label="帮助与反馈"
-          aria-expanded={isOpen}
-        >
-          <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" />
-            <path d="M9.7 9a2.35 2.35 0 1 1 3.9 1.77c-.9.76-1.6 1.18-1.6 2.48" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            <circle cx="12" cy="16.8" r=".9" fill="currentColor" />
+      <TopBarActionButton
+        icon={(
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" />
+            <path d="M11 4h7.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H11" />
           </svg>
-        </button>
-      </div>
+        )}
+        label="文档"
+        tip="查看帮助文档"
+        onClick={() => navigate('/help')}
+      />
+      <TopBarActionButton
+        icon={(
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 12a7.5 7.5 0 0 1-7.5 7.5H7l-3 2v-4.1A7.5 7.5 0 0 1 12.5 4.5 7.5 7.5 0 0 1 20 12z" />
+            <path d="M9 11h.01M12.5 11h.01M16 11h.01" />
+          </svg>
+        )}
+        label="反馈"
+        tip="建议和反馈"
+        active={showFeedbackModal}
+        onClick={() => setShowFeedbackModal(true)}
+      />
 
       {/* 反馈弹窗 */}
       <Modal
@@ -157,7 +81,7 @@ const FeedbackWidget: React.FC = () => {
                 <div className="flex flex-1 flex-col justify-center">
                   <div className="mb-0 rounded-lg bg-blue-50 p-4 sm:mb-4">
                     <p className="text-sm text-gray-700 leading-relaxed">
-                      <span className="font-medium text-blue-600">👋 哈喽！请用小红书扫码反馈。</span>
+                      <span className="font-medium text-blue-600">👋 哈喽！请用小红书扫码反馈 🍠</span>
                       <br />
                         <span className="text-gray-500 text-xs mt-1 block">
                         <br /><br />
@@ -170,7 +94,7 @@ const FeedbackWidget: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                
+
                 {/* 右侧：二维码 */}
                 <div className="flex flex-col items-center sm:flex-shrink-0 sm:items-start">
                   <img
@@ -183,7 +107,7 @@ const FeedbackWidget: React.FC = () => {
                   </p>
                 </div>
 
-                
+
               </div>
             </div>
 

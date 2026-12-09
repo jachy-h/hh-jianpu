@@ -1,8 +1,8 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { APP_VERSION } from '../../config';
-import FeedbackWidget from '../Feedback/FeedbackWidget';
-import PromptCopyButton from '../Prompt/PromptCopyButton';
+import { useStore } from '../../store/useStore';
+import TopBarActions from './TopBarActions';
 
 interface TopBarProps {
   /** 右侧操作区内容 */
@@ -22,6 +22,17 @@ interface TopBarProps {
  */
 const TopBar: React.FC<TopBarProps> = ({ actions, backTo, backLabel = '返回', subtitle }) => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const petHidden = useStore((state) => state.pagePetHidden);
+  const setPagePetHidden = useStore((state) => state.setPagePetHidden);
+  const showPetDen = petHidden && pathname === '/';
+
+  /** 小黑猫只住在列表页；躲起来后，右键 Logo 把它唤回来。 */
+  const handleLogoContextMenu = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!showPetDen) return;
+    event.preventDefault();
+    setPagePetHidden(false);
+  };
 
   return (
     <header className="relative z-30 flex flex-shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-barline bg-white/80 px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur sm:px-4">
@@ -42,9 +53,21 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, backLabel = '返回', 
         <Link
           to="/"
           aria-label="哈哈简谱首页"
+          onContextMenu={handleLogoContextMenu}
+          title={showPetDen ? '右键唤回推旗子的小黑猫' : undefined}
           className="flex shrink-0 items-center gap-1 text-lg font-semibold tracking-tight text-ink transition-opacity hover:opacity-80"
         >
-          <span aria-hidden="true">🎵</span>
+          <span className="page-pet-den" data-page-pet-den aria-hidden="true">
+            🎵
+            {showPetDen && (
+              <span className="page-pet-den__tail" aria-hidden="true">
+                <svg viewBox="0 0 18 23" fill="none">
+                  <path d="M14 21c-5.5 0-9-3.7-9-8.3C5 8.2 7.5 5 11.5 4.2" stroke="#1c1917" strokeWidth="5.2" strokeLinecap="round" />
+                  <path d="M14 21c-5.5 0-9-3.7-9-8.3C5 8.2 7.5 5 11.5 4.2" stroke="#57534e" strokeWidth="1.2" strokeLinecap="round" />
+                </svg>
+              </span>
+            )}
+          </span>
           <span className="hidden sm:inline">hh-jianpu</span>
         </Link>
         <span className="hidden shrink-0 text-[11px] text-gray-400 sm:inline" aria-label={`版本 ${APP_VERSION}`}>
@@ -60,9 +83,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, backLabel = '返回', 
 
       {/* 右侧 */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        {actions}
-        <PromptCopyButton />
-        <FeedbackWidget />
+        <TopBarActions actions={actions} />
       </div>
 
       {/* 移动端：副标题/保存状态另起一行，避免挤压 Logo 与操作按钮。 */}

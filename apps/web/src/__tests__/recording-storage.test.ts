@@ -84,6 +84,39 @@ describe('录音目录持久化', () => {
     expect(await service.loadRecordingClips('score-1')).toEqual([]);
   });
 
+  it('统计单首曲谱的录音数量，并按录音 ID 去重', async () => {
+    const directory = new TestDirectory();
+    location.handle = directory;
+    const service = await import('../services/recordings');
+    for (const [id, scoreId] of [['clip-1', 'score-1'], ['clip-2', 'score-1'], ['clip-3', 'score-2']] as const) {
+      await service.saveRecordingClip({
+        id, scoreId, mimeType: 'audio/webm', durationSec: 3, createdAt: 100, blob: sampleBlob(),
+      });
+    }
+
+    await expect(service.countRecordingClips('score-1')).resolves.toBe(2);
+    await expect(service.countRecordingClips('score-2')).resolves.toBe(1);
+    await expect(service.countRecordingClips('score-unknown')).resolves.toBe(0);
+  });
+
+  it('聚合读取所有曲谱的录音，按时间从新到旧排序', async () => {
+    const directory = new TestDirectory();
+    location.handle = directory;
+    const service = await import('../services/recordings');
+    await service.saveRecordingClip({
+      id: 'clip-old', scoreId: 'score-1', mimeType: 'audio/webm',
+      durationSec: 3, createdAt: 100, blob: sampleBlob(),
+    });
+    await service.saveRecordingClip({
+      id: 'clip-new', scoreId: 'score-2', mimeType: 'audio/webm',
+      durationSec: 5, createdAt: 300, blob: sampleBlob(),
+    });
+
+    const all = await service.loadAllRecordingClips();
+    expect(all.map(recording => recording.id)).toEqual(['clip-new', 'clip-old']);
+    expect(all.map(recording => recording.scoreId)).toEqual(['score-2', 'score-1']);
+  });
+
   it('删除单条录音和整首曲谱的录音目录', async () => {
     const directory = new TestDirectory();
     location.handle = directory;

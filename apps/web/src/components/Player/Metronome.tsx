@@ -13,6 +13,8 @@ interface MetronomeProps {
   onPracticeSpeedChange: (speed: number) => void;
 }
 
+const PRACTICE_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5] as const;
+
 const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, practiceSpeed, onPracticeSpeedChange }) => {
   const player = useStore((s) => s.player);
   const scoreTempo = useStore((s) => s.score?.metadata.tempo);
@@ -101,8 +103,16 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
   }
 
   return (
-    <div ref={panelRef} className={`fixed z-50 flex flex-col items-end gap-2 ${position ? '' : isDesktop ? 'bottom-24 right-6' : 'bottom-[calc(4rem+env(safe-area-inset-bottom))] right-3'}`}
-      style={position ? { left: position.x, top: position.y } : undefined}
+    <>
+      {!isDesktop && (
+        <div
+          className="fixed inset-0 z-40 bg-stone-950/40 backdrop-blur-sm"
+          aria-hidden="true"
+          onClick={() => setMobilePanelOpen(false)}
+        />
+      )}
+      <div ref={panelRef} className={`fixed z-50 flex flex-col items-end gap-2 ${position ? '' : isDesktop ? 'bottom-24 right-6' : 'bottom-[calc(4rem+env(safe-area-inset-bottom))] right-3'}`}
+        style={position ? { left: position.x, top: position.y } : undefined}
       onPointerDown={event => {
         if (event.button !== 0 || !(event.target as Element).closest('.cat-metronome')) return;
         const rect = event.currentTarget.getBoundingClientRect();
@@ -141,15 +151,29 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
           </button>
         </div>
       )}
-      <div className="cat-speed-menu" role="group" aria-label="练习倍速">
-        <span>练习倍速</span>
-        {[0.5, 0.75, 1, 1.25, 1.5].map(speed => (
-          <button key={speed} type="button" aria-pressed={scoreTempo != null && tempo === Math.round(scoreTempo * speed)}
-            onClick={() => { if (scoreTempo) onTempoChange(scoreTempo * practiceSpeed); onPracticeSpeedChange(speed); }}>
-            {speed}×
-          </button>
-        ))}
-      </div>
+      {!isDesktop && (
+        <div className="flex items-center gap-1 rounded-full border border-barline bg-white/95 px-2 py-1 text-[11px] shadow-md backdrop-blur" role="group" aria-label="练习倍速">
+          <span className="px-1 text-played">倍速</span>
+          {PRACTICE_SPEEDS.map(speed => (
+            <button key={speed} type="button" aria-pressed={scoreTempo != null && tempo === Math.round(scoreTempo * speed)}
+              onClick={() => { if (scoreTempo) onTempoChange(scoreTempo * practiceSpeed); onPracticeSpeedChange(speed); }}
+              className="rounded-md px-2 py-1 text-played hover:bg-stone-100 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-700">
+              {speed}×
+            </button>
+          ))}
+        </div>
+      )}
+      {isDesktop && (
+        <div className="cat-speed-menu" role="group" aria-label="练习倍速">
+          <span>练习倍速</span>
+          {PRACTICE_SPEEDS.map(speed => (
+            <button key={speed} type="button" aria-pressed={scoreTempo != null && tempo === Math.round(scoreTempo * speed)}
+              onClick={() => { if (scoreTempo) onTempoChange(scoreTempo * practiceSpeed); onPracticeSpeedChange(speed); }}>
+              {speed}×
+            </button>
+          ))}
+        </div>
+      )}
       <div
         className={`flex items-center gap-2 px-3 py-2 bg-white/90 backdrop-blur rounded-xl shadow-lg border transition-all ${
           isPlaying || isMetronomeActive ? 'border-highlight shadow-highlight/20' : 'border-barline'
@@ -173,7 +197,8 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
           <span className="text-sm font-mono text-ink w-8 text-right">{tempo}</span>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 };
 

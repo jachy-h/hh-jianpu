@@ -5,8 +5,20 @@ import ButtonTip from '../ui/ButtonTip';
 import Modal from '../ui/Modal';
 import { formatRecordingDuration } from '../../services/recording';
 import { scoreRecording } from '../../services/recordingScore';
+import {
+  KEY_OPTIONS,
+  buildPracticeTitle,
+  createPracticeVersion,
+  forgetKeyPromptSkip,
+  needsKeyChange,
+  readLastInstrumentKey,
+  readTodayKeyPromptSkip,
+  rememberInstrumentKey,
+  rememberKeyPromptSkip,
+  replaceSourceTitle,
+} from '../../services/recordingKeyPrompt';
 import { useStore } from '../../store/useStore';
-import type { Score } from '@hh-jianpu/core';
+import { parse, type KeyName, type Score } from '@hh-jianpu/core';
 
 const MicrophoneIcon: React.FC = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -163,6 +175,13 @@ interface RecordingControlProps {
   readonly onLayoutModeChange: (mode: 'natural' | 'aligned' | 'time') => void;
 }
 
+interface KeyPromptState {
+  readonly currentKey: KeyName;
+  readonly score: Score;
+  readonly source: string;
+  readonly scoreId: string | null;
+}
+
 /** 播放栏里的录音按钮：静音播放曲谱动画，同时录制麦克风；完成的片段在按钮上方试听/删除。 */
 const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayoutModeChange }) => {
   const {
@@ -183,17 +202,116 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
     dismissResult,
   } = useRecording();
   const score = useStore(state => state.score);
+  const saveAsNewScore = useStore(state => state.saveAsNewScore);
   const stackRef = useRef<HTMLDivElement>(null);
   const isRecording = phase !== 'idle';
   const [layoutPromptOpen, setLayoutPromptOpen] = useState(false);
+  const [keyPrompt, setKeyPrompt] = useState<KeyPromptState | null>(null);
+  const [instrumentKey, setInstrumentKey] = useState<KeyName>('C');
+  const [dontRemindToday, setDontRemindToday] = useState(false);
+  const [keyPromptError, setKeyPromptError] = useState<string | null>(null);
 
-  const handleRecordClick = () => {
-    // 时值排版的横轴严格按拍长，更适合对照录音音高。
-    if (phase === 'idle' && layoutMode !== 'time') {
+  // 时值排版的横轴严格按拍长，更适合对照录音音高。
+  const startRecordingFlow = () => {
+    if (layoutMode !== 'time') {
       setLayoutPromptOpen(true);
       return;
     }
     toggleRecording();
+  };
+
+  /** 复用当天已经生成过的同内容练习版，避免每次录音都新建一首。 */
+  const applyRememberedPractice = (currentScore: Score, targetKey: KeyName) => {
+    const store = useStore.getState();
+    const practice = createPracticeVersion(currentScore, store.source, targetKey);
+    if (!practice) {
+      startRecordingFlow();
+      return;
+    }
+    const existing = store.myScores.find(score => score.title === practice.title
+      && replaceSourceTitle(score.source, practice.title) === practice.source);
+    if (existing) {
+      store.loadMyScore(existing.id);
+      // 保存失败时 loadMyScore 会保留原文档，此时不要带着错误调号开始录音。
+      if (useStore.getState().currentScoreId !== existing.id) return;
+      rememberKeyPromptSkip(existing.id, targetKey, targetKey);
+    } else {
+      saveAsNewScore(practice.source);
+      const next = useStore.getState();
+      if (next.source !== practice.source) return;
+      rememberKeyPromptSkip(next.currentScoreId, targetKey, targetKey);
+    }
+    startRecordingFlow();
+  };
+
+  const handleRecordClick = () => {
+    if (phase !== 'idle') {
+      toggleRecording();
+      return;
+    }
+
+    const store = useStore.getState();
+    const parsed = parse(store.source);
+    const currentScore = parsed.score;
+    if (!currentScore) {
+      startRecordingFlow();
+      return;
+    }
+
+    const currentKey = currentScore.metadata.key;
+    const skip = readTodayKeyPromptSkip(store.currentScoreId);
+    // 曲谱调号没变时沿用当天的选择；乐器调不同则自动复用或生成练习版。
+    if (skip && skip.scoreKey === currentKey) {
+      if (needsKeyChange(currentKey, skip.instrumentKey)) {
+        applyRememberedPractice(currentScore, skip.instrumentKey);
+      } else {
+        startRecordingFlow();
+      }
+      return;
+    }
+
+    setKeyPromptError(null);
+    setInstrumentKey(readLastInstrumentKey() ?? currentKey);
+    setDontRemindToday(false);
+    setKeyPrompt({ currentKey, score: currentScore, source: store.source, scoreId: store.currentScoreId });
+  };
+
+  const confirmKeyPrompt = () => {
+    if (!keyPrompt) return;
+    setKeyPromptError(null);
+    rememberInstrumentKey(instrumentKey);
+
+    if (needsKeyChange(keyPrompt.currentKey, instrumentKey)) {
+      const practice = createPracticeVersion(keyPrompt.score, keyPrompt.source, instrumentKey);
+      if (!practice) {
+        setKeyPromptError('当前曲谱无法生成练习版，请检查源码后再试。');
+        return;
+      }
+      saveAsNewScore(practice.source);
+      const next = useStore.getState();
+      if (next.source !== practice.source) {
+        setKeyPromptError('练习版保存失败，请先处理保存错误后再录音。');
+        return;
+      }
+      if (dontRemindToday) {
+        rememberKeyPromptSkip(next.currentScoreId, instrumentKey, instrumentKey);
+        rememberKeyPromptSkip(keyPrompt.scoreId, instrumentKey, keyPrompt.currentKey);
+      } else {
+        forgetKeyPromptSkip(next.currentScoreId);
+        forgetKeyPromptSkip(keyPrompt.scoreId);
+      }
+    } else if (keyPrompt.scoreId) {
+      if (dontRemindToday) rememberKeyPromptSkip(keyPrompt.scoreId, instrumentKey, keyPrompt.currentKey);
+      else forgetKeyPromptSkip(keyPrompt.scoreId);
+    }
+
+    setKeyPrompt(null);
+    startRecordingFlow();
+  };
+
+  const cancelKeyPrompt = () => {
+    setKeyPrompt(null);
+    setKeyPromptError(null);
   };
 
   const confirmLayoutSwitch = () => {
@@ -219,7 +337,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
     <div className="relative">
       <div
         ref={stackRef}
-        className="absolute bottom-full left-0 mb-2 flex max-h-[55vh] w-60 max-w-[calc(100vw-2rem)] flex-col-reverse gap-1.5 overflow-y-auto"
+        className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-3 z-10 flex max-h-[55vh] w-60 max-w-[calc(100vw-2rem)] flex-col-reverse gap-1.5 overflow-y-auto sm:absolute sm:bottom-full sm:left-0 sm:mb-16 lg:mb-2"
       >
         {isRecording && (
           <div
@@ -256,7 +374,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
         onClick={handleRecordClick}
         aria-pressed={isRecording}
         aria-label={isRecording ? '结束录音' : '录音'}
-        tipContent={isRecording ? '结束录音' : '请确认乐器音调和谱的音调，不符合可改谱'}
+        tipContent={isRecording ? '结束录音' : '录音前确认曲谱调号与乐器调号'}
         position="top"
         variant="nude"
         size="sm"
@@ -268,6 +386,86 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
       </ButtonTip>
 
       <RecordingResult result={lastResult?.score ?? null} onClose={dismissResult} />
+
+      <Modal
+        open={keyPrompt !== null}
+        onClose={cancelKeyPrompt}
+        onConfirm={confirmKeyPrompt}
+        labelledBy="recording-key-title"
+        className="max-w-md"
+      >
+        <div className="overflow-y-auto p-5">
+          <h2 id="recording-key-title" className="text-base font-semibold">录音前确认调号</h2>
+          <p className="mt-1 text-sm leading-relaxed text-played">
+            对照曲谱的调和乐器实际演奏的调，避免录完才发现对不上。
+          </p>
+
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <div className="rounded-xl border border-barline bg-stone-50 px-3 py-2">
+              <div className="text-xs text-played">当前曲谱调号</div>
+              <div className="mt-0.5 text-xl font-semibold tabular-nums">{keyPrompt?.currentKey ?? '—'} 调</div>
+            </div>
+            <div className="rounded-xl border border-barline px-3 py-2">
+              <label htmlFor="recording-instrument-key" className="text-xs text-played">乐器的调</label>
+              <select
+                id="recording-instrument-key"
+                value={instrumentKey}
+                onChange={event => setInstrumentKey(event.target.value as KeyName)}
+                className="mt-0.5 w-full cursor-pointer bg-transparent text-xl font-semibold outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-highlight"
+              >
+                {KEY_OPTIONS.map(key => <option key={key} value={key}>{key}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {keyPrompt && needsKeyChange(keyPrompt.currentKey, instrumentKey) ? (
+            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-800">
+              {`修改调号为 ${instrumentKey}，另存为「${buildPracticeTitle(keyPrompt.score.metadata.title ?? '', instrumentKey)}」，原曲谱不变。`}
+            </p>
+          ) : (
+            <p className="mt-3 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm leading-relaxed text-played">
+              调号一致，确认后直接开始录音。
+            </p>
+          )}
+
+          <div className="mt-4 flex items-center gap-2 text-sm">
+            <input
+              id="recording-key-dont-remind"
+              type="checkbox"
+              checked={dontRemindToday}
+              onChange={event => setDontRemindToday(event.target.checked)}
+              disabled={!keyPrompt?.scoreId}
+              className="h-4 w-4 accent-blue-600 disabled:cursor-not-allowed"
+            />
+            <label htmlFor="recording-key-dont-remind" className="cursor-pointer select-none">
+              本曲谱今天不再提示
+            </label>
+          </div>
+          {!keyPrompt?.scoreId && (
+            <p className="mt-1 text-xs text-played">曲谱保存后才能按曲谱记住今天的设置。</p>
+          )}
+
+          {keyPromptError && <p role="alert" className="mt-3 text-sm text-error">{keyPromptError}</p>}
+
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={cancelKeyPrompt}
+              className="rounded-lg px-3 py-2 text-sm text-played hover:bg-stone-100"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              data-modal-autofocus
+              onClick={confirmKeyPrompt}
+              className="rounded-lg bg-highlight px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            >
+              {keyPrompt && needsKeyChange(keyPrompt.currentKey, instrumentKey) ? '改调并录音' : '开始录音'}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={storagePromptOpen}

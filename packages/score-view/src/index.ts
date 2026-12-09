@@ -10,5 +10,5 @@ export { MetronomeCat } from './MetronomeCat.js';
 export { PitchOverlay } from './pitch-overlay.js';
 export type { PitchSample, PitchOverlaySnapshot, PitchOverlaySource } from './pitch-overlay.js';
 
-export { RunningCat } from './RunningCat.js';
+export { RunningCat, RUNNING_CAT_FRAMES, RUNNING_CAT_GEOMETRY } from './RunningCat.js';
 export type { RunningCatProps } from './RunningCat.js';

@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState, useCallback, useEffect, useRef } from 'react';
+import React, { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { parse } from '@hh-jianpu/core';
 import type { Score } from '@hh-jianpu/core';
@@ -8,13 +8,17 @@ import { ScoreImportModal } from '../components/ScoreImport/ScoreImportModal';
 import { ScoreLibrarySaveModal } from '../components/ScoreLibrarySave';
 import { ShareCardModal } from '../components/ShareCard';
 import TopBar from '../components/Layout/TopBar';
+import PagePetLayer from '../components/PagePet/PagePetLayer';
 import ButtonTip from '../components/ui/ButtonTip';
+import DirectoryPermissionHint from '../components/ui/DirectoryPermissionHint';
 import Modal from '../components/ui/Modal';
 import PracticeCount from '../components/MyScores/PracticeCount';
+import PracticeHeatmap from '../components/MyScores/PracticeHeatmap';
+import { buildPracticeHeatmap, clearPracticeLog, loadPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
 import type { MyScore } from '../services/myScores';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
-import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, serializeMyScoresBackup, serializeScoreFile, importScoreFile, getFilesystemSyncError } from '../services/myScores';
-import { clearAllRecordings, migrateRecordingsToFileSystem, prepareRecordingDirectory } from '../services/recordings';
+import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, serializeMyScoresBackup, serializeScoreFile, importScoreFile, getFilesystemSyncError, getFilesystemSyncState, reauthorizeFilesystemSync } from '../services/myScores';
+import { clearAllRecordings, countRecordingClips, migrateRecordingsToFileSystem, prepareRecordingDirectory } from '../services/recordings';
 import {
   getStorageLocation,
   pickStorageDirectory,
@@ -26,6 +30,13 @@ import {
 
 const QUICK_START_DISMISSED_KEY = 'hh-jianpu:quick-start-dismissed';
 const LIBRARY_SAVE_MESSAGE_KEY = 'hh-jianpu:library-save-message';
+const MY_SCORES_TAB_ID = 'mine';
+const ACTIVE_LIBRARY_TAB_KEY = 'hh-jianpu:active-library-tab';
+/** 标签页顺序：「我的谱子」在公共示例曲谱之前。 */
+const LIBRARY_TABS = [
+  { id: MY_SCORES_TAB_ID, name: '我的谱子' },
+  ...SCORE_CATEGORIES.map((category) => ({ id: category.id, name: category.name })),
+] as const;
 const DesktopUpdates = import.meta.env.MODE === 'desktop'
   ? lazy(() => import('../components/DesktopUpdates/DesktopUpdates'))
   : null;
@@ -45,8 +56,19 @@ const MyScoresPage: React.FC = () => {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [deleteRecordingCount, setDeleteRecordingCount] = useState<number | null>(null);
+  const [isCountingRecordings, setIsCountingRecordings] = useState(false);
+  const deleteCountRequestRef = useRef(0);
   const [searchQuery, setSearchQuery] = useState('');
-  const [libraryTab, setLibraryTab] = useState(SCORE_CATEGORIES[0]?.id ?? '');
+  const [libraryTab, setLibraryTab] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem(ACTIVE_LIBRARY_TAB_KEY);
+      if (saved && LIBRARY_TABS.some((tab) => tab.id === saved)) return saved;
+    } catch {
+      // localStorage 不可用时退回默认标签。
+    }
+    return MY_SCORES_TAB_ID;
+  });
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [shareScore, setShareScore] = useState<Score | null>(null);
@@ -60,19 +82,34 @@ const MyScoresPage: React.FC = () => {
     }
   });
   const searchRef = useRef<HTMLInputElement>(null);
+  const tablistRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [tabThumb, setTabThumb] = useState<{ left: number; width: number } | null>(null);
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
   const isSearching = normalizedQuery.length > 0;
   const visibleScores = myScores.filter((score) => score.title.toLocaleLowerCase().includes(normalizedQuery));
+  // 进入页面时读取一次每日练习记录；录音练习发生在编辑页，返回本页会重新挂载。
+  const [practiceHeatmap, setPracticeHeatmap] = useState(() => buildPracticeHeatmap(loadPracticeLog()));
   const libraryMatches = SCORE_CATEGORIES.flatMap(category =>
     category.scores
       .filter(score => score.name.toLocaleLowerCase().includes(normalizedQuery))
       .map(score => ({ category, score }))
+  );
+  const libraryTabs = useMemo(
+    () => LIBRARY_TABS.map((tab) => ({
+      ...tab,
+      count: tab.id === MY_SCORES_TAB_ID
+        ? myScores.length
+        : SCORE_CATEGORIES.find((category) => category.id === tab.id)?.scores.length ?? 0,
+    })),
+    [myScores.length],
   );
 
   // ---- 存储位置 ----
   const [storageLocation, setStorageLocation] = useState<StorageLocation>({ type: 'localStorage' });
   const [isChangingStorage, setIsChangingStorage] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [directoryPermissionDenied, setDirectoryPermissionDenied] = useState(false);
 
   // ---- 放弃存储确认弹框 ----
   const [isAbandonDialogOpen, setIsAbandonDialogOpen] = useState(false);
@@ -100,10 +137,13 @@ const MyScoresPage: React.FC = () => {
       if (loc.type === 'fileSystem') {
         // 有本地目录：扫描目录文件，合并到 localStorage 后刷新列表
         const scan = await scanScoresFromFileSystem();
+        setDirectoryPermissionDenied(getFilesystemSyncState().permissionDenied);
         setStorageError(getFilesystemSyncError());
         if (scan.conflictCopies > 0) {
           setBackupMessage(`发现 ${scan.conflictCopies} 首曲谱在浏览器与目录中的内容不同，已将较旧版本保留为“冲突副本”`);
         }
+        const practiceLog = await scanPracticeLogFromFileSystem();
+        setPracticeHeatmap(buildPracticeHeatmap(practiceLog));
       }
       // 无论何种模式，均从 localStorage 刷新 store
       refreshMyScores();
@@ -134,6 +174,42 @@ const MyScoresPage: React.FC = () => {
       // sessionStorage 不可用时忽略。
     }
   }, []);
+
+  // ---- 记住离开时所在的标签页 ----
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVE_LIBRARY_TAB_KEY, libraryTab);
+    } catch {
+      // 存储不可用时只在本次页面生效。
+    }
+  }, [libraryTab]);
+
+  // ---- 让选中标识跟随标签宽度和位置（Apple 分段控件式滑块） ----
+  useLayoutEffect(() => {
+    const container = tablistRef.current;
+    if (!container) return;
+    const update = () => {
+      const active = tabRefs.current[libraryTab];
+      if (!active) return;
+      const containerRect = container.getBoundingClientRect();
+      const activeRect = active.getBoundingClientRect();
+      setTabThumb({
+        left: activeRect.left - containerRect.left,
+        width: activeRect.width,
+      });
+    };
+    update();
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(update);
+      observer.observe(container);
+      for (const element of Object.values(tabRefs.current)) {
+        if (element) observer.observe(element);
+      }
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [libraryTab, myScores.length]);
 
   // ---- Cmd/Ctrl + K 聚焦搜索 ----
   useEffect(() => {
@@ -178,16 +254,38 @@ const MyScoresPage: React.FC = () => {
 
   // ---- 删除 ----
   const handleDeleteClick = useCallback((id: string) => {
+    const request = ++deleteCountRequestRef.current;
     setDeleteConfirmId(id);
     setRenamingId(null);
+    setDeleteRecordingCount(null);
+    setIsCountingRecordings(true);
+    void countRecordingClips(id)
+      .then((count) => {
+        if (request !== deleteCountRequestRef.current) return;
+        setDeleteRecordingCount(count);
+      })
+      .catch(() => {
+        if (request !== deleteCountRequestRef.current) return;
+        setDeleteRecordingCount(0);
+      })
+      .finally(() => {
+        if (request === deleteCountRequestRef.current) setIsCountingRecordings(false);
+      });
+  }, []);
+
+  const resetDeletePrompt = useCallback(() => {
+    deleteCountRequestRef.current += 1;
+    setDeleteConfirmId(null);
+    setDeleteRecordingCount(null);
+    setIsCountingRecordings(false);
   }, []);
 
   const handleDeleteConfirm = useCallback(
-    (id: string) => {
-      deleteScore(id);
-      setDeleteConfirmId(null);
+    (id: string, deleteRecordings: boolean) => {
+      deleteScore(id, { deleteRecordings });
+      resetDeletePrompt();
     },
-    [deleteScore]
+    [deleteScore, resetDeletePrompt]
   );
 
   // ---- 打开 ----
@@ -222,6 +320,37 @@ const MyScoresPage: React.FC = () => {
       // 存储不可用时只在本次页面隐藏。
     }
   }, []);
+
+  // ---- 曲谱库标签页 ----
+  const selectLibraryTab = useCallback((id: string) => {
+    setLibraryTab(id);
+    if (isSearching) setSearchQuery('');
+  }, [isSearching]);
+
+  const handleLibraryTabKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLButtonElement>, id: string) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      const currentIndex = LIBRARY_TABS.findIndex((tab) => tab.id === id);
+      if (currentIndex < 0) return;
+      event.preventDefault();
+      let nextIndex = currentIndex;
+      if (event.key === 'ArrowLeft') {
+        nextIndex = (currentIndex - 1 + LIBRARY_TABS.length) % LIBRARY_TABS.length;
+      } else if (event.key === 'ArrowRight') {
+        nextIndex = (currentIndex + 1) % LIBRARY_TABS.length;
+      } else if (event.key === 'Home') {
+        nextIndex = 0;
+      } else {
+        nextIndex = LIBRARY_TABS.length - 1;
+      }
+      const next = LIBRARY_TABS[nextIndex];
+      if (!next) return;
+      setLibraryTab(next.id);
+      if (isSearching) setSearchQuery('');
+      tabRefs.current[next.id]?.focus();
+    },
+    [isSearching],
+  );
 
   const downloadFile = (text: string, fileName: string) => {
     const blob = new Blob([text], { type: 'application/json' });
@@ -308,9 +437,21 @@ const MyScoresPage: React.FC = () => {
 
   const handleImportScore = async (file: File) => {
     const result = importScoreFile(await file.text());
+    setPracticeHeatmap(buildPracticeHeatmap(loadPracticeLog()));
     refreshMyScores();
     setBackupMessage(`导入 ${result.imported} 首，跳过 ${result.skipped} 首`);
   };
+
+  const handleReauthorizeDirectory = useCallback(async () => {
+    const granted = await reauthorizeFilesystemSync();
+    if (granted) {
+      setDirectoryPermissionDenied(false);
+      setStorageError(null);
+      refreshMyScores();
+      return;
+    }
+    setStorageError('仍未获得目录权限：请在浏览器提示中允许访问，或点“更改存储位置”重新选择目录');
+  }, [refreshMyScores]);
 
   // ---- 更改存储位置 ----
   const handleChangeStorage = useCallback(async () => {
@@ -328,7 +469,10 @@ const MyScoresPage: React.FC = () => {
       await migrateScoresToFileSystem();
       await prepareRecordingDirectory().catch(() => undefined);
       await migrateRecordingsToFileSystem().catch(() => undefined);
+      await migratePracticeLogToFileSystem().catch(() => undefined);
+      setPracticeHeatmap(buildPracticeHeatmap(loadPracticeLog()));
       setStorageLocation(location);
+      setDirectoryPermissionDenied(false);
       const backupError = getFilesystemSyncError();
       setStorageError(backupError ? `浏览器曲谱已保存，但目录备份失败：${backupError}` : null);
     } catch (e) {
@@ -353,6 +497,8 @@ const MyScoresPage: React.FC = () => {
       await abandonStorage();
       await clearAllRecordings();
       clearAllScores();
+      clearPracticeLog();
+      setPracticeHeatmap(buildPracticeHeatmap(loadPracticeLog()));
       setStorageLocation({ type: 'localStorage' });
       setIsAbandonDialogOpen(false);
       setAbandonInput('');
@@ -372,8 +518,10 @@ const MyScoresPage: React.FC = () => {
     <div className="flex h-dvh flex-col bg-gray-50">
       <TopBar />
 
-      <main className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-        <div className="mx-auto max-w-3xl space-y-6 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      <main className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+        {/* 让留白接收到黑猫的鼠标事件，卡片继续盖在黑猫上方。 */}
+        <PagePetLayer />
+        <div data-page-pet-content className="pointer-events-none relative z-10 mx-auto max-w-3xl space-y-6 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [&>*]:pointer-events-auto">
           {DesktopUpdates && <Suspense fallback={null}><DesktopUpdates /></Suspense>}
 
           {/* 首次使用 / 快速开始 */}
@@ -424,38 +572,58 @@ const MyScoresPage: React.FC = () => {
           {/* 公共曲谱分类（由资源配置生成） */}
           <section aria-labelledby="score-library-heading">
             <h2 id="score-library-heading" className="sr-only">曲谱库</h2>
-            <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-gray-200">
+            <div className="mb-3 flex flex-wrap items-center gap-2 sm:gap-3">
               <div
+                ref={tablistRef}
                 role="tablist"
                 aria-label="曲谱库"
-                className="flex min-w-0 flex-wrap items-center gap-1"
+                className="relative flex w-full min-w-0 items-center rounded-[11px] bg-black/[0.055] p-0.5 ring-1 ring-inset ring-black/[0.04] sm:w-auto"
               >
-                {SCORE_CATEGORIES.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    id={`library-tab-${tab.id}`}
-                    aria-selected={!isSearching && libraryTab === tab.id}
-                    aria-controls={isSearching ? undefined : `library-panel-${tab.id}`}
-                    title={isSearching ? '清除搜索并查看该分类' : undefined}
-                    onClick={() => {
-                      setLibraryTab(tab.id);
-                      if (isSearching) setSearchQuery('');
-                    }}
-                    className={`-mb-px shrink-0 border-b-2 px-4 py-2 text-sm font-semibold transition-colors ${
-                      !isSearching && libraryTab === tab.id
-                        ? 'border-blue-500 text-blue-600'
-                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                {tabThumb && (
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-y-0.5 left-0 rounded-[9px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.10),0_3px_8px_rgba(0,0,0,0.08),0_0_0_0.5px_rgba(0,0,0,0.04)] transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${
+                      isSearching ? 'opacity-0' : 'opacity-100'
                     }`}
-                  >
-                    {tab.name}
-                  </button>
-                ))}
+                    style={{ width: tabThumb.width, transform: `translateX(${tabThumb.left}px)` }}
+                  />
+                )}
+                {libraryTabs.map((tab) => {
+                  const selected = !isSearching && libraryTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      ref={(node) => {
+                        tabRefs.current[tab.id] = node;
+                      }}
+                      type="button"
+                      role="tab"
+                      id={`library-tab-${tab.id}`}
+                      aria-selected={selected}
+                      aria-controls={isSearching ? undefined : `library-panel-${tab.id}`}
+                      tabIndex={libraryTab === tab.id ? 0 : -1}
+                      title={isSearching ? '清除搜索并查看该分类' : undefined}
+                      onClick={() => selectLibraryTab(tab.id)}
+                      onKeyDown={(event) => handleLibraryTabKeyDown(event, tab.id)}
+                      className={`relative z-10 flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[8px] px-3 text-[13px] font-semibold tracking-[-0.01em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 sm:min-w-[116px] sm:flex-none sm:px-4 ${
+                        selected
+                          ? 'text-[#1d1d1f]'
+                          : 'text-[#6e6e73] hover:text-[#1d1d1f]'
+                      }`}
+                    >
+                      <span className="truncate">{tab.name}</span>
+                      {tab.count > 0 && (
+                        <span className="shrink-0 text-[11px] font-medium tabular-nums opacity-50">
+                          {tab.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
-              <label className="relative ml-auto w-full sm:w-60">
+              <label className="relative w-full sm:ml-auto sm:w-60">
                 <span className="sr-only">按标题搜索曲谱</span>
-                <svg aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#86868b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <circle cx="11" cy="11" r="7" />
                   <path d="m20 20-4-4" strokeLinecap="round" />
                 </svg>
@@ -468,9 +636,9 @@ const MyScoresPage: React.FC = () => {
                   aria-label="按标题搜索曲谱"
                   aria-keyshortcuts="Meta+K Control+K"
                   autoComplete="off"
-                  className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-8 pr-14 text-sm outline-none transition-colors focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+                  className="h-9 w-full rounded-[10px] border-0 bg-black/[0.045] py-2 pl-8 pr-14 text-[13px] text-[#1d1d1f] outline-none transition-[background-color,box-shadow] duration-150 placeholder:text-[#86868b] hover:bg-black/[0.06] focus:bg-white focus:shadow-[0_0_0_3px_rgba(37,99,235,0.18)]"
                 />
-                <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-[10px] text-gray-400 sm:inline-block" title="Command / Ctrl + K">
+                <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-[5px] border border-black/[0.06] bg-white/70 px-1.5 py-0.5 text-[10px] text-[#86868b] sm:inline-block" title="Command / Ctrl + K">
                   ⌘K
                 </kbd>
               </label>
@@ -479,29 +647,60 @@ const MyScoresPage: React.FC = () => {
             {isSearching ? (
               <div aria-live="polite">
                 <div className="mb-2 flex items-center justify-between gap-3">
-                  <p className="text-xs text-gray-500">公共曲谱中匹配「{searchQuery.trim()}」的曲谱</p>
-                  <span className="shrink-0 text-xs text-gray-400">{libraryMatches.length} 首</span>
+                  <p className="text-xs text-gray-500">匹配「{searchQuery.trim()}」的曲谱</p>
+                  <span className="shrink-0 text-xs text-gray-400">
+                    {visibleScores.length + libraryMatches.length} 首
+                  </span>
                 </div>
-                {libraryMatches.length === 0 ? (
+                {visibleScores.length === 0 && libraryMatches.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-gray-200 bg-white px-4 py-5 text-sm text-gray-400">
-                    没有匹配的公共曲谱
+                    没有匹配的曲谱
                   </p>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                    {libraryMatches.map(({ category, score }) => (
-                      <ButtonTip
-                        key={`${category.id}-${score.id}`}
-                        tipContent={`加载${category.name}：${score.name}${score.attribution ? `（${score.attribution}）` : ''}`}
-                        position="top"
-                        onClick={() => handleLoadLibraryScore(category.id, score.id)}
-                        variant="ghost"
-                        className="flex w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-left text-sm transition-colors hover:border-blue-300 hover:bg-blue-50"
-                      >
-                        <span className="text-base">🎵</span>
-                        <span className="min-w-0 flex-1 truncate text-gray-700">{score.name}</span>
-                        <span className="shrink-0 text-[10px] text-gray-400">{category.name}</span>
-                      </ButtonTip>
-                    ))}
+                  <div className="space-y-4">
+                    {visibleScores.length > 0 && (
+                      <div>
+                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">我的谱子</p>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                          {visibleScores.map((score) => (
+                            <ButtonTip
+                              key={score.id}
+                              tipContent={`打开我的谱子：${score.title}`}
+                              position="top"
+                              onClick={() => handleOpen(score.id)}
+                              variant="ghost"
+                              className="flex w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-left text-sm transition-colors hover:border-blue-300 hover:bg-blue-50"
+                            >
+                              <span className="text-base">🎼</span>
+                              <span className="min-w-0 flex-1 truncate text-gray-700">{score.title}</span>
+                            </ButtonTip>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {libraryMatches.length > 0 && (
+                      <div>
+                        {visibleScores.length > 0 && (
+                          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">公共曲谱</p>
+                        )}
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                          {libraryMatches.map(({ category, score }) => (
+                            <ButtonTip
+                              key={`${category.id}-${score.id}`}
+                              tipContent={`加载${category.name}：${score.name}${score.attribution ? `（${score.attribution}）` : ''}`}
+                              position="top"
+                              onClick={() => handleLoadLibraryScore(category.id, score.id)}
+                              variant="ghost"
+                              className="flex w-full items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-left text-sm transition-colors hover:border-blue-300 hover:bg-blue-50"
+                            >
+                              <span className="text-base">🎵</span>
+                              <span className="min-w-0 flex-1 truncate text-gray-700">{score.name}</span>
+                              <span className="shrink-0 text-[10px] text-gray-400">{category.name}</span>
+                            </ButtonTip>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -538,249 +737,314 @@ const MyScoresPage: React.FC = () => {
                 </div>
               ))
             )}
-          </section>
 
-          {/* 我的谱谱区 */}
-          <section>
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-2">
-                  我的谱谱
-                  {myScores.length > 0 && (
-                    <span className="text-xs normal-case font-normal text-gray-400">
-                      共 {myScores.length} 首
-                    </span>
-                  )}
-                </h2>
-                <button
-                  onClick={handleNew}
-                  className="text-xs text-blue-500 hover:text-blue-600 font-normal normal-case ml-2"
-                >
-                  新建曲谱
-                </button>
-                <ButtonTip
-                  tipContent="导入 JSON 或 JSONC 曲谱文件，兼容公共曲谱和已有备份"
-                  onClick={() => setIsImportOpen(true)}
-                  variant="nude"
-                  size="sm"
-                  className="text-blue-500 hover:text-blue-600 whitespace-nowrap"
-                >
-                  导入曲谱
-                </ButtonTip>
-              </div>
-              <div className="flex items-center gap-2">
-                <span
-                  className="text-xs text-gray-300 select-none hidden sm:inline"
-                  title={
-                    storageLocation.type === 'localStorage'
-                      ? '数据存储在浏览器 localStorage 中'
-                      : `已同步至本地目录「${storageLocation.directoryName}」\n（受浏览器安全限制，仅可显示目录名，不含完整路径）`
-                  }
-                >
-                  {storageLocation.type === 'localStorage'
-                    ? '浏览器缓存(默认)'
-                    : <>
-                      📁 {storageLocation.directoryName}
-                      <ButtonTip
-                        tipContent="删除所有本地存储内容并清空存储设置（不可恢复）"
-                        position="top"
-                        onClick={() => { setIsAbandonDialogOpen(true); setAbandonInput(''); }}
-                        variant="ghost"
-                        size="sm"
-                        className="ml-2 text-gray-300 hover:text-gray-500"
-                      >×</ButtonTip></>
+            {/* 我的谱子面板 */}
+            <div
+              role="tabpanel"
+              id={`library-panel-${MY_SCORES_TAB_ID}`}
+              aria-labelledby={`library-tab-${MY_SCORES_TAB_ID}`}
+              hidden={isSearching || libraryTab !== MY_SCORES_TAB_ID}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider flex items-center gap-2">
+                    我的谱子
+                    {myScores.length > 0 && (
+                      <span className="text-xs normal-case font-normal text-gray-400">
+                        共 {myScores.length} 首
+                      </span>
+                    )}
+                  </h2>
+                  <button
+                    onClick={handleNew}
+                    className="text-xs text-blue-500 hover:text-blue-600 font-normal normal-case ml-2"
+                  >
+                    新建曲谱
+                  </button>
+                  <ButtonTip
+                    tipContent="导入 JSON 或 JSONC 曲谱文件，兼容公共曲谱和已有备份"
+                    onClick={() => setIsImportOpen(true)}
+                    variant="nude"
+                    size="sm"
+                    className="text-blue-500 hover:text-blue-600 whitespace-nowrap"
+                  >
+                    导入曲谱
+                  </ButtonTip>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className="text-xs text-gray-300 select-none hidden sm:inline"
+                    title={
+                      storageLocation.type === 'localStorage'
+                        ? '数据存储在浏览器 localStorage 中'
+                        : `已同步至本地目录「${storageLocation.directoryName}」\n（受浏览器安全限制，仅可显示目录名，不含完整路径）`
                     }
-                </span>
-                <ButtonTip
-                  tipContent="更改数据存储位置（需要 Chrome / Edge 86+ 支持）"
-                  position="top"
-                  onClick={handleChangeStorage}
-                  disabled={isChangingStorage}
-                  variant="nude"
-                  size="sm"
-                  className="text-xs text-gray-400 hover:text-blue-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-                >
-                  {isChangingStorage ? '选择中…' : '更改存储位置'}
-                </ButtonTip>
+                  >
+                    {storageLocation.type === 'localStorage'
+                      ? '浏览器缓存(默认)'
+                      : <>
+                        📁 {storageLocation.directoryName}
+                        <ButtonTip
+                          tipContent="删除所有本地存储内容并清空存储设置（不可恢复）"
+                          position="top"
+                          onClick={() => { setIsAbandonDialogOpen(true); setAbandonInput(''); }}
+                          variant="ghost"
+                          size="sm"
+                          className="ml-2 text-gray-300 hover:text-gray-500"
+                        >×</ButtonTip></>
+                      }
+                  </span>
+                  <ButtonTip
+                    tipContent="更改数据存储位置（需要 Chrome / Edge 86+ 支持）"
+                    position="top"
+                    onClick={handleChangeStorage}
+                    disabled={isChangingStorage}
+                    variant="nude"
+                    size="sm"
+                    className="text-xs text-gray-400 hover:text-blue-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                  >
+                    {isChangingStorage ? '选择中…' : '更改存储位置'}
+                  </ButtonTip>
+                </div>
               </div>
-            </div>
-            {backupMessage && <p className="mb-3 text-xs text-gray-500" role="status">{backupMessage}</p>}
-            {saveError && (
-              <div role="alert" className="mb-3 rounded-lg bg-orange-50 px-3 py-2 text-xs text-error">
-                {saveError} <button onClick={retrySave} className="underline">重试保存</button>
-              </div>
-            )}
-            {storageError && (
-              <div className="mb-3 px-3 py-2 text-xs text-orange-600 bg-orange-50 border border-orange-200 rounded-lg flex items-start gap-2">
-                <span className="flex-shrink-0 mt-0.5">⚠️</span>
-                <span>{storageError}</span>
-                <ButtonTip
-                  tipContent="关闭提示"
-                  position="left"
-                  onClick={() => setStorageError(null)}
-                  variant="ghost"
-                  className="ml-auto flex-shrink-0 text-orange-400 hover:text-orange-600"
-                  aria-label="关闭"
-                >
-                  ✕
-                </ButtonTip>
-              </div>
-            )}
+              {backupMessage && <p className="mb-3 text-xs text-gray-500" role="status">{backupMessage}</p>}
+              {saveError && (
+                <div role="alert" className="mb-3 rounded-lg bg-orange-50 px-3 py-2 text-xs text-error">
+                  {saveError} <button onClick={retrySave} className="underline">重试保存</button>
+                </div>
+              )}
+              {storageError && (
+                <div className="mb-3 px-3 py-2 text-xs text-orange-600 bg-orange-50 border border-orange-200 rounded-lg flex items-start gap-2">
+                  <span className="flex-shrink-0 mt-0.5">⚠️</span>
+                  <span>
+                    {directoryPermissionDenied ? (
+                      <DirectoryPermissionHint
+                        message={storageError}
+                        onReauthorize={() => void handleReauthorizeDirectory()}
+                      />
+                    ) : storageError}
+                  </span>
+                  <ButtonTip
+                    tipContent="关闭提示"
+                    position="left"
+                    onClick={() => setStorageError(null)}
+                    variant="ghost"
+                    className="ml-auto flex-shrink-0 text-orange-400 hover:text-orange-600"
+                    aria-label="关闭"
+                  >
+                    ✕
+                  </ButtonTip>
+                </div>
+              )}
 
-            {myScores.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-16 gap-3 bg-white border border-dashed border-gray-200 rounded-lg text-gray-400">
-                <span className="text-4xl">🎼</span>
-                <p className="text-sm">还没有保存的曲谱</p>
-                <p className="text-xs text-center px-4">新建曲谱、导入曲谱，或在示例基础上编辑后自动保存</p>
-                <ButtonTip
-                  tipContent="创建新曲谱"
-                  position="top"
-                  onClick={handleNew}
-                  variant="primary"
-                  size="md"
-                  className="mt-2"
-                >
-                  ＋ 新建曲谱
-                </ButtonTip>
-              </div>
-            ) : (
-              visibleScores.length === 0 ? (
-                <p className="py-8 text-center text-sm text-gray-400">没有匹配的曲谱</p>
-              ) : <ul className="space-y-2">
-                {visibleScores.map((score) => {
-                  const isActive = score.id === currentScoreId;
-                  const isRenaming = renamingId === score.id;
-                  const isConfirmingDelete = deleteConfirmId === score.id;
-                  const practiceCount = score.practiceCount ?? 0;
-                  const practicedAt = score.lastPracticedAt ?? 0;
-                  const practiceIsLatest = practicedAt > score.updatedAt;
-                  const latestAt = practiceIsLatest ? practicedAt : score.updatedAt;
+              {myScores.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 gap-3 bg-white border border-dashed border-gray-200 rounded-lg text-gray-400">
+                  <span className="text-4xl">🎼</span>
+                  <p className="text-sm">还没有保存的曲谱</p>
+                  <p className="text-xs text-center px-4">新建曲谱、导入曲谱，或在示例基础上编辑后自动保存</p>
+                  <ButtonTip
+                    tipContent="创建新曲谱"
+                    position="top"
+                    onClick={handleNew}
+                    variant="primary"
+                    size="md"
+                    className="mt-2"
+                  >
+                    ＋ 新建曲谱
+                  </ButtonTip>
+                </div>
+              ) : (
+                visibleScores.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-gray-400">没有匹配的曲谱</p>
+                ) : <ul className="space-y-2">
+                  {visibleScores.map((score) => {
+                    const isActive = score.id === currentScoreId;
+                    const isRenaming = renamingId === score.id;
+                    const isConfirmingDelete = deleteConfirmId === score.id;
+                    const practiceCount = score.practiceCount ?? 0;
+                    const practicedAt = score.lastPracticedAt ?? 0;
+                    const practiceIsLatest = practicedAt > score.updatedAt;
+                    const latestAt = practiceIsLatest ? practicedAt : score.updatedAt;
 
-                  return (
-                    <li
-                      key={score.id}
-                      className={`flex flex-col gap-2 rounded-lg border bg-white px-3 py-3 transition-colors sm:flex-row sm:items-center sm:gap-3 sm:px-4 ${
-                        isActive
-                          ? 'border-blue-300 bg-blue-50/40'
-                          : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50/50'
-                      }`}
-                    >
-                      {/* 当前指示器 + 标题区域 */}
-                      <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <span
-                          className={`h-2 w-2 flex-shrink-0 rounded-full ${
-                            isActive ? 'bg-blue-500' : 'bg-gray-200'
-                          }`}
-                        />
-                        <div className="min-w-0 flex-1">
-                          {isRenaming ? (
-                            <input
-                              autoFocus
-                              value={renameValue}
-                              onChange={(e) => setRenameValue(e.target.value)}
-                              onBlur={handleRenameConfirm}
-                              onKeyDown={handleRenameKeyDown}
-                              className="w-full rounded border border-blue-400 px-2 py-0.5 text-sm outline-none focus:ring-2 focus:ring-blue-300"
-                            />
-                          ) : (
-                            <div className="flex min-w-0 items-center gap-2">
-                              <p
-                                className="min-w-0 shrink cursor-pointer truncate text-sm font-medium text-gray-800 hover:text-blue-600"
-                                onClick={() => handleOpen(score.id)}
-                                title={score.title}
-                              >
-                                {score.title}
-                                {isActive && (
-                                  <span className="ml-2 text-xs font-normal text-blue-400">
-                                    上次编辑
-                                  </span>
-                                )}
-                              </p>
-                              <PracticeCount count={practiceCount} />
-                            </div>
-                          )}
-                          <p className="mt-0.5 text-xs text-gray-400">
-                            {practiceIsLatest ? '练习于' : '更新于'} {formatTime(latestAt)}
-                          </p>
+                    return (
+                      <li
+                        key={score.id}
+                        className={`flex flex-col gap-2 rounded-lg border bg-white px-3 py-3 transition-colors sm:flex-row sm:items-center sm:gap-3 sm:px-4 ${
+                          isActive
+                            ? 'border-blue-300 bg-blue-50/40'
+                            : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50/50'
+                        }`}
+                      >
+                        {/* 当前指示器 + 标题区域 */}
+                        <div className="flex min-w-0 flex-1 items-center gap-3">
+                          <span
+                            className={`h-2 w-2 flex-shrink-0 rounded-full ${
+                              isActive ? 'bg-blue-500' : 'bg-gray-200'
+                            }`}
+                          />
+                          <div className="min-w-0 flex-1">
+                            {isRenaming ? (
+                              <input
+                                autoFocus
+                                value={renameValue}
+                                onChange={(e) => setRenameValue(e.target.value)}
+                                onBlur={handleRenameConfirm}
+                                onKeyDown={handleRenameKeyDown}
+                                className="w-full rounded border border-blue-400 px-2 py-0.5 text-sm outline-none focus:ring-2 focus:ring-blue-300"
+                              />
+                            ) : (
+                              <div className="flex min-w-0 items-center gap-2">
+                                <p
+                                  className="min-w-0 shrink cursor-pointer truncate text-sm font-medium text-gray-800 hover:text-blue-600"
+                                  onClick={() => handleOpen(score.id)}
+                                  title={score.title}
+                                >
+                                  {score.title}
+                                  {isActive && (
+                                    <span className="ml-2 text-xs font-normal text-blue-400">
+                                      上次编辑
+                                    </span>
+                                  )}
+                                </p>
+                                <PracticeCount count={practiceCount} />
+                              </div>
+                            )}
+                            <p className="mt-0.5 text-xs text-gray-400">
+                              {practiceIsLatest ? '练习于' : '更新于'} {formatTime(latestAt)}
+                            </p>
+                          </div>
                         </div>
-                      </div>
 
-                      {/* 操作按钮：移动端单独占一行，避免挤压标题。 */}
-                      <div className="flex flex-wrap items-center justify-end gap-1 pl-5 sm:shrink-0 sm:pl-0">
-                        <ButtonTip tipContent="生成一张可分享的练习卡" onClick={() => handleShareScore(score)} variant="ghost" size="sm">分享</ButtonTip>
-                        <ButtonTip tipContent="下载 JSONC 曲谱文件，可通过“导入曲谱”重新导入" onClick={() => handleDownloadSingle(score)} variant="ghost" size="sm">下载</ButtonTip>
-                        {libraryCategories && (
-                          <ButtonTip
-                            tipContent="复制一份到公共曲谱库（仅本机开发环境可用）"
-                            position="top"
-                            onClick={() => handleOpenLibrarySave(score)}
-                            variant="ghost"
-                            size="sm"
-                            className="text-blue-600 border border-blue-200 hover:bg-blue-50"
-                          >
-                            存入曲谱库
-                          </ButtonTip>
-                        )}
-                        {isConfirmingDelete ? (
-                          <>
-                            <span className="text-xs text-red-500 mr-1 hidden sm:inline">
-                              确认删除？
-                            </span>
+                        {/* 操作按钮：移动端单独占一行，避免挤压标题。 */}
+                        <div className="flex flex-wrap items-center justify-end gap-1 pl-5 sm:shrink-0 sm:pl-0">
+                          <ButtonTip tipContent="生成一张可分享的练习卡" onClick={() => handleShareScore(score)} variant="ghost" size="sm">分享</ButtonTip>
+                          <ButtonTip tipContent="下载 JSONC 曲谱文件，可通过“导入曲谱”重新导入" onClick={() => handleDownloadSingle(score)} variant="ghost" size="sm">下载</ButtonTip>
+                          {libraryCategories && (
                             <ButtonTip
-                              tipContent="确认删除"
+                              tipContent="复制一份到公共曲谱库（仅本机开发环境可用）"
                               position="top"
-                              onClick={() => handleDeleteConfirm(score.id)}
-                              variant="danger"
-                              size="sm"
-                            >
-                              删除
-                            </ButtonTip>
-                            <ButtonTip
-                              tipContent="取消删除"
-                              position="top"
-                              onClick={() => setDeleteConfirmId(null)}
-                              variant="secondary"
-                              size="sm"
-                            >
-                              取消
-                            </ButtonTip>
-                          </>
-                        ) : (
-                          <>
-                            <ButtonTip
-                              tipContent="重命名"
-                              position="top"
-                              onClick={() => handleRenameStart(score)}
+                              onClick={() => handleOpenLibrarySave(score)}
                               variant="ghost"
                               size="sm"
-                              className="text-gray-600 border border-gray-200 hover:bg-gray-100"
+                              className="text-blue-600 border border-blue-200 hover:bg-blue-50"
                             >
-                              重命名
+                              存入曲谱库
                             </ButtonTip>
-                            <ButtonTip
-                              tipContent="删除"
-                              position="top"
-                              onClick={() => handleDeleteClick(score.id)}
-                              variant="ghost"
-                              size="sm"
-                              className="text-red-500 border border-red-200 hover:bg-red-50"
-                            >
-                              删除
-                            </ButtonTip>
-                          </>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <div className="mt-3 flex justify-end">
-              <ButtonTip tipContent="下载 JSONC 曲谱库备份，包含当前编辑内容，用于迁移或恢复" onClick={handleDownloadBackup} variant="nude" size="sm" className="text-gray-400 hover:text-blue-500">
-                下载全部曲谱
-              </ButtonTip>
+                          )}
+                          {isConfirmingDelete ? (
+                            isCountingRecordings ? (
+                              <>
+                                <span className="w-full text-right text-xs text-gray-500 sm:mr-1 sm:w-auto">
+                                  正在检查录音…
+                                </span>
+                                <ButtonTip
+                                  tipContent="取消删除"
+                                  position="top"
+                                  onClick={resetDeletePrompt}
+                                  variant="secondary"
+                                  size="sm"
+                                >
+                                  取消
+                                </ButtonTip>
+                              </>
+                            ) : deleteRecordingCount && deleteRecordingCount > 0 ? (
+                              <>
+                                <span className="w-full text-right text-xs leading-5 text-red-500 sm:mr-1 sm:w-auto">
+                                  这首谱子有 {deleteRecordingCount} 条录音，是否一起删除？
+                                </span>
+                                <ButtonTip
+                                  tipContent="删除曲谱，并删除它的全部录音"
+                                  position="top"
+                                  onClick={() => handleDeleteConfirm(score.id, true)}
+                                  variant="danger"
+                                  size="sm"
+                                >
+                                  一起删除
+                                </ButtonTip>
+                                <ButtonTip
+                                  tipContent="只删除曲谱，录音保留在右上角「我的录音」中"
+                                  position="top"
+                                  onClick={() => handleDeleteConfirm(score.id, false)}
+                                  variant="secondary"
+                                  size="sm"
+                                >
+                                  保留录音
+                                </ButtonTip>
+                                <ButtonTip
+                                  tipContent="取消删除"
+                                  position="top"
+                                  onClick={resetDeletePrompt}
+                                  variant="ghost"
+                                  size="sm"
+                                >
+                                  取消
+                                </ButtonTip>
+                              </>
+                            ) : (
+                              <>
+                                <span className="w-full text-right text-xs text-red-500 sm:mr-1 sm:w-auto">
+                                  确认删除？
+                                </span>
+                                <ButtonTip
+                                  tipContent="确认删除"
+                                  position="top"
+                                  onClick={() => handleDeleteConfirm(score.id, true)}
+                                  variant="danger"
+                                  size="sm"
+                                >
+                                  删除
+                                </ButtonTip>
+                                <ButtonTip
+                                  tipContent="取消删除"
+                                  position="top"
+                                  onClick={resetDeletePrompt}
+                                  variant="secondary"
+                                  size="sm"
+                                >
+                                  取消
+                                </ButtonTip>
+                              </>
+                            )
+                          ) : (
+                            <>
+                              <ButtonTip
+                                tipContent="重命名"
+                                position="top"
+                                onClick={() => handleRenameStart(score)}
+                                variant="ghost"
+                                size="sm"
+                                className="text-gray-600 border border-gray-200 hover:bg-gray-100"
+                              >
+                                重命名
+                              </ButtonTip>
+                              <ButtonTip
+                                tipContent="删除"
+                                position="top"
+                                onClick={() => handleDeleteClick(score.id)}
+                                variant="ghost"
+                                size="sm"
+                                className="text-red-500 border border-red-200 hover:bg-red-50"
+                              >
+                                删除
+                              </ButtonTip>
+                            </>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <div className="mt-3 flex justify-end">
+                <ButtonTip tipContent="下载 JSONC 曲谱库备份，包含当前编辑内容，用于迁移或恢复" onClick={handleDownloadBackup} variant="nude" size="sm" className="text-gray-400 hover:text-blue-500">
+                  下载全部曲谱
+                </ButtonTip>
+              </div>
             </div>
           </section>
+
+          {/* 练习记录 */}
+          <PracticeHeatmap data={practiceHeatmap} />
         </div>
       </main>
 

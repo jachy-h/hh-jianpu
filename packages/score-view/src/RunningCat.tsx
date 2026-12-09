@@ -5,12 +5,18 @@ import frame1 from './assets/cat-run-1.png';
 import frame2 from './assets/cat-run-2.png';
 import frame3 from './assets/cat-run-3.png';
 
-const FRAMES = [frame0, frame1, frame2, frame3];
+export const RUNNING_CAT_FRAMES = [frame0, frame1, frame2, frame3] as const;
+
 /** 图片是 284×256；前爪约在距左边 252px、高 100px 处。 */
-const FRAME_WIDTH = 35.5;
-const FRAME_HEIGHT = 32;
-const PAW_X = 31.6;
-const PAW_Y = 12.5;
+export const RUNNING_CAT_GEOMETRY = {
+  frameWidth: 35.5,
+  frameHeight: 32,
+  pawX: 31.6,
+  pawY: 12.5,
+} as const;
+
+const FRAMES = RUNNING_CAT_FRAMES;
+const { frameWidth: FRAME_WIDTH, frameHeight: FRAME_HEIGHT, pawX: PAW_X, pawY: PAW_Y } = RUNNING_CAT_GEOMETRY;
 const DEFAULT_SCALE = 1.5;
 
 export interface RunningCatProps {

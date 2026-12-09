@@ -201,3 +201,19 @@ video {
     animation: none;
   }
 }
+
+/* 练习热力图：按周错峰淡入，悬停时只做轻微描边 */
+.practice-heatmap-cell {
+  animation: practice-heatmap-cell-in 0.4s ease-out both;
+}
+
+@keyframes practice-heatmap-cell-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .practice-heatmap-cell {
+    animation: none;
+  }
+}

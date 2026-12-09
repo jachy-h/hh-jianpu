@@ -1,5 +1,5 @@
 /**
- * 我的谱谱 - 存储服务
+ * 我的谱子 - 存储服务
  *
  * 主存储：localStorage（同步，始终可用）
  * 副存储：本地文件系统（通过 File System Access API，用户选择目录后启用）
@@ -10,7 +10,13 @@
 
 import { parse as parseJsonc, printParseErrorCode } from 'jsonc-parser';
 import type { ParseError } from 'jsonc-parser';
-import { getActiveDirectoryHandle, getStorageLocation } from '../storageLocation';
+import {
+  getActiveDirectoryHandle,
+  getSavedDirectoryHandle,
+  getStorageLocation,
+  requestDirectoryPermission,
+} from '../storageLocation';
+import { loadPracticeLog, mergePracticeLogIntoStorage, recordPracticeDay } from '../practiceLog';
 import { MANIFEST_FILE_NAME, SCORES_DIRECTORY_NAME } from '../storageLayout';
 
 const STORAGE_KEY = 'hh-jianpu-my-scores';
@@ -21,6 +27,10 @@ function safeFileName(id: string): string {
 }
 
 const MANIFEST_FILE = MANIFEST_FILE_NAME;
+/** 行内动作按钮的文字；提示文案与按钮共用，避免两处不一致。 */
+export const REAUTHORIZE_LABEL = '重新授权';
+/** 目录未授权时的统一提示；界面把“重新授权”渲染成可直接点击的按钮。 */
+const DIRECTORY_PERMISSION_HINT = `所选目录需要授权，请点${REAUTHORIZE_LABEL}，或到「我的谱子 → 更改存储位置」重新选择该目录`;
 let filesystemSyncQueue: Promise<void> = Promise.resolve();
 let lastFilesystemSyncError: string | null = null;
 export type FilesystemSyncStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -28,8 +38,18 @@ export interface FilesystemSyncState {
   readonly status: FilesystemSyncStatus;
   readonly error: string | null;
   readonly lastSavedAt: number | null;
+  /** 失败原因是浏览器未授权所选目录；需要用户点击后重新请求权限。 */
+  readonly permissionDenied: boolean;
 }
-let filesystemSyncState: FilesystemSyncState = { status: 'idle', error: null, lastSavedAt: null };
+let filesystemSyncState: FilesystemSyncState = { status: 'idle', error: null, lastSavedAt: null, permissionDenied: false };
+
+/** 静默权限检查失败时抛出，供调用方区分“未授权”和其他写入错误。 */
+class DirectoryPermissionError extends Error {
+  constructor() {
+    super(DIRECTORY_PERMISSION_HINT);
+    this.name = 'DirectoryPermissionError';
+  }
+}
 const filesystemSyncListeners = new Set<(state: FilesystemSyncState) => void>();
 
 function setFilesystemSyncState(state: FilesystemSyncState): void {
@@ -46,8 +66,36 @@ export function subscribeFilesystemSync(listener: (state: FilesystemSyncState) =
   return () => filesystemSyncListeners.delete(listener);
 }
 
+/** 页面内用户点击时调用：静默检查失败后，向浏览器请求已保存目录的权限。 */
+async function requestSavedDirectoryPermission(): Promise<boolean> {
+  if (await getActiveDirectoryHandle()) return true;
+  const saved = await getSavedDirectoryHandle();
+  return saved ? requestDirectoryPermission(saved) : false;
+}
+
 export async function retryFilesystemSync(): Promise<void> {
+  // 按钮点击仍在用户手势内，静默检查失败时可以补一次授权请求。
+  await requestSavedDirectoryPermission();
   await syncToFileSystem(loadMyScores());
+}
+
+/**
+ * 由用户手势触发：重新请求已保存目录的读写权限，成功后立即重试备份。
+ * 浏览器要求授权必须来自用户操作，因此后台同步只做静默检查。
+ */
+export async function reauthorizeFilesystemSync(): Promise<boolean> {
+  if (!await requestSavedDirectoryPermission()) {
+    lastFilesystemSyncError = DIRECTORY_PERMISSION_HINT;
+    setFilesystemSyncState({
+      ...filesystemSyncState,
+      status: 'error',
+      error: lastFilesystemSyncError,
+      permissionDenied: true,
+    });
+    return false;
+  }
+  await syncToFileSystem(loadMyScores());
+  return filesystemSyncState.status === 'saved';
 }
 
 export function getFilesystemSyncError(): string | null {
@@ -109,7 +157,13 @@ function generateId(): string {
 
 export function serializeMyScoresBackup(scores: MyScore[] = loadMyScores()): string {
   return '// 哈哈简谱曲谱备份，可通过“导入曲谱”恢复。\n'
-    + JSON.stringify({ format: 'hh-jianpu-backup', version: 1, exportedAt: Date.now(), scores }, null, 2) + '\n';
+    + JSON.stringify({
+      format: 'hh-jianpu-backup',
+      version: 1,
+      exportedAt: Date.now(),
+      scores,
+      practiceLog: loadPracticeLog(),
+    }, null, 2) + '\n';
 }
 
 /** 下载单首曲谱，字段与公共曲谱库保持一致，时间戳用于往返恢复。 */
@@ -200,6 +254,10 @@ export function importScoreFile(text: string): { imported: number; skipped: numb
   }
   if (imported > 0) {
     persistMyScores(Array.from(byId.values()).sort((a, b) => b.updatedAt - a.updatedAt));
+  }
+  // 旧版备份没有 practiceLog 字段，保持兼容。
+  if (record.practiceLog !== undefined) {
+    mergePracticeLogIntoStorage(record.practiceLog);
   }
   return { imported, skipped };
 }
@@ -300,14 +358,14 @@ async function removeLegacyRootCopy(
 async function syncToFileSystem(scores: MyScore[]): Promise<void> {
   scores = scores.map((score) => ({ ...score }));
   filesystemSyncQueue = filesystemSyncQueue.then(async () => {
-   setFilesystemSyncState({ ...filesystemSyncState, status: 'saving', error: null });
+   setFilesystemSyncState({ ...filesystemSyncState, status: 'saving', error: null, permissionDenied: false });
    try {
     const handle = await getActiveDirectoryHandle();
     if (!handle) {
       const location = await getStorageLocation();
-      if (location.type === 'fileSystem') throw new Error('请重新授权所选目录的读写权限');
+      if (location.type === 'fileSystem') throw new DirectoryPermissionError();
       lastFilesystemSyncError = null;
-      setFilesystemSyncState({ status: 'idle', error: null, lastSavedAt: filesystemSyncState.lastSavedAt });
+      setFilesystemSyncState({ status: 'idle', error: null, lastSavedAt: filesystemSyncState.lastSavedAt, permissionDenied: false });
       return;
     }
     let previousIds: string[] = [];
@@ -359,10 +417,15 @@ async function syncToFileSystem(scores: MyScore[]): Promise<void> {
     await manifestWritable.write(JSON.stringify({ version: 1, scoreIds: [...currentIds], deletedIds: [...deletedIds] }, null, 2));
     await manifestWritable.close();
     lastFilesystemSyncError = null;
-    setFilesystemSyncState({ status: 'saved', error: null, lastSavedAt: Date.now() });
+    setFilesystemSyncState({ status: 'saved', error: null, lastSavedAt: Date.now(), permissionDenied: false });
    } catch (error) {
     lastFilesystemSyncError = error instanceof Error ? error.message : '目录备份写入失败';
-    setFilesystemSyncState({ status: 'error', error: lastFilesystemSyncError, lastSavedAt: filesystemSyncState.lastSavedAt });
+    setFilesystemSyncState({
+      status: 'error',
+      error: lastFilesystemSyncError,
+      lastSavedAt: filesystemSyncState.lastSavedAt,
+      permissionDenied: error instanceof DirectoryPermissionError,
+    });
    }
   });
   await filesystemSyncQueue;
@@ -418,6 +481,7 @@ export function recordScorePractice(id: string, practicedAt = Date.now()): MySco
     lastPracticedAt: practicedAt,
   };
   persistMyScores(scores);
+  recordPracticeDay(practicedAt);
   return scores[index];
 }
 
@@ -442,7 +506,7 @@ export async function scanScoresFromFileSystem(): Promise<FilesystemScanResult> 
   try {
     const handle = await getActiveDirectoryHandle();
     if (!handle) {
-      if ((await getStorageLocation()).type === 'fileSystem') throw new Error('请重新授权所选目录的读写权限');
+      if ((await getStorageLocation()).type === 'fileSystem') throw new DirectoryPermissionError();
       return { scores: loadMyScores(), conflictCopies: 0 };
     }
 
@@ -512,7 +576,12 @@ export async function scanScoresFromFileSystem(): Promise<FilesystemScanResult> 
     return { scores: merged, conflictCopies };
   } catch (error) {
     lastFilesystemSyncError = error instanceof Error ? error.message : '目录恢复失败，请重试或下载备份';
-    setFilesystemSyncState({ ...filesystemSyncState, status: 'error', error: lastFilesystemSyncError });
+    setFilesystemSyncState({
+      ...filesystemSyncState,
+      status: 'error',
+      error: lastFilesystemSyncError,
+      permissionDenied: error instanceof DirectoryPermissionError,
+    });
     return { scores: loadMyScores(), conflictCopies: 0 };
   }
 }

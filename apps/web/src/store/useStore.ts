@@ -36,6 +36,27 @@ export interface LoopSelection {
 // localStorage 持久化工具
 // ============================================================
 const STORAGE_KEY = 'hh-jianpu-state';
+const PAGE_PET_HIDDEN_KEY = 'hh-jianpu:page-pet-hidden';
+
+function loadPagePetHidden(): boolean {
+  try {
+    return localStorage.getItem(PAGE_PET_HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function savePagePetHidden(hidden: boolean): void {
+  try {
+    if (hidden) {
+      localStorage.setItem(PAGE_PET_HIDDEN_KEY, '1');
+    } else {
+      localStorage.removeItem(PAGE_PET_HIDDEN_KEY);
+    }
+  } catch {
+    // localStorage 不可用时只保留本次会话内的状态。
+  }
+}
 
 interface PersistedState {
   source: string;
@@ -135,6 +156,10 @@ interface AppState {
   noteFontSize: number;
   setNoteFontSize: (size: number) => void;
 
+  // 页面宠物
+  pagePetHidden: boolean;
+  setPagePetHidden: (hidden: boolean) => void;
+
   // 播放器实例
   player: Player;
 
@@ -143,7 +168,7 @@ interface AppState {
   ocrResult: OCRResult | null;
   ocrError: OCRError | null;
 
-  // 我的谱谱
+  // 我的谱子
   myScores: MyScore[];
   currentScoreId: string | null; // 正在编辑的曲谱 ID（null 表示加载自示例或未保存）
   isAutoSaving: boolean;
@@ -163,9 +188,10 @@ interface AppState {
   applyOCRResult: (mode: ImportMode) => void;
   clearOCRState: () => void;
 
-  // 我的谱谱操作
+  // 我的谱子操作
   loadMyScore: (id: string) => void;
-  deleteScore: (id: string) => void;
+  /** 删除曲谱；默认连同录音一起删除，可显式保留录音。 */
+  deleteScore: (id: string, options?: { readonly deleteRecordings?: boolean }) => void;
   renameScore: (id: string, title: string) => void;
   recordPractice: (id: string) => void;
   newScore: () => void;
@@ -375,7 +401,7 @@ export const useStore = create<AppState>((set, get) => {
     score: initialParse.score,
     parseErrors: initialParse.parseErrors,
 
-    // 我的谱谱初始化
+    // 我的谱子初始化
     myScores: loadMyScores(),
     currentScoreId: initialCurrentScoreId,
     isAutoSaving: false,
@@ -462,6 +488,11 @@ export const useStore = create<AppState>((set, get) => {
     noteFontSize: 18,
     setNoteFontSize: (size: number) => {
       set({ noteFontSize: size });
+    },
+    pagePetHidden: loadPagePetHidden(),
+    setPagePetHidden: (hidden: boolean) => {
+      savePagePetHidden(hidden);
+      set({ pagePetHidden: hidden });
     },
     setPlayDelay: (beats: number) => {
       set({ playDelay: beats });
@@ -674,7 +705,7 @@ export const useStore = create<AppState>((set, get) => {
     },
 
     // ============================================================
-    // 我的谱谱操作
+    // 我的谱子操作
     // ============================================================
 
     loadMyScore: (id: string) => {
@@ -690,7 +721,7 @@ export const useStore = create<AppState>((set, get) => {
       savePersistedState(buildPersistedState(found.source, get().tempo, get().playDelay, id));
     },
 
-    deleteScore: (id: string) => {
+    deleteScore: (id: string, options) => {
       if (!flushPendingEdit()) return;
       try {
         deleteMyScore(id);
@@ -698,8 +729,10 @@ export const useStore = create<AppState>((set, get) => {
         set({ saveStatus: 'error', saveError: '删除未保存，请重试或下载备份。' });
         return;
       }
-      // 录音与曲谱同生命周期；清理失败不阻塞曲谱删除。
-      void deleteRecordingsForScore(id).catch(() => undefined);
+      // 默认与曲谱同生命周期；用户也可以选择保留录音。
+      if (options?.deleteRecordings !== false) {
+        void deleteRecordingsForScore(id).catch(() => undefined);
+      }
       const updated = loadMyScores();
       if (get().currentScoreId === id) {
         set({ currentScoreId: null, myScores: updated });

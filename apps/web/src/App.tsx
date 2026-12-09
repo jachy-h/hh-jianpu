@@ -18,7 +18,7 @@ const App: React.FC = () => {
   return (
     <HashRouter>
       <Routes>
-        {/* 首页：我的谱谱列表 */}
+        {/* 首页：我的谱子列表 */}
         <Route path="/" element={<MyScoresPage />} />
 
         {/* 编辑器：新建 or 打开指定曲谱 */}

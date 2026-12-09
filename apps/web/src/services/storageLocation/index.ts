@@ -8,7 +8,7 @@
  * 目录句柄持久化在 IndexedDB 中，浏览器重启后可恢复。
  */
 
-import { MANIFEST_FILE_NAME, RECORDINGS_DIRECTORY_NAME, SCORES_DIRECTORY_NAME } from '../storageLayout';
+import { MANIFEST_FILE_NAME, PRACTICE_LOG_FILE_NAME, RECORDINGS_DIRECTORY_NAME, SCORES_DIRECTORY_NAME } from '../storageLayout';
 
 // ============================================================
 // 常量
@@ -244,6 +244,7 @@ export async function abandonStorage(): Promise<void> {
       // 只在「曲谱」目录为空时移除；录音目录由应用独占，可整目录清理。
       await handle.removeEntry(SCORES_DIRECTORY_NAME).catch(() => undefined);
       await handle.removeEntry(RECORDINGS_DIRECTORY_NAME, { recursive: true }).catch(() => undefined);
+      await handle.removeEntry(PRACTICE_LOG_FILE_NAME).catch(() => undefined);
     }
   } catch {
     // 忽略（可能因权限变更或目录已被删除）

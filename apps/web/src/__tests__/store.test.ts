@@ -22,6 +22,8 @@ vi.mock('../adapters/audio/synth', () => {
 });
 vi.mock('../services/storageLocation', () => ({
   getActiveDirectoryHandle: vi.fn(async () => null),
+  getSavedDirectoryHandle: vi.fn(async () => null),
+  requestDirectoryPermission: vi.fn(async () => false),
   getStorageLocation: vi.fn(async () => ({ type: 'localStorage' })),
 }));
 
@@ -83,6 +85,25 @@ describe('播放音色偏好', () => {
     storage.setItem('hh-jianpu-instrument', id);
     const { useStore } = await setup();
     expect(useStore.getState().instrumentId).toBe(id);
+  });
+});
+
+describe('页面宠物', () => {
+  it('默认显示，隐藏状态会持久化并在重新加载后恢复', async () => {
+    const { useStore } = await setup();
+    expect(useStore.getState().pagePetHidden).toBe(false);
+
+    useStore.getState().setPagePetHidden(true);
+    expect(useStore.getState().pagePetHidden).toBe(true);
+    expect(storage.getItem('hh-jianpu:page-pet-hidden')).toBe('1');
+
+    vi.resetModules();
+    const reloaded = await setup();
+    expect(reloaded.useStore.getState().pagePetHidden).toBe(true);
+
+    reloaded.useStore.getState().setPagePetHidden(false);
+    expect(reloaded.useStore.getState().pagePetHidden).toBe(false);
+    expect(storage.getItem('hh-jianpu:page-pet-hidden')).toBeNull();
   });
 });
 

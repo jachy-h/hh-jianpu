@@ -304,7 +304,7 @@ const RecognitionLabPage: React.FC = () => {
   const handleSave = () => {
     try {
       createMyScore(source, parsed.score?.metadata.title || '图片转写');
-      setNotice('已保存到我的谱谱。');
+      setNotice('已保存到我的谱子。');
     } catch { setError('保存失败，请复制源码后重试。'); }
   };
 
