@@ -63,7 +63,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
           to="/"
           aria-label="哈哈简谱首页"
           onContextMenu={handleLogoContextMenu}
-          title={showPetDen ? '右键唤回推旗子的小黑猫' : undefined}
+          title={showPetDen ? '右键唤回小黑猫' : undefined}
           className="flex shrink-0 items-center gap-1 text-lg font-semibold tracking-tight text-ink transition-opacity hover:opacity-80"
         >
           <span className="page-pet-den" data-page-pet-den aria-hidden="true">

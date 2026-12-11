@@ -6,4 +6,6 @@ allowBuilds:
   onnxruntime-node: true
   protobufjs: false
 # 开发启动只报告依赖状态，安装由 pnpm install 显式执行。
+minimumReleaseAgeExclude:
+  - '@jachy/black-cat@0.4.1'
 verifyDepsBeforeRun: warn

@@ -24,6 +24,7 @@
     "@hh-jianpu/omr": "workspace:*",
     "@hh-jianpu/score-library": "workspace:*",
     "@hh-jianpu/score-view": "workspace:*",
+    "@jachy/black-cat": "0.4.1",
     "@lezer/highlight": "^1.2.3",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-updater": "2.14.1",

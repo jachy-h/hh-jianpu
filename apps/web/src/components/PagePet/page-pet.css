@@ -1,25 +1,24 @@
-/* ── 页面宠物：推长条旗的小黑猫（仅在「我的谱子」列表页） ───────── */
-/* 位于内容层以下、页面背景之上，因此只会在留白里露出，或被卡片自然遮住。 */
+/* ── 页面宠物：住在「我的谱子」右下角的小黑猫 ───────────── */
+/* 固定在视口右下角，只有猫身命中区接收鼠标，避免挡住卡片。 */
 .page-pet-layer {
-  position: sticky;
-  top: 0;
-  z-index: 0;
-  height: var(--page-pet-stage-height, 0px);
-  margin-bottom: calc(-1 * var(--page-pet-stage-height, 0px));
+  position: fixed;
+  inset: 0;
+  z-index: 20;
   overflow: clip;
   pointer-events: none;
 }
 
 .page-pet {
+  --page-pet-width: clamp(172px, 17vw, 220px);
   position: absolute;
-  left: 0;
-  top: 0;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  width: var(--page-pet-width);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  will-change: transform;
-  transform-origin: 50% 100%;
-  transition: opacity 0.18s ease, visibility 0s linear 0.18s;
+  will-change: transform, opacity;
+  transition: opacity 0.18s ease, translate 0.18s ease, visibility 0s linear 0.18s;
 }
 
 .page-pet--visible {
@@ -28,68 +27,45 @@
   transition: opacity 0.18s ease;
 }
 
-.page-pet__hit {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  cursor: grab;
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: none;
+/* 右键躲藏：先向右下滑出并淡出，再由 store 永久隐藏。 */
+.page-pet--leaving {
+  opacity: 0;
+  translate: 28px 0;
+  visibility: visible;
 }
 
-.page-pet__hit--active {
-  pointer-events: auto;
-}
-
-.page-pet__hit--dragging {
-  cursor: grabbing;
-}
-
+/*
+ * 朝向由包内 `setFacing` 处理，围绕脚底锚点镜像，不再用 CSS scaleX。
+ * 包内画布为 320×260，猫脚约在 y=207，右侧和下方留白较大。
+ * 先向右、向下平移，让猫脚落在元素底边并贴近右下角。
+ */
 .page-pet__art {
+  transform: translate(26%, 20.4%);
+}
+
+.page-pet__art svg {
   display: block;
   width: 100%;
-  height: 100%;
-  overflow: visible;
+  height: auto;
+  pointer-events: none;
 }
 
-/* 四帧跑动与谱面里的 RunningCat 同源，但单独控制，避免互相影响。 */
-.page-pet__frame {
-  opacity: 0;
-  animation: page-pet-frame 0.64s steps(1, end) infinite;
+/* 命中区只覆盖猫身，透明留白不拦截卡片点击。 */
+.page-pet__hit {
+  position: absolute;
+  left: 28%;
+  right: -5%;
+  top: 42%;
+  bottom: -2%;
+  pointer-events: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
 }
 
-.page-pet__frame--0 { animation-delay: 0s; }
-.page-pet__frame--1 { animation-delay: -0.48s; }
-.page-pet__frame--2 { animation-delay: -0.32s; }
-.page-pet__frame--3 { animation-delay: -0.16s; }
-
-@keyframes page-pet-frame {
-  0% { opacity: 1; }
-  25%, 100% { opacity: 0; }
-}
-
-.page-pet__pose--star,
-.page-pet__pose--swat {
-  transform-box: fill-box;
-  transform-origin: center bottom;
-}
-
-.page-pet__pose--star {
-  animation: page-pet-star 320ms ease-out;
-}
-
-.page-pet__pose--swat {
-  animation: page-pet-swat 300ms ease-in-out;
-}
-
-@keyframes page-pet-star {
-  38% { transform: translateY(-4px) scale(1.08); }
-  72% { transform: scale(1.03, 0.97); }
-}
-
-@keyframes page-pet-swat {
-  36% { transform: scale(1.08, 0.94); }
+.page-pet--visible .page-pet__hit {
+  pointer-events: auto;
 }
 
 /* ── 躲进 Logo 后露出的尾巴 ─────────────────────────────── */
@@ -122,23 +98,23 @@
   70% { transform: rotate(3deg); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .page-pet__frame {
-    animation: none;
-    opacity: 0;
+@media (max-width: 639.98px) {
+  /* 小屏幕手机不显示黑猫，也不显示 Logo 后的尾巴。 */
+  .page-pet-layer {
+    display: none;
   }
 
-  .page-pet__frame--0 { opacity: 1; }
+  .page-pet-den__tail {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-pet {
+    transition: none;
+  }
 
   .page-pet-den__tail {
     animation: none;
-  }
-
-  .page-pet__pose {
-    animation: none;
-  }
-
-  .page-pet {
-    transition: none;
   }
 }

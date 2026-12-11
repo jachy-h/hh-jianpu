@@ -520,9 +520,9 @@ const MyScoresPage: React.FC = () => {
       <TopBar />
 
       <main className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-        {/* 让留白接收到黑猫的鼠标事件，卡片继续盖在黑猫上方。 */}
+        {/* 黑猫固定在右下角（≥640px）；列表底部预留空间，滚到底时卡片停在猫上方。 */}
         <PagePetLayer />
-        <div data-page-pet-content className="pointer-events-none relative z-10 mx-auto max-w-3xl space-y-6 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [&>*]:pointer-events-auto">
+        <div data-page-pet-content className="pointer-events-none relative z-10 mx-auto max-w-3xl space-y-6 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(9rem+env(safe-area-inset-bottom))] [&>*]:pointer-events-auto">
           {DesktopUpdates && <Suspense fallback={null}><DesktopUpdates /></Suspense>}
 
           {/* 首次使用 / 快速开始 */}

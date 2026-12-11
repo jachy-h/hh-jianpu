@@ -7,6 +7,26 @@
 
 <!-- 在此下方追加经验条目 -->
 
+## [LRN-20261211-001] 列表页小黑猫迁到 @jachy/black-cat 的状态机注意点
+
+**状态**: resolved
+
+- 包只负责角色和动画；`mountBlackCat` 的自动播放要关掉，由页面唯一的 rAF 调 `advance(delta)`，这样能和移动、暂停、减少动态共用一套时钟。
+- 悬停时只停位移和巡逻，不要跳过 `advance`，否则 `setExpression('curious')` 没有过渡时间、点击 `jump` 和唤醒也会被冻结。
+- `play(state)` 的过渡需要时间，状态会暂时停在旧 state；安排下一个动作前要等 `cat.state` 落到 `sit`/`idle`，否则会出现趴着走路、跑着坐下。
+- `stretch` 要求 `stand` 姿态，先 `play('idle')`；等不到时重试并设 3 秒上限，避免卡在伸懒腰。
+- 包内画布 320×260、猫脚约 y=207，右侧留白很大；用 `translate(26%, 20.4%)` 对齐右下角，镜像原点取猫身中心（68.2%），否则左右翻转会横跳。
+- `focus: false` 打开的浏览器标签会被 rAF 节流到约 1fps，行为测试看起来像“猫不动”；需要真实速度时用聚焦的浏览器（chrome-devtools）或明确说明节流。
+- 发布包是 0.x，精确锁 `0.3.3`；pnpm 的 `minimumReleaseAge` 对新包会要求 `minimumReleaseAgeExclude`，本次只放行这一条。
+- 列表内容底部仅在 `≥640px` 时预留 `9rem + safe-area`，滚到底时最后一张卡片能停在宠物上方。
+- 小屏手机（`<640px`）不要只靠 CSS 隐藏：让 React 提前返回 null、不挂载包、不启动 rAF，同时隐藏 Logo 尾巴；否则宠物还在后台空转。
+
+### 元数据
+- 来源: user_request
+- 关联文件: apps/web/src/components/PagePet/PagePetLayer.tsx, apps/web/src/components/PagePet/page-pet.css, apps/web/src/components/PagePet/pagePetMotion.ts
+- 标签: page-pet, black-cat, rAF, react, animation
+
+
 ## [LRN-20261210-001] 飞岛节拍器迁出：先处理共用地形算法和 PillSelect
 
 **状态**: resolved

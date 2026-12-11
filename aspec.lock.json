@@ -1,0 +1,22 @@
+{
+  "lockfileVersion": 1,
+  "mode": "copy",
+  "source": "/Users/jachy/.aspec",
+  "sourceVersion": "0.3.0",
+  "units": {
+    "rule:documentation": {
+      "id": "documentation",
+      "mode": "copy",
+      "sha256": "290d06ecc48482e209a66449b20370f4681c11a49517ce4ae40f9f5a5fced7a9",
+      "target": "AGENTS.md",
+      "type": "rules"
+    },
+    "rule:version-control": {
+      "id": "version-control",
+      "mode": "copy",
+      "sha256": "96aa863493d5340b2d131635b1283b2bcb9a30b230de727b1df58d3aeb909009",
+      "target": "AGENTS.md",
+      "type": "rules"
+    }
+  }
+}
