@@ -8,6 +8,12 @@ export function isPlaybackJump(previousMeasure: number, measure: number, previou
   return measure < previousMeasure || measure > previousMeasure + 1 || Math.abs(line - previousLine) > 1;
 }
 
+/** 时值排版逐帧缓动；接近目标时直接吸附，避免长期停在亚像素误差上。 */
+export function smoothScrollStep(current: number, target: number, factor = 0.18): number {
+  const delta = target - current;
+  return Math.abs(delta) < 0.5 ? target : current + delta * factor;
+}
+
 /** 布局或视口变化时，行号不变也要重新定位。 */
 export function shouldRepositionCursor(
   previous: { layout: object; line: number; height: number } | null,

@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { MagneticArcMenu } from '../MagneticArcMenu/MagneticArcMenu';
 import RecordingControl from './RecordingControl';
+import MobilePlayerBar from './MobilePlayerBar';
 import Modal from '../ui/Modal';
 import type { PlaybackStatus } from "@hh-jianpu/core";
 import { PLAYBACK_INSTRUMENTS, DEFAULT_INSTRUMENT_ID } from '../../services/playbackInstruments';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useIsMobile } from '../../hooks/useIsMobile';
 
 const DELAY_BEATS = [0, 4, 8, 16] as const;
 const LAYOUT_OPTIONS = [
@@ -21,6 +23,7 @@ const FONT_SIZES = [
   { label: "中杯", value: 18 },
   { label: "大杯", value: 24 },
   { label: "超大杯", value: 30 },
+  { label: "演奏级", value: 36 },
 ] as const;
 
 interface PlayerBarProps {
@@ -52,6 +55,19 @@ interface PlayerBarProps {
   loopModeActive?: boolean;
   onToggleLoopMode?: () => void;
   onClearLoopSelection?: () => void;
+  /** 移动端播放条使用的当前小节与总小节数。 */
+  currentMeasure?: number;
+  totalMeasures?: number;
+  tempo?: number;
+  practiceSpeed?: number;
+  onTempoChange?: (bpm: number) => void;
+  onPracticeSpeedChange?: (speed: number) => void;
+  metronomeEnabled?: boolean;
+  onMetronomeEnabledChange?: (enabled: boolean) => void;
+  followMode?: 'smooth' | 'line' | 'manual';
+  onFollowModeChange?: (mode: 'smooth' | 'line' | 'manual') => void;
+  scoreTitle?: string;
+  scoreMeta?: string;
 }
 
 const optionButtonClass = (active: boolean) =>
@@ -90,11 +106,69 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   loopModeActive = false,
   onToggleLoopMode,
   onClearLoopSelection,
+  currentMeasure = 0,
+  totalMeasures = 0,
+  tempo = 120,
+  practiceSpeed = 1,
+  onTempoChange,
+  onPracticeSpeedChange,
+  metronomeEnabled = true,
+  onMetronomeEnabledChange,
+  followMode = 'smooth',
+  onFollowModeChange,
+  scoreTitle,
+  scoreMeta,
 }) => {
   const [isPinned, setIsPinned] = useState(pinned);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const isDesktop = useMediaQuery('(min-width: 640px)');
+  const isMobile = useIsMobile();
   const isCollapsed = collapsed && !isPinned;
+
+  if (isMobile) {
+    return (
+      <MobilePlayerBar
+        playButtonRef={playButtonRef}
+        status={status}
+        voices={voices}
+        mutedVoices={mutedVoices}
+        onVoiceMutedChange={onVoiceMutedChange}
+        isLoading={isLoading}
+        instrumentProgress={instrumentProgress}
+        instrumentId={instrumentId}
+        onInstrumentChange={onInstrumentChange}
+        playDelay={playDelay}
+        isMetronomeActive={isMetronomeActive}
+        countdownValue={countdownValue}
+        noteFontSize={noteFontSize}
+        respectSourceLineBreaks={respectSourceLineBreaks}
+        layoutMode={layoutMode}
+        onLayoutModeChange={onLayoutModeChange}
+        onRespectSourceLineBreaksChange={onRespectSourceLineBreaksChange}
+        onNoteFontSizeChange={onNoteFontSizeChange}
+        onPlay={onPlay}
+        onPause={onPause}
+        onStop={onStop}
+        onPlayDelayChange={onPlayDelayChange}
+        loopSelection={loopSelection}
+        loopModeActive={loopModeActive}
+        onToggleLoopMode={onToggleLoopMode}
+        onClearLoopSelection={onClearLoopSelection}
+        currentMeasure={currentMeasure}
+        totalMeasures={totalMeasures}
+        tempo={tempo}
+        practiceSpeed={practiceSpeed}
+        onTempoChange={onTempoChange ?? (() => undefined)}
+        onPracticeSpeedChange={onPracticeSpeedChange ?? (() => undefined)}
+        metronomeEnabled={metronomeEnabled}
+        onMetronomeEnabledChange={onMetronomeEnabledChange ?? (() => undefined)}
+        followMode={followMode}
+        onFollowModeChange={onFollowModeChange ?? (() => undefined)}
+        scoreTitle={scoreTitle}
+        scoreMeta={scoreMeta}
+      />
+    );
+  }
 
   const handlePlayClick = () => {
     if (isCollapsed) return;
@@ -306,7 +380,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
 
           <fieldset>
             <legend className="mb-3 text-sm font-semibold">字号</legend>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {FONT_SIZES.map(size => (
                 <button
                   key={size.value}

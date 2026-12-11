@@ -14,6 +14,7 @@ import DirectoryPermissionHint from '../components/ui/DirectoryPermissionHint';
 import Modal from '../components/ui/Modal';
 import PracticeCount from '../components/MyScores/PracticeCount';
 import PracticeHeatmap from '../components/MyScores/PracticeHeatmap';
+import SiteViewCount from '../components/SiteViews/SiteViewCount';
 import { buildPracticeHeatmap, clearPracticeLog, loadPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
 import type { MyScore } from '../services/myScores';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
@@ -1045,6 +1046,9 @@ const MyScoresPage: React.FC = () => {
 
           {/* 练习记录 */}
           <PracticeHeatmap data={practiceHeatmap} />
+
+          {/* 站点累计浏览：低对比度信息文案，接口失败时只保留占位 */}
+          <SiteViewCount />
         </div>
       </main>
 

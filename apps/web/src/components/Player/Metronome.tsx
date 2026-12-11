@@ -18,14 +18,14 @@ const PRACTICE_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5] as const;
 const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, practiceSpeed, onPracticeSpeedChange }) => {
   const player = useStore((s) => s.player);
   const scoreTempo = useStore((s) => s.score?.metadata.tempo);
-  const stop = useStore((s) => s.stop);
   const countdownValue = useStore((s) => s.countdownValue);
   const isMetronomeActive = useStore((s) => s.isMetronomeActive);
+  const metronomeEnabled = useStore((s) => s.metronomeEnabled);
+  const setMetronomeEnabled = useStore((s) => s.setMetronomeEnabled);
 
   const isDesktop = useMediaQuery('(min-width: 640px)');
   const [currentBeat, setCurrentBeat] = useState(0);
   const [tick, setTick] = useState(0);
-  const [enabled, setEnabled] = useState(true);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -57,7 +57,6 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
   const isPlaying = status === 'playing';
 
   useEffect(() => {
-    player.setMetronomeEnabled(true);
     player.setBeatCallback((beat) => {
       setCurrentBeat(beat);
       setTick(value => value + 1);
@@ -179,11 +178,7 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
           isPlaying || isMetronomeActive ? 'border-highlight shadow-highlight/20' : 'border-barline'
         }`}
       >
-        <MetronomeCat enabled={enabled} running={shouldShowBeat && (enabled || isMetronomeActive)} beat={currentBeat} tick={tick} tempo={tempo} disabled={false} onToggle={() => {
-          stop();
-          player.setMetronomeEnabled(!enabled);
-          setEnabled(!enabled);
-        }} />
+        <MetronomeCat enabled={metronomeEnabled} running={shouldShowBeat && (metronomeEnabled || isMetronomeActive)} beat={currentBeat} tick={tick} tempo={tempo} disabled={false} onToggle={() => setMetronomeEnabled(!metronomeEnabled)} />
 
         <div className="flex items-center gap-2">
           <input

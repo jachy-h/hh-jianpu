@@ -1,4 +1,8 @@
-"""Deterministically render focused, original test phrases."""
+"""Deterministically render focused, original test phrases.
+
+历史夹具生成脚本：合成样张用 macOS 系统字体渲染后已作为 JPG 提交，属于测试数据，
+不随产品分发。产品识谱模板不使用这些字体，见 packages/omr/scripts/fonts/README.md。
+"""
 import json
 import random
 from pathlib import Path

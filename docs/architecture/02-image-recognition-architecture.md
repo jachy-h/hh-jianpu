@@ -5,11 +5,11 @@
 **设计人**: 技术架构师  
 **设计原则**: 最小侵入、纯前端、模块独立
 
-> **当前实现**：本文保留 v0.2 的设计背景，实际识谱能力由本地容器提供。
+> **当前实现**：本文保留 v0.2 的设计背景，实际识谱完全在浏览器内完成。
 >
-> `apps/web/server/recognition` 提供识谱 API，可用 Docker 容器在本机运行 Node API、Python/OpenCV 几何复核与固定版本 jpeditor CPU OMR。线上页面通过 CORS 连接 `http://127.0.0.1:4310`，图片只在本机处理；粘贴或拖入图片后页面会自动请求识别。
+> 识谱逻辑在独立包 [`packages/omr`](../../packages/omr/README.md)：jpeditor 的位图 OMR 主链 + OpenCV 风格的几何复核 + 融合，推理走 `onnxruntime-web` 的 wasm 后端。页面通过 Web Worker 调用，图片不上传；不再需要本地容器、服务端或 API Key。
 >
-> 容器构建、CORS 白名单和手动安装见 [`apps/web/server/recognition/README.md`](../../apps/web/server/recognition/README.md)。
+> 原 `local.py` / `recognition_input.py` 已移植为 TypeScript，离线评测使用 `experiments/jianpu-omr/eval/` 的同源实现。
 
 ---
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPlaybackJump, playbackScrollTop, shouldRepositionCursor } from './playback-scroll.js';
+import { isPlaybackJump, playbackScrollTop, shouldRepositionCursor, smoothScrollStep } from './playback-scroll.js';
 
 describe('播放行滚动定位', () => {
   it('同一谱行的字号或视口改变时重新跟随', () => {
@@ -30,4 +30,12 @@ describe('播放行滚动定位', () => {
     expect(isPlaybackJump(2, 8, 0, 2)).toBe(true);
     expect(isPlaybackJump(4, 2, 0, 0)).toBe(true);
   });
+
+  it('时值排版逐帧靠近目标，接近后吸附', () => {
+    expect(smoothScrollStep(0, 100)).toBeCloseTo(18);
+    expect(smoothScrollStep(99.8, 100)).toBe(100);
+    expect(smoothScrollStep(100, 100)).toBe(100);
+    expect(smoothScrollStep(10, 0, 1)).toBe(0);
+  });
+
 });

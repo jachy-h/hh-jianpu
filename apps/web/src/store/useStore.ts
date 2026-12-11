@@ -7,13 +7,15 @@ import type { ScoreTemplate } from '../services/scoreLibrary';
 import { AUTO_SAVE_DELAY_MS } from '../config';
 import { PLAYBACK_INSTRUMENTS, loadInstrumentPreference, saveInstrumentPreference } from '../services/playbackInstruments';
 import {
-  recognizeImage,
-  loadLLMConfig,
+  validateImage,
   type OCRStatus,
   type OCRResult,
   type OCRError,
   type ImportMode,
 } from '../services/ocr';
+import { recognizeInBrowser } from '../features/recognition-lab/browser-engine';
+import { loadLabImage } from '../features/recognition-lab/recognition';
+import { isMobileLayout } from '../hooks/mobileLayout';
 import {
   loadMyScores,
   findMyScore,
@@ -37,6 +39,46 @@ export interface LoopSelection {
 // ============================================================
 const STORAGE_KEY = 'hh-jianpu-state';
 const PAGE_PET_HIDDEN_KEY = 'hh-jianpu:page-pet-hidden';
+const METRONOME_ENABLED_KEY = 'hh-jianpu:metronome-enabled';
+/** 新用户默认 4 拍预备拍；已有用户仍使用保存的 0/4/8/16。 */
+const DEFAULT_PLAY_DELAY = 4;
+/** 旧版本总是把 0 写进草稿；首次升级时把这类 0 迁移为新的 4 拍默认值。 */
+const PLAY_DELAY_DEFAULT_KEY = 'hh-jianpu:play-delay-default-4';
+/** 桌面默认「大杯」24；手机保持「演奏」36，避免小屏读谱过小。 */
+const DEFAULT_NOTE_FONT_SIZE_DESKTOP = 24;
+const DEFAULT_NOTE_FONT_SIZE_MOBILE = 36;
+
+function loadMetronomeEnabled(): boolean {
+  try {
+    return localStorage.getItem(METRONOME_ENABLED_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+function saveMetronomeEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(METRONOME_ENABLED_KEY, enabled ? '1' : '0');
+  } catch {
+    // 偏好不可写时只保留本次会话内的状态。
+  }
+}
+
+function shouldApplyPlayDelayDefault(): boolean {
+  try {
+    return localStorage.getItem(PLAY_DELAY_DEFAULT_KEY) !== '1';
+  } catch {
+    return false;
+  }
+}
+
+function markPlayDelayDefaultApplied(): void {
+  try {
+    localStorage.setItem(PLAY_DELAY_DEFAULT_KEY, '1');
+  } catch {
+    // 无法记录迁移状态时保留当前会话内的默认值。
+  }
+}
 
 function loadPagePetHidden(): boolean {
   try {
@@ -144,10 +186,14 @@ interface AppState {
   playDelay: number;        // 用户设置的延迟拍数（0 = 不延迟）
   countdownValue: number;   // 当前倒计时剩余拍数（0 = 未在倒计时）
   isMetronomeActive: boolean; // 节拍器是否处于预热阶段
+  metronomeEnabled: boolean;
+  setMetronomeEnabled: (enabled: boolean) => void;
   setPlayDelay: (beats: number) => void;
   loopSelection: LoopSelection | null;
   loopModeActive: boolean;
   toggleLoopMode: () => void;
+  /** 长按小节时直接开启循环并以该小节为起点。 */
+  startLoopAt: (measure: number) => void;
   selectLoopMeasure: (measure: number) => void;
   clearLoopSelection: () => void;
   cancelCountdown: () => void;
@@ -184,7 +230,7 @@ interface AppState {
   loadLibraryScore: (categoryId: string, scoreId: string) => boolean;
 
   // OCR 操作
-  recognizeImage: (file: File) => Promise<void>;
+  recognizeImage: (file: File) => Promise<{ preview: Blob; name: string } | null>;
   applyOCRResult: (mode: ImportMode) => void;
   clearOCRState: () => void;
 
@@ -213,6 +259,10 @@ let editRevision = 0;
 
 export const useStore = create<AppState>((set, get) => {
   const initialInstrumentId = loadInstrumentPreference();
+  const initialMetronomeEnabled = loadMetronomeEnabled();
+  const initialNoteFontSize = isMobileLayout()
+    ? DEFAULT_NOTE_FONT_SIZE_MOBILE
+    : DEFAULT_NOTE_FONT_SIZE_DESKTOP;
   const player = new Player({
     instruments: PLAYBACK_INSTRUMENTS,
     instrumentId: initialInstrumentId,
@@ -220,6 +270,7 @@ export const useStore = create<AppState>((set, get) => {
       set({ instrumentProgress: progress === null ? null : Math.round(100 * progress) });
     },
   });
+  player.setMetronomeEnabled(initialMetronomeEnabled);
   let playbackRequest = 0;
   let parsedSource = '';
 
@@ -301,8 +352,22 @@ export const useStore = create<AppState>((set, get) => {
   } catch {
     recoveryFailed = true;
   }
-  if (libraryIsNewer) {
-    savePersistedState(buildPersistedState(initialSource, initialParse.score?.metadata.tempo ?? persisted.tempo ?? 120, persisted.playDelay ?? 0, initialCurrentScoreId, initialSavedScore.updatedAt));
+  // playDelay 从 localStorage 读取；新用户默认 4 拍。
+  // 旧版本会把默认的 0 写进草稿，首次升级时迁移为 4 拍；之后再尊重用户明确选择的 0。
+  const applyPlayDelayDefault = shouldApplyPlayDelayDefault();
+  const initialPlayDelay = applyPlayDelayDefault
+    ? DEFAULT_PLAY_DELAY
+    : persisted.playDelay ?? DEFAULT_PLAY_DELAY;
+  if (applyPlayDelayDefault) markPlayDelayDefaultApplied();
+
+  if (libraryIsNewer || applyPlayDelayDefault) {
+    savePersistedState(buildPersistedState(
+      initialSource,
+      initialParse.score?.metadata.tempo ?? persisted.tempo ?? 120,
+      initialPlayDelay,
+      initialCurrentScoreId,
+      libraryIsNewer ? initialSavedScore?.updatedAt : undefined,
+    ));
   }
   parsedSource = initialSource;
   // tempo 优先从曲谱元数据读取，其次是 localStorage，最后默认 120
@@ -322,9 +387,6 @@ export const useStore = create<AppState>((set, get) => {
       set({ currentNoteIndex: -1, activeNoteIndices: [] });
     }
   });
-
-  // playDelay 从 localStorage 读取，默认 0
-  const initialPlayDelay = persisted.playDelay ?? 0;
 
   return {
     source: initialSource,
@@ -451,6 +513,13 @@ export const useStore = create<AppState>((set, get) => {
     },
 
     playDelay: initialPlayDelay,
+    metronomeEnabled: initialMetronomeEnabled,
+    setMetronomeEnabled: (enabled: boolean) => {
+      if (player.status !== 'idle' || get().isMetronomeActive) get().stop();
+      player.setMetronomeEnabled(enabled);
+      saveMetronomeEnabled(enabled);
+      set({ metronomeEnabled: enabled });
+    },
     loopSelection: null,
     loopModeActive: false,
     toggleLoopMode: () => {
@@ -460,6 +529,14 @@ export const useStore = create<AppState>((set, get) => {
         get().player.setLoopRange(null);
       }
       set({ loopModeActive: !active, loopSelection: null });
+    },
+    startLoopAt: (measure: number) => {
+      if (player.status !== 'idle') get().stop();
+      player.setLoopRange(null);
+      set({
+        loopModeActive: true,
+        loopSelection: { startMeasure: measure, endMeasure: null },
+      });
     },
     selectLoopMeasure: (measure: number) => {
       if (!get().loopModeActive) return;
@@ -485,7 +562,7 @@ export const useStore = create<AppState>((set, get) => {
     },
     countdownValue: 0,
     isMetronomeActive: false,
-    noteFontSize: 18,
+    noteFontSize: initialNoteFontSize,
     setNoteFontSize: (size: number) => {
       set({ noteFontSize: size });
     },
@@ -647,41 +724,39 @@ export const useStore = create<AppState>((set, get) => {
       return template ? get().loadTemplate(template) : false;
     },
 
-    // OCR 操作实现（新增）
+    // OCR 操作实现：图片只在本机浏览器里识别。
     recognizeImage: async (file: File) => {
-      // 清除之前的状态
       set({ ocrStatus: 'idle', ocrResult: null, ocrError: null });
-
-      // 加载配置
-      const config = loadLLMConfig();
-      if (!config) {
-        set({
-          ocrStatus: 'error',
-          ocrError: {
-            code: 'INVALID_API_KEY',
-            message: '请先在设置中配置 API Key',
-          },
-        });
-        return;
+      const invalid = validateImage(file);
+      if (invalid) {
+        set({ ocrStatus: 'error', ocrError: invalid });
+        return null;
       }
 
+      const started = Date.now();
       try {
-        // 开始识别
-        const result = await recognizeImage(
-          file,
-          config,
-          (progress) => {
-            set({ ocrStatus: progress.status });
-          }
-        );
-
+        set({ ocrStatus: 'preprocessing' });
+        const image = await loadLabImage(file);
+        set({ ocrStatus: 'recognizing' });
+        const draft = await recognizeInBrowser(image.preview);
+        set({ ocrStatus: 'postprocessing' });
+        const result: OCRResult = {
+          source: draft.source,
+          warnings: [...draft.issues],
+          duration: Date.now() - started,
+        };
         set({ ocrStatus: 'done', ocrResult: result, ocrError: null });
+        return { preview: image.preview, name: image.name };
       } catch (error) {
         set({
           ocrStatus: 'error',
-          ocrError: error as OCRError,
+          ocrError: {
+            code: 'API_ERROR',
+            message: error instanceof Error ? error.message : '识别失败，请重试。',
+          } satisfies OCRError,
           ocrResult: null,
         });
+        return null;
       }
     },
 

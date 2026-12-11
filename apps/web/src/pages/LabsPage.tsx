@@ -16,8 +16,6 @@ const webExperiments: readonly Experiment[] = [
   { path: '/labs/recognition', number: '07', title: '图片识谱', description: '粘贴或拖入简谱图片，用 Docker 在本机运行识谱容器完成转写。', tag: 'NOTATION' },
   { path: '/labs/layout', number: '03', title: '曲谱排版', description: '对比字号、排版模式与谱面间距。', tag: 'NOTATION' },
   { path: '/labs/beat-visualizer', number: '01', title: '节拍可视化', description: '探索节拍、节奏与动态视觉的关系。', tag: 'MUSIC' },
-  { path: '/labs/beat-visualizer-3d/', number: '05', title: '三维微缩世界', description: '低多边形飞岛、跳跃小球与节拍音频组成的独立 3D 页面。', tag: '3D', external: true },
-  { path: '/labs/beat-curves', number: '06', title: '起伏趋势', description: '把三维世界的五种起伏预设展开成可读的趋势曲线。', tag: 'MOTION' },
   { path: '/labs/magnetic-arc-menu', number: '02', title: '磁吸弧形菜单', description: '体验沿弧线展开、随指针轻盈响应的操作菜单。', tag: 'INTERACTION' },
   { path: '/labs/music-symbol', number: '04', title: '音符符号', description: '基于 SMuFL 与 Bravura 的六种基本音符展示组件。', tag: 'NOTATION' },
 ];

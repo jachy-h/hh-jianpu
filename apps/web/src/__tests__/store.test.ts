@@ -11,6 +11,7 @@ vi.mock('../adapters/audio/synth', () => {
       setStatusChangeCallback = vi.fn();
       setLoopRange = vi.fn();
       setVoiceMuted = vi.fn();
+      setMetronomeEnabled = vi.fn();
       loadScore = vi.fn();
       play = vi.fn(async () => { this.status = 'playing'; });
       pause = vi.fn(() => { this.status = 'paused'; });
@@ -104,6 +105,68 @@ describe('页面宠物', () => {
     reloaded.useStore.getState().setPagePetHidden(false);
     expect(reloaded.useStore.getState().pagePetHidden).toBe(false);
     expect(storage.getItem('hh-jianpu:page-pet-hidden')).toBeNull();
+  });
+});
+
+describe('默认偏好', () => {
+  it('桌面新用户默认 4 拍预备拍和「大杯」字号 24', async () => {
+    const { useStore } = await setup();
+    expect(useStore.getState().playDelay).toBe(4);
+    expect(useStore.getState().noteFontSize).toBe(24);
+  });
+
+  it('手机布局新用户默认 4 拍预备拍和「演奏」字号 36', async () => {
+    Object.assign(events, { matchMedia: () => ({ matches: true }) });
+    const { useStore } = await setup();
+    expect(useStore.getState().playDelay).toBe(4);
+    expect(useStore.getState().noteFontSize).toBe(36);
+  });
+
+  it('旧版本保存的 0 在首次升级时迁移为 4 拍', async () => {
+    storage.setItem(DRAFT_KEY, JSON.stringify({ source: source('无预备拍'), tempo: 120, playDelay: 0 }));
+    const { useStore } = await setup();
+    expect(useStore.getState().playDelay).toBe(4);
+    expect(storage.getItem('hh-jianpu:play-delay-default-4')).toBe('1');
+    expect(JSON.parse(storage.getItem(DRAFT_KEY)!).playDelay).toBe(4);
+
+    vi.resetModules();
+    const reloaded = await setup();
+    expect(reloaded.useStore.getState().playDelay).toBe(4);
+  });
+
+  it('迁移完成后尊重用户明确选择的 0 拍', async () => {
+    storage.setItem('hh-jianpu:play-delay-default-4', '1');
+    storage.setItem(DRAFT_KEY, JSON.stringify({ source: source('无预备拍'), tempo: 120, playDelay: 0 }));
+    const { useStore } = await setup();
+    expect(useStore.getState().playDelay).toBe(0);
+  });
+});
+
+describe('节拍器偏好', () => {
+  it('默认开启，关闭后持久化并在重新加载后恢复', async () => {
+    const { useStore } = await setup();
+    expect(useStore.getState().metronomeEnabled).toBe(true);
+
+    useStore.getState().setMetronomeEnabled(false);
+    expect(useStore.getState().metronomeEnabled).toBe(false);
+    expect(storage.getItem('hh-jianpu:metronome-enabled')).toBe('0');
+
+    vi.resetModules();
+    const reloaded = await setup();
+    expect(reloaded.useStore.getState().metronomeEnabled).toBe(false);
+    expect(reloaded.useStore.getState().player.setMetronomeEnabled).toHaveBeenLastCalledWith(false);
+  });
+
+  it('播放中切换节拍器会停止播放，等待重新起播后生效', async () => {
+    const { useStore } = await setup();
+    await useStore.getState().play();
+    const player = useStore.getState().player;
+
+    useStore.getState().setMetronomeEnabled(false);
+
+    expect(player.stop).toHaveBeenCalled();
+    expect(useStore.getState().playbackStatus).toBe('idle');
+    expect(player.setMetronomeEnabled).toHaveBeenLastCalledWith(false);
   });
 });
 
@@ -211,6 +274,7 @@ describe('文档保存与切换', () => {
 
   it('刚输入立即播放使用当前源码，暂停恢复不重新加载曲谱', async () => {
     const { useStore } = await setup();
+    useStore.getState().setPlayDelay(0);
     useStore.getState().setSource(source('立即播放', '5 5 5 5'));
     await useStore.getState().play();
     const player = useStore.getState().player;
@@ -264,6 +328,7 @@ describe('文档保存与切换', () => {
 
   it('音频初始化失败可见，停止后清除错误并可重试', async () => {
     const { useStore } = await setup();
+    useStore.getState().setPlayDelay(0);
     vi.mocked(useStore.getState().player.play).mockRejectedValueOnce(new Error('Permission denied'));
     await useStore.getState().play();
     expect(useStore.getState().playbackError).toContain('重试');
@@ -297,6 +362,7 @@ describe('草稿新旧比较与练习速度', () => {
 
   it('练习倍率改变实际 BPM 而不改源码或原始速度，暂停后继续不再预热', async () => {
     const { useStore } = await setup();
+    useStore.getState().setPlayDelay(0);
     const original = useStore.getState().source;
     useStore.getState().setTempo(120);
     useStore.getState().setPracticeSpeed(0.75);
@@ -347,6 +413,7 @@ describe('双声部编辑与播放入口', () => {
 
   it('keeps both voice lines through saving and loading and routes independent mute controls', async () => {
     const { useStore, library } = await setup();
+    useStore.getState().setPlayDelay(0);
     useStore.getState().newScore();
     useStore.getState().setSource(duet);
     await vi.advanceTimersByTimeAsync(1200);
@@ -494,6 +561,22 @@ describe('循环练习', () => {
     expect(useStore.getState().loopSelection).toBeNull();
     expect(useStore.getState().loopModeActive).toBe(false);
     expect(useStore.getState().player.setLoopRange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('长按小节直接开启循环并设置起点，再点终点完成范围', async () => {
+    const { useStore } = await setup();
+    useStore.getState().setPlayDelay(0);
+    await useStore.getState().play();
+
+    useStore.getState().startLoopAt(3);
+    expect(useStore.getState().player.stop).toHaveBeenCalled();
+    expect(useStore.getState().loopModeActive).toBe(true);
+    expect(useStore.getState().loopSelection).toEqual({ startMeasure: 3, endMeasure: null });
+    expect(useStore.getState().player.setLoopRange).toHaveBeenCalledWith(null);
+
+    useStore.getState().selectLoopMeasure(6);
+    expect(useStore.getState().loopSelection).toEqual({ startMeasure: 3, endMeasure: 6 });
+    expect(useStore.getState().player.setLoopRange).toHaveBeenLastCalledWith({ startMeasure: 3, endMeasure: 6 });
   });
 
   it('关闭循环按钮会清除已设置的选段', async () => {

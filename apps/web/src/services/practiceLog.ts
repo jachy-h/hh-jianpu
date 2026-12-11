@@ -148,12 +148,28 @@ export function mergePracticeLogIntoStorage(value: unknown): PracticeLog {
 
 let practiceSyncQueue: Promise<void> = Promise.resolve();
 
-function serializePracticeLogFile(log: PracticeLog): string {
+/** 把每日记录序列化为与目录镜像一致的 JSON，下载与镜像共用同一格式。 */
+export function serializePracticeLogFile(log: PracticeLog): string {
   return JSON.stringify({
     format: PRACTICE_LOG_FILE_FORMAT,
     version: PRACTICE_LOG_FILE_VERSION,
     days: log,
   }, null, 2) + '\n';
+}
+
+/** 下载文件名带时间戳，避免连续下载互相覆盖。 */
+export function createPracticeLogDownloadFileName(date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const stamp = [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+  ].join('') + '-' + [
+    pad(date.getHours()),
+    pad(date.getMinutes()),
+    pad(date.getSeconds()),
+  ].join('');
+  return `hh-jianpu-practice-log-${stamp}.json`;
 }
 
 function parsePracticeLogFile(text: string): PracticeLog {

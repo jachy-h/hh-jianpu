@@ -10,9 +10,14 @@ import Metronome from '../components/Player/Metronome';
 import { getPitchOverlayStore } from '../services/pitchOverlay';
 import { ResizablePanels } from '../components/ResizablePanels';
 import { ImageImportModal, ImageImportButton } from '../components/ImageImport';
+import { FloatingScoreImage } from '../components/FloatingScoreImage/FloatingScoreImage';
 import { ShareCardButton, ShareCardModal } from '../components/ShareCard';
 import TopBar from '../components/Layout/TopBar';
+import TopBarActionButton from '../components/Layout/TopBarActionButton';
 import DirectoryPermissionHint from '../components/ui/DirectoryPermissionHint';
+import { useIsMobile } from '../hooks/useIsMobile';
+import { useWakeLock } from '../hooks/useWakeLock';
+import { loadFollowMode, saveFollowMode, type FollowMode } from '../services/playbackPreferences';
 import { getFilesystemSyncState, reauthorizeFilesystemSync, retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState } from '../services/myScores';
 
 const readPlaybackPosition = () => useStore.getState().player.getPlaybackPosition();
@@ -52,10 +57,28 @@ function useKeyboardShortcut(
   }, [onPlay, onPause, status, isMetronomeActive, playButtonRef, isEditorFocused]);
 }
 
+const PencilIcon: React.FC = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  </svg>
+);
+
+const CheckIcon: React.FC = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m5 13 4 4L19 7" />
+  </svg>
+);
+
 const EditorPage: React.FC = () => {
   const { id } = useParams<{ id?: string }>();
   const location = useLocation();
   const openEditor = (location.state as { openEditor?: boolean } | null)?.openEditor === true;
+  const isMobile = useIsMobile();
+  const [mobileView, setMobileView] = useState<'read' | 'edit'>(openEditor ? 'edit' : 'read');
+  const [mobileChromeVisible, setMobileChromeVisible] = useState(true);
+  const [currentMeasure, setCurrentMeasure] = useState(0);
+  const [followMode, setFollowMode] = useState<FollowMode>(loadFollowMode);
 
   const {
     source,
@@ -75,6 +98,8 @@ const EditorPage: React.FC = () => {
     tempo,
     practiceSpeed,
     setPracticeSpeed,
+    metronomeEnabled,
+    setMetronomeEnabled,
     isLoading,
     isAutoSaving,
     saveStatus,
@@ -96,11 +121,14 @@ const EditorPage: React.FC = () => {
     loopSelection,
     loopModeActive,
     toggleLoopMode,
+    startLoopAt,
     selectLoopMeasure,
     clearLoopSelection,
   } = useStore();
 
   const [isImageImportOpen, setIsImageImportOpen] = useState(false);
+  const [importedImage, setImportedImage] = useState<{ url: string; name: string } | null>(null);
+  const [importedImageCollapsed, setImportedImageCollapsed] = useState(false);
   const [isShareCardOpen, setIsShareCardOpen] = useState(false);
   const [isEditorFocused, setIsEditorFocused] = useState(false);
   const [isControlPinned] = useState(true);
@@ -114,6 +142,11 @@ const EditorPage: React.FC = () => {
 
   useEffect(() => subscribeFilesystemSync(setFilesystemSync), []);
 
+  // 识别原图只在本次编辑会话里保留，替换或离开页面时释放。
+  useEffect(() => () => {
+    if (importedImage) URL.revokeObjectURL(importedImage.url);
+  }, [importedImage]);
+
   useEffect(() => { void preloadInstrument(); }, [instrumentId, preloadInstrument]);
 
   // 根据路由参数加载曲谱
@@ -125,20 +158,150 @@ const EditorPage: React.FC = () => {
 
   useEffect(() => () => { useStore.getState().stop(); }, []);
 
-  // 键盘快捷键：空格键播放/暂停/取消倒计时
-  useKeyboardShortcut(playButtonRef, play, pause, playbackStatus, isMetronomeActive, isEditorFocused);
+  // 键盘快捷键：空格键播放/暂停/取消倒计时；移动端全屏编辑时不抢占空格。
+  useKeyboardShortcut(
+    playButtonRef,
+    play,
+    pause,
+    playbackStatus,
+    isMetronomeActive,
+    isEditorFocused || (isMobile && mobileView === 'edit'),
+  );
+
+  // 路由或断点变化时回到读谱态；用户手动切换编辑不会被打断。
+  useEffect(() => {
+    if (isMobile) setMobileView(openEditor ? 'edit' : 'read');
+  }, [id, isMobile, openEditor]);
+
+  useEffect(() => {
+    if (playbackStatus === 'idle') setCurrentMeasure(0);
+  }, [playbackStatus]);
+
+  // 演奏时顶栏 3 秒后淡出，点按谱面可再次显示。
+  useEffect(() => {
+    if (!isMobile || mobileView !== 'read' || playbackStatus !== 'playing') {
+      setMobileChromeVisible(true);
+      return;
+    }
+    if (!mobileChromeVisible) return;
+    const timer = window.setTimeout(() => setMobileChromeVisible(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [isMobile, mobileView, playbackStatus, mobileChromeVisible]);
+
+  useWakeLock(isMobile && mobileView === 'read' && playbackStatus === 'playing');
+
+  const handleFollowModeChange = (mode: FollowMode) => {
+    setFollowMode(mode);
+    saveFollowMode(mode);
+  };
+
+  const handleMeasureLongPress = (measureNumber: number) => {
+    startLoopAt(measureNumber);
+  };
+
+  const totalMeasures = score
+    ? Math.max(score.measures.length, score.secondaryVoice?.measures.length ?? 0)
+    : 0;
+  const scoreMeta = score
+    ? `1=${score.metadata.key} · ${score.metadata.timeSignature.beats}/${score.metadata.timeSignature.beatValue} · ♩=${Math.round(tempo * practiceSpeed)}`
+    : undefined;
 
   const handlePreviewMeasureClick = (measureNumber: number) => {
     selectLoopMeasure(measureNumber);
   };
 
+  const handleImageApplied = (image: { url: string; name: string }) => {
+    setImportedImage(image);
+    setImportedImageCollapsed(false);
+  };
+
+  const editorContent = (
+    <Editor
+      value={source}
+      onChange={setSource}
+      parseErrors={parseErrors}
+      isAutoSaving={isAutoSaving}
+      lastSavedAt={lastSavedAt}
+      onTransposeApply={(value) => saveAsNewScore(value, '移调版')}
+      onFocus={() => setIsEditorFocused(true)}
+      onBlur={() => setIsEditorFocused(false)}
+      onScroll={sync.handleEditorScroll}
+      scrollToLine={sync.scrollToLine}
+      clearSelectionToken={sync.clearSelectionToken}
+      onSelectionChange={sync.handleSelectionChange}
+      sourceRangeToLocate={sync.sourceRangeToLocate}
+    />
+  );
+
+  const scoreContent = score ? (
+    <div className="flex h-full flex-col">
+      {/* 错误提示条 */}
+      {parseErrors.length > 0 && (
+        <div className="space-y-1 border-l-4 border-error bg-error/10 px-4 py-3">
+          {parseErrors.map((err, i) => (
+            <div key={i} className="text-sm text-error">
+              ⚠️ 行 {err.position.line}: {err.message}
+            </div>
+          ))}
+        </div>
+      )}
+      {/* 曲谱预览 */}
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <ScoreView
+          score={score}
+          currentNoteIndex={currentNoteIndex}
+          activeNoteIndices={activeNoteIndices}
+          noteFontSize={noteFontSize}
+          scrollToMeasure={sync.scrollToMeasure}
+          selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
+          onSourceRangeSelect={isMobile ? undefined : sync.handleSourceRangeSelect}
+          onClearSourceRange={isMobile ? undefined : sync.clearSourceRange}
+          onScrollMeasure={sync.handlePreviewScroll}
+          onPlaybackMeasureChange={isMobile ? setCurrentMeasure : undefined}
+          loopSelection={loopSelection}
+          onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined}
+          onMeasureLongPress={isMobile ? handleMeasureLongPress : undefined}
+          isPlaying={playbackStatus === 'playing'}
+          playbackStatus={playbackStatus}
+          readPlaybackPosition={readPlaybackPosition}
+          followResumeDelayMs={2000}
+          followMode={isMobile ? followMode : 'smooth'}
+          edgeFade={isMobile && playbackStatus === 'playing'}
+          focusCurrentLine={isMobile}
+          respectSourceLineBreaks={respectSourceLineBreaks}
+          layoutMode={layoutMode}
+          compactHeader={isMobile}
+          pitchOverlay={pitchOverlay}
+        />
+      </div>
+    </div>
+  ) : (
+    <div className="flex h-full items-center justify-center text-played">
+      {parseErrors.length > 0 ? (
+        <div className="space-y-2">
+          {parseErrors.map((err, i) => (
+            <div key={i} className="text-sm text-error">
+              行 {err.position.line}: {err.message}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p>输入简谱文本以预览</p>
+      )}
+    </div>
+  );
+
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       {/* 顶部栏 */}
       <TopBar
-        backTo="/"
-        backLabel="我的谱子"
-        subtitle={
+        backTo={isMobile && mobileView === 'edit' ? undefined : '/'}
+        onBack={isMobile && mobileView === 'edit' ? () => setMobileView('read') : undefined}
+        backLabel={isMobile && mobileView === 'edit' ? '返回读谱' : '我的谱子'}
+        hidden={isMobile && mobileView === 'read' && playbackStatus === 'playing' && !mobileChromeVisible}
+        subtitle={isMobile && mobileView === 'edit' ? (
+          <span className="text-sm text-played">编辑简谱</span>
+        ) : (
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {score?.metadata.title && (
               <span className="min-w-0 max-w-full truncate text-sm text-played">— {score.metadata.title}</span>
@@ -185,106 +348,149 @@ const EditorPage: React.FC = () => {
               <span className="text-xs text-green-600">目录备份已同步</span>
             )}
           </span>
-        }
+        )}
         actions={
           <>
-            <ShareCardButton
-              onClick={() => setIsShareCardOpen(true)}
-              disabled={!score || parseErrors.length > 0}
-              disabledReason={!score ? '先输入可解析的曲谱' : '先修正曲谱错误再分享'}
-            />
-            {/* 图片识别 */}
-            <ImageImportButton onClick={() => setIsImageImportOpen(true)} />
-
+            {isMobile && mobileView === 'read' && (
+              <TopBarActionButton
+                icon={<PencilIcon />}
+                label="编辑谱文"
+                tip="编辑简谱源码"
+                onClick={() => {
+                  stop();
+                  setMobileView('edit');
+                }}
+              />
+            )}
+            {isMobile && mobileView === 'edit' && (
+              <TopBarActionButton
+                icon={<CheckIcon />}
+                label="完成"
+                shortLabel="完成"
+                tip="完成编辑，返回读谱"
+                onClick={() => setMobileView('read')}
+              />
+            )}
+            {(!isMobile || mobileView === 'read') && (
+              <>
+                <ShareCardButton
+                  onClick={() => setIsShareCardOpen(true)}
+                  disabled={!score || parseErrors.length > 0}
+                  disabledReason={!score ? '先输入可解析的曲谱' : '先修正曲谱错误再分享'}
+                />
+                {/* 图片识别 */}
+                <ImageImportButton onClick={() => setIsImageImportOpen(true)} />
+              </>
+            )}
           </>
         }
       />
 
       {/* 主内容区 */}
-      <main className="flex flex-1 flex-col overflow-hidden pb-[calc(3.75rem+env(safe-area-inset-bottom))] sm:pb-24">
-        <div className="flex-1 overflow-hidden">
-          <ResizablePanels
-            defaultExpanded={openEditor}
-          left={<Editor value={source} onChange={setSource} parseErrors={parseErrors} isAutoSaving={isAutoSaving} lastSavedAt={lastSavedAt} onTransposeApply={(s) => saveAsNewScore(s, '移调版')} onFocus={() => setIsEditorFocused(true)} onBlur={() => setIsEditorFocused(false)} onScroll={sync.handleEditorScroll} scrollToLine={sync.scrollToLine} clearSelectionToken={sync.clearSelectionToken} onSelectionChange={sync.handleSelectionChange} sourceRangeToLocate={sync.sourceRangeToLocate} />}
-            right={
-              score ? (
-                <div className="h-full flex flex-col">
-                  {/* 错误提示条 */}
-                  {parseErrors.length > 0 && (
-                    <div className="bg-error/10 border-l-4 border-error px-4 py-3 space-y-1">
-                      {parseErrors.map((err, i) => (
-                        <div key={i} className="text-error text-sm">
-                          ⚠️ 行 {err.position.line}: {err.message}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {/* 曲谱预览 */}
-                  <div className="flex-1 min-h-0 overflow-hidden">
-                    <ScoreView score={score} currentNoteIndex={currentNoteIndex} activeNoteIndices={activeNoteIndices} noteFontSize={noteFontSize} scrollToMeasure={sync.scrollToMeasure} selectedSourceRange={sync.selectedSourceRange} onSourceRangeSelect={sync.handleSourceRangeSelect} onClearSourceRange={sync.clearSourceRange} onScrollMeasure={sync.handlePreviewScroll} loopSelection={loopSelection} onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined} isPlaying={playbackStatus === 'playing'} playbackStatus={playbackStatus} readPlaybackPosition={readPlaybackPosition} followResumeDelayMs={2000} respectSourceLineBreaks={respectSourceLineBreaks} layoutMode={layoutMode} pitchOverlay={pitchOverlay} />
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center justify-center h-full text-played">
-                  {parseErrors.length > 0 ? (
-                    <div className="space-y-2">
-                      {parseErrors.map((err, i) => (
-                        <div key={i} className="text-error text-sm">
-                          行 {err.position.line}: {err.message}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p>输入简谱文本以预览</p>
-                  )}
-                </div>
-              )
-            }
-            minLeftWidth={300}
-            minRightWidth={300}
-            defaultLeftWidth={35}
-          />
-        </div>
+      <main className={`flex flex-1 flex-col overflow-hidden ${
+        isMobile && mobileView === 'edit'
+          ? ''
+          : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-24'
+      }`}>
+        {isMobile ? (
+          mobileView === 'edit' ? (
+            <div className="min-h-0 flex-1 overflow-hidden">{editorContent}</div>
+          ) : (
+            <div
+              className="min-h-0 flex-1 overflow-hidden px-2"
+              onClick={(event) => {
+                const target = event.target;
+                // 小节/音符在循环模式下是按钮，点它们只设置循环，不切换顶栏。
+                if (target instanceof Element && target.closest('[role="button"]')) return;
+                setMobileChromeVisible(visible => !visible);
+              }}
+            >
+              {scoreContent}
+            </div>
+          )
+        ) : (
+          <div className="flex-1 overflow-hidden">
+            <ResizablePanels
+              defaultExpanded={openEditor}
+              left={editorContent}
+              right={scoreContent}
+              minLeftWidth={300}
+              minRightWidth={300}
+              defaultLeftWidth={35}
+            />
+          </div>
+        )}
 
         {/* 播放控制栏 */}
-        <PlayerBar
-          instrumentId={instrumentId}
-          instrumentProgress={instrumentProgress}
-          onInstrumentChange={setInstrument}
-          playButtonRef={playButtonRef}
-          status={playbackStatus}
-          voices={score?.secondaryVoice ? getScoreVoices(score) : undefined}
-          mutedVoices={mutedVoices}
-          onVoiceMutedChange={setVoiceMuted}
-          isLoading={isLoading}
-          playDelay={playDelay}
-          isMetronomeActive={isMetronomeActive}
-          countdownValue={countdownValue}
-          noteFontSize={noteFontSize}
-          respectSourceLineBreaks={respectSourceLineBreaks}
-          layoutMode={layoutMode}
-          onLayoutModeChange={setLayoutMode}
-          onRespectSourceLineBreaksChange={setRespectSourceLineBreaks}
-          collapsed={isEditorFocused}
-          pinned={isControlPinned}
-          onNoteFontSizeChange={setNoteFontSize}
-          onPlay={play}
-          onPause={pause}
-          onStop={stop}
-          onPlayDelayChange={setPlayDelay}
-          loopSelection={loopSelection}
-          loopModeActive={loopModeActive}
-          onToggleLoopMode={toggleLoopMode}
-          onClearLoopSelection={clearLoopSelection}
-        />
+        {(!isMobile || mobileView === 'read') && (
+          <PlayerBar
+            instrumentId={instrumentId}
+            instrumentProgress={instrumentProgress}
+            onInstrumentChange={setInstrument}
+            playButtonRef={playButtonRef}
+            status={playbackStatus}
+            voices={score?.secondaryVoice ? getScoreVoices(score) : undefined}
+            mutedVoices={mutedVoices}
+            onVoiceMutedChange={setVoiceMuted}
+            isLoading={isLoading}
+            playDelay={playDelay}
+            isMetronomeActive={isMetronomeActive}
+            countdownValue={countdownValue}
+            noteFontSize={noteFontSize}
+            respectSourceLineBreaks={respectSourceLineBreaks}
+            layoutMode={layoutMode}
+            onLayoutModeChange={setLayoutMode}
+            onRespectSourceLineBreaksChange={setRespectSourceLineBreaks}
+            collapsed={isEditorFocused}
+            pinned={isControlPinned}
+            onNoteFontSizeChange={setNoteFontSize}
+            onPlay={play}
+            onPause={pause}
+            onStop={stop}
+            onPlayDelayChange={setPlayDelay}
+            loopSelection={loopSelection}
+            loopModeActive={loopModeActive}
+            onToggleLoopMode={toggleLoopMode}
+            onClearLoopSelection={clearLoopSelection}
+            currentMeasure={currentMeasure}
+            totalMeasures={totalMeasures}
+            tempo={tempo}
+            practiceSpeed={practiceSpeed}
+            onTempoChange={setTempo}
+            onPracticeSpeedChange={setPracticeSpeed}
+            metronomeEnabled={metronomeEnabled}
+            onMetronomeEnabledChange={setMetronomeEnabled}
+            followMode={followMode}
+            onFollowModeChange={handleFollowModeChange}
+            scoreTitle={score?.metadata.title}
+            scoreMeta={scoreMeta}
+          />
+        )}
 
-        {/* 悬浮节拍器 */}
-        <Metronome tempo={Math.round(tempo * practiceSpeed)} status={playbackStatus} onTempoChange={(bpm) => setTempo(bpm / practiceSpeed)} practiceSpeed={practiceSpeed} onPracticeSpeedChange={setPracticeSpeed} />
+        {/* 桌面端悬浮节拍器；移动端收进演奏控制面板。 */}
+        {!isMobile && (
+          <Metronome tempo={Math.round(tempo * practiceSpeed)} status={playbackStatus} onTempoChange={(bpm) => setTempo(bpm / practiceSpeed)} practiceSpeed={practiceSpeed} onPracticeSpeedChange={setPracticeSpeed} />
+        )}
       </main>
 
 
       {/* 图片导入模态框 */}
-      <ImageImportModal isOpen={isImageImportOpen} onClose={() => setIsImageImportOpen(false)} />
+      <ImageImportModal
+        isOpen={isImageImportOpen}
+        onClose={() => setIsImageImportOpen(false)}
+        onApplied={handleImageApplied}
+      />
+
+      {/* 识别原图浮窗：可拖动、缩放、折叠，方便对照校谱 */}
+      {importedImage && (
+        <FloatingScoreImage
+          url={importedImage.url}
+          name={importedImage.name}
+          collapsed={importedImageCollapsed}
+          onToggle={() => setImportedImageCollapsed(value => !value)}
+          onClose={() => setImportedImage(null)}
+        />
+      )}
 
       {/* 分享卡 */}
       {score && <ShareCardModal isOpen={isShareCardOpen} onClose={() => setIsShareCardOpen(false)} score={score} />}

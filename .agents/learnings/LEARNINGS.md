@@ -7,6 +7,21 @@
 
 <!-- 在此下方追加经验条目 -->
 
+## [LRN-20261210-001] 飞岛节拍器迁出：先处理共用地形算法和 PillSelect
+
+**状态**: resolved
+
+- 3D 页面本身自包含，但「起伏趋势」的 `BeatCurvesLabPage` / `presetCurves` 直接依赖 `scene3d/path.ts` 与 `types.ts`，2D 页 `BeatVisualizer2D` 依赖 `scene3d/PillSelect`。只搬 3D 会让哈哈简谱断链或留下两份噪声算法。
+- 迁移决策：3D + 起伏趋势一起搬；`PillSelect` / `ForcedLandscapeContext` 上移到二维目录；`MusicSymbol` 复制并保留 Bravura OFL 许可证。
+- 小工具继续使用同一个已发布应用，保留 `lab3d-practice-total-v1`、`lab3d-practice-days-v1`、`lab3d-diy-sounds-v1` 和排行榜 1/2 号榜；ZIP 改名不影响平台身份。
+- 迁移时发现 `docs/v0.11.0-plan.md` 正被并行识谱方案使用，迁移文档改用独立文件名，避免覆盖其他会话的产物。
+- 新项目验证：typecheck、11 个测试文件 / 92 用例、独立 build、minitool build、audit 0/0、ZIP 591,348 bytes。
+
+### 元数据
+- 来源: user_request
+- 关联文件: /Users/jachy/work/open-source/feidao-metronome, apps/web/src/features/beat-visualizer-lab/, docs/feidao-metronome-migration-plan.md
+- 标签: migration, lab3d, minitool, monorepo
+
 ## [LRN-20261207-004] 移动端禁止页面横向滚动与底栏收纳
 
 **状态**: resolved

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
-import { recognize } from '../../apps/web/server/recognition/local.mjs';
+import { recognize } from './eval/recognize.mjs';
 import { parse } from '../../packages/core/dist/parser/index.js';
 
 const expectedPath = new URL('../../packages/score-library/resources/scores/examples/因为爱情-20261109-210150.jsonc', import.meta.url);

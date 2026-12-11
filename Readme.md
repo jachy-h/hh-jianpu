@@ -22,7 +22,7 @@
 - 🎚️ **播放速度调节**（BPM 40-240）
 - 📱 **响应式布局**，桌面/平板/移动端适配
 - 🎼 **内置示例曲谱**（小星星、生日快乐、欢乐颂等，部分含歌词）
-- 🥁 **节拍可视化实验室**，2D 图形对照（`#/labs/beat-visualizer`）、三维微缩世界（`/labs/beat-visualizer-3d/`，新标签打开）与五种起伏预设的趋势曲线页（`#/labs/beat-curves`）
+- 🥁 **节拍可视化实验室**，2D 图形对照（`#/labs/beat-visualizer`）；独立三维飞岛节拍器已迁到单独项目 `feidao-metronome`
 - 🖼️ **图片识谱**，粘贴或拖入截图，用 Docker 容器在本机完成转写
 - 🔧 **TypeScript 全栈**，类型安全
 
@@ -59,15 +59,9 @@ pnpm build
 
 ### 图片识谱
 
-实验室的「图片识谱」页使用本地容器识谱：用 Docker 在本机启动识谱容器，粘贴或拖入简谱截图后自动转写，图片只在本机处理，可离线使用。
+实验室的「图片识谱」页完全在浏览器内识别：粘贴或拖入简谱截图后自动转写，图片不上传，可离线重复使用。模型在首次识别时加载并缓存，约 25 MB。
 
-```bash
-pnpm recognition:up     # 构建并启动 127.0.0.1:4310
-pnpm recognition:logs   # 查看日志
-pnpm recognition:down   # 停止
-```
-
-线上页面可直接连接本机容器。部署到其他域名时，用 `JIANPU_RECOGNITION_ALLOWED_ORIGINS` 放行页面来源。容器构建、CORS 和手动安装说明见[识谱服务说明](apps/web/server/recognition/README.md)。
+识谱引擎是独立包 [`packages/omr`](packages/omr/README.md)，同一份代码也供离线评测使用。编辑器顶栏的「识图」入口走同一套浏览器识别。
 
 ### Windows 客户端开发
 

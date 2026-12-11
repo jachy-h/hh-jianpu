@@ -1,17 +1,15 @@
 {
   "name": "@hh-jianpu/web",
-  "version": "0.9.6",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build --config vite.lab-3d.config.ts",
-    "build:desktop": "tsc -b && vite build --mode desktop && vite build --mode desktop --config vite.lab-3d.config.ts",
-    "build:lab-3d": "vite build --config vite.lab-3d.config.ts",
+    "build": "tsc -b && vite build",
+    "build:desktop": "tsc -b && vite build --mode desktop",
     "preview": "vite preview",
-    "lint": "eslint src/ labs/",
-    "test": "vitest run",
-    "build:lab-3d-minitool": "vite build --config vite.lab-3d-minitool.config.ts"
+    "lint": "eslint src/",
+    "test": "vitest run"
   },
   "dependencies": {
     "@codemirror/commands": "^6.10.2",
@@ -23,6 +21,7 @@
     "@fontsource/orbitron": "^5.3.0",
     "@hh-jianpu/beat-visualizer": "workspace:*",
     "@hh-jianpu/core": "workspace:*",
+    "@hh-jianpu/omr": "workspace:*",
     "@hh-jianpu/score-library": "workspace:*",
     "@hh-jianpu/score-view": "workspace:*",
     "@lezer/highlight": "^1.2.3",

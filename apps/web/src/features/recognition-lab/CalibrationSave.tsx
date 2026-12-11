@@ -2,6 +2,15 @@ import React, { useRef, useState } from 'react';
 import { parse } from '@hh-jianpu/core';
 import { base64, type LabImage, type RecognitionDraft } from './recognition';
 
+/** base64 → SHA-256（与离线样本库的校验口径一致）。 */
+async function sha256Base64(value: string): Promise<string> {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 interface CalibrationSaveProps {
   readonly image: LabImage;
   readonly source: string;
@@ -56,10 +65,15 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
     setStatus('');
     try {
       const [original, input] = await Promise.all([base64(image.original), base64(image.preview)]);
+      const [hash, inputHash] = await Promise.all([sha256Base64(original), sha256Base64(input)]);
       const sample = {
+        version: 1,
+        hash,
+        inputHash,
         image: { name: image.name, type: image.original.type, original, input },
         song: String(fields.get('song') ?? '').trim() || score?.metadata.title?.trim() || suggestedTitle,
-        origin: String(fields.get('origin') ?? '').trim(),
+        // 来源留空时用原图哈希各自成组，避免所有样本混进同一个来源。
+        origin: String(fields.get('origin') ?? '').trim() || `image:${hash}`,
         kind: fields.get('kind'),
         draft,
         reference: {
@@ -67,28 +81,16 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
           ...(minutes !== undefined ? { minutes } : {}),
         },
       };
-      const response = await fetch('/api/recognition-lab/save-sample', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sample),
-      });
-      if (!response.headers.get('content-type')?.includes('application/json')) {
-        setStatus('本机样本库未连接，请确认本地服务正在运行。');
-        return;
-      }
-      const result = await response.json();
-      if (!response.ok) {
-        setStatus(result.error || '保存失败，请重试。');
-        return;
-      }
-      if (typeof result.duplicate !== 'boolean') {
-        setStatus('未收到样本库的保存确认，请重试。');
-        return;
-      }
-      setStatus(result.duplicate ? '这份样本已在本机样本库中。' :
-        scope === 'draft' ? '待校对素材已保存到本机样本库。' : '整页校对样本已保存到本机样本库。');
+      const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${sample.song || 'sample'}.omr.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setStatus(scope === 'draft' ? '待校对素材已导出。' : '整页校对样本已导出。');
     } catch {
-      setStatus('保存失败，请检查本地服务后重试。');
+      setStatus('导出失败，请重试。');
     } finally {
       setSaving(false);
     }
@@ -99,9 +101,9 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
       <form onSubmit={handleSave} noValidate>
         <div className="recognition-row-review recognition-calibration-save">
           <button type="submit" value="page" className="recognition-action recognition-primary"
-            disabled={!available || busy || saving || !source.trim()}>{saving ? '正在保存…' : '保存整页校对样本'}</button>
-          <span className="recognition-hint">{!available ? '请在本机运行的识谱实验页保存样本。'
-            : source.trim() ? '核对整页后，直接保存到本机样本库。' : '先识别或录入整页简谱。'}</span>
+            disabled={!available || busy || saving || !source.trim()}>{saving ? '正在导出…' : '导出整页校对样本'}</button>
+          <span className="recognition-hint">{source.trim()
+            ? '核对整页后导出样本文件，可用 pnpm omr:import 导入评测。' : '先识别或录入整页简谱。'}</span>
         </div>
         <details className="recognition-calibration-options" ref={options}>
           <summary>可选信息与待校对素材</summary>

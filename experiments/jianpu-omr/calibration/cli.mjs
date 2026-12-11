@@ -92,7 +92,7 @@ async function evaluate() {
   const model = modelFile ? { name: basename(modelFile), hash: sha256(await readFile(modelFile)) } : null;
   await update({ model, phase: 'prepare' });
   const [{ recognize, getLocalStatus }, { evaluateScore }] = await Promise.all([
-    import('../../../apps/web/server/recognition/local.mjs'), import('./score.mjs'),
+    import('../eval/recognize.mjs'), import('./score.mjs'),
   ]);
   const { local } = await getLocalStatus();
   if (!local) throw new Error('Install the local OMR engine using the experiment README.');

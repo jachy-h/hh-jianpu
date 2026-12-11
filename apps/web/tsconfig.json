@@ -6,7 +6,6 @@
     "baseUrl": "."
   },
   "include": [
-    "src/**/*",
-    "labs/**/*"
+    "src/**/*"
   ]
 }

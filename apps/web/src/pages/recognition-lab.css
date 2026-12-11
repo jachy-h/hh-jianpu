@@ -13,8 +13,7 @@
 }
 .recognition-header,
 .recognition-preview-bar,
-.recognition-check-header,
-.recognition-float-bar {
+.recognition-check-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -164,46 +163,10 @@
 .recognition-diff > div:last-child { background: #f6fcf4; border-color: #abc6b3; }
 .recognition-diff span { font-size: .74rem; color: var(--lab-muted); }
 .recognition-diff code { white-space: pre-wrap; overflow-wrap: anywhere; }
-.recognition-float {
-  position: fixed;
-  display: flex;
-  flex-direction: column;
-  z-index: 25;
-  right: 20px;
-  top: 110px;
-  width: min(460px, 46vw);
-  min-width: 280px;
-  min-height: 120px;
-  max-width: calc(100vw - 16px);
-  max-height: calc(100dvh - 16px);
-  resize: both;
-  border: 1px solid #b5c6ae;
-  border-radius: 9px;
-  box-shadow: 0 10px 32px #1b382434;
-  overflow: hidden;
-  background: #fff;
-}
-.recognition-float.is-collapsed {
-  height: fit-content !important;
-  min-height: 0;
-  max-height: none;
-  resize: none;
-}
-.recognition-float-bar { padding: 6px; background: #e7ede1; cursor: grab; user-select: none; touch-action: none; }
-.recognition-float-bar:active { cursor: grabbing; }
-.recognition-grip { cursor: inherit; white-space: nowrap; padding: 5px; font-size: .83rem; }
-.recognition-grip span { color: var(--lab-muted); }
-.recognition-filename { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lab-muted); font-size: .75rem; }
-.recognition-float-scroll { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; }
-.recognition-image { position: relative; }
-.recognition-image img { display: block; width: 100%; height: auto; }
-.recognition-stripe { position: absolute; left: 0; right: 0; pointer-events: none; background: #ffd86230; border-block: 1px solid #ca8c38a8; }
 .recognition-drop { pointer-events: none; position: fixed; z-index: 40; inset: 8px; border: 2px dashed var(--lab-accent); border-radius: 10px; background: #e4efe7e8; display: grid; place-items: center; font-size: 1.2rem; font-weight: 650; }
 @media (max-width: 767px) {
   .recognition-heading { gap: 5px 10px; }
   .recognition-actions { gap: 6px; }
-  .recognition-float { right: 8px; top: auto; bottom: min(28dvh, 182px); width: min(380px, calc(100vw - 16px)); min-width: 0; }
-  .recognition-float-scroll { flex: 0 1 34dvh; max-height: 34dvh; }
   .recognition-diff { grid-template-columns: 1fr; }
 }
 .recognition-settings {

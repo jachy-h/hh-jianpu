@@ -1,0 +1,17 @@
+{
+  "name": "@hh-jianpu/omr",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "浏览器内简谱图片识别：jpeditor OMR 主链 + onnxruntime-web",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "onnxruntime-web": "^1.27.0"
+  },
+  "devDependencies": {
+    "onnxruntime-node": "^1.29.0"
+  },
+  "license": "MIT"
+}

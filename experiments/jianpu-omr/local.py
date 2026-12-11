@@ -8,7 +8,9 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from fixtures import FONTS
+ROOT = Path(__file__).resolve().parents[2]
+FONT_DIR = ROOT / "packages/omr/scripts/fonts"
+DEFAULT_FONTS = ("LiberationSans-Regular.ttf", "LiberationSans-Bold.ttf", "LiberationMono-Regular.ttf")
 
 
 def normalize(ink):
@@ -22,9 +24,7 @@ def templates():
     variants = []
     configured = os.environ.get('JIANPU_OMR_FONTS')
     paths = ([Path(face) for face in configured.split(os.pathsep)] if configured else
-             [FONTS / face for face in ('Arial.ttf', 'Arial Bold.ttf', 'Courier New.ttf')] +
-             [Path('/usr/share/fonts/truetype/dejavu') / face
-              for face in ('DejaVuSans.ttf', 'DejaVuSans-Bold.ttf', 'DejaVuSansMono.ttf')])
+             [FONT_DIR / face for face in DEFAULT_FONTS])
     for path in paths:
         if not path.is_file():
             continue

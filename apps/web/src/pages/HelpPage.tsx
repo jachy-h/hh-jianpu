@@ -1,14 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import TopBar from '../components/Layout/TopBar';
 import SymbolReference from '../components/Help/SymbolReference';
+import ScorePlayground from '../components/Help/ScorePlayground';
 import { HELP_PAGE_VERSION, HELP_PAGE_UPDATED_DATE } from '../config';
 
 const SECTIONS = [
   { id: 'start', title: '先试一首', hint: '第一次使用，从这里开始' },
   { id: 'write', title: '怎么写谱', hint: '音符、节奏和歌词' },
   { id: 'practice', title: '怎么练习', hint: '慢放、循环和移调' },
-  { id: 'save', title: '保存与备份', hint: '留住曲谱，换设备也能用' },
+  { id: 'save', title: '保存与备份', hint: '建议选本地文件夹，误删也不丢' },
   { id: 'faq', title: '遇到问题', hint: '声音、拍数和显示' },
   { id: 'symbols', title: '符号速查', hint: '完整释义与键盘位置' },
 ] as const;
@@ -21,6 +22,50 @@ Q 1 1 5 5 | 6 6 5 - |
 C 一 闪 一 闪 亮 晶 晶
 Q 4 4 3 3 | 2 2 1 - |
 C 满 天 都 是 小 星 星`;
+
+const PLAYGROUND_PRESETS = [
+  { id: 'twinkle', label: '小星星', source: FIRST_SCORE },
+  {
+    id: 'lyrics',
+    label: '歌词',
+    source: `---
+标题: 写歌词
+速度: 80
+---
+Q 1 2 3 4 |
+C 我 的 歌 声`,
+  },
+  {
+    id: 'voices',
+    label: '双声部',
+    source: `---
+标题: 双声部
+速度: 80
+---
+Q[upper] 3/5/ 7/1'/ 1' - |
+Q[lower] 1 0 0 1 |`,
+  },
+  {
+    id: 'repeat',
+    label: '反复',
+    source: `---
+标题: 反复练习
+速度: 80
+---
+||: 1 2 3 4 | 5 6 7 1' :|| 1' - - - |`,
+  },
+  {
+    id: 'ornament',
+    label: '演奏符号',
+    source: `---
+标题: 演奏符号
+速度: 80
+---
+#4 5 b7 1' |
+(1 2 3) 4 |
+1/2/ 3/4/ 5 6 |`,
+  },
+] as const;
 
 interface ExampleProps {
   readonly children: string;
@@ -68,12 +113,8 @@ const BASIC_WRITING: readonly WritingRow[] = [
 
 const HelpPage: React.FC = () => {
   const [activeSection, setActiveSection] = useState<string>('start');
-  const [copyStatus, setCopyStatus] = useState('');
   const mainRef = useRef<HTMLElement>(null);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
-  const copyResetRef = useRef<ReturnType<typeof setTimeout>>();
-
-  useEffect(() => () => clearTimeout(copyResetRef.current), []);
 
   const handleScroll = () => {
     const main = mainRef.current;
@@ -95,17 +136,6 @@ const HelpPage: React.FC = () => {
     setActiveSection(id);
     sectionRefs.current[id]?.scrollIntoView({ block: 'start' });
     sectionRefs.current[id]?.focus({ preventScroll: true });
-  };
-
-  const handleCopy = async () => {
-    clearTimeout(copyResetRef.current);
-    try {
-      await navigator.clipboard.writeText(FIRST_SCORE);
-      setCopyStatus('已复制，粘贴到编辑器就能试试');
-    } catch {
-      setCopyStatus('未能复制，请选中下方示例文字手动复制');
-    }
-    copyResetRef.current = setTimeout(() => setCopyStatus(''), 5000);
   };
 
   const sectionProps = (id: string) => ({
@@ -149,8 +179,8 @@ const HelpPage: React.FC = () => {
                 <ol className="my-6 grid gap-4 sm:grid-cols-3 sm:gap-5">
                   {[
                     ['打开曲谱', '回到首页，点击“新建曲谱”，或选一首示例。'],
-                    ['输入数字', '把下方示例复制到编辑器，曲谱会自动显示。'],
-                    ['点击播放', '点击底部的播放按钮，听听你写的旋律。'],
+                    ['改改数字', '在下方试写区直接改数字，谱面会立刻更新；写错了会标红。'],
+                    ['点击播放', '回到曲谱页面，点击底部的播放按钮，听听旋律。'],
                   ].map(([title, description], index) => (
                     <li key={title} className="relative pl-7 sm:border-t-2 sm:border-barline sm:pl-0 sm:pt-3">
                       <span className="absolute left-0 top-0 font-mono text-sm text-stone-400 sm:static sm:text-xs">0{index + 1}</span>
@@ -159,21 +189,16 @@ const HelpPage: React.FC = () => {
                     </li>
                   ))}
                 </ol>
-                <div className="overflow-hidden rounded-xl border border-barline bg-white">
-                  <div className="flex items-center justify-between gap-3 border-b border-barline px-4 py-3">
-                    <span className="text-sm font-medium">试写《小星星》</span>
-                    <button type="button" onClick={handleCopy} className="rounded-md bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-highlight">复制示例</button>
-                  </div>
-                  <pre className="whitespace-pre-wrap break-words px-5 py-4 font-mono text-sm leading-7"><code>{FIRST_SCORE}</code></pre>
-                </div>
-                <p role="status" className="mt-2 min-h-5 text-xs text-blue-700">{copyStatus}</p>
+                <h3 className="mt-8 text-sm font-semibold">先在这里改改看</h3>
+                <p className="mt-1 text-xs leading-6 text-stone-500">改源码，谱面会立刻更新；修改只留在当前页面，不会保存到你的曲谱。</p>
+                <ScorePlayground presets={PLAYGROUND_PRESETS} defaultPresetId="twinkle" />
                 <p className="mt-1 text-sm leading-7 text-stone-600">数字是音符，<code>|</code> 是小节线，<code>-</code> 让前一个音多唱一拍。<br />以 <code>C</code> 开头的行是歌词，不想写歌词时可以省略。</p>
                 <Link to="/" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">去首页试试 <span aria-hidden="true">→</span></Link>
               </section>
 
               <section {...sectionProps('write')} aria-labelledby="write-title">
                 <h2 id="write-title" className="text-xl font-semibold">02 <span className="ml-2">怎么写谱</span></h2>
-                <p className="mb-5 mt-3 text-sm leading-7 text-stone-600">先记住这些常用写法。符号用英文输入，音符之间留空格。</p>
+                <p className="mb-5 mt-3 text-sm leading-7 text-stone-600">先记住这些常用写法。符号用英文输入，音符之间留空格；想边看边改，可以回到上面的试写区切换示例。</p>
                 <div className="overflow-hidden rounded-xl border border-barline bg-white">
                   <div className="hidden grid-cols-[7rem_10rem_1fr] gap-3 border-b border-barline bg-stone-50 px-4 py-3 text-xs text-stone-500 lg:grid"><span>想要</span><span>这样写</span><span>含义</span></div>
                   <dl className="divide-y divide-stone-100">
@@ -229,28 +254,29 @@ const HelpPage: React.FC = () => {
                     <Example>{"Q[upper] 3/5/ 7/1'/ 1' - |\nQ[lower] 1 0 0 1 |"}</Example>
                     <p>两行小节数要一致，每小节各自凑满拍数。4/4 拍中，整小节不演奏就写 <code>0 0 0 0 |</code>。</p>
                     <p>歌词分别用 <code>C[upper]</code> 和 <code>C[lower]</code>，按各自声部从头分配。后续旋律行也要注明声部；普通 Q 行按先后顺序演奏，不会自动变成双声部。</p>
-                    <p>底部播放条可分别静音旋律或伴奏。目前支持两个单音声部，暂不支持和弦、琶音或第三声部。</p>
+                    <p>在播放设置中可分别静音旋律或伴奏。目前支持两个单音声部，暂不支持和弦、琶音或第三声部。</p>
                   </Fold>
                 </div>
               </section>
 
               <section {...sectionProps('practice')} aria-labelledby="practice-title">
                 <h2 id="practice-title" className="text-xl font-semibold">03 <span className="ml-2">怎么练习</span></h2>
-                <p className="mb-5 mt-3 text-sm leading-7 text-stone-600">打开一首曲谱，在底部播放条调整。竹笛新手可以从首页“竹笛入门”的练习曲开始。</p>
+                <p className="mb-5 mt-3 text-sm leading-7 text-stone-600">打开一首曲谱，在底部播放条调整。移动端点播放条右侧的上箭头展开完整设置。竹笛新手可以从首页“竹笛入门”的练习曲开始。</p>
                 <dl className="divide-y divide-barline text-sm">
                   {[
                     ['慢一点练', '把练习速度调到 0.5×，熟悉后再加速。可选 0.5×～1.5×，不改变原谱速度。'],
                     ['留时间准备', '播放前选择 4、8 或 16 拍预备拍；选 0 拍则直接开始。'],
-                    ['反复练一段', '先点播放条的“循环”按钮，再在预览中点击起点小节 A 和终点小节 B。两端小节都会循环播放；再次点“循环”或清除选段后恢复全曲。'],
+                    ['反复练一段', '先点“循环”按钮（移动端在展开面板中），再在预览中点击起点小节 A 和终点小节 B。移动端也可以长按任意小节，直接以它为起点开启循环。两端小节都会循环播放；再次点“循环”或清除选段后恢复全曲。'],
                     ['暂停或重来', '暂停后可接着播放，停止后回到开头。光标不在编辑器内时，也可按空格播放或暂停。'],
-                    ['看得更清楚', '在播放条调整字号。手动滚动后，点击“恢复播放跟随”继续自动跟谱。'],
-                    ['按时值排版', '在播放条的排版设置中选择“时值排版”，音符起点的间距会反映时值；播放时竖线连续跟随拍点，曲谱较宽时可横向滚动。'],
+                    ['选择跟谱方式', '移动端在展开面板中选择“平滑跟随”“整行翻页”或“手动”。手动模式不自动滚动，适合自己翻谱或双手演奏。'],
+                    ['看得更清楚', '在播放条调整字号（移动端在展开面板中）。手动滚动后，点击“恢复播放跟随”继续自动跟谱。'],
+                    ['按时值排版', '在排版设置（移动端在展开面板中）选择“时值排版”，音符起点的间距会反映时值；播放时竖线连续跟随拍点，曲谱较宽时可横向滚动。'],
                   ].map(([title, text]) => (
                     <div key={title} className="grid gap-1 py-4 sm:grid-cols-[7rem_1fr] sm:gap-4"><dt className="font-medium">{title}</dt><dd className="leading-7 text-stone-600">{text}</dd></div>
                   ))}
                 </dl>
                 <Fold title="换音色、移调和竹笛指法">
-                  <p>网页默认使用“钢琴”，也可以在播放条的“音色”菜单中切换为“合成音”。切换音色会停止当前播放，再点播放即可听到新音色。</p>
+                  <p>网页默认使用“钢琴”，也可以在“音色”菜单（移动端在展开面板中）切换为“合成音”。切换音色会停止当前播放，再点播放即可听到新音色。</p>
                   <p>在编辑器打开移调，选择目标调号或筒音指法，核对结果后应用。移调会改变实际播放音高，双声部一起调整。</p>
                   <p>移调会整理谱文格式，不保留注释原文；想留原稿时，先下载一份。</p>
                 </Fold>
@@ -259,8 +285,9 @@ const HelpPage: React.FC = () => {
               <section {...sectionProps('save')} aria-labelledby="save-title">
                 <h2 id="save-title" className="text-xl font-semibold">04 <span className="ml-2">保存与备份</span></h2>
                 <div className="mb-5 mt-5 rounded-xl border border-blue-100 bg-blue-50 px-5 py-4 text-sm leading-7">
-                  <p className="font-medium">自动保存到当前浏览器，离开前确认“浏览器已保存”。</p>
-                  <p className="mt-1 text-stone-600">编辑公共示例会创建个人副本。清理浏览器网站数据可能丢失曲谱，记得下载备份。</p>
+                  <p className="font-medium">建议选择本地文件夹保存：目录备份正常时，误删浏览器数据也不会丢谱。</p>
+                  <p className="mt-1 text-stone-600">在支持文件夹选择的浏览器（如 Chrome / Edge 86+）中，打开首页「我的谱子 → 更改存储位置」，选择本地文件夹。曲谱会同步到文件夹的“曲谱”子目录，录音同步到“录音”子目录；清理浏览器网站数据后，磁盘上的文件仍在，重新授权原目录即可继续使用。</p>
+                  <p className="mt-1 text-stone-600">没有选择文件夹时，曲谱仍会自动保存到当前浏览器。清理网站数据前，先点“下载全部曲谱”留一份备份。</p>
                 </div>
                 <ol className="list-decimal space-y-3 pl-5 text-sm leading-7 text-stone-600">
                   <li><strong className="font-medium text-ink">留一首：</strong>在首页个人曲谱中点击“下载”。</li>
@@ -269,8 +296,8 @@ const HelpPage: React.FC = () => {
                 </ol>
                 <p className="my-4 text-xs leading-6 text-stone-500">下载的是可再次编辑的 JSONC 曲谱文件；导入支持 JSON、JSONC 和曲谱备份包。</p>
                 <Fold title="本地文件夹备份与保存失败">
-                  <p>支持的浏览器可通过“更改存储位置”或首次录音时的提示选择本地文件夹。曲谱保存在所选文件夹的“曲谱”子目录，录音保存在“录音”子目录；旧版直接放在根目录的曲谱仍会正常读取。</p>
-                  <p>浏览器自动保存和文件夹备份各有状态：“浏览器已保存”不代表“目录备份已同步”。浏览器保存失败，点击“重试保存”；目录备份失败，点击“重试”。浏览器重启或清除权限后，需要重新授权：点击提示中的“重新授权”，或到首页「我的谱子 → 更改存储位置」重新选择原目录，并在浏览器弹窗中允许编辑。不支持目录选择时，可以下载文件备份。</p>
+                  <p>选择文件夹后，曲谱保存在“曲谱”子目录，录音保存在“录音”子目录；旧版直接放在根目录的曲谱仍会正常读取。首次录音时也可以按提示选择文件夹。</p>
+                  <p>浏览器自动保存和文件夹备份各有状态：“浏览器已保存”不代表“目录备份已同步”。浏览器保存失败，点击“重试保存”；目录备份失败，点击“重试”。浏览器重启、清理网站数据或清除权限后，需要重新授权：点击提示中的“重新授权”，或到首页「我的谱子 → 更改存储位置」重新选择原目录，并在浏览器弹窗中允许编辑。不支持目录选择时，可以下载文件备份。</p>
                   <p>下载的 JSONC 备份不包含录音；选择本地目录时，复制整个文件夹即可连同录音一起备份。</p>
                   <p>重复导入相同曲谱会跳过；同一曲谱内容不同时，保留原谱并新增导入副本。文件夹与浏览器发生冲突时，会保留较旧内容为“冲突副本”，可核对后整理。</p>
                 </Fold>

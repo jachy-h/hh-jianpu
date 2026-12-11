@@ -57,7 +57,7 @@ node jpeditor.mjs
 
 ```sh
 pnpm build:core
-node experiments/jianpu-omr/verify-love-score.mjs
+node --import tsx experiments/jianpu-omr/verify-love-score.mjs
 ```
 
 回归检查谱行、小节、音高与八度、时值、圆滑线端点和调拍速。歌词按小节逐音节统计，另外给出忽略标点的结果。该截图用于校准浅灰小节线的处理，结果代表此样本。识别运行时只读图片，模板只用于验收。
@@ -65,14 +65,14 @@ node experiments/jianpu-omr/verify-love-score.mjs
 也可以传入另一版《因为爱情》图片。脚本用本地 Python 将其转为 PNG，校验与模板重合的旋律，并报告额外小节、圆滑线匹配和剩余诊断：
 
 ```sh
-node experiments/jianpu-omr/verify-love-score.mjs '/path/to/因为爱情-简谱.JPG'
+node --import tsx experiments/jianpu-omr/verify-love-score.mjs '/path/to/因为爱情-简谱.JPG'
 ```
 
 ## 本地校对样本与持续评测
 
-1. 运行 `pnpm dev`，打开本机的 `/#/labs/recognition`。上传简谱，对照原图核对整页。
-2. 点击「保存整页校对样本」。无需填写表单，初稿正确时也可以直接保存。
-3. 原图、识别输入、初稿和校对稿直接写入 `local-data/omr`。评测命令默认读取这个目录。默认工作目录 `local-data/`、`local-runs/` 已被 Git 忽略。
+1. 运行 `pnpm dev`，打开本机的 `/#/labs/recognition`。上传简谱，对照原图核对整页；识别完全在浏览器里完成，不需要启动容器。
+2. 点击「导出整页校对样本」，浏览器会下载一个 `.omr.json`。初稿正确时也可以直接导出。
+3. 用 `pnpm omr:import /path/to/sample.omr.json` 导入 `local-data/omr`（评测命令默认读取这个目录）。默认工作目录 `local-data/`、`local-runs/` 已被 Git 忽略。
 
 展开「可选信息与待校对素材」可标记已核对的歌词、跳过现有语法无法录入的小节、记录整页校对用时，或把尚未核对的谱先存为素材。曲目默认取谱面标题，其次取图片文件名。来源留空时，每张原图使用各自的来源标识。同一曲目或同一本谱集有多张图时，建议填相同的曲目或来源组，便于归入同一数据组。
 
@@ -86,6 +86,30 @@ pnpm omr:eval --split validation --out local-runs/baseline --crops
 数据组为 `train`、`validation`、`test`、`regression`。首次评测前可以编辑数据目录下的 `splits.json`，例如 `{"origin:自制练习":"train","song:待验收曲目":"test"}`。键按 NFKC 和小写归一化。未指定的组按同曲目和同来源的连通组分配，首次评测后写入 `assigned-splits.json`。若新素材连通了两个已分配到不同组的旧组，评测会报冲突，方便核对来源标签。把上述两个划分文件随数据一同备份。频繁调参用训练和验证组，阶段验收再跑留出测试组。
 
 报告包含 `report.md` 和 `report.json`，比较拍数之外的错音、八度、时值、弧线、歌词等。加 `--crops` 时保存有定位的错行裁片、实际输入 PNG 和检测到的数字坐标。输出使用新目录，便于保留历次结果。单行样本只给人工确认的范围打分。迟延为本机推理实测，校对时间为用户在整页样本中录入的实测。
+
+### 量化与 wasm 基准
+
+```sh
+uv pip install --python .venv/bin/python onnx
+.venv/bin/python -B quantize.py --src vendor/jpeditor/public/redist/ocr --out ../../local-runs/int8-models
+node bench-onnx-wasm.mjs ../../local-runs/int8-models/ch_PP-OCRv6_small_rec_infer.onnx int8
+OMR_MODELS="$PWD/../../local-runs/int8-models" node calibration/cli.mjs eval \
+  --dataset ../../local-data/omr-regression --split regression --out ../../local-runs/int8-quant-regression
+```
+
+2026-12-10 实测：rec 20.2 → 5.3 MiB（26%），但 wasm 单线程慢 6–10%，回归 32/33（休止 `0` 读成 `6`）。只省体积，不提速，暂不采用。
+
+### 几何移植校验
+
+`packages/omr/src/geometry` 是 `local.py` / `recognition_input.py` 的 TypeScript 移植。用 Python 的输出做逐行校验：
+
+```sh
+.venv/bin/python -B geometry-dump.py /path/to/page.png /tmp/geo
+node --import tsx geometry-check.ts /tmp/geo
+node --import tsx candidates-check.ts /tmp/geo
+```
+
+`geometry-check` 对比行序列、小节线、行中心与字高；`candidates-check` 对比自适应阈值图、减时线、跨行弧、括号与淡小节线候选。2026-12-10 在 4 个样本上全部一致。
 
 ### 已有渲染图开发回归
 

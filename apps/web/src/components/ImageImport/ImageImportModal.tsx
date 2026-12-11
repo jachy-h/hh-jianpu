@@ -12,10 +12,13 @@ import Modal from '../ui/Modal';
 interface ImageImportModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** 应用识别结果后把原图交给编辑器，用于悬浮对照查看。 */
+  onApplied?: (image: { url: string; name: string }) => void;
 }
 
-export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onClose }) => {
+export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onClose, onApplied }) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [recognizedImage, setRecognizedImage] = useState<{ preview: Blob; name: string } | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -25,6 +28,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
   // 重置状态
   const resetState = () => {
     setSelectedFile(null);
+    setRecognizedImage(null);
     clearOCRState();
   };
 
@@ -78,12 +82,16 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
   // 开始识别
   const handleRecognize = async () => {
     if (!selectedFile) return;
-    await recognizeImage(selectedFile);
+    const image = await recognizeImage(selectedFile);
+    setRecognizedImage(image);
   };
 
   // 应用结果
   const handleApply = (mode: 'replace' | 'append') => {
     applyOCRResult(mode);
+    if (recognizedImage && onApplied) {
+      onApplied({ url: URL.createObjectURL(recognizedImage.preview), name: recognizedImage.name });
+    }
     handleClose();
   };
 

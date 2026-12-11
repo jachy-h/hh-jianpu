@@ -6,6 +6,26 @@
   min-height:0
 }
 
+/* 演奏态上下渐隐，提示谱面还有内容；不拦截滚动和点击。 */
+.score-frame--fades::before,
+.score-frame--fades::after {
+  content:'';
+  position:absolute;
+  left:0;
+  right:0;
+  z-index:5;
+  height:28px;
+  pointer-events:none
+}
+.score-frame--fades::before {
+  top:0;
+  background:linear-gradient(to bottom, #FAFAF9 0%, rgba(250,250,249,0) 100%)
+}
+.score-frame--fades::after {
+  bottom:0;
+  background:linear-gradient(to top, #FAFAF9 0%, rgba(250,250,249,0) 100%)
+}
+
 .score-view {
   width:100%;
   max-width:100%;
@@ -13,7 +33,15 @@
   overflow:auto;
   -webkit-overflow-scrolling:touch;
   overscroll-behavior:contain;
-  touch-action:pan-x pan-y
+  touch-action:pan-x pan-y;
+  /* 跟谱视图不显示滚动条；滚动、横向跟随和手势仍正常。 */
+  scrollbar-width:none;
+  -ms-overflow-style:none
+}
+.score-view::-webkit-scrollbar {
+  width:0;
+  height:0;
+  display:none
 }
 
 .score-svg {

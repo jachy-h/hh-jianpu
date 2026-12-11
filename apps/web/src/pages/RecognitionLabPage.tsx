@@ -6,18 +6,14 @@ import Editor from '../components/Editor/Editor';
 import { ResizablePanels } from '../components/ResizablePanels';
 import ScoreView from '../components/ScoreView/ScoreView';
 import { createMyScore } from '../services/myScores';
-import { loadReviewConnection, requestRowReview, saveReviewConnection, type ReviewConnection } from '../features/recognition-lab/review-client';
-import { applyImageRepair, changedRows, checkRowRepair, enforceMeasureScope, errorTargets, lyricAlignmentMayChange, measureHasDiagnostic, measureScope, repairKnownErrors, selectedTargets,
-  type RepairTarget, type SelectionRange } from '../features/recognition-lab/repairs';
-import { ReviewSettings } from '../features/recognition-lab/ReviewSettings';
-import { FloatingScoreImage } from '../features/recognition-lab/FloatingScoreImage';
+import { applyImageRepair, changedRows, lyricAlignmentMayChange, measureHasDiagnostic, measureScope, repairKnownErrors, selectedTargets,
+  type SelectionRange } from '../features/recognition-lab/repairs';
+import { FloatingScoreImage } from '../components/FloatingScoreImage/FloatingScoreImage';
 import { CalibrationSave } from '../features/recognition-lab/CalibrationSave';
-import { TrainingProgress } from '../features/recognition-lab/TrainingProgress';
-import LocalRecognitionService from '../features/recognition-lab/LocalRecognitionService';
 import {
-  cropLabRow, loadLabImage, loadLocalRecognitionApi, melodyLines, normalizeLocalRecognitionApi, requestRecognition,
-  saveLocalRecognitionApi, slashWhitespaceFix, type LabImage, type RecognitionDraft, type ServiceStatus,
+  loadLabImage, melodyLines, slashWhitespaceFix, type LabImage, type RecognitionDraft,
 } from '../features/recognition-lab/recognition';
+import { recognizeInBrowser } from '../features/recognition-lab/browser-engine';
 import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
 import './recognition-lab.css';
 
@@ -31,15 +27,7 @@ const RecognitionLabPage: React.FC = () => {
   const [validatedSource, setValidatedSource] = useState('');
   const [draft, setDraft] = useState<RecognitionDraft | null>(null);
   const [pendingDraft, setPendingDraft] = useState<RecognitionDraft | null>(null);
-  const [service, setService] = useState<ServiceStatus | null>(null);
-  const [localApi, setLocalApi] = useState(() => loadLocalRecognitionApi());
-  const [checkingService, setCheckingService] = useState(true);
-  const [serviceVersion, setServiceVersion] = useState(0);
-  const [connection, setConnection] = useState<ReviewConnection | null>(() => loadReviewConnection());
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [trainingOpen, setTrainingOpen] = useState(false);
-  const hasReview = Boolean(connection);
-  const [busy, setBusy] = useState<'loading' | 'recognize' | 'review' | null>(null);
+  const [busy, setBusy] = useState<'loading' | 'recognize' | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -49,7 +37,6 @@ const RecognitionLabPage: React.FC = () => {
   const [location, setLocation] = useState<{ from: number; to: number } | null>(null);
   const [selection, setSelection] = useState<SelectionRange | null>(null);
   const [review, setReview] = useState<{ before: string; after: string } | null>(null);
-  const [progress, setProgress] = useState('');
   const [status, setStatus] = useState<PlaybackStatus>('idle');
   const [activeNotes, setActiveNotes] = useState<number[]>([]);
   const input = useRef<HTMLInputElement>(null);
@@ -73,24 +60,6 @@ const RecognitionLabPage: React.FC = () => {
     const timer = window.setTimeout(() => setValidatedSource(source), PARSE_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [source]);
-
-  useEffect(() => {
-    const request = new AbortController();
-    setCheckingService(true);
-    void requestRecognition<ServiceStatus>('status', request.signal, undefined, localApi).then(
-      value => {
-        if (request.signal.aborted) return;
-        setService(value);
-        setCheckingService(false);
-      },
-      () => {
-        if (request.signal.aborted) return;
-        setService({ local: false, geometry: false, sampleStorage: false });
-        setCheckingService(false);
-      },
-    );
-    return () => request.abort();
-  }, [localApi, serviceVersion]);
 
   useEffect(() => () => { job.current?.abort(); }, []);
 
@@ -135,18 +104,19 @@ const RecognitionLabPage: React.FC = () => {
     setBusy('recognize');
     const before = currentSource.current;
     try {
-      const result = await requestRecognition<RecognitionDraft>('recognize', request.signal, nextImage.preview, localApi);
+      const result = await recognizeInBrowser(nextImage.preview, { signal: request.signal });
       if (request.signal.aborted) return;
       if (!before.trim() && currentSource.current === before) handleUseDraft(result);
       else setPendingDraft(result);
     } catch (failure) {
       if (!request.signal.aborted) {
-        setError(failure instanceof Error && failure.name === 'Error' ? failure.message : '本地识谱失败，请检查容器状态。');
+        setError(failure instanceof Error && failure.name === 'Error'
+          ? failure.message : '浏览器内识别失败，请重试。');
       }
     } finally {
       if (!request.signal.aborted) setBusy(null);
     }
-  }, [handleUseDraft, localApi]);
+  }, [handleUseDraft]);
 
   const handleFile = useCallback(async (file: File) => {
     job.current?.abort();
@@ -173,20 +143,7 @@ const RecognitionLabPage: React.FC = () => {
     }
   }, [recognizeImage]);
 
-  const handleSaveLocalApi = useCallback((value: string | null) => {
-    let next: string;
-    try {
-      next = value ? normalizeLocalRecognitionApi(value) : '';
-    } catch {
-      return;
-    }
-    const saved = saveLocalRecognitionApi(next);
-    setLocalApi(next);
-    setNotice(saved ? '已保存本地识谱服务地址。' : '浏览器拒绝保存，本次页面内仍可使用。');
-  }, []);
-
   useEffect(() => {
-    if (settingsOpen || trainingOpen) return;
     const handlePaste = (event: ClipboardEvent) => {
       const item = [...(event.clipboardData?.items ?? [])].find(value => value.type.startsWith('image/'));
       const file = item?.getAsFile();
@@ -194,100 +151,23 @@ const RecognitionLabPage: React.FC = () => {
     };
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [handleFile, settingsOpen, trainingOpen]);
+  }, [handleFile]);
 
-  const handleReview = async (scope: 'row' | 'selection' | 'all') => {
-    if (busy) return;
+  /** 只应用本地可验证的规则，不调用任何服务。 */
+  const handleLocalRepair = (scope: 'selection' | 'all') => {
     const before = currentSource.current;
-    const originals = melodyLines(before);
-    const selectionTargets = scope === 'selection' ? selectedTargets(before, selection) : [];
-    let result = scope === 'all' ? repairKnownErrors(applyImageRepair(before, mapped ? draft : null))
-      : scope === 'selection' ? applyImageRepair(before, draft, selectionTargets) : before;
-    const repairedLines = melodyLines(result);
-    const targets: RepairTarget[] = scope === 'all' ? errorTargets(result)
-      : scope === 'selection' ? selectionTargets.filter(({ index }) => originals[index].text === repairedLines[index].text)
-        : [{ index: rowIndex }];
-    const request = new AbortController();
-    job.current?.abort();
-    job.current = request;
-    setError('');
-    setNotice('');
-    setReview(null);
-    setProgress('');
-    setBusy('review');
-
-    let skipped = 0;
-    let failure = '';
-    let protectedSkipped = false;
-    const options = mapped && image && draft && connection ? { image, draft, connection } : null;
-    const total = options ? targets.length : 0;
-    try {
-      if (options) {
-        for (const [index, target] of targets.entries()) {
-          if (request.signal.aborted || currentSource.current !== before) break;
-          const line = melodyLines(result)[target.index];
-          const imageRow = options.draft.rows[target.index];
-          const parsedResult = parse(result);
-          const { measures, protectedNumbers } = measureScope(parsedResult.score, line.number, imageRow);
-          const diagnostics = parsedResult.errors.filter(item => item.position.line === line.number);
-          const range = target.range;
-          const inScope = (measure: typeof measures[number]) => {
-            if (scope === 'all') return diagnostics.some(item => measureHasDiagnostic(measure, item));
-            if (!range || !measure.sourceRange) return true;
-            return line.from + range.from < measure.sourceRange.to && line.from + range.to > measure.sourceRange.from;
-          };
-          const allowed = new Set(measures.filter(measure => !protectedNumbers.has(measure.number)
-            && inScope(measure)).map(measure => measure.number));
-          if (protectedNumbers.size && !allowed.size) {
-            protectedSkipped = true;
-            continue;
-          }
-          if (scope === 'all' && !allowed.size) continue;
-          const messages = diagnostics.filter(item => !measures.some(measure =>
-            protectedNumbers.has(measure.number) && measureHasDiagnostic(measure, item))).map(item => item.message);
-          if (scope === 'all' || protectedNumbers.size) {
-            messages.push(`只允许修改小节 ${[...allowed].join('、')}。编号是全曲小节号，保留其他小节的源码和小节边界。`);
-          }
-          if (target.range) {
-            const excerpt = line.text.slice(target.range.from, target.range.to);
-            messages.push(`仅可更改源码中从第 ${target.range.from + 1} 到第 ${target.range.to} 个字符的选区 ${JSON.stringify(excerpt)}，其余字符和空格逐字保留。仍输出整个 Q 行。`);
-          }
-          setProgress(`正在复核 ${index + 1}/${total} 行…`);
-          try {
-            const crop = await cropLabRow(options.image, imageRow);
-            const proposed = await requestRowReview(options.connection, crop, line.text, [...messages, ...imageRow.issues], request.signal);
-            if (proposed !== line.text) {
-              const candidate = checkRowRepair(result, target, proposed);
-              if (scope === 'all' || protectedNumbers.size) enforceMeasureScope(result, candidate, line.number, allowed);
-              if (scope === 'all' && parse(candidate).errors.length >= parsedResult.errors.length) {
-                throw new Error('云端建议未解决已有诊断，已跳过。');
-              }
-              result = candidate;
-            }
-          } catch (reason) {
-            if (request.signal.aborted) return;
-            skipped += 1;
-            failure = reason instanceof Error ? reason.message : '云端复核失败。';
-          }
-        }
-      }
-      if (request.signal.aborted) return;
-      if (currentSource.current !== before) {
-        setNotice('复核期间源码已修改，请基于当前版本重新复核。');
-        return;
-      }
-      if (result !== before) setReview({ before, after: result });
-      const remaining = parse(result).errors.length;
-      const summary = result !== before ? `建议稿还剩 ${remaining} 个诊断，可核对后应用。`
-        : remaining ? `没有可应用的改动，还剩 ${remaining} 个诊断。` : '没有需要应用的改动。';
-      setNotice(protectedSkipped ? summary + ' 含连音符的小节已保留，等待支持对应语法。' : summary);
-      if (skipped) setError(`${skipped} 行未采用云端建议。${failure}`);
-    } finally {
-      if (!request.signal.aborted) {
-        setBusy(null);
-        setProgress('');
-      }
+    const targets = scope === 'selection' ? selectedTargets(before, selection) : undefined;
+    if (scope === 'selection' && !targets?.length) {
+      setNotice('请先在编辑器中选中需要修复的音符。');
+      return;
     }
+    const repaired = repairKnownErrors(applyImageRepair(before, mapped ? draft : null, targets));
+    if (repaired === before) {
+      setNotice('没有可自动修复的改动，请对照原图手动调整。');
+      return;
+    }
+    setReview({ before, after: repaired });
+    setNotice('已生成本地修复建议，可核对后应用。');
   };
 
   const handlePlay = async () => {
@@ -348,10 +228,6 @@ const RecognitionLabPage: React.FC = () => {
         </div>
       </header>
 
-      <LocalRecognitionService localApi={localApi}
-        service={service} checking={checkingService} disabled={busy !== null}
-        onSaveLocalApi={handleSaveLocalApi} onRefresh={() => setServiceVersion(value => value + 1)} />
-
       <section className="recognition-workspace" aria-label="简谱编辑和预览">
         <ResizablePanels defaultExpanded defaultLeftWidth={42} minLeftWidth={285} minRightWidth={285}
           left={<div className="recognition-editor"><Editor value={source} onChange={handleEdit}
@@ -399,18 +275,10 @@ const RecognitionLabPage: React.FC = () => {
           <h2>诊断与复核</h2>
           {image && <button type="button" className="recognition-action"
             disabled={busy !== null} onClick={() => void recognizeImage(image)}>识别当前图</button>}
-          <button type="button" className="recognition-action" onClick={() => setTrainingOpen(true)}>本地模型进度</button>
-          <button type="button" className="recognition-action" onClick={() => setSettingsOpen(true)}>
-            {hasReview ? '云端复核设置' : '配置云端复核'}
-          </button>
           <span role="status">{busy === 'loading' ? '正在读取图片…' : busy === 'recognize' ? '正在转写简谱…'
-            : busy === 'review' ? progress || '正在检查源码…' : notice ||
-            (checking ? '正在校验源码…' : source ? `${errors.length} 个语法诊断` : '等待乐谱')}</span>
+            : notice || (checking ? '正在校验源码…' : source ? `${errors.length} 个语法诊断` : '等待乐谱')}</span>
         </div>
         {error && <p className="recognition-error" role="alert">{error}</p>}
-        {service && !service.local && <p className="recognition-hint">
-          本地识谱服务未连接。请在上方「服务设置」中启动容器并填写服务地址。
-        </p>}
         {pendingDraft && <div className="recognition-row-review">
           <span>已生成新初稿。应用后会替换当前源码。</span>
           <button className="recognition-action recognition-primary" onClick={() => handleUseDraft(pendingDraft)}>使用识别初稿</button>
@@ -450,27 +318,16 @@ const RecognitionLabPage: React.FC = () => {
               第 {index + 1} 行{item.issues.length ? ' · 待核对' : ''}
             </option>)}
           </select></label>
-          <button className="recognition-action" disabled={!mapped || !hasReview || busy !== null}
-            onClick={() => void handleReview('row')}>云端复核这一行</button>
-          <span className="recognition-hint">
-            {!mapped ? '源码的谱行对应关系已变化，请参照原图手动核对。' : hasReview ? '仅发送所选谱行的图片与源码' : '请先配置云端复核'}
-          </span>
         </div>}
         {row?.issues.map(issue => <p className="recognition-hint" key={issue}>{issue}</p>)}
         {image && <CalibrationSave key={imageUrl} image={image} source={source}
           title={checking ? undefined : parsed.score?.metadata.title} draft={draft ?? pendingDraft}
-          available={Boolean(service?.sampleStorage)} busy={busy !== null || pendingDraft !== null} />}
+          available busy={busy !== null || pendingDraft !== null} />}
         <div className="recognition-row-review">
           <button type="button" className="recognition-action" disabled={!errors.length || busy !== null}
-            onClick={() => void handleReview('all')}>修复全部报错</button>
-          <button type="button" className="recognition-action" disabled={!selected.length || !mapped || (!connection && !draft?.localRepair) || busy !== null}
-            onClick={() => void handleReview('selection')}>修复所选源码</button>
-          {busy === 'review' && <button type="button" className="recognition-action" onClick={() => {
-            job.current?.abort();
-            setBusy(null);
-            setProgress('');
-            setNotice('已停止复核。');
-          }}>停止复核</button>}
+            onClick={() => handleLocalRepair('all')}>修复全部报错</button>
+          <button type="button" className="recognition-action" disabled={!selected.length || !mapped || busy !== null}
+            onClick={() => handleLocalRepair('selection')}>修复所选源码</button>
           <span className="recognition-hint">{selected.length
             ? `已选中 ${selected.length} 行的源码` : '可在编辑器中选中需要修复的音符'}</span>
         </div>
@@ -499,19 +356,6 @@ const RecognitionLabPage: React.FC = () => {
 
       </section>
 
-      {trainingOpen && <TrainingProgress onClose={() => setTrainingOpen(false)} />}
-      {settingsOpen && <ReviewSettings connection={connection}
-        onClose={() => setSettingsOpen(false)} onClear={() => {
-          const cleared = saveReviewConnection(null);
-          setConnection(null);
-          setSettingsOpen(false);
-          setNotice(cleared ? '已停用并清除保存的云端配置。' : '已停用。浏览器拒绝清除已保存的配置。');
-        }} onApply={value => {
-          const saved = saveReviewConnection(value);
-          setConnection(value);
-          setSettingsOpen(false);
-          setNotice(saved ? '已启用并保存云端配置。' : '已启用。浏览器拒绝保存，本次页面内仍可使用。');
-        }} />}
       {image && imageUrl && <FloatingScoreImage key={imageUrl} url={imageUrl} name={image.name} row={row}
         collapsed={collapsed} onToggle={() => setCollapsed(value => !value)} />}
       {dragging && <div className="recognition-drop" aria-hidden="true"><span>松开即可读取简谱图片</span></div>}

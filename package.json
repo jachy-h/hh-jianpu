@@ -1,6 +1,6 @@
 {
   "name": "hh-jianpu",
-  "version": "0.9.6",
+  "version": "0.11.0",
   "private": true,
   "description": "A web-based dynamic numbered musical notation (jianpu) editor with AI-powered image recognition",
   "scripts": {
@@ -12,16 +12,13 @@
     "dev:desktop": "node scripts/desktop.mjs dev",
     "build:desktop": "pnpm --filter @hh-jianpu/desktop build",
     "release:desktop": "node scripts/desktop.mjs release",
-    "build:lab-3d": "pnpm --filter @hh-jianpu/web build:lab-3d",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
-    "omr:import": "node experiments/jianpu-omr/calibration/cli.mjs import",
-    "omr:eval": "node experiments/jianpu-omr/calibration/cli.mjs eval",
-    "omr:compare": "node experiments/jianpu-omr/calibration/cli.mjs compare",
-    "omr:train": "node experiments/jianpu-omr/calibration/cli.mjs train",
-    "recognition:up": "docker compose -f docker-compose.recognition.yml up -d --build",
-    "recognition:down": "docker compose -f docker-compose.recognition.yml down",
-    "recognition:logs": "docker compose -f docker-compose.recognition.yml logs -f recognition",
+    "omr:import": "node --import tsx experiments/jianpu-omr/calibration/cli.mjs import",
+    "omr:eval": "node --import tsx experiments/jianpu-omr/calibration/cli.mjs eval",
+    "omr:compare": "node --import tsx experiments/jianpu-omr/calibration/cli.mjs compare",
+    "omr:train": "node --import tsx experiments/jianpu-omr/calibration/cli.mjs train",
+    "omr:probe": "node scripts/omr-probe.mjs",
     "release": "./scripts/release.sh",
     "build:shared": "node scripts/build-shared.mjs",
     "dev:minitool": "node scripts/dev.mjs minitool",
@@ -31,9 +28,7 @@
     "audit:minitool": "node scripts/audit-minitool.mjs",
     "package:minitool": "pnpm build:minitool && node scripts/package-minitool.mjs",
     "dev:web": "node scripts/dev.mjs web",
-    "dev:all": "node scripts/dev.mjs all",
-    "build:lab-3d-minitool": "pnpm --filter @hh-jianpu/web build:lab-3d-minitool",
-    "package:lab-3d": "pnpm build:lab-3d-minitool && node scripts/package-lab3d-minitool.mjs"
+    "dev:all": "node scripts/dev.mjs all"
   },
   "keywords": [
     "jianpu",

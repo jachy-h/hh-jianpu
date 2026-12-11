@@ -3,10 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { Readable } from 'node:stream';
 import { evaluateScore } from './score.mjs';
 import { importSample, sha256, snapshot } from './dataset.mjs';
-import { createRecognitionMiddleware } from '../../../apps/web/server/recognition/api.mjs';
 
 const regions = [{ top: .1, bottom: .2 }, { top: .4, bottom: .55 }, { top: .7, bottom: .8 }];
 const source = 'Q 1 2 3 4 |\nQ 5 6 7 1 |\nQ 4 3 2 1 ||';
@@ -74,35 +72,3 @@ test('import deduplicates exact revisions and preserves a split when a new sourc
   }
 });
 
-test('whole-page saves write once into the evaluation dataset and reject a different origin', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'jianpu-calibration-save-'));
-  try {
-    const image = (await readFile(new URL('../因为爱情-简谱.png', import.meta.url))).toString('base64');
-    const handle = createRecognitionMiddleware({ sampleDataset: directory });
-    const body = {
-      image: { name: 'example.png', original: image, input: image }, kind: 'other',
-      draft: null, reference: sample.reference,
-    };
-    async function send(origin) {
-      const request = Object.assign(Readable.from([Buffer.from(JSON.stringify(body))]), {
-        method: 'POST', url: '/api/recognition-lab/save-sample',
-        headers: { host: '127.0.0.1:4000', origin, 'content-type': 'application/json' },
-        socket: { remoteAddress: '127.0.0.1' },
-      });
-      const output = {};
-      await handle(request, {
-        writeHead(status) { output.status = status; },
-        end(content) { output.body = JSON.parse(content); },
-      }, () => assert.fail('Save route skipped'));
-      return output;
-    }
-    assert.equal((await send('https://example.com')).status, 403);
-    assert.deepEqual(await send('http://127.0.0.1:4000'), { status: 200, body: { duplicate: false } });
-    assert.deepEqual(await send('http://127.0.0.1:4000'), { status: 200, body: { duplicate: true } });
-    const entries = await snapshot(directory);
-    assert.equal(entries.length, 1);
-    assert.deepEqual(entries[0].sample.reference, sample.reference);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});

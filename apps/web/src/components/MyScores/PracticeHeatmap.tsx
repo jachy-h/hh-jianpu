@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { PracticeHeatmapData, PracticeHeatmapDay } from '../../services/practiceLog';
+import ButtonTip from '../ui/ButtonTip';
+import {
+  createPracticeLogDownloadFileName,
+  loadPracticeLog,
+  serializePracticeLogFile,
+  type PracticeHeatmapData,
+  type PracticeHeatmapDay,
+} from '../../services/practiceLog';
 
 interface PracticeHeatmapProps {
   readonly data: PracticeHeatmapData;
@@ -121,6 +128,18 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
 
   const handleLeave = useCallback(() => setTooltip(null), []);
 
+  // 下载的是每日记录本身，而不是曲谱或录音；格式与所选目录中的镜像文件一致。
+  const handleDownload = useCallback(() => {
+    const text = serializePracticeLogFile(loadPracticeLog());
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = createPracticeLogDownloadFileName();
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }, []);
+
   return (
     <section
       aria-labelledby="practice-heatmap-heading"
@@ -209,12 +228,32 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
         </div>
       </div>
 
-      <div className="mt-2 flex items-center justify-end gap-1 text-[10px] text-gray-400" aria-hidden="true">
-        <span>少</span>
-        {LEVEL_CLASSES.map((className, level) => (
-          <span key={level} className={`rounded-[2px] ${className}`} style={{ width: CELL_SIZE, height: CELL_SIZE }} />
-        ))}
-        <span>多</span>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-1 text-[10px] text-gray-400" aria-hidden="true">
+          <span>少</span>
+          {LEVEL_CLASSES.map((className, level) => (
+            <span key={level} className={`rounded-[2px] ${className}`} style={{ width: CELL_SIZE, height: CELL_SIZE }} />
+          ))}
+          <span>多</span>
+        </div>
+
+        <ButtonTip
+          tipContent={(
+            <span>
+              仅含每日练习日期与次数
+              <br />
+              不含曲谱、录音与曲目
+            </span>
+          )}
+          position="top"
+          onClick={handleDownload}
+          variant="nude"
+          size="sm"
+          className="text-gray-400 transition-colors hover:text-blue-500"
+          aria-label="下载练习记录 JSON，仅含每个练习日期和当天练习遍数，不含曲谱、录音和练习曲目"
+        >
+          下载练习记录
+        </ButtonTip>
       </div>
 
       {tooltip && typeof document !== 'undefined' && createPortal(

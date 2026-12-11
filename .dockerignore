@@ -5,8 +5,6 @@ node_modules
 **/__pycache__
 apps/web/dist
 apps/web/desktop-dist
-apps/web/lab3d-minitool-dist
-apps/web/build
 apps/minitool/build
 apps/desktop
 packages/*/dist

@@ -17,22 +17,6 @@ const BeatVisualizerLabPage: React.FC = () => (
               用小球观察均拍与指挥手势，调整速度，逐拍探索。二维图形保留原有的 2/4、3/4、4/4 与变速曲线。
             </p>
           </div>
-          <a
-            className="group flex items-center gap-2 rounded-full border border-stone-400/70 bg-white/55 px-5 py-2.5 text-xs font-semibold text-stone-700 shadow-sm transition hover:bg-white/80"
-            href="/labs/beat-visualizer-3d/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <span>
-              前往三维微缩世界
-              <span className="mt-0.5 block text-[9px] font-normal tracking-[0.14em] text-stone-400">
-                FLYING ISLAND METRONOME
-              </span>
-            </span>
-            <span className="text-base text-stone-400 transition group-hover:text-stone-700" aria-hidden="true">
-              ↗
-            </span>
-          </a>
         </div>
       </header>
 

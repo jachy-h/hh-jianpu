@@ -33,6 +33,7 @@
 
 - **Core** (`@hh-jianpu/core`): 解析、渲染、播放
 - **Web** (`@hh-jianpu/web`): React + Vite + Tailwind CSS
+- **OMR** (`@hh-jianpu/omr`): 浏览器内图片识谱（jpeditor 主链 + 几何复核 + 融合），经 Web Worker 调用
 - **Tech**: TypeScript 5.4, React 18, Vite 5.4, Zustand 4.5, Tone.js 15.0.4
 
 ```bash
@@ -83,3 +84,23 @@ pnpm lint         # Lint 检查
 
 
 > **以上是快速参考。详细规范请阅读 `.agents/instructions.md`。**
+
+<!-- aspec:begin -->
+<!-- aspec 0.3.0 · auto-generated, do not edit · src ~/.aspec -->
+
+## Version Control
+For every versioned development task:
+
+1. Write the proposed implementation plan to `docs/vx.y.z-plan.md` and create or update the matching `docs/vx.y.z-progress.md`.
+2. Present the plan to the user and wait for their explicit approval before changing source code, tests, version metadata, generated artifacts, or release assets for that version.
+3. If review feedback changes the scope or approach, update the plan and present the revised plan again. Do not begin development until the revised plan is explicitly approved.
+4. After approval, continuously update `docs/vx.y.z-progress.md` while implementing and verifying the work. Keep unfinished, blocked, and verified items distinct.
+
+## Documentation
+For every document you write:
+
+1. Write it in Markdown (`.md`), or in HTML (`.html`) when layout, embedded media, or styling actually requires it. Markdown is the default.
+2. Never produce `.txt`, `.docx`, `.pdf`, `.xlsx`, or other word-processor/office formats unless the user explicitly asks for that format by name.
+3. Keep prose plain and skimmable: headings, short paragraphs, lists, and tables where they help. No screenshots of text, no images of tables.
+4. Put project documents under `docs/` with a descriptive filename in the project's existing style; update the existing file instead of creating a near-duplicate.
+<!-- aspec:end -->

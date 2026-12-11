@@ -9,9 +9,13 @@ interface TopBarProps {
   actions?: React.ReactNode;
   /** 是否显示返回按钮 */
   backTo?: string;
+  /** 自定义返回行为；优先于 backTo，用于移动端在同一路由内切换状态。 */
+  onBack?: () => void;
   backLabel?: string;
   /** 居中/左侧副标题 */
   subtitle?: React.ReactNode;
+  /** 演奏态等场景下淡出顶栏，保留高度避免谱面重排。 */
+  hidden?: boolean;
 }
 
 /**
@@ -20,7 +24,7 @@ interface TopBarProps {
  * - 中间：可选副标题
  * - 右侧：actions slot
  */
-const TopBar: React.FC<TopBarProps> = ({ actions, backTo, backLabel = '返回', subtitle }) => {
+const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '返回', subtitle, hidden = false }) => {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const petHidden = useStore((state) => state.pagePetHidden);
@@ -35,12 +39,17 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, backLabel = '返回', 
   };
 
   return (
-    <header className="relative z-30 flex flex-shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-barline bg-white/80 px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur sm:px-4">
+    <header
+      aria-hidden={hidden || undefined}
+      className={`relative z-30 flex flex-shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-barline bg-white/80 px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur transition-[opacity,transform] duration-300 sm:px-4 ${
+        hidden ? 'pointer-events-none -translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
+      }`}
+    >
       {/* 左侧 */}
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        {backTo ? (
+        {backTo || onBack ? (
           <button
-            onClick={() => navigate(backTo)}
+            onClick={onBack ?? (() => navigate(backTo ?? '/'))}
             className="mr-1 flex shrink-0 items-center gap-1 text-sm text-blue-600 transition-colors hover:text-blue-800"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

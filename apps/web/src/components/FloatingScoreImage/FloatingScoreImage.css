@@ -1,0 +1,125 @@
+.floating-image {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  /* 高于 TopBar（z-30），低于节拍器/提示层（z-50+）。 */
+  z-index: 45;
+  right: 20px;
+  top: 110px;
+  width: min(460px, 46vw);
+  min-width: 280px;
+  min-height: 120px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  resize: both;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #b5c6ae;
+  border-radius: 9px;
+  box-shadow: 0 10px 32px #1b382434;
+  color: #233a32;
+}
+
+.floating-image.is-collapsed {
+  height: fit-content !important;
+  min-height: 0;
+  max-height: none;
+  resize: none;
+}
+
+.floating-image-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px;
+  background: #e7ede1;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.floating-image-bar:active { cursor: grabbing; }
+
+.floating-image-grip {
+  flex: none;
+  padding: 5px;
+  border: 0;
+  background: transparent;
+  color: #233a32;
+  font: inherit;
+  font-size: .83rem;
+  cursor: inherit;
+  white-space: nowrap;
+}
+
+.floating-image-grip span { color: #5d6c62; }
+
+.floating-image-filename {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #5d6c62;
+  font-size: .75rem;
+}
+
+.floating-image-action {
+  flex: none;
+  min-height: 33px;
+  padding: 5px 11px;
+  border: 1px solid #d6ddd4;
+  border-radius: 5px;
+  background: #fff;
+  color: #233a32;
+  font-size: .8rem;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+
+.floating-image-action:hover { background: #eaf1e9; border-color: #a9bbaf; }
+
+.floating-image-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+
+.floating-image-canvas { position: relative; }
+
+.floating-image-canvas img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.floating-image-stripe {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  background: #ffd86230;
+  border-block: 1px solid #ca8c38a8;
+}
+
+.floating-image :focus-visible {
+  outline: 2px solid #367c65;
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .floating-image {
+    right: 8px;
+    top: auto;
+    bottom: min(28dvh, 182px);
+    width: min(380px, calc(100vw - 16px));
+    min-width: 0;
+  }
+  .floating-image-scroll {
+    flex: 0 1 34dvh;
+    max-height: 34dvh;
+  }
+}

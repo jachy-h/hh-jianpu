@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BeatVisualizer, createBeatClock, resolveBeatFrame } from '@hh-jianpu/beat-visualizer';
 import type { Meter } from '@hh-jianpu/beat-visualizer';
-import { PillSelect } from './scene3d/PillSelect';
+import { PillSelect } from './PillSelect';
 
 type BeatValue = '2' | '3' | '4';
 type ModeValue = 'both' | 'bounce' | 'conducting';

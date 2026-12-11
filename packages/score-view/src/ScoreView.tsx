@@ -6,7 +6,7 @@ import { PlaybackCursor } from './PlaybackCursor.js';
 import { createSlurSegments } from './slur-segments.js';
 import { createIntroSegments } from './intro-segments.js';
 import MeasureView from './MeasureView.js';
-import { isPlaybackJump, playbackScrollTop, shouldRepositionCursor } from './playback-scroll.js';
+import { isPlaybackJump, playbackScrollTop, shouldRepositionCursor, smoothScrollStep } from './playback-scroll.js';
 import { createFollowResumeTimer } from './follow-resume.js';
 import { PitchOverlay, type PitchOverlaySource } from './pitch-overlay.js';
 
@@ -19,6 +19,8 @@ interface ScoreViewProps {
   onClearSourceRange?: () => void;
   /** 手动滚动时报告视口顶部谱行的首小节。 */
   onScrollMeasure?: (number: number, voiceId?: 'upper' | 'lower') => void;
+  /** 播放定位到新小节时报告小节编号。 */
+  onPlaybackMeasureChange?: (number: number) => void;
   score: Score;
   currentNoteIndex: number;
   activeNoteIndices?: number[];
@@ -34,6 +36,14 @@ interface ScoreViewProps {
   readPlaybackPosition?: () => PlaybackPosition | null;
   /** 手动浏览后闲置多久恢复跟随；省略或 0 表示不自动恢复。 */
   followResumeDelayMs?: number;
+  /** 跟谱方式：平滑跟随、整行翻页或纯手动浏览。 */
+  followMode?: 'smooth' | 'line' | 'manual';
+  /** 演奏态上下边缘渐隐，提示还有内容。 */
+  edgeFade?: boolean;
+  /** 演奏态强化当前行聚焦并显示左侧播放线。 */
+  focusCurrentLine?: boolean;
+  /** 长按小节：用于直接开启循环并设置起点。 */
+  onMeasureLongPress?: (measureNumber: number, voiceId?: 'upper' | 'lower') => void;
   noteFontSize?: number;
   onNoteClick?: (index: number) => void;
   onMeasureClick?: (measureNumber: number, voiceId?: 'upper' | 'lower') => void;
@@ -50,6 +60,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   onSourceRangeSelect,
   onClearSourceRange,
   onScrollMeasure,
+  onPlaybackMeasureChange,
   currentNoteIndex,
   activeNoteIndices,
   width,
@@ -61,6 +72,10 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   playbackStatus = 'idle',
   readPlaybackPosition,
   followResumeDelayMs,
+  followMode = 'smooth',
+  edgeFade = false,
+  focusCurrentLine = false,
+  onMeasureLongPress,
   noteFontSize = 18,
   onNoteClick,
   onMeasureClick,
@@ -71,6 +86,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   // 响应式：根据预览容器宽度自动调整
   const [containerWidth, setContainerWidth] = useState(width || 800);
   const [followPlayback, setFollowPlayback] = useState(true);
+  const autoFollow = followMode !== 'manual' && followPlayback;
   // 容器引用，用于滚动
   const containerRef = useRef<HTMLDivElement>(null);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -81,10 +97,14 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   const previousScroll = useRef<{ layout: ReturnType<typeof createLayout>; line: number; measure: number; height: number } | null>(null);
 
   useEffect(() => {
+    if (followMode !== 'manual') setFollowPlayback(true);
+  }, [followMode]);
+
+  useEffect(() => {
     if (!followResumeDelayMs || !Number.isFinite(followResumeDelayMs) || followResumeDelayMs < 0) return;
     const idle = createFollowResumeTimer(followResumeDelayMs, () => setFollowPlayback(true));
     idle.hold(interactionHeld.current);
-    idle.enable(isPlaying && !followPlayback);
+    idle.enable(isPlaying && followMode !== 'manual' && !followPlayback);
     const activity = () => idle.activity();
     const hold = () => { interactionHeld.current = true; idle.hold(true); };
     const release = () => { interactionHeld.current = false; idle.hold(false); };
@@ -100,7 +120,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
       holds.forEach(name => window.removeEventListener(name, hold, true));
       releases.forEach(name => window.removeEventListener(name, release, true));
     };
-  }, [isPlaying, followPlayback, followResumeDelayMs]);
+  }, [isPlaying, followMode, followPlayback, followResumeDelayMs]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -173,32 +193,87 @@ const ScoreView: React.FC<ScoreViewProps> = ({
 
   const playbackMeasure = latestActive?.measureNumber ?? layout.allNotes[currentNoteIndex]?.measureNumber;
 
+  useEffect(() => {
+    if (playbackMeasure !== undefined) onPlaybackMeasureChange?.(playbackMeasure);
+  }, [playbackMeasure, onPlaybackMeasureChange]);
+
   const cursorScroll = useRef<{ layout: typeof layout; line: number; measure: number; height: number } | null>(null);
+  const verticalSmooth = useRef<{ target: number; until: number } | null>(null);
   const handleCursorPosition = useCallback((cursor: TimeCursor) => {
     const container = containerRef.current;
-    if (!container || !followPlayback) { cursorScroll.current = null; return; }
+    if (!container || !autoFollow) {
+      cursorScroll.current = null;
+      verticalSmooth.current = null;
+      return;
+    }
     const previous = cursorScroll.current;
     const line = layout.lines[cursor.lineIndex];
     const x = cursor.x + scoreOffset;
     const padding = Math.min(container.clientWidth * 0.2, noteFontSize * 3);
-    const left = x < container.scrollLeft + padding || x > container.scrollLeft + container.clientWidth - padding
-      ? Math.max(0, x - container.clientWidth / 2) : container.scrollLeft;
+    const maxLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+    let left = container.scrollLeft;
+    if (x < container.scrollLeft + padding) {
+      left = Math.max(0, Math.min(maxLeft, x - container.clientWidth * 0.35));
+    } else if (x > container.scrollLeft + container.clientWidth - padding) {
+      left = Math.max(0, Math.min(maxLeft, x - container.clientWidth * 0.65));
+    }
     const lineChanged = shouldRepositionCursor(previous, layout, cursor.lineIndex, container.clientHeight);
     const jump = previous && (cursor.measureNumber < previous.measure || cursor.measureNumber > previous.measure + 1);
-    const top = lineChanged || jump ? playbackScrollTop(line.y, container.clientHeight, container.scrollHeight) : container.scrollTop;
     cursorScroll.current = { layout, line: cursor.lineIndex, measure: cursor.measureNumber, height: container.clientHeight };
-    if (left !== container.scrollLeft || top !== container.scrollTop) {
-      if (typeof container.scrollTo === 'function') container.scrollTo({ top, left, behavior: 'auto' });
-      else { container.scrollTop = top; container.scrollLeft = left; }
+
+    if (lineChanged || jump) {
+      // 与自然排版完全一致：只在换行时把新行移到视口上方三分之一处。
+      const top = playbackScrollTop(line.y, container.clientHeight, container.scrollHeight);
+      const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const behavior = followMode === 'line' || jump || reducedMotion || playbackStatus === 'paused' ? 'auto' : 'smooth';
+      if (typeof container.scrollTo === 'function') {
+        if (behavior === 'smooth') {
+          // 新行起点先横向立即到位，纵向交给浏览器 smooth，与自然排版使用同一条滚动路径。
+          container.scrollLeft = left;
+          container.scrollTo({ top, behavior: 'smooth' });
+          verticalSmooth.current = { target: top, until: performance.now() + 800 };
+        } else {
+          container.scrollTo({ top, left, behavior: 'auto' });
+          verticalSmooth.current = null;
+        }
+      } else {
+        container.scrollTop = top;
+        container.scrollLeft = left;
+        verticalSmooth.current = null;
+      }
+      return;
     }
-  }, [followPlayback, layout, noteFontSize, scoreOffset]);
+
+    // 纵向 smooth 期间不写 scrollLeft，避免打断浏览器的换行滚动。
+    const smoothing = verticalSmooth.current;
+    if (smoothing) {
+      const finished = Math.abs(container.scrollTop - smoothing.target) < 1;
+      if (finished || performance.now() >= smoothing.until) verticalSmooth.current = null;
+      else return;
+    }
+
+    const nextLeft = smoothScrollStep(container.scrollLeft, left);
+    if (nextLeft !== container.scrollLeft) container.scrollLeft = nextLeft;
+  }, [autoFollow, followMode, layout, noteFontSize, scoreOffset, playbackStatus]);
+
+  useEffect(() => {
+    cursorScroll.current = null;
+    verticalSmooth.current = null;
+  }, [layout]);
+
+  useEffect(() => {
+    if (playbackStatus === 'idle') {
+      cursorScroll.current = null;
+      verticalSmooth.current = null;
+    }
+  }, [playbackStatus]);
 
   // 每次换行主动将播放行放到视口上方三分之一处；手动浏览后暂停跟随。
   useEffect(() => {
     const container = containerRef.current;
     const isPlayback = currentNoteIndex >= 0;
     if (isPlayback && layoutMode === 'time' && readPlaybackPosition) return;
-    if (!container || (isPlayback && !followPlayback)) { previousScroll.current = null; return; }
+    if (!container || (isPlayback && !autoFollow)) { previousScroll.current = null; return; }
     const activeMeasure = isPlayback ? playbackMeasure : scrollToMeasure;
     if (!isPlayback) previousScroll.current = null;
     if (activeMeasure === undefined) return;
@@ -228,12 +303,12 @@ const ScoreView: React.FC<ScoreViewProps> = ({
       ? playbackScrollTop(line.y, container.clientHeight, container.scrollHeight)
       : Math.max(0, line.y - 20);
     const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const behavior = jump || reducedMotion ? 'auto' : 'smooth';
+    const behavior = followMode === 'line' || jump || reducedMotion ? 'auto' : 'smooth';
     userScroll.current = false;
     lastVisibleMeasure.current = undefined;
     if (typeof container.scrollTo === 'function') container.scrollTo({ top, left, behavior: isPlayback ? behavior : 'auto' });
     else { container.scrollTop = top; container.scrollLeft = left; }
-  }, [scrollToMeasure, layout, currentNoteIndex, playbackMeasure, followPlayback, viewportHeight, layoutMode, scoreOffset, noteFontSize, latestActive, readPlaybackPosition]);
+  }, [scrollToMeasure, layout, currentNoteIndex, playbackMeasure, autoFollow, followMode, viewportHeight, layoutMode, scoreOffset, noteFontSize, latestActive, readPlaybackPosition]);
 
   // 暂停播放后仍允许源码驱动预览定位，不被保留的播放索引覆盖。
   useEffect(() => {
@@ -250,8 +325,8 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   }, [scrollToMeasure, layout, isPlaying, layoutMode, scoreOffset]);
 
   return (
-    <div className="score-frame">
-      {currentNoteIndex >= 0 && !followPlayback && (
+    <div className={`score-frame${edgeFade ? ' score-frame--fades' : ''}`}>
+      {currentNoteIndex >= 0 && followMode !== 'manual' && !followPlayback && (
         <button type="button" onClick={() => setFollowPlayback(true)} className="score-follow">
           恢复播放跟随
         </button>
@@ -326,10 +401,22 @@ const ScoreView: React.FC<ScoreViewProps> = ({
             key={lineIdx}
           >
             {currentNoteIndex >= 0 && playbackMeasure !== undefined && line.measures.some(item => item.measure.number === playbackMeasure) && (
-              <rect x={Math.max(0, (line.measures[0]?.x ?? 0) - 12)} y={line.y - 6}
-                width={Math.max(0, layout.width - scoreOffset - Math.max(0, (line.measures[0]?.x ?? 0) - 12) - 12)}
-                height={Math.max(line.height, ...[...line.measures, ...(line.secondaryMeasures ?? [])].flatMap(measure =>
-                  (measure.lyrics ?? []).filter(lyric => !lyric.isPlaceholder).map(lyric => lyric.y - line.y + noteFontSize * 0.5))) + 12} rx={8} fill="#2563EB" opacity={0.07} pointerEvents="none" />
+              <>
+                <rect x={Math.max(0, (line.measures[0]?.x ?? 0) - 12)} y={line.y - 6}
+                  width={Math.max(0, layout.width - scoreOffset - Math.max(0, (line.measures[0]?.x ?? 0) - 12) - 12)}
+                  height={Math.max(line.height, ...[...line.measures, ...(line.secondaryMeasures ?? [])].flatMap(measure =>
+                    (measure.lyrics ?? []).filter(lyric => !lyric.isPlaceholder).map(lyric => lyric.y - line.y + noteFontSize * 0.5))) + 12} rx={8} fill="#2563EB" opacity={focusCurrentLine ? 0.1 : 0.07} pointerEvents="none" />
+                {focusCurrentLine && (
+                  <rect x={Math.max(0, (line.measures[0]?.x ?? 0) - 15)} y={line.y - 6}
+                    width={3}
+                    height={Math.max(line.height, ...[...line.measures, ...(line.secondaryMeasures ?? [])].flatMap(measure =>
+                      (measure.lyrics ?? []).filter(lyric => !lyric.isPlaceholder).map(lyric => lyric.y - line.y + noteFontSize * 0.5))) + 12} rx={1.5} fill="#2563EB" opacity={0.8} pointerEvents="none" />
+                )}
+                {focusCurrentLine && latestActive && !(layoutMode === 'time' && readPlaybackPosition) && (
+                  <line x1={latestActive.x} x2={latestActive.x} y1={line.y + 2} y2={line.y + line.height - 2}
+                    stroke="#2563EB" strokeWidth={1.5} opacity={0.4} pointerEvents="none" />
+                )}
+              </>
             )}
             {/* 行首小节线 */}
             <line
@@ -373,6 +460,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
                   if (range) onSourceRangeSelect(range);
                   onMeasureClick?.(number, voiceId);
                 } : onMeasureClick}
+                onMeasureLongPress={onMeasureLongPress}
                 isLoopSelected={Boolean(loopSelection && measureLayout.measure.number >= loopSelection.startMeasure && measureLayout.measure.number <= (loopSelection.endMeasure ?? loopSelection.startMeasure))}
               />
             ))}

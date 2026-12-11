@@ -7,11 +7,13 @@ import { TestStorage } from './test-storage';
 import {
   buildPracticeHeatmap,
   clearPracticeLog,
+  createPracticeLogDownloadFileName,
   loadPracticeLog,
   mergePracticeLogs,
   practiceLevelForCount,
   recordPracticeDay,
   scanPracticeLogFromFileSystem,
+  serializePracticeLogFile,
   syncPracticeLogToFileSystem,
   toPracticeDateKey,
 } from '../services/practiceLog';
@@ -92,6 +94,17 @@ describe('practiceLog', () => {
     }
   });
 
+  it('下载内容与目录镜像格式一致，文件名带时间戳', () => {
+    const text = serializePracticeLogFile({ '2026-12-08': 2, '2026-12-09': 1 });
+    expect(JSON.parse(text)).toEqual({
+      format: 'hh-jianpu-practice-log',
+      version: 1,
+      days: { '2026-12-08': 2, '2026-12-09': 1 },
+    });
+    expect(createPracticeLogDownloadFileName(new Date(2026, 11, 9, 8, 5, 3)))
+      .toBe('hh-jianpu-practice-log-20261209-080503.json');
+  });
+
   it('合并记录时同一天取较大值，重复扫描不会累加', () => {
     expect(mergePracticeLogs(
       { '2026-12-08': 2, '2026-12-09': 1 },
@@ -145,6 +158,14 @@ describe('PracticeHeatmap', () => {
     const html = renderToStaticMarkup(<PracticeHeatmap data={data} />);
     expect(html).toContain('完成一次录音练习后，这里会点亮');
     expect(html).toContain('aria-label="过去一年暂无练习记录"');
+  });
+
+  it('右下角提供下载按钮，并说明包含与不包含的内容', () => {
+    const data = buildPracticeHeatmap({ '2026-12-08': 1 }, new Date(2026, 11, 8, 12));
+    const html = renderToStaticMarkup(<PracticeHeatmap data={data} />);
+    expect(html).toContain('下载练习记录');
+    expect(html).not.toContain('仅含每日练习日期与次数，不含曲谱、录音与曲目');
+    expect(html).toContain('aria-label="下载练习记录 JSON，仅含每个练习日期和当天练习遍数，不含曲谱、录音和练习曲目"');
   });
 
   it('按年份标记跨年的热力图，且不依赖横向滚动容器', () => {

@@ -1,6 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { MeasureLayout } from '@hh-jianpu/core';
 import NoteView from './NoteView.js';
+
+const LONG_PRESS_MS = 480;
+const LONG_PRESS_MOVE_PX = 8;
 
 interface MeasureViewProps {
   selectedSourceRange?: { from: number; to: number } | null;
@@ -9,13 +12,61 @@ interface MeasureViewProps {
   noteFontSize?: number;
   onNoteClick?: (index: number) => void;
   onMeasureClick?: (measureNumber: number, voiceId?: 'upper' | 'lower') => void;
+  onMeasureLongPress?: (measureNumber: number, voiceId?: 'upper' | 'lower') => void;
   isLoopSelected?: boolean;
   joinedRepeatStart?: boolean;
   joinedRepeatEnd?: boolean;
 }
 
-const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, onNoteClick, onMeasureClick, isLoopSelected = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
+const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, onNoteClick, onMeasureClick, onMeasureLongPress, isLoopSelected = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
   const { measure, x, y, width, notes } = layout;
+  const longPressRef = useRef<{ timer: number; startX: number; startY: number; fired: boolean } | null>(null);
+
+  const clearLongPress = () => {
+    const state = longPressRef.current;
+    if (!state) return;
+    window.clearTimeout(state.timer);
+    // 已触发的长按要保留到 click 阶段，避免抬手后又补一次普通点击。
+    if (!state.fired) longPressRef.current = null;
+  };
+
+  useEffect(() => () => clearLongPress(), []);
+
+  const handlePointerDown = (event: React.PointerEvent) => {
+    if (!onMeasureLongPress || event.button !== 0) return;
+    clearLongPress();
+    const timer = window.setTimeout(() => {
+      const state = longPressRef.current;
+      if (!state) return;
+      state.fired = true;
+      onMeasureLongPress(measure.number, layout.voiceId);
+    }, LONG_PRESS_MS);
+    longPressRef.current = { timer, startX: event.clientX, startY: event.clientY, fired: false };
+  };
+
+  const handlePointerMove = (event: React.PointerEvent) => {
+    const state = longPressRef.current;
+    if (!state) return;
+    if (Math.hypot(event.clientX - state.startX, event.clientY - state.startY) > LONG_PRESS_MOVE_PX) clearLongPress();
+  };
+
+  const handlePointerUp = () => {
+    const state = longPressRef.current;
+    if (!state) return;
+    window.clearTimeout(state.timer);
+    if (!state.fired) longPressRef.current = null;
+  };
+
+  const handleClick = (event: React.MouseEvent) => {
+    const state = longPressRef.current;
+    if (state?.fired) {
+      longPressRef.current = null;
+      event.stopPropagation();
+      return;
+    }
+    longPressRef.current = null;
+    onMeasureClick?.(measure.number, layout.voiceId);
+  };
   const barTop = y + 8;
   const barBottom = y + (layout.height ?? Math.max(60, noteFontSize * 3.3)) - 8;
   const repeatCenter = notes.find(position => position.note.type === 'note')?.y ?? (barTop + barBottom) / 2;
@@ -33,18 +84,29 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
 
   return (
     <g
-      onClick={() => onMeasureClick?.(measure.number, layout.voiceId)}
+      onClick={handleClick}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={clearLongPress}
+      onPointerLeave={clearLongPress}
+      onContextMenu={(event) => { if (onMeasureLongPress) event.preventDefault(); }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          onMeasureClick?.(measure.number, layout.voiceId);
+          if (onMeasureClick) onMeasureClick(measure.number, layout.voiceId);
+          else onMeasureLongPress?.(measure.number, layout.voiceId);
         }
       }}
-      role={onMeasureClick ? 'button' : undefined}
-      tabIndex={onMeasureClick ? 0 : undefined}
-      aria-label={onMeasureClick ? `选择第 ${measure.number} 小节` : undefined}
-      className={onMeasureClick ? 'cursor-pointer' : undefined}
+      role={onMeasureClick || onMeasureLongPress ? 'button' : undefined}
+      tabIndex={onMeasureClick || onMeasureLongPress ? 0 : undefined}
+      aria-label={onMeasureLongPress
+        ? onMeasureClick
+          ? `第 ${measure.number} 小节：点击设置循环终点，长按重新设起点`
+          : `长按第 ${measure.number} 小节设置循环起点`
+        : onMeasureClick ? `选择第 ${measure.number} 小节` : undefined}
+      className={onMeasureClick || onMeasureLongPress ? 'cursor-pointer' : undefined}
     >
       {onMeasureClick && (
         <rect x={x} y={y} width={width} height={(layout.height ?? Math.max(60, noteFontSize * 3.3))} fill={isLoopSelected ? '#DBEAFE' : 'transparent'} opacity={isLoopSelected ? 0.65 : 1} />

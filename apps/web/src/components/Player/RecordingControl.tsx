@@ -337,7 +337,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
     <div className="relative">
       <div
         ref={stackRef}
-        className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-3 z-10 flex max-h-[55vh] w-60 max-w-[calc(100vw-2rem)] flex-col-reverse gap-1.5 overflow-y-auto sm:absolute sm:bottom-full sm:left-0 sm:mb-16 lg:mb-2"
+        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-3 z-10 flex max-h-[55vh] w-60 max-w-[calc(100vw-2rem)] flex-col-reverse gap-1.5 overflow-y-auto sm:absolute sm:bottom-full sm:left-0 sm:mb-16 lg:mb-2"
       >
         {isRecording && (
           <div
