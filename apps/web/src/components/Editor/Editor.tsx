@@ -188,6 +188,12 @@ interface EditorProps {
   parseErrors?: ParseError[];
   isAutoSaving?: boolean;
   lastSavedAt?: Date | null;
+  /** 自动保存因与另一首曲谱完全相同而未写入曲谱库。 */
+  saveBlocked?: boolean;
+  /** 重复提示中展示的另一首曲谱标题。 */
+  duplicateTitle?: string;
+  /** 点击重复提示中的「保存」，跳过重复检查强制写入。 */
+  onForceSave?: () => void;
   /** 移调确认后的回调，用于将移调结果保存为新曲谱 */
   onTransposeApply?: (newSource: string, titleSuffix?: string) => void;
   /** 编辑器获得焦点时的回调 */
@@ -212,7 +218,7 @@ function formatDelay(ms: number): string {
 /**
  * 简谱文本编辑器（CodeMirror 6）
  */
-const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, clearSelectionToken, scrollToLine, onSelectionChange }) => {
+const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, clearSelectionToken, scrollToLine, onSelectionChange }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [copied, setCopied] = useState(false);
@@ -394,6 +400,14 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
             >
               保存中…
             </TextTip>
+          ) : saveBlocked ? (
+            <TextTip
+              tipContent="本次修改未写入我的曲谱，可点击提示中的「保存」手动保存"
+              color="#D97706"
+              position="top"
+            >
+              未保存（重复曲谱）
+            </TextTip>
           ) : lastSavedAt ? (
             <TextTip
               tipContent={`每${formatDelay(AUTO_SAVE_DELAY_MS)}自动保存`}
@@ -418,6 +432,28 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
           )}
         </span>
       </div>
+
+      {/* 重复曲谱提示：移动端编辑模式没有顶栏保存状态，这里必须单独显示。 */}
+      {saveBlocked && (
+        <div
+          role="status"
+          className="flex flex-shrink-0 items-start gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-700"
+        >
+          <span className="min-w-0 flex-1">
+            检测到与「{duplicateTitle ?? '另一首曲谱'}」完全相同的谱，本次修改没有保存。
+            内容仍保留在当前编辑器中，可点击「保存」强制保存。
+          </span>
+          {onForceSave && (
+            <button
+              type="button"
+              onClick={onForceSave}
+              className="shrink-0 font-medium underline underline-offset-2 hover:text-amber-900"
+            >
+              保存
+            </button>
+          )}
+        </div>
+      )}
 
       {/* CodeMirror 容器：fill 剩余空间 */}
       <div

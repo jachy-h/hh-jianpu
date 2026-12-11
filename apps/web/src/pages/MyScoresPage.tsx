@@ -51,11 +51,12 @@ function formatTime(ts: number): string {
 
 const MyScoresPage: React.FC = () => {
   const navigate = useNavigate();
-  const { myScores, saveError, retrySave, currentScoreId, loadMyScore, deleteScore, renameScore, newScore, loadLibraryScore, refreshMyScores } =
+  const { myScores, saveError, retrySave, duplicateScore, forceSave, currentScoreId, loadMyScore, deleteScore, renameScore, newScore, loadLibraryScore, refreshMyScores } =
     useStore();
 
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [deleteRecordingCount, setDeleteRecordingCount] = useState<number | null>(null);
   const [isCountingRecordings, setIsCountingRecordings] = useState(false);
@@ -231,12 +232,18 @@ const MyScoresPage: React.FC = () => {
   const handleRenameStart = useCallback((score: MyScore) => {
     setRenamingId(score.id);
     setRenameValue(score.title);
+    setRenameError(null);
     setDeleteConfirmId(null);
   }, []);
 
   const handleRenameConfirm = useCallback(() => {
     if (renamingId && renameValue.trim()) {
-      renameScore(renamingId, renameValue.trim());
+      const result = renameScore(renamingId, renameValue.trim());
+      if (result.status === 'duplicate') {
+        setRenameError(`检测到与「${result.duplicateTitle}」完全相同的谱，重命名没有保存。`);
+      } else {
+        setRenameError(null);
+      }
     }
     setRenamingId(null);
     setRenameValue('');
@@ -812,6 +819,20 @@ const MyScoresPage: React.FC = () => {
               {saveError && (
                 <div role="alert" className="mb-3 rounded-lg bg-orange-50 px-3 py-2 text-xs text-error">
                   {saveError} <button onClick={retrySave} className="underline">重试保存</button>
+                </div>
+              )}
+              {renameError && (
+                <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-orange-50 px-3 py-2 text-xs text-error">
+                  <span>{renameError}</span>
+                  <button onClick={() => setRenameError(null)} className="underline">关闭</button>
+                </div>
+              )}
+              {duplicateScore && (
+                <div role="status" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                  <span>
+                    检测到与「{duplicateScore.title}」完全相同的谱，本次修改没有保存。内容仍保留在当前编辑器中。
+                  </span>
+                  <button onClick={forceSave} className="font-medium underline">保存</button>
                 </div>
               )}
               {storageError && (

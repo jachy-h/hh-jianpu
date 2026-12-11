@@ -304,3 +304,23 @@ describe('目录备份与恢复', () => {
     expect(scoresDir(directory).files.has(`${a.id}.jsonc`)).toBe(true);
   });
 });
+
+describe('完全相同的曲谱检测', () => {
+  it('按源码逐字匹配，并统一换行符', async () => {
+    const service = await import('../services/myScores');
+    const a = service.createMyScore('1 2 3 4\r\n5 6 7 1', 'A');
+
+    expect(service.findIdenticalScore('1 2 3 4\n5 6 7 1', null)?.id).toBe(a.id);
+    expect(service.findIdenticalScore('1 2 3 4\r5 6 7 1', null)?.id).toBe(a.id);
+    expect(service.findIdenticalScore('1 2 3 4\n5 6 7 1', a.id)).toBeNull();
+  });
+
+  it('空格、空行和标题不同都不算完全相同', async () => {
+    const service = await import('../services/myScores');
+    service.createMyScore('标题：A\n1 2 3 4', 'A');
+
+    expect(service.findIdenticalScore('标题：A\n1 2 3 4 ', null)).toBeNull();
+    expect(service.findIdenticalScore('标题：A\n\n1 2 3 4', null)).toBeNull();
+    expect(service.findIdenticalScore('标题：B\n1 2 3 4', null)).toBeNull();
+  });
+});

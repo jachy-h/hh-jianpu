@@ -104,6 +104,8 @@ const EditorPage: React.FC = () => {
     isAutoSaving,
     saveStatus,
     saveError,
+    duplicateScore,
+    forceSave,
     retrySave,
     setTempo,
     play,
@@ -222,6 +224,9 @@ const EditorPage: React.FC = () => {
       parseErrors={parseErrors}
       isAutoSaving={isAutoSaving}
       lastSavedAt={lastSavedAt}
+      saveBlocked={saveStatus === 'duplicate'}
+      duplicateTitle={duplicateScore?.title}
+      onForceSave={forceSave}
       onTransposeApply={(value) => saveAsNewScore(value, '移调版')}
       onFocus={() => setIsEditorFocused(true)}
       onBlur={() => setIsEditorFocused(false)}
@@ -310,6 +315,12 @@ const EditorPage: React.FC = () => {
               <span className="flex items-center gap-2 text-xs text-error" role="alert">
                 {playbackError}
                 <button onClick={() => void play()} className="underline hover:no-underline">重试</button>
+              </span>
+            )}
+            {saveStatus === 'duplicate' && duplicateScore && (
+              <span className="flex items-center gap-2 text-xs text-amber-600" role="status">
+                检测到与「{duplicateScore.title}」完全相同的谱，本次修改没有保存
+                <button onClick={forceSave} className="underline hover:no-underline">保存</button>
               </span>
             )}
             {isAutoSaving && (

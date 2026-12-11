@@ -22,6 +22,7 @@ import {
   createMyScore,
   updateMyScore,
   deleteMyScore,
+  findIdenticalScore,
   recordScorePractice,
   type MyScore,
 } from '../services/myScores';
@@ -154,6 +155,19 @@ function extractTitle(score: Score | null, source: string): string {
   return match?.[1]?.trim() || '未命名曲谱';
 }
 
+/** 保存时检测到的另一首完全相同的曲谱。 */
+export interface DuplicateScore {
+  readonly id: string;
+  readonly title: string;
+}
+
+export type SaveCommitResult = 'saved' | 'failed' | 'duplicate';
+
+export type RenameScoreResult =
+  | { readonly status: 'saved' }
+  | { readonly status: 'duplicate'; readonly duplicateTitle: string }
+  | { readonly status: 'failed' };
+
 interface AppState {
   // 源文本
   source: string;
@@ -218,8 +232,10 @@ interface AppState {
   myScores: MyScore[];
   currentScoreId: string | null; // 正在编辑的曲谱 ID（null 表示加载自示例或未保存）
   isAutoSaving: boolean;
-  saveStatus: 'idle' | 'saving' | 'saved' | 'error';
+  saveStatus: 'idle' | 'saving' | 'saved' | 'duplicate' | 'error';
   saveError: string | null;
+  /** 自动保存被完全相同的另一首谱拦截时记录该谱；手动保存后清空。 */
+  duplicateScore: DuplicateScore | null;
   lastSavedAt: Date | null; // 最近一次自动保存完成的时间
 
   // 操作
@@ -238,11 +254,13 @@ interface AppState {
   loadMyScore: (id: string) => void;
   /** 删除曲谱；默认连同录音一起删除，可显式保留录音。 */
   deleteScore: (id: string, options?: { readonly deleteRecordings?: boolean }) => void;
-  renameScore: (id: string, title: string) => void;
+  renameScore: (id: string, title: string) => RenameScoreResult;
   recordPractice: (id: string) => void;
   newScore: () => void;
   refreshMyScores: () => void;
   saveAsNewScore: (source: string, titleSuffix?: string) => void;
+  /** 跳过重复检查，强制把当前源码写入曲谱库。 */
+  forceSave: () => void;
 }
 
 /** 解析源文本并更新 store */
@@ -274,7 +292,26 @@ export const useStore = create<AppState>((set, get) => {
   let playbackRequest = 0;
   let parsedSource = '';
 
-  const commitEdit = (edit: { source: string; targetId: string | null }): boolean => {
+  const showDuplicateState = (duplicate: MyScore): void => {
+    set({
+      isAutoSaving: false,
+      saveStatus: 'duplicate',
+      saveError: null,
+      duplicateScore: { id: duplicate.id, title: duplicate.title },
+    });
+  };
+
+  const commitEdit = (
+    edit: { source: string; targetId: string | null },
+    options?: { readonly allowDuplicate?: boolean },
+  ): SaveCommitResult => {
+    if (!options?.allowDuplicate) {
+      const duplicate = findIdenticalScore(edit.source, edit.targetId);
+      if (duplicate) {
+        showDuplicateState(duplicate);
+        return 'duplicate';
+      }
+    }
     try {
       const { score, parseErrors } = parseSource(edit.source);
       parsedSource = edit.source;
@@ -297,14 +334,20 @@ export const useStore = create<AppState>((set, get) => {
         isAutoSaving: false,
         saveStatus: 'saved',
         saveError: null,
+        duplicateScore: null,
         lastSavedAt: new Date(),
         ...(scoreTempo ? { tempo: scoreTempo } : {}),
       });
-      return true;
+      return 'saved';
     } catch (error) {
       console.error('曲谱保存失败:', error);
-      set({ isAutoSaving: false, saveStatus: 'error', saveError: '本地保存失败，请重试或下载备份。' });
-      return false;
+      set({
+        isAutoSaving: false,
+        saveStatus: 'error',
+        saveError: '本地保存失败，请重试或下载备份。',
+        duplicateScore: null,
+      });
+      return 'failed';
     }
   };
 
@@ -319,7 +362,7 @@ export const useStore = create<AppState>((set, get) => {
     }
     if (!pendingEdit) return get().saveStatus !== 'error';
     const edit = pendingEdit;
-    if (!commitEdit(edit)) return false;
+    if (commitEdit(edit) === 'failed') return false;
     pendingEdit = null;
     return true;
   };
@@ -339,16 +382,23 @@ export const useStore = create<AppState>((set, get) => {
   // 输入时写入 localStorage 的源码是页面崩溃/刷新后的恢复草稿。
   // 启动时按草稿绑定的曲谱 ID 回写库，避免恢复后再次离开时丢失最新编辑。
   let recoveryFailed = false;
+  let recoveryDuplicate: DuplicateScore | null = null;
   try {
-  if (initialCurrentScoreId) {
-    const savedScore = findMyScore(initialCurrentScoreId);
-    if (savedScore && savedScore.source !== initialSource) {
-      updateMyScore(initialCurrentScoreId, {
-        source: initialSource,
-        title: extractTitle(initialParse.score, initialSource),
-      });
+    if (initialCurrentScoreId) {
+      const savedScore = findMyScore(initialCurrentScoreId);
+      if (savedScore && savedScore.source !== initialSource) {
+        const duplicate = findIdenticalScore(initialSource, initialCurrentScoreId);
+        if (duplicate) {
+          // 重复草稿不回写曲谱库，保留源码并提示用户手动保存。
+          recoveryDuplicate = { id: duplicate.id, title: duplicate.title };
+        } else {
+          updateMyScore(initialCurrentScoreId, {
+            source: initialSource,
+            title: extractTitle(initialParse.score, initialSource),
+          });
+        }
+      }
     }
-  }
   } catch {
     recoveryFailed = true;
   }
@@ -406,6 +456,7 @@ export const useStore = create<AppState>((set, get) => {
         isAutoSaving: true,
         saveStatus: draftSaved ? 'saving' : 'error',
         saveError: draftSaved ? null : '本地草稿保存失败，请及时下载备份。',
+        duplicateScore: null,
       });
       if (parseDebounceTimer) clearTimeout(parseDebounceTimer);
       parseDebounceTimer = setTimeout(() => {
@@ -424,7 +475,7 @@ export const useStore = create<AppState>((set, get) => {
       debounceTimer = setTimeout(() => {
         if (pendingEdit?.revision !== edit.revision) return;
         debounceTimer = null;
-        if (commitEdit(edit)) pendingEdit = null;
+        if (commitEdit(edit) === 'saved') pendingEdit = null;
       }, AUTO_SAVE_DELAY_MS);
     },
 
@@ -444,7 +495,16 @@ export const useStore = create<AppState>((set, get) => {
       if (scoreTempo) {
         player.setTempo(Math.round(scoreTempo * get().practiceSpeed));
       }
-      set({ source: s, score, parseErrors, loopSelection: null, loopModeActive: false, ...(scoreTempo ? { tempo: scoreTempo } : {}) });
+      const wasDuplicate = get().saveStatus === 'duplicate';
+      set({
+        source: s,
+        score,
+        parseErrors,
+        loopSelection: null,
+        loopModeActive: false,
+        ...(wasDuplicate ? { saveStatus: 'idle' as const, duplicateScore: null } : {}),
+        ...(scoreTempo ? { tempo: scoreTempo } : {}),
+      });
       // setSourceImmediate 用于加载示例/已存曲谱，不触发自动保存流程
       const currentId = get().currentScoreId;
       const persisted = savePersistedState(buildPersistedState(s, scoreTempo ?? get().tempo, get().playDelay, currentId));
@@ -453,7 +513,16 @@ export const useStore = create<AppState>((set, get) => {
     retrySave: () => {
       const { source, currentScoreId } = get();
       set({ isAutoSaving: true, saveStatus: 'saving', saveError: null });
-      if (commitEdit({ source, targetId: currentScoreId })) {
+      if (commitEdit({ source, targetId: currentScoreId }) === 'saved') {
+        pendingEdit = null;
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
+    },
+    forceSave: () => {
+      const { source, currentScoreId } = get();
+      set({ isAutoSaving: true, saveStatus: 'saving', saveError: null });
+      if (commitEdit({ source, targetId: currentScoreId }, { allowDuplicate: true }) === 'saved') {
         pendingEdit = null;
         if (debounceTimer) clearTimeout(debounceTimer);
         debounceTimer = null;
@@ -467,8 +536,9 @@ export const useStore = create<AppState>((set, get) => {
     myScores: loadMyScores(),
     currentScoreId: initialCurrentScoreId,
     isAutoSaving: false,
-    saveStatus: recoveryFailed ? 'error' : 'idle',
+    saveStatus: recoveryFailed ? 'error' : recoveryDuplicate ? 'duplicate' : 'idle',
     saveError: recoveryFailed ? '恢复草稿尚未写入曲谱库，请重试或下载备份。' : null,
+    duplicateScore: recoveryDuplicate,
     lastSavedAt: null,
 
     playbackStatus: 'idle',
@@ -714,6 +784,7 @@ export const useStore = create<AppState>((set, get) => {
         isAutoSaving: false,
         saveStatus: 'idle',
         saveError: null,
+        duplicateScore: null,
         lastSavedAt: null,
       });
       return true;
@@ -809,35 +880,44 @@ export const useStore = create<AppState>((set, get) => {
         void deleteRecordingsForScore(id).catch(() => undefined);
       }
       const updated = loadMyScores();
+      const clearDeletedDuplicate = (get().duplicateScore?.id === id || get().currentScoreId === id)
+        ? { duplicateScore: null, ...(get().saveStatus === 'duplicate' ? { saveStatus: 'idle' as const } : {}) }
+        : {};
       if (get().currentScoreId === id) {
-        set({ currentScoreId: null, myScores: updated });
+        set({ currentScoreId: null, myScores: updated, ...clearDeletedDuplicate });
         savePersistedState(buildPersistedState(get().source, get().tempo, get().playDelay, null));
       } else {
-        set({ myScores: updated });
+        set({ myScores: updated, ...clearDeletedDuplicate });
       }
     },
 
-    renameScore: (id: string, title: string) => {
-      if (!flushPendingEdit()) return;
+    renameScore: (id: string, title: string): RenameScoreResult => {
+      if (!flushPendingEdit()) return { status: 'failed' };
       const existing = loadMyScores().find((score) => score.id === id);
-      if (!existing) return;
+      if (!existing) return { status: 'failed' };
       const titleHeader = /^(\s*(?:标题|title)\s*[:：]).*$/mi;
+      const hasTitleHeader = titleHeader.test(existing.source);
       let source = existing.source.replace(titleHeader, (_match, prefix: string) => `${prefix}${title}`);
-      if (source === existing.source) {
+      if (source === existing.source && !hasTitleHeader) {
         source = source.startsWith('---')
           ? source.replace(/^---\s*\n/, (separator) => `${separator}标题：${title}\n`)
           : `标题：${title}\n${source}`;
       }
+      // 标题和谱文都没有变化时不写库，也避免已有重复谱在空重命名时误报。
+      if (title === existing.title && source === existing.source) return { status: 'saved' };
+      const duplicate = findIdenticalScore(source, id);
+      if (duplicate) return { status: 'duplicate', duplicateTitle: duplicate.title };
       try {
         updateMyScore(id, { title, source });
       } catch {
         set({ saveStatus: 'error', saveError: '重命名未保存，请重试或下载备份。' });
-        return;
+        return { status: 'failed' };
       }
       if (get().currentScoreId === id) {
         get().setSourceImmediate(source);
       }
       set({ myScores: loadMyScores() });
+      return { status: 'saved' };
     },
 
     recordPractice: (id: string) => {
@@ -892,7 +972,7 @@ Q 1 2 3 1 |`;
       try {
         created = createMyScore(finalSource, title);
       } catch {
-        set({ source: finalSource, score, parseErrors, currentScoreId: null, loopSelection: null, loopModeActive: false, saveStatus: 'error', saveError: '另存失败，已保留新稿，请重试或下载备份。' });
+        set({ source: finalSource, score, parseErrors, currentScoreId: null, loopSelection: null, loopModeActive: false, saveStatus: 'error', saveError: '另存失败，已保留新稿，请重试或下载备份。', duplicateScore: null });
         savePersistedState(buildPersistedState(finalSource, get().tempo, get().playDelay, null));
         return;
       }
@@ -905,6 +985,7 @@ Q 1 2 3 1 |`;
         loopModeActive: false,
         saveStatus: 'saved',
         saveError: null,
+        duplicateScore: null,
         source: finalSource,
         score,
         parseErrors,

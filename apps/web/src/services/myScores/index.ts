@@ -155,6 +155,25 @@ function generateId(): string {
   return `score-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** 统一换行符，避免 Windows/Unix 换行差异把同一首谱判成不同。 */
+export function normalizeScoreSource(source: string): string {
+  return source.replace(/\r\n?/g, '\n');
+}
+
+/**
+ * 查找与给定源码逐字一致的另一首曲谱。
+ *
+ * @param source - 待比较的谱文
+ * @param excludeId - 需要排除的曲谱 ID（通常是当前正在编辑的曲谱）
+ * @returns 第一首完全相同的曲谱；没有则返回 null
+ */
+export function findIdenticalScore(source: string, excludeId: string | null): MyScore | null {
+  const normalized = normalizeScoreSource(source);
+  return loadMyScores().find((score) => (
+    score.id !== excludeId && normalizeScoreSource(score.source) === normalized
+  )) ?? null;
+}
+
 export function serializeMyScoresBackup(scores: MyScore[] = loadMyScores()): string {
   return '// 哈哈简谱曲谱备份，可通过“导入曲谱”恢复。\n'
     + JSON.stringify({

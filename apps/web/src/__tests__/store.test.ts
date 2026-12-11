@@ -591,3 +591,141 @@ describe('循环练习', () => {
     expect(useStore.getState().player.setLoopRange).toHaveBeenLastCalledWith(null);
   });
 });
+
+describe('保存前检测完全相同的曲谱', () => {
+  it('改成与另一首逐字一致时不写曲谱库，保留草稿并提示', async () => {
+    const { useStore, library } = await setup();
+    const a = library.createMyScore(source('A'), 'A');
+    const b = library.createMyScore(source('B'), 'B');
+    useStore.getState().loadMyScore(a.id);
+
+    useStore.getState().setSource(source('B'));
+    await vi.advanceTimersByTimeAsync(1200);
+
+    expect(library.findMyScore(a.id)?.source).toBe(source('A'));
+    expect(useStore.getState().saveStatus).toBe('duplicate');
+    expect(useStore.getState().duplicateScore).toEqual({ id: b.id, title: 'B' });
+    expect(useStore.getState().source).toBe(source('B'));
+    expect(JSON.parse(storage.getItem(DRAFT_KEY)!).source).toBe(source('B'));
+  });
+
+  it('点击保存可以强制写入并清除重复状态', async () => {
+    const { useStore, library } = await setup();
+    const a = library.createMyScore(source('A'), 'A');
+    const b = library.createMyScore(source('B'), 'B');
+    useStore.getState().loadMyScore(a.id);
+    useStore.getState().setSource(source('B'));
+    await vi.advanceTimersByTimeAsync(1200);
+
+    useStore.getState().forceSave();
+
+    expect(library.findMyScore(a.id)?.source).toBe(source('B'));
+    expect(library.findMyScore(b.id)?.source).toBe(source('B'));
+    expect(useStore.getState().saveStatus).toBe('saved');
+    expect(useStore.getState().duplicateScore).toBeNull();
+  });
+
+  it('与自己当前内容一致时正常保存，不会被当成重复', async () => {
+    const { useStore, library } = await setup();
+    const a = library.createMyScore(source('A'), 'A');
+    useStore.getState().loadMyScore(a.id);
+
+    useStore.getState().setSource(source('A'));
+    await vi.advanceTimersByTimeAsync(1200);
+
+    expect(useStore.getState().saveStatus).toBe('saved');
+    expect(useStore.getState().duplicateScore).toBeNull();
+    expect(library.findMyScore(a.id)?.source).toBe(source('A'));
+  });
+
+  it('pagehide 时重复内容不写曲谱库，但草稿保留最新源码', async () => {
+    const { useStore, library } = await setup();
+    const a = library.createMyScore(source('A'), 'A');
+    library.createMyScore(source('B'), 'B');
+    useStore.getState().loadMyScore(a.id);
+    useStore.getState().setSource(source('B'));
+
+    events.dispatchEvent(new Event('pagehide'));
+
+    expect(library.findMyScore(a.id)?.source).toBe(source('A'));
+    expect(useStore.getState().saveStatus).toBe('duplicate');
+    expect(JSON.parse(storage.getItem(DRAFT_KEY)!).source).toBe(source('B'));
+  });
+
+  it('启动恢复遇到重复草稿时不静默写入，仍保留提示', async () => {
+    storage.setItem(LIBRARY_KEY, JSON.stringify([
+      { id: 'score-a', title: 'A', source: source('A'), createdAt: 1, updatedAt: 1 },
+      { id: 'score-b', title: 'B', source: source('B'), createdAt: 1, updatedAt: 1 },
+    ]));
+    storage.setItem(DRAFT_KEY, JSON.stringify({
+      source: source('B'),
+      currentScoreId: 'score-a',
+      sourceUpdatedAt: 5,
+      tempo: 120,
+      playDelay: 0,
+    }));
+
+    const { useStore, library } = await setup();
+
+    expect(library.findMyScore('score-a')?.source).toBe(source('A'));
+    expect(useStore.getState().source).toBe(source('B'));
+    expect(useStore.getState().saveStatus).toBe('duplicate');
+    expect(useStore.getState().duplicateScore).toEqual({ id: 'score-b', title: 'B' });
+  });
+
+  it('重命名后与另一首逐字一致时放弃写入并返回重复标题', async () => {
+    const { useStore, library } = await setup();
+    const a = library.createMyScore(source('A'), 'A');
+    library.createMyScore(source('B'), 'B');
+
+    const result = useStore.getState().renameScore(a.id, 'B');
+
+    expect(result).toEqual({ status: 'duplicate', duplicateTitle: 'B' });
+    expect(library.findMyScore(a.id)?.title).toBe('A');
+    expect(library.findMyScore(a.id)?.source).toBe(source('A'));
+  });
+
+  it('标题和谱文都没有变化时，空重命名不会被已有重复谱误报', async () => {
+    const { useStore, library } = await setup();
+    const a = library.createMyScore('标题：A\n1 2 3 4', 'A');
+    library.createMyScore('标题：A\n1 2 3 4', 'A');
+
+    const result = useStore.getState().renameScore(a.id, 'A');
+
+    expect(result).toEqual({ status: 'saved' });
+    expect(library.findMyScore(a.id)?.source).toBe('标题：A\n1 2 3 4');
+  });
+
+  it('重复状态下切换曲谱允许离开，并清空提示', async () => {
+    const { useStore, library } = await setup();
+    const a = library.createMyScore(source('A'), 'A');
+    const b = library.createMyScore(source('B'), 'B');
+    useStore.getState().loadMyScore(a.id);
+    useStore.getState().setSource(source('B'));
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(useStore.getState().saveStatus).toBe('duplicate');
+
+    useStore.getState().loadMyScore(b.id);
+
+    expect(useStore.getState().currentScoreId).toBe(b.id);
+    expect(useStore.getState().saveStatus).not.toBe('duplicate');
+    expect(useStore.getState().duplicateScore).toBeNull();
+    expect(library.findMyScore(a.id)?.source).toBe(source('A'));
+  });
+
+  it('删除提示中的重复曲谱后，下一次保存可以正常写入', async () => {
+    const { useStore, library } = await setup();
+    const a = library.createMyScore(source('A'), 'A');
+    const b = library.createMyScore(source('B'), 'B');
+    useStore.getState().loadMyScore(a.id);
+    useStore.getState().setSource(source('B'));
+    await vi.advanceTimersByTimeAsync(1200);
+
+    useStore.getState().deleteScore(b.id);
+    expect(useStore.getState().duplicateScore).toBeNull();
+    expect(useStore.getState().saveStatus).not.toBe('duplicate');
+
+    useStore.getState().forceSave();
+    expect(library.findMyScore(a.id)?.source).toBe(source('B'));
+  });
+});

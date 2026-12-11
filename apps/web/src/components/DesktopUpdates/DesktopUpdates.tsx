@@ -70,6 +70,10 @@ const DesktopUpdates: React.FC = () => {
       setStatus('曲谱保存失败，请先重试保存或导出备份。');
       return;
     }
+    if (saveStatus === 'duplicate') {
+      setStatus('曲谱修改尚未保存，请先处理重复曲谱提示或导出备份。');
+      return;
+    }
     setBusy(true);
     setStatus('正在启动安装程序…');
     try {
