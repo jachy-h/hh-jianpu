@@ -7,6 +7,22 @@
 
 <!-- 在此下方追加经验条目 -->
 
+## [LRN-20261211-002] @jachy/black-cat 0.4.1 的朝向、视线与落地反馈
+
+**状态**: resolved
+
+- `0.4.1` 新增 `setFacing`、`pointerTracking`、`attach`；现有 `mountBlackCat` / `play` / `playAction` / `advance` 调用兼容。
+- 朝向尽量用 `setFacing`，不要再对宿主做 `scaleX(-1)`：包内围绕 rig 锚点（脚底 `x=160`）镜像，宿主 CSS 原点要猜百分比，容易横跳。
+- `pointerTracking` 的更新发生在 `advance()` 里，必须继续由页面唯一的 rAF 驱动；页面隐藏、减少动态、触屏（`pointer: fine` 为 false）时要 `setPointerTracking(false)`，否则窗口指针监听会空转。
+- 包内 `dust` 效果的 `startPose` 是 `run`，只在跑步姿态绘制，落地（sit/jump）时不会出现。落地扬尘要自己用 `attach('ground', svgGroup)` 挂在脚底，再用 Web Animations 播短动画。
+- `wave` 需要 `sit` 且时长 1500ms；`stretch` 需要 `stand` 且 1570ms；`heart` 等效果 1650ms 后自动结束。悬停抚摸在状态机落到 `sit` 前 `playAction('wave')` 会失败，应按 150ms 重试并设总上限。
+- 自动化浏览器标签未聚焦时 rAF 和 Web Animations 都会被节流，`document.timeline.currentTime` 可能停住；验收前先 `tabs.focus`，必要时用截图强制出帧，不能据此判定动画没启动。
+
+### 元数据
+- 来源: user_request
+- 关联文件: apps/web/src/components/PagePet/PagePetLayer.tsx, apps/web/src/components/PagePet/pagePetInteraction.ts, apps/web/src/components/PagePet/page-pet.css
+- 标签: page-pet, black-cat, pointer-tracking, facing, web-animations
+
 ## [LRN-20261211-001] 列表页小黑猫迁到 @jachy/black-cat 的状态机注意点
 
 **状态**: resolved
@@ -15,7 +31,7 @@
 - 悬停时只停位移和巡逻，不要跳过 `advance`，否则 `setExpression('curious')` 没有过渡时间、点击 `jump` 和唤醒也会被冻结。
 - `play(state)` 的过渡需要时间，状态会暂时停在旧 state；安排下一个动作前要等 `cat.state` 落到 `sit`/`idle`，否则会出现趴着走路、跑着坐下。
 - `stretch` 要求 `stand` 姿态，先 `play('idle')`；等不到时重试并设 3 秒上限，避免卡在伸懒腰。
-- 包内画布 320×260、猫脚约 y=207，右侧留白很大；用 `translate(26%, 20.4%)` 对齐右下角，镜像原点取猫身中心（68.2%），否则左右翻转会横跳。
+- 包内画布 320×260、猫脚约 y=207，右侧留白很大；用 `translate(26%, 20.4%)` 对齐右下角，镜像原点取猫身中心（68.2%），否则左右翻转会横跳。（0.4.1 起改用包内 `setFacing`，这一段仅适用于 0.3.3）
 - `focus: false` 打开的浏览器标签会被 rAF 节流到约 1fps，行为测试看起来像“猫不动”；需要真实速度时用聚焦的浏览器（chrome-devtools）或明确说明节流。
 - 发布包是 0.x，精确锁 `0.3.3`；pnpm 的 `minimumReleaseAge` 对新包会要求 `minimumReleaseAgeExclude`，本次只放行这一条。
 - 列表内容底部仅在 `≥640px` 时预留 `9rem + safe-area`，滚到底时最后一张卡片能停在宠物上方。

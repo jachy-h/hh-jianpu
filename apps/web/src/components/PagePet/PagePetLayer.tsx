@@ -41,6 +41,34 @@ const PET_RETRY_LIMIT_MS = 3000;
 const PET_REACTION_MS = 1700;
 const WAKE_SLEEPY_MS = 1600;
 const WAVE_DURATION_MS = 1500;
+const LANDING_DUST_MS = 460;
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** 包内 Dust 只在 run 姿态下绘制，落地时自己做一个脚底小尘团。 */
+function createLandingDust(): SVGGElement {
+  const group = document.createElementNS(SVG_NS, 'g');
+  group.setAttribute('opacity', '0');
+  group.setAttribute('pointer-events', 'none');
+  group.setAttribute('data-page-pet-dust', '');
+  const puffs: ReadonlyArray<readonly [number, number, number, number]> = [
+    [-18, -2, 7, 3],
+    [-8, -5, 6, 2.6],
+    [2, -3, 7.5, 3.2],
+    [14, -1, 6, 2.6],
+    [-2, -8, 5, 2.2],
+  ];
+  for (const [cx, cy, rx, ry] of puffs) {
+    const ellipse = document.createElementNS(SVG_NS, 'ellipse');
+    ellipse.setAttribute('cx', String(cx));
+    ellipse.setAttribute('cy', String(cy));
+    ellipse.setAttribute('rx', String(rx));
+    ellipse.setAttribute('ry', String(ry));
+    ellipse.setAttribute('fill', '#34332c');
+    group.append(ellipse);
+  }
+  return group;
+}
 
 type Direction = 1 | -1;
 type PetMode = 'rest' | 'walk' | 'run' | 'nap' | 'stretch' | 'jump';
@@ -69,6 +97,8 @@ const PagePetLayer: React.FC = () => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const catRef = useRef<MountedBlackCat | null>(null);
   const dismissTimerRef = useRef<number | null>(null);
+  const dustRef = useRef<SVGGElement | null>(null);
+  const dustAnimationRef = useRef<Animation | null>(null);
 
   // 行为状态放在 ref 里，避免每帧触发 React 重渲染。
   const behaviorRef = useRef<PetBehavior>({ mode: 'rest', napPhase: 'lie', stretchPhase: 'stand' });
@@ -111,6 +141,21 @@ const PagePetLayer: React.FC = () => {
     cat.setPointerTracking(profile ?? false);
   }, [finePointer, hidden, reduceMotion]);
 
+  const playLandingDust = useCallback(() => {
+    const dust = dustRef.current;
+    if (!dust) return;
+    dustAnimationRef.current?.cancel();
+    dust.setAttribute('opacity', '0');
+    dustAnimationRef.current = dust.animate(
+      [
+        { opacity: 0, transform: 'translateY(0) scale(0.45)' },
+        { opacity: 0.45, transform: 'translateY(-1px) scale(1)', offset: 0.22 },
+        { opacity: 0, transform: 'translateY(-6px) scale(1.55)' },
+      ],
+      { duration: LANDING_DUST_MS, easing: 'ease-out' },
+    );
+  }, []);
+
   const playState = useCallback((state: string) => {
     const cat = catRef.current;
     if (!cat || cat.state === state) return;
@@ -131,7 +176,16 @@ const PagePetLayer: React.FC = () => {
     catRef.current = cat;
     // 新实例默认关闭视线，交给行为循环按模式下发。
     trackingKeyRef.current = '';
+
+    // 脚底尘团：只负责落地反馈，位置由包的 ground 附件点跟随。
+    const dust = createLandingDust();
+    cat.attach('ground', dust);
+    dustRef.current = dust;
+
     return () => {
+      dustAnimationRef.current?.cancel();
+      dustAnimationRef.current = null;
+      dustRef.current = null;
       cat.destroy();
       catRef.current = null;
     };
@@ -173,6 +227,8 @@ const PagePetLayer: React.FC = () => {
       setLeaving(false);
       cat.setPointerTracking(false);
       trackingKeyRef.current = 'off';
+      dustAnimationRef.current?.cancel();
+      dustRef.current?.setAttribute('opacity', '0');
       return undefined;
     }
 
@@ -182,6 +238,8 @@ const PagePetLayer: React.FC = () => {
       setLeaving(false);
       cat.setPointerTracking(false);
       trackingKeyRef.current = 'off';
+      dustAnimationRef.current?.cancel();
+      dustRef.current?.setAttribute('opacity', '0');
       cat.setExpression(null);
       playState('sit');
       cat.advance(4000);
@@ -382,9 +440,9 @@ const PagePetLayer: React.FC = () => {
       if (!document.hidden) {
         clockRef.current += delta;
         const events = cat.advance(delta);
-        // 跳跃落地扬尘：包内效果 640ms 后自动结束，不需要额外计时器。
+        // 跳跃落地扬尘：自己画脚底尘团，包内 Dust 只在 run 姿态可见。
         for (const event of events) {
-          if (event.name === 'land') cat.setLayer('dust', true);
+          if (event.name === 'land') playLandingDust();
         }
         update(delta);
         syncTransform();
@@ -402,7 +460,7 @@ const PagePetLayer: React.FC = () => {
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [applyTracking, hidden, playState, reduceMotion, smallScreen, syncTransform]);
+  }, [applyTracking, hidden, playLandingDust, playState, reduceMotion, smallScreen, syncTransform]);
 
   useEffect(() => () => {
     if (dismissTimerRef.current !== null) window.clearTimeout(dismissTimerRef.current);
