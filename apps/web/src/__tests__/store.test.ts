@@ -56,9 +56,9 @@ afterEach(() => {
 });
 
 describe('播放音色偏好', () => {
-  it('默认使用钢琴，播放中切换到合成音会停止播放并保存偏好', async () => {
+  it('默认使用自然钢琴，播放中切换到合成音会停止播放并保存偏好', async () => {
     const { useStore } = await setup();
-    expect(useStore.getState().instrumentId).toBe('piano');
+    expect(useStore.getState().instrumentId).toBe('natural-piano');
     await useStore.getState().play();
     const { player, setInstrument } = useStore.getState();
     setInstrument('triangle');
@@ -68,21 +68,21 @@ describe('播放音色偏好', () => {
     expect(storage.getItem('hh-jianpu-instrument')).toBe('triangle');
   });
 
-  it('未知音色偏好回退到钢琴，拒绝选择且不打断播放', async () => {
+  it('未知音色偏好回退到自然钢琴，拒绝选择且不打断播放', async () => {
     const id = 'missing';
     storage.setItem('hh-jianpu-instrument', id);
     const { useStore } = await setup();
     const original = useStore.getState().source;
-    expect(useStore.getState().instrumentId).toBe('piano');
+    expect(useStore.getState().instrumentId).toBe('natural-piano');
     await useStore.getState().play();
     useStore.getState().setInstrument(id);
-    expect(useStore.getState().instrumentId).toBe('piano');
+    expect(useStore.getState().instrumentId).toBe('natural-piano');
     expect(useStore.getState().player.setInstrument).not.toHaveBeenCalled();
     expect(useStore.getState().player.stop).not.toHaveBeenCalled();
     expect(useStore.getState().source).toBe(original);
   });
 
-  it.each(['triangle', 'piano'])('恢复已保存的音色偏好 %s', async (id) => {
+  it.each(['triangle', 'piano', 'natural-piano'])('恢复已保存的音色偏好 %s', async (id) => {
     storage.setItem('hh-jianpu-instrument', id);
     const { useStore } = await setup();
     expect(useStore.getState().instrumentId).toBe(id);

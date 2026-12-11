@@ -22,14 +22,22 @@ async function render(definition,source,seconds,{tempo=120,slowAt,loop,muteAt}={
 document.getElementById('run').onclick=async()=>{
  document.getElementById('run').disabled=true;audio.replaceChildren();const report=[];
  try{
- const piano=PLAYBACK_INSTRUMENTS.find(x=>x.id==='piano'),triangle=PLAYBACK_INSTRUMENTS.find(x=>x.id==='triangle');
- const short=await render(piano,'1 0 0 0 |',3);report.push({case:'1 拍钢琴',gate:short.events.find(e=>e.type==='off')?.time,afterRelease:rms(short.buffer,0.8,1.2)});attach('钢琴-1拍',short.buffer);
- const long=await render(piano,'1 - - - |',3);report.push({case:'4 拍钢琴',gate:long.events.find(e=>e.type==='off')?.time,early:rms(long.buffer,0.4,0.8),late:rms(long.buffer,1.5,1.9),afterRelease:rms(long.buffer,2.3,2.6)});attach('钢琴-4拍',long.buffer);
- const slow=await render(piano,'1 - - - |',5,{slowAt:0.5});report.push({case:'第1拍后降速',gate:slow.events.find(e=>e.type==='off')?.time,sustaining:rms(slow.buffer,2.8,3.2),afterRelease:rms(slow.buffer,3.9,4.2)});attach('钢琴-长音中途降速',slow.buffer);
+ const piano=PLAYBACK_INSTRUMENTS.find(x=>x.id==='piano');
+ const short=await render(piano,'1 0 0 0 |',3);report.push({case:'1 拍钢琴',gate:short.events.find(e=>e.type==='off')?.time,afterRelease:rms(short.buffer,0.8,1.2)});attach('教学钢琴-1拍',short.buffer);
+ const long=await render(piano,'1 - - - |',3);report.push({case:'4 拍钢琴',gate:long.events.find(e=>e.type==='off')?.time,early:rms(long.buffer,0.4,0.8),late:rms(long.buffer,1.5,1.9),afterRelease:rms(long.buffer,2.3,2.6)});attach('教学钢琴-4拍',long.buffer);
+ const slow=await render(piano,'1 - - - |',5,{slowAt:0.5});report.push({case:'第1拍后降速',gate:slow.events.find(e=>e.type==='off')?.time,sustaining:rms(slow.buffer,2.8,3.2),afterRelease:rms(slow.buffer,3.9,4.2)});attach('教学钢琴-长音中途降速',slow.buffer);
  const repeated=await render(piano,'1 - - - |',6.3,{loop:true});report.push({case:'连续循环',onsets:repeated.events.filter(e=>e.type==='on').map(e=>({id:e.id,time:e.time})),lastRound:rms(repeated.buffer,5.4,5.8)});
  const duet=await render(piano,'Q[upper] 1 - - - |\nQ[lower] 3 - - - |',3,{muteAt:0.75});report.push({case:'上声部静音',lowerSustaining:rms(duet.buffer,1.2,1.7),peak:peak(duet.buffer)});
  const phrase='1, - 3, - | 5, - 1 - | 3 - 5 - | 1\' - 3\' - |';
- for(const definition of [piano,triangle]){const compared=await render(definition,phrase,9);report.push({case:definition.id+' 相同旋律',rmsDb:20*Math.log10(rms(compared.buffer,0,8)),peak:peak(compared.buffer)});attach(definition.id==='piano'?'钢琴-同谱对比':'合成音-同谱对比',compared.buffer);}
+ for (const definition of PLAYBACK_INSTRUMENTS) {
+   const compared = await render(definition, phrase, 9);
+   report.push({case: definition.label + ' 同谱对比', rmsDb: 20 * Math.log10(rms(compared.buffer, 0, 8)), peak: peak(compared.buffer)});
+   attach(definition.label + '-同谱对比', compared.buffer);
+ }
+ const natural = PLAYBACK_INSTRUMENTS.find(instrument => instrument.id === 'natural-piano');
+ const naturalLong = await render(natural, '1 - - - |', 3);
+ report.push({case: '自然钢琴衰减', early: rms(naturalLong.buffer, 0.4, 0.8), late: rms(naturalLong.buffer, 1.5, 1.9)});
+ attach('自然钢琴-4拍', naturalLong.buffer);
  const levels=[];for(const note of ['1,','1','1\'','1\'\'']){const rendered=await render(piano,note+' - - - |',2.5);levels.push({note,rms:rms(rendered.buffer,0.6,1.8)});}report.push({case:'各音区持续段',levels});
  const passed=report[0].afterRelease<0.00001&&report[1].late>0.1&&report[1].afterRelease<0.00001&&Math.abs(report[1].gate-2)<0.03&&Math.abs(report[2].gate-3.5)<0.04&&report[2].afterRelease<0.00001&&report[3].onsets.length>=3&&report[4].lowerSustaining>0.1&&levels.every(x=>x.rms>0.1);
  result.textContent=JSON.stringify({passed,report},null,2);
