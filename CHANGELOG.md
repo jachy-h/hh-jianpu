@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- 发布脚本 `pnpm release` 现在会先确认版本号，工作区有改动时提示是否先提交，并在打标签后自动推送分支与标签到 `origin`；新增 `--no-push` 便于本地验证。仓库规则已将该命令固定为发布新版本的唯一入口。
+
 ## [0.11.0] - 2026-12-11
 
 ### Added

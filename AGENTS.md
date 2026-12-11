@@ -66,6 +66,7 @@ pnpm lint         # Lint 检查
 | `bug:` | 验证→修复→回归 | `.agents/skills/bug-fix/SKILL.md` |
 | `feedback:` | 理解→评估→实施→验证 | `.agents/skills/user-feedback/SKILL.md` |
 | `清空todo`/`clear todo` | 分类→逐个完成 | `.agents/skills/clear-todo/SKILL.md` |
+| `发布新版本`/`release` | 统一执行 `pnpm release` | `scripts/release.sh`（见 `.agents/skills/release/SKILL.md`） |
 
 ---
 
@@ -81,6 +82,7 @@ pnpm lint         # Lint 检查
 ## Avoid
 
 - 不要主动提交commit, 只有在用户要求时才会提交
+- 不要绕过 `pnpm release` 手工改版本号、打标签或推送发布
 
 
 > **以上是快速参考。详细规范请阅读 `.agents/instructions.md`。**

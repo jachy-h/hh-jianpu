@@ -1,6 +1,6 @@
 ---
 name: release
-description: "创建版本发布 - 自动更新版本号、CHANGELOG、运行测试、构建并提交"
+description: "创建版本发布 - 确认版本号、处理工作区改动、更新版本与 CHANGELOG、测试、构建、打标签并推送"
 compatibility: copilot,opencode,qwen,claude
 metadata:
   audience: maintainers
@@ -9,10 +9,11 @@ metadata:
 
 # Release Skill - 版本发布
 
-自动化版本发布流程。先显式暂存本次发布文件；无关未暂存内容保留在工作区。
+自动化版本发布流程：确认版本号 → 处理工作区改动 → 更新版本与 CHANGELOG → 质量门禁 → 构建 → 提交、打标签并推送到 `origin`。
 
 ## 什么时候使用
 
+- 用户说「发布新版本 / 发版 / release」时，统一执行本流程，不要手工改版本号或单独打标签
 - `skill: release patch` — 补丁版本（如 1.0.0 → 1.0.1）
 - `skill: release minor` — 小版本（如 1.0.0 → 1.1.0）
 - `skill: release major` — 大版本（如 1.0.0 → 2.0.0）
@@ -27,33 +28,40 @@ metadata:
 
 ### 步骤 2：运行发布脚本
 
-先审查 `git diff` 并用明确路径暂存发布所需文件。脚本只提交暂存区，另行暂存固定的版本文件，不会执行全工作区 `git add -A`。
+脚本会先确认版本号；如果工作区有未提交内容，会列出改动并询问是否先提交（选择提交时会 `git add -A` 后提交，可自定义提交信息）。
 
 ```bash
-# 人工交互模式（会询问是否确认发布版本号）
+# 人工交互模式（会询问是否确认发布版本号、是否先提交工作区改动）
 ./scripts/release.sh [patch|minor|major]
 
-# AI Agent / 非交互模式（传入 --yes 跳过所有确认）
+# AI Agent / 非交互模式（跳过确认；工作区不干净时直接中止）
 ./scripts/release.sh [patch|minor|major] --yes
 
 # 指定目标版本并关联 issue
 ./scripts/release.sh 0.7.1 --yes --issue=3
+
+# 只本地提交和打标签，不推送（发布前验证）
+./scripts/release.sh [patch|minor|major] --no-push
 ```
 
 脚本自动执行：
-1. 计算新版本号
-2. 更新版本文件：`package.json`、`packages/core/package.json`、`apps/web/package.json`
-3. 更新 `apps/web/src/config.ts`（版本号 + 发布日期）
-4. 将 `CHANGELOG [Unreleased]` 内容归档到新版本下，恢复空 `[Unreleased]`
-5. 运行完整质量门禁（`pnpm lint`、`pnpm build:core`、`pnpm test`）
-6. 构建项目（`pnpm build`）
-7. 暂存固定版本文件并提交已审查的暂存区，生成 `chore: release vX.Y.Z`；`--issue=N` 将 `Refs #N` 写入提交正文
-8. 打标签 `vX.Y.Z`
+1. 计算并确认新版本号
+2. 工作区有改动时询问是否先提交；`--yes` 模式要求工作区干净
+3. 更新版本文件：`package.json`、`packages/core/package.json`、`apps/web/package.json`
+4. 更新 `apps/web/src/config.ts`（版本号 + 发布日期）
+5. 将 `CHANGELOG [Unreleased]` 内容归档到新版本下，恢复空 `[Unreleased]`
+6. 运行完整质量门禁（`pnpm lint`、`pnpm build:core`、`pnpm test`）
+7. 构建项目（`pnpm build`）
+8. 提交版本文件，生成 `chore: release vX.Y.Z`；`--issue=N` 将 `Refs #N` 写入提交正文
+9. 打标签 `vX.Y.Z`
+10. 推送当前分支与标签到 `origin`；传入 `--no-push` 时跳过推送，只保留本地 commit 与标签
 
-### 步骤 3：推送
+### 步骤 3：确认推送结果
+
+脚本会自动推送；失败时按 Git 提示处理（如先拉取远端更新）后重新推送：
 
 ```bash
-git push origin main
+git push origin <branch>
 git push origin v{x.y.z}
 ```
 
@@ -69,8 +77,10 @@ git push origin v{x.y.z}
 ## 注意事项
 
 1. 测试失败脚本会中止，修复后从步骤 2 重新运行
-2. `--yes` 标志供 AI Agent 或 CI 使用，人工发布建议不加，方便确认版本号
+2. `--yes` 标志供 AI Agent 或 CI 使用，人工发布建议不加，方便确认版本号；该模式不会自动提交工作区改动
 3. 大版本发布前与团队确认
+4. 推送失败时，提交和标签已在本地生成；处理远端冲突后重新执行推送命令即可
+5. `--no-push` 用于本地验证发布流程；确认 commit 和标签无误后，再手动执行 `git push --atomic origin <branch> vX.Y.Z`
 
 ## 撤销发布
 

@@ -1,9 +1,12 @@
 #!/bin/bash
 
 # 版本发布脚本
-# 用法: ./scripts/release.sh [patch|minor|major|X.Y.Z] [--yes] [--issue=N]
+# 用法: ./scripts/release.sh [patch|minor|major|X.Y.Z] [--yes] [--issue=N] [--no-push]
 #
-# 先显式暂存本次发布文件；脚本只提交暂存区，额外暂存已知版本文件。
+# 流程：确认版本号 → 处理未提交内容 → 更新版本/CHANGELOG → 质量门禁 → 构建
+#      → 提交并打标签 → 推送分支与标签到 origin。
+# 工作区有未提交内容时会询问是否先提交；--yes 模式不会自动提交，直接中止。
+# --no-push 只完成本地提交和打标签，不推送，适合发布前本地验证。
 
 set -e
 
@@ -17,6 +20,7 @@ NC='\033[0m' # No Color
 VERSION_TYPE=""
 AUTO_YES=false
 ISSUE_REFERENCE=""
+NO_PUSH=false
 
 for arg in "$@"; do
   case $arg in
@@ -33,6 +37,9 @@ for arg in "$@"; do
     --yes|-y)
       AUTO_YES=true
       ;;
+    --no-push)
+      NO_PUSH=true
+      ;;
     *)
       echo "不支持的参数: $arg"; exit 1
       ;;
@@ -41,8 +48,13 @@ done
 
 VERSION_TYPE=${VERSION_TYPE:-patch}
 
-if git diff --cached --quiet; then
-  echo "请先显式暂存本次发布文件；脚本不会提交整个工作区。"; exit 1
+BRANCH=$(git rev-parse --abbrev-ref HEAD)
+if [[ "$BRANCH" == "HEAD" ]]; then
+  echo -e "${RED}❌ 当前处于 detached HEAD，请切换到发布分支后重试${NC}"; exit 1
+fi
+
+if [[ "$NO_PUSH" == false ]] && ! git remote get-url origin >/dev/null 2>&1; then
+  echo -e "${RED}❌ 未配置 origin 远程仓库，无法推送${NC}"; exit 1
 fi
 
 echo -e "${GREEN}📦 开始版本发布流程...${NC}"
@@ -52,7 +64,7 @@ echo ""
 CURRENT_VERSION=$(node -p "require('./package.json').version")
 echo -e "${GREEN}📌 当前版本: ${CURRENT_VERSION}${NC}"
 
-# 3. 计算新版本号
+# 2. 计算新版本号
 IFS='.' read -r -a VERSION_PARTS <<< "$CURRENT_VERSION"
 MAJOR=${VERSION_PARTS[0]}
 MINOR=${VERSION_PARTS[1]}
@@ -109,25 +121,54 @@ echo ""
 
 # 4. 确认发布（--yes 时跳过）
 if [[ "$AUTO_YES" == false ]]; then
-  read -p "确认发布版本 ${NEW_VERSION}？(y/N) " -n 1 -r
-  echo
-  if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+  read -p "确认发布版本 ${NEW_VERSION}？(y/N) " -r
+  if [[ ! $REPLY =~ ^[Yy] ]]; then
     echo -e "${RED}❌ 发布已取消${NC}"
     exit 1
   fi
 fi
 
 echo ""
+echo -e "${GREEN}🔍 检查工作区...${NC}"
+
+# 5. 工作区有未提交内容时，先询问是否提交
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo -e "${YELLOW}⚠️  工作区有未提交内容：${NC}"
+  git status --short
+  echo ""
+
+  if [[ "$AUTO_YES" == true ]]; then
+    echo -e "${RED}❌ --yes 模式不会自动提交工作区改动，请先提交后重试${NC}"
+    exit 1
+  fi
+
+  read -p "是否先提交这些改动？(y/N) " -r
+  if [[ ! $REPLY =~ ^[Yy] ]]; then
+    echo -e "${RED}❌ 发布已取消；请先处理工作区改动后重试${NC}"
+    exit 1
+  fi
+
+  read -p "提交信息 (默认: chore: 发布前提交): " -r COMMIT_MESSAGE
+  COMMIT_MESSAGE=${COMMIT_MESSAGE:-"chore: 发布前提交"}
+  git add -A
+  git commit -m "$COMMIT_MESSAGE"
+
+  echo -e "${GREEN}✅ 工作区改动已提交${NC}"
+else
+  echo -e "${GREEN}✅ 工作区干净${NC}"
+fi
+
+echo ""
 echo -e "${GREEN}🔧 更新版本号...${NC}"
 
-# 5. 更新根 package.json
+# 6. 更新根 package.json
 sed -i.bak "s/\"version\": \"$CURRENT_VERSION\"/\"version\": \"$NEW_VERSION\"/" package.json && rm package.json.bak
 
-# 6. 更新子包 package.json
+# 7. 更新子包 package.json
 sed -i.bak "s/\"version\": \"$CURRENT_VERSION\"/\"version\": \"$NEW_VERSION\"/" packages/core/package.json && rm packages/core/package.json.bak
 sed -i.bak "s/\"version\": \"$CURRENT_VERSION\"/\"version\": \"$NEW_VERSION\"/" apps/web/package.json && rm apps/web/package.json.bak
 
-# 7. 更新 config.ts 里的版本号和日期
+# 8. 更新 config.ts 里的版本号和日期
 echo -e "${GREEN}📝 更新 config.ts 版本号和日期...${NC}"
 TODAY_CN=$(TZ=Asia/Shanghai date +%Y年%m月%d日)
 sed -i.bak "s/HELP_PAGE_VERSION = '.*'/HELP_PAGE_VERSION = 'v$NEW_VERSION'/" apps/web/src/config.ts && rm apps/web/src/config.ts.bak
@@ -136,7 +177,7 @@ sed -i.bak "s/HELP_PAGE_UPDATED_DATE = '.*'/HELP_PAGE_UPDATED_DATE = '$TODAY_CN'
 echo -e "${GREEN}✅ 版本号已更新${NC}"
 echo ""
 
-# 8. 更新 CHANGELOG
+# 9. 更新 CHANGELOG
 echo -e "${GREEN}📝 更新 CHANGELOG...${NC}"
 
 TODAY=$(TZ=Asia/Shanghai date +%Y-%m-%d)
@@ -155,7 +196,7 @@ NODE
 echo -e "${GREEN}✅ CHANGELOG 已更新${NC}"
 echo ""
 
-# 9. 运行测试
+# 10. 运行测试
 echo -e "${GREEN}🧪 运行测试...${NC}"
 pnpm lint
 pnpm build:core
@@ -164,15 +205,15 @@ pnpm test
 echo -e "${GREEN}✅ 测试通过${NC}"
 echo ""
 
-# 10. 构建
+# 11. 构建
 echo -e "${GREEN}🏗️  构建项目...${NC}"
 pnpm build
 
 echo -e "${GREEN}✅ 构建完成${NC}"
 echo ""
 
-# 11. 仅提交预先审查过的暂存文件，以及脚本更新的固定版本文件
-echo -e "${GREEN}📤 提交已暂存的发布内容...${NC}"
+# 12. 仅提交版本文件，生成发布 commit
+echo -e "${GREEN}📤 提交发布内容...${NC}"
 git add -- package.json packages/core/package.json apps/web/package.json apps/web/src/config.ts CHANGELOG.md
 
 if [[ -n "$ISSUE_REFERENCE" ]]; then
@@ -185,11 +226,28 @@ git tag "v${NEW_VERSION}"
 echo -e "${GREEN}✅ Git commit + tag 完成${NC}"
 echo ""
 
-# 12. 完成
-echo -e "${GREEN}🎉 版本 ${NEW_VERSION} 发布完成！${NC}"
-echo ""
-echo "📋 下一步操作："
-echo "   1. 推送代码: git push origin main"
-echo "   2. 推送标签: git push origin v${NEW_VERSION}"
-echo "      （只有标签会触发 Web 构建和部署，普通提交不会触发 Actions）"
+# 13. 推送分支与标签（原子推送，避免只推上去一半）
+if [[ "$NO_PUSH" == true ]]; then
+  echo -e "${YELLOW}⏭️  已跳过推送（--no-push）${NC}"
+  echo ""
+  echo "📋 本地 commit 和标签 v${NEW_VERSION} 已就绪，确认无误后手动推送："
+  echo "   git push --atomic origin ${BRANCH} v${NEW_VERSION}"
+  echo ""
+else
+  echo -e "${GREEN}🚀 推送到 origin/${BRANCH}...${NC}"
+  git push --atomic origin "$BRANCH" "v${NEW_VERSION}"
+
+  echo -e "${GREEN}✅ 代码与标签已推送到远程${NC}"
+  echo ""
+fi
+
+# 14. 完成
+if [[ "$NO_PUSH" == true ]]; then
+  echo -e "${GREEN}🎉 版本 ${NEW_VERSION} 已在本地完成（未推送）${NC}"
+else
+  echo -e "${GREEN}🎉 版本 ${NEW_VERSION} 发布完成！${NC}"
+  echo ""
+  echo "📋 已推送 origin/${BRANCH} 和标签 v${NEW_VERSION}"
+  echo "   （标签会触发 Web 构建和部署）"
+fi
 echo ""

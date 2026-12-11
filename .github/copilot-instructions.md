@@ -1,1 +1,1 @@
-../.agent/instructions.md
+../.agents/instructions.md
