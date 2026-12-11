@@ -376,7 +376,7 @@ describe('Player lifecycle and musical timing', () => {
     audio.attack.mockClear();
     await player.play();
     expect(audio.attack).toHaveBeenCalledTimes(2);
-    expect(audio.attack.mock.calls[0][2]).toBe(0.3);
+    expect(audio.attack.mock.calls[0][2]).toBe(0.65);
     player.dispose();
     audio.transport.ticks = 0;
   });
@@ -410,7 +410,7 @@ describe('Player lifecycle and musical timing', () => {
     audio.attack.mockClear();
     await player.play();
     expect(audio.attack).toHaveBeenCalledTimes(1);
-    expect(audio.attack.mock.calls[0][2]).toBe(0.3);
+    expect(audio.attack.mock.calls[0][2]).toBe(0.65);
     expect(audio.events.map(event => event.time)).toEqual(positions);
     expect(audio.transport.bpm.value).toBe(60);
     player.dispose();
