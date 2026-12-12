@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-12
+
 ### Added
 - 图片识谱期间显示等待层：主题化的谱面动画、当前阶段、真实进度条与预计耗时；Labs「图片识谱」与编辑器「识图」弹窗共用，首次识别后按本机历史耗时自我校正。
 - `@hh-jianpu/omr` 增加可选的识别进度回调与 Worker 进度消息，不传回调时行为与之前一致。
