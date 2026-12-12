@@ -1,0 +1,271 @@
+{
+  "harmonica": {
+    "C4": {
+      "url": "harmonica-f/C4.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "E4": {
+      "url": "harmonica-f/E4.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "E5": {
+      "url": "harmonica-f/E5.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "E6": {
+      "url": "harmonica-f/E6.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "G4": {
+      "url": "harmonica-f/G4.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "G5": {
+      "url": "harmonica-f/G5.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "G6": {
+      "url": "harmonica-f/G6.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "A4": {
+      "url": "harmonica-f/A4.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "A5": {
+      "url": "harmonica-f/A5.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "C5": {
+      "url": "harmonica-f/C5.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "C6": {
+      "url": "harmonica-f/C6.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "C7": {
+      "url": "harmonica-f/C7.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "F4": {
+      "url": "harmonica-f/F4.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "F5": {
+      "url": "harmonica-f/F5.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    }
+  },
+  "harmonica-c": {
+    "C3": {
+      "url": "harmonica-super64/C3.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "C4": {
+      "url": "harmonica-super64/C4.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "C5": {
+      "url": "harmonica-super64/C5.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "C6": {
+      "url": "harmonica-super64/C6.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "C7": {
+      "url": "harmonica-super64/C7.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "E3": {
+      "url": "harmonica-super64/E3.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "E4": {
+      "url": "harmonica-super64/E4.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "E5": {
+      "url": "harmonica-super64/E5.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "E6": {
+      "url": "harmonica-super64/E6.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "G3": {
+      "url": "harmonica-super64/G3.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "G4": {
+      "url": "harmonica-super64/G4.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "G5": {
+      "url": "harmonica-super64/G5.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "G6": {
+      "url": "harmonica-super64/G6.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    }
+  },
+  "guitar": {
+    "A2": {
+      "url": "guitar/A2.mp3"
+    },
+    "A3": {
+      "url": "guitar/A3.mp3"
+    },
+    "A4": {
+      "url": "guitar/A4.mp3"
+    },
+    "A5": {
+      "url": "guitar/A5.mp3"
+    },
+    "C2": {
+      "url": "guitar/C2.mp3"
+    },
+    "C3": {
+      "url": "guitar/C3.mp3"
+    },
+    "C4": {
+      "url": "guitar/C4.mp3"
+    },
+    "C5": {
+      "url": "guitar/C5.mp3"
+    },
+    "C6": {
+      "url": "guitar/C6.mp3"
+    },
+    "E2": {
+      "url": "guitar/E2.mp3"
+    },
+    "E3": {
+      "url": "guitar/E3.mp3"
+    },
+    "E4": {
+      "url": "guitar/E4.mp3"
+    },
+    "E5": {
+      "url": "guitar/E5.mp3"
+    },
+    "G2": {
+      "url": "guitar/G2.mp3"
+    },
+    "G3": {
+      "url": "guitar/G3.mp3"
+    },
+    "G4": {
+      "url": "guitar/G4.mp3"
+    },
+    "G5": {
+      "url": "guitar/G5.mp3"
+    }
+  },
+  "violin": {
+    "A3": {
+      "url": "violin/A3.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "A4": {
+      "url": "violin/A4.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "A5": {
+      "url": "violin/A5.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "A6": {
+      "url": "violin/A6.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "C4": {
+      "url": "violin/C4.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "C5": {
+      "url": "violin/C5.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "C6": {
+      "url": "violin/C6.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "C7": {
+      "url": "violin/C7.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "E4": {
+      "url": "violin/E4.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "E5": {
+      "url": "violin/E5.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "E6": {
+      "url": "violin/E6.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "G3": {
+      "url": "violin/G3.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "G4": {
+      "url": "violin/G4.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "G5": {
+      "url": "violin/G5.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    },
+    "G6": {
+      "url": "violin/G6.mp3",
+      "loopStart": 1.25,
+      "loopEnd": 2.5
+    }
+  }
+}
