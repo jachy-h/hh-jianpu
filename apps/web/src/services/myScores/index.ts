@@ -515,6 +515,57 @@ export function findMyScore(id: string): MyScore | null {
   return loadMyScores().find((s) => s.id === id) ?? null;
 }
 
+async function readManagedDirectoryScores(handle: FileSystemDirectoryHandle): Promise<MyScore[]> {
+  let managedIds: Set<string> | null = null;
+  let deletedIds = new Set<string>();
+  try {
+    const manifestFile = await (await handle.getFileHandle(MANIFEST_FILE)).getFile();
+    const manifest = JSON.parse(await manifestFile.text()) as { scoreIds?: unknown; deletedIds?: unknown };
+    if (Array.isArray(manifest.scoreIds)) managedIds = new Set(manifest.scoreIds.filter((id): id is string => typeof id === 'string'));
+    if (Array.isArray(manifest.deletedIds)) deletedIds = new Set(manifest.deletedIds.filter((id): id is string => typeof id === 'string'));
+  } catch {
+    // Legacy folders without a manifest remain importable.
+  }
+
+  // 兼容旧版根目录曲谱，同时读取新版「曲谱」目录；同 ID 以最近编辑/练习时间较新者为准。
+  const scoresDirectory = await getScoresDirectory(handle, false);
+  const candidates = [
+    ...await readScoreEntries(handle, managedIds, deletedIds),
+    ...(scoresDirectory ? await readScoreEntries(scoresDirectory, managedIds, deletedIds) : []),
+  ];
+  const scannedById = new Map<string, MyScore>();
+  for (const candidate of candidates) {
+    const previous = scannedById.get(candidate.id);
+    if (!previous || scoreActivityAt(candidate) > scoreActivityAt(previous)) scannedById.set(candidate.id, candidate);
+  }
+  return [...scannedById.values()];
+}
+
+/** 给实验预览读取已有曲谱，不改本地缓存、目录内容或存储设置。 */
+export async function loadMyScoresForPreview(): Promise<{ scores: MyScore[]; directoryError: string | null }> {
+  try {
+    if ((await getStorageLocation()).type !== 'fileSystem') return { scores: loadMyScores(), directoryError: null };
+    const handle = await getActiveDirectoryHandle();
+    if (!handle) throw new DirectoryPermissionError();
+
+    const entries = await readManagedDirectoryScores(handle);
+    const byId = new Map(loadMyScores().map(score => [score.id, score]));
+    for (const entry of entries) {
+      const local = byId.get(entry.id);
+      if (!local || entry.updatedAt > local.updatedAt ||
+        (entry.source === local.source && entry.title === local.title && scoreActivityAt(entry) > scoreActivityAt(local))) {
+        byId.set(entry.id, entry);
+      }
+    }
+    return { scores: [...byId.values()].sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a)), directoryError: null };
+  } catch (error) {
+    const directoryError = error instanceof DirectoryPermissionError
+      ? '本地曲谱目录暂不可读，请在「我的谱子」检查存储授权。'
+      : '无法读取本地曲谱目录，仍可使用缓存或内置曲库。';
+    return { scores: loadMyScores(), directoryError };
+  }
+}
+
 /**
  * 从已选的文件系统目录扫描所有 .jsonc 文件，合并到 localStorage 并返回合并后的列表
  * 文件内容格式与 syncToFileSystem 写入的格式一致
@@ -529,29 +580,7 @@ export async function scanScoresFromFileSystem(): Promise<FilesystemScanResult> 
       return { scores: loadMyScores(), conflictCopies: 0 };
     }
 
-    let managedIds: Set<string> | null = null;
-    let deletedIds = new Set<string>();
-    try {
-      const manifestFile = await (await handle.getFileHandle(MANIFEST_FILE)).getFile();
-      const manifest = JSON.parse(await manifestFile.text()) as { scoreIds?: unknown; deletedIds?: unknown };
-      if (Array.isArray(manifest.scoreIds)) managedIds = new Set(manifest.scoreIds.filter((id): id is string => typeof id === 'string'));
-      if (Array.isArray(manifest.deletedIds)) deletedIds = new Set(manifest.deletedIds.filter((id): id is string => typeof id === 'string'));
-    } catch {
-      // Legacy folders without a manifest remain importable.
-    }
-
-    // 兼容旧版根目录曲谱，同时读取新版「曲谱」目录；同 ID 以最近编辑/练习时间较新者为准。
-    const scoresDirectory = await getScoresDirectory(handle, false);
-    const candidates = [
-      ...await readScoreEntries(handle, managedIds, deletedIds),
-      ...(scoresDirectory ? await readScoreEntries(scoresDirectory, managedIds, deletedIds) : []),
-    ];
-    const scannedById = new Map<string, MyScore>();
-    for (const candidate of candidates) {
-      const previous = scannedById.get(candidate.id);
-      if (!previous || scoreActivityAt(candidate) > scoreActivityAt(previous)) scannedById.set(candidate.id, candidate);
-    }
-    const scanned = [...scannedById.values()];
+    const scanned = await readManagedDirectoryScores(handle);
 
     if (scanned.length === 0) return { scores: loadMyScores(), conflictCopies: 0 };
 
