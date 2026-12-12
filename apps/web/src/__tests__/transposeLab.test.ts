@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getScoreVoices, KEY_SEMITONE_OFFSET, noteToAbsoluteMidi, parse, type KeyName, type Score } from '@hh-jianpu/core';
-import { createTransposeLabPreview, getTransposeDistances } from '../utils/transposeLab';
+import { createTransposeLabPreview, getTransposeDistances, parseTransposeLabScore } from '../utils/transposeLab';
 
 function scoreFrom(source: string): Score {
   const result = parse(source);
@@ -83,5 +83,25 @@ describe('移调与调号转换', () => {
         expect(rhythm(rewritten)).toEqual(rhythm(score));
       }
     }
+  });
+});
+
+describe('所选曲谱的只读预览', () => {
+  it('两份原调不同的谱共用目标调号和方向，但分别计算音高', () => {
+    const chosen = scoreFrom('调号：A\n拍号：4/4\nQ 1 2 3 5 ||');
+    const exampleDown = createTransposeLabPreview(score, 'D', 'transpose', 'down');
+    const chosenDown = createTransposeLabPreview(chosen, 'D', 'transpose', 'down');
+    expect(pitches(exampleDown)[0]?.[0]).toBe(50); // C4 - 10
+    expect(pitches(chosenDown)[0]?.[0]).toBe(62); // A4 - 7
+    expect(pitches(createTransposeLabPreview(chosen, 'D', 'transpose', 'up'))[0]?.[0]).toBe(74); // A4 + 5
+    expect(pitches(createTransposeLabPreview(chosen, 'D', 'rewrite-key', 'up'))).toEqual(pitches(chosen));
+    expect(pitches(createTransposeLabPreview(score, 'D', 'rewrite-key', 'up'))).toEqual(pitches(score));
+  });
+
+  it('空谱和全休止谱给出提示，有效源谱保留其原调', () => {
+    for (const source of ['', 'Q 0 0 0 0 ||']) {
+      expect(parseTransposeLabScore(source)).toMatchObject({ score: null, error: expect.any(String) });
+    }
+    expect(parseTransposeLabScore('调号：G\nQ 1 2 3 4 ||')).toMatchObject({ score: { metadata: { key: 'G' } }, error: null });
   });
 });

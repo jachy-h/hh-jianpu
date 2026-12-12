@@ -324,3 +324,39 @@ describe('完全相同的曲谱检测', () => {
     expect(service.findIdenticalScore('标题：B\n1 2 3 4', null)).toBeNull();
   });
 });
+
+describe('实验室只读选谱', () => {
+  it('合并可读目录与缓存，但不写回曲谱、目录或缓存', async () => {
+    const directory = new TestDirectory();
+    const subdirectory = await directory.getDirectoryHandle('曲谱', { create: true });
+    directory.files.set('旧谱.jsonc', JSON.stringify(score('score-legacy', 'Q 1 2 3 4 ||')));
+    subdirectory.files.set('score-new.jsonc', JSON.stringify(score('score-new', 'Q 5 6 7 1 ||', 3)));
+    const cached = JSON.stringify([score('score-cached'), score('score-new')]);
+    storage.setItem('hh-jianpu-my-scores', cached);
+    storage.failWritesFor = '*';
+    location.type = 'fileSystem';
+    location.handle = directory;
+
+    const service = await import('../services/myScores');
+    const result = await service.loadMyScoresForPreview();
+    expect(result.directoryError).toBeNull();
+    expect(result.scores.map(item => item.id)).toEqual(expect.arrayContaining(['score-legacy', 'score-new', 'score-cached']));
+    expect(result.scores.find(item => item.id === 'score-new')?.source).toBe('Q 5 6 7 1 ||');
+    expect(storage.getItem('hh-jianpu-my-scores')).toBe(cached);
+    expect([...directory.writes, ...directory.deletes, ...subdirectory.writes, ...subdirectory.deletes]).toEqual([]);
+  });
+
+  it('目录无权限时回退已缓存的谱，不替用户请求权限', async () => {
+    const { requestDirectoryPermission } = await import('../services/storageLocation');
+    vi.mocked(requestDirectoryPermission).mockClear();
+    const cached = score('score-cached');
+    storage.setItem('hh-jianpu-my-scores', JSON.stringify([cached]));
+    location.type = 'fileSystem';
+    const service = await import('../services/myScores');
+    expect(await service.loadMyScoresForPreview()).toMatchObject({
+      scores: [cached],
+      directoryError: expect.stringContaining('暂不可读'),
+    });
+    expect(requestDirectoryPermission).not.toHaveBeenCalled();
+  });
+});

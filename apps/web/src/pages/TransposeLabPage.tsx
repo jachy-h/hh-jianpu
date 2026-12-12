@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { KEY_SEMITONE_OFFSET, parse, type KeyName } from '@hh-jianpu/core';
+import { KEY_SEMITONE_OFFSET, parse, type KeyName, type Score } from '@hh-jianpu/core';
 import ScoreView from '../components/ScoreView/ScoreView';
-import { createTransposeLabPreview, getTransposeDistances, type TransposeDirection, type TransposeLabMode } from '../utils/transposeLab';
+import { loadMyScores, loadMyScoresForPreview } from '../services/myScores';
+import { SCORE_CATEGORIES } from '../services/scoreLibrary';
+import { createTransposeLabPreview, getTransposeDistances, parseTransposeLabScore, type TransposeDirection, type TransposeLabMode } from '../utils/transposeLab';
 import './labs.css';
 
 const SAMPLE = `标题：移调与调号转换示例
@@ -14,6 +16,14 @@ Q 4 3 2 5 | 1 - - - ||`;
 const SAMPLE_SCORE = parse(SAMPLE).score;
 const SOURCE_KEY = SAMPLE_SCORE?.metadata.key ?? 'C';
 const KEY_OPTIONS = Object.keys(KEY_SEMITONE_OFFSET) as KeyName[];
+const LIBRARY_GROUPS = SCORE_CATEGORIES.map(category => ({
+  id: category.id,
+  name: category.name,
+  scores: category.scores.map(score => ({
+    id: `library:${category.id}:${score.id}`, title: score.name, source: score.source,
+  })),
+}));
+const LIBRARY_SCORES = LIBRARY_GROUPS.flatMap(group => group.scores);
 const MODES: ReadonlyArray<{ key: TransposeLabMode; label: string }> = [
   { key: 'transpose', label: '整体移调' },
   { key: 'rewrite-key', label: '调号转换（保持音高）' },
@@ -28,21 +38,84 @@ function formatDirection(semitones: number) {
   return `${semitones > 0 ? '升高' : '降低'} ${Math.abs(semitones)} 个半音`;
 }
 
+interface PreviewSectionProps {
+  readonly id: string;
+  readonly label: string;
+  readonly original: Score;
+  readonly preview: Score;
+  readonly mode: TransposeLabMode;
+  readonly direction: TransposeDirection;
+}
+
+const PreviewSection: React.FC<PreviewSectionProps> = ({ id, label, original, preview, mode, direction }) => {
+  const semitones = getTransposeDistances(original.metadata.key, preview.metadata.key)[direction];
+  return (
+    <section className="mt-6 min-w-0" aria-labelledby={id}>
+      <h2 id={id} className="text-lg font-semibold [overflow-wrap:anywhere]">{label}</h2>
+      <p className="my-2 text-sm" role="status">
+        原调 1={formatKey(original.metadata.key)} · 目标 1={formatKey(preview.metadata.key)} · {
+          mode === 'rewrite-key' ? '实际音高保持不变' : semitones === 0 ? '不移调（0 个半音）' : formatDirection(semitones)
+        }
+      </p>
+      <div className="rounded-lg border border-[#cdd6ca] bg-[#fffdf5]">
+        <ScoreView score={preview} currentNoteIndex={-1} measuresPerLine={2} />
+      </div>
+    </section>
+  );
+};
+
 const TransposeLabPage: React.FC = () => {
   const [mode, setMode] = useState<TransposeLabMode>('transpose');
   const [selectedKey, setSelectedKey] = useState<KeyName>(SOURCE_KEY);
-  const [direction, setDirection] = useState<TransposeDirection>('up');
-  const distances = getTransposeDistances(SOURCE_KEY, selectedKey);
-  const semitones = distances[direction];
-  const showDirection = mode === 'transpose' && distances.up !== 0;
+  const [manualDirection, setManualDirection] = useState<TransposeDirection | null>(null);
+  const [myScores, setMyScores] = useState(loadMyScores);
+  const [selectedId, setSelectedId] = useState('');
+  const [directoryError, setDirectoryError] = useState<string | null>(null);
+  const localScores = useMemo(() => myScores.map(score => ({
+    id: `local:${score.id}`, title: score.title || '未命名曲谱', source: score.source,
+  })), [myScores]);
+  const selected = localScores.find(score => score.id === selectedId)
+    ?? LIBRARY_SCORES.find(score => score.id === selectedId);
+  const selectedSource = selected?.source;
+  const parsed = useMemo(() => selectedSource === undefined ? null : parseTransposeLabScore(selectedSource), [selectedSource]);
+  const selectedScore = parsed?.score ?? null;
+  const exampleDistances = getTransposeDistances(SOURCE_KEY, selectedKey);
+  const chosenDistances = selectedScore ? getTransposeDistances(selectedScore.metadata.key, selectedKey) : null;
+  const activeDistances = exampleDistances.up !== 0 ? exampleDistances : (chosenDistances ?? exampleDistances);
+  const direction = manualDirection ?? activeDistances.preferred;
+  const showDirection = mode === 'transpose' && activeDistances.up !== 0;
   const preview = useMemo(() => SAMPLE_SCORE
     ? createTransposeLabPreview(SAMPLE_SCORE, selectedKey, mode, direction)
     : null, [selectedKey, mode, direction]);
+  const chosenPreview = useMemo(() => selectedScore
+    ? createTransposeLabPreview(selectedScore, selectedKey, mode, direction)
+    : null, [selectedScore, selectedKey, mode, direction]);
+
+  useEffect(() => {
+    let current = 0;
+    let mounted = true;
+    const refresh = () => {
+      const request = ++current;
+      void loadMyScoresForPreview().then(({ scores, directoryError }) => {
+        if (!mounted || current !== request) return;
+        setMyScores(scores);
+        setDirectoryError(directoryError);
+      });
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      mounted = false;
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
 
   const handleSelectKey = (key: KeyName) => {
     if (key === selectedKey) return;
     setSelectedKey(key);
-    setDirection(getTransposeDistances(SOURCE_KEY, key).preferred);
+    setManualDirection(null);
   };
 
   return (
@@ -100,25 +173,45 @@ const TransposeLabPage: React.FC = () => {
                   type="button"
                   className={OPTION_CLASS}
                   aria-pressed={direction === option}
-                  onClick={() => setDirection(option)}
+                  onClick={() => setManualDirection(option)}
                 >
-                  {formatDirection(distances[option])}
+                  {chosenDistances ? (option === 'up' ? '升调' : '降调') : formatDirection(activeDistances[option])}
                 </button>
               ))}
             </div>
           </fieldset>
         )}
-        <p className="my-4 text-sm" role="status">
-          原调 1={formatKey(SOURCE_KEY)} · 目标 1={formatKey(selectedKey)} · {
-            mode === 'rewrite-key' ? '实际音高保持不变' : semitones === 0 ? '不移调（0 个半音）' : formatDirection(semitones)
-          }
-        </p>
-        {preview && (
-          <div className="rounded-lg border border-[#cdd6ca] bg-[#fffdf5]">
-            <ScoreView score={preview} currentNoteIndex={-1} measuresPerLine={2} />
-          </div>
+        <div className="mt-5">
+          <label htmlFor="transpose-score-select" className="mb-2 block">选择曲谱</label>
+          <select
+            id="transpose-score-select"
+            value={selected?.id ?? ''}
+            onChange={event => setSelectedId(event.target.value)}
+            className="min-h-11 w-full max-w-md rounded-md border border-[#a6b4aa] bg-[#fffdf5] px-3 font-sans text-sm"
+          >
+            <option value="">仅查看内置示例</option>
+            {localScores.length > 0 && (
+              <optgroup label="我的谱子">
+                {localScores.map(score => <option key={score.id} value={score.id}>{score.title}</option>)}
+              </optgroup>
+            )}
+            {LIBRARY_GROUPS.map(group => (
+              <optgroup key={group.id} label={group.name}>
+                {group.scores.map(score => <option key={score.id} value={score.id}>{score.title}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          {directoryError && <p className="mt-2 text-sm" role="status">{directoryError} <Link className="underline" to="/">我的谱子</Link></p>}
+          {selectedId && !selected && <p className="mt-2 text-sm" role="status">所选曲谱已不可用，可以改选其他曲谱。</p>}
+        </div>
+        {SAMPLE_SCORE && preview && (
+          <PreviewSection id="transpose-example" label="内置示例" original={SAMPLE_SCORE} preview={preview} mode={mode} direction={direction} />
         )}
-        <p className="mt-3 text-sm text-[#4c6b58]">仅预览内置示例，不修改已保存的曲谱。</p>
+        {selected && selectedScore && chosenPreview && (
+          <PreviewSection id="transpose-chosen" label={`所选曲谱：${selected.title}`} original={selectedScore} preview={chosenPreview} mode={mode} direction={direction} />
+        )}
+        {selected && parsed?.error && <p className="mt-4 text-sm" role="alert">{selected.title}：{parsed.error}</p>}
+        <p className="mt-3 text-sm text-[#4c6b58]">仅预览，不修改已保存的曲谱。</p>
       </section>
     </main>
   );

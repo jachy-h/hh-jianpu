@@ -1,7 +1,9 @@
 import {
   calculateSemitoneDistance,
+  getScoreVoices,
   midiToNote,
   noteToAbsoluteMidi,
+  parse,
   transposeScore,
   type KeyName,
   type Measure,
@@ -61,4 +63,18 @@ export function createTransposeLabPreview(
       secondaryVoice: { ...score.secondaryVoice, measures: rewriteMeasures(score.secondaryVoice.measures, from, to) },
     }),
   };
+}
+
+/** 损坏或不含旋律的曲谱不进入预览。 */
+export function parseTransposeLabScore(source: string): { score: Score | null; error: string | null } {
+  try {
+    const { score, errors } = parse(source);
+    if (score && getScoreVoices(score).some(voice => voice.measures.some(measure =>
+      measure.notes.some(note => note.type === 'note' && !note.isGrace)))) {
+      return { score, error: null };
+    }
+    return { score: null, error: errors[0]?.message ?? '这份曲谱没有可预览的音符。' };
+  } catch {
+    return { score: null, error: '无法解析这份曲谱。' };
+  }
 }
