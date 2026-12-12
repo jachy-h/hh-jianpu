@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-12
+
 ### Added
 - 同一首简谱内支持变拍号：用 `@3/4@` 行内标记开始新拍号，标记后的音符按新拍号组成小节；首页「示例曲谱」新增《变拍号示例》，帮助页新增「变拍号」试写标签和完整示例。
 - 正式播放器接入 Labs 的钢琴、口琴、C 调口琴、古典吉他和独奏小提琴音色，桌面端、移动端与 Labs 共用同一份音色目录和偏好。
