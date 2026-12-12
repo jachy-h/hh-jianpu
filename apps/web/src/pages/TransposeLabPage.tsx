@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { KEY_SEMITONE_OFFSET, parse, type KeyName, type Score } from '@hh-jianpu/core';
+import { Player } from '../adapters/audio/synth';
+import { createTransposeAudition, getTransposeAuditionScore, type AuditionSide, type AuditionState } from '../utils/transposeAudition';
 import ScoreView from '../components/ScoreView/ScoreView';
 import { loadMyScores, loadMyScoresForPreview } from '../services/myScores';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
@@ -45,10 +47,16 @@ interface PreviewSectionProps {
   readonly preview: Score;
   readonly mode: TransposeLabMode;
   readonly direction: TransposeDirection;
+  readonly audition: AuditionState;
+  readonly onAudition: (section: string, side: AuditionSide, score: Score) => void;
+  readonly onStop: () => void;
 }
 
-const PreviewSection: React.FC<PreviewSectionProps> = ({ id, label, original, preview, mode, direction }) => {
+const PreviewSection: React.FC<PreviewSectionProps> = ({ id, label, original, preview, mode, direction, audition, onAudition, onStop }) => {
   const semitones = getTransposeDistances(original.metadata.key, preview.metadata.key)[direction];
+  const current = audition.stage !== 'idle' && audition.target.section === id ? audition : null;
+  const isActive = current?.stage === 'playing' || current?.stage === 'preparing';
+  const currentLabel = current?.target.side === 'original' ? '原谱' : '转换后';
   return (
     <section className="mt-6 min-w-0" aria-labelledby={id}>
       <h2 id={id} className="text-lg font-semibold [overflow-wrap:anywhere]">{label}</h2>
@@ -57,6 +65,26 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({ id, label, original, pr
           mode === 'rewrite-key' ? '实际音高保持不变' : semitones === 0 ? '不移调（0 个半音）' : formatDirection(semitones)
         }
       </p>
+      <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label={`${label}试听`}>
+        <button
+          type="button"
+          className={OPTION_CLASS}
+          aria-pressed={isActive && current?.target.side === 'original'}
+          onClick={() => onAudition(id, 'original', original)}
+        >听原谱</button>
+        <button
+          type="button"
+          className={OPTION_CLASS}
+          aria-pressed={isActive && current?.target.side === 'converted'}
+          onClick={() => onAudition(id, 'converted', getTransposeAuditionScore(original, preview, mode, 'converted'))}
+        >听转换后</button>
+        <button type="button" className={`${OPTION_CLASS} disabled:opacity-50`} disabled={!isActive} onClick={onStop}>停止</button>
+      </div>
+      {current?.stage === 'error'
+        ? <p className="mb-2 text-sm text-red-700" role="alert">试听失败，请重试。</p>
+        : <div aria-live="polite" className="mb-2 text-sm text-[#4c6b58]">
+            {current?.stage === 'preparing' ? `正在准备${currentLabel}…` : current?.stage === 'playing' ? `正在播放${currentLabel}` : ''}
+          </div>}
       <div className="rounded-lg border border-[#cdd6ca] bg-[#fffdf5]">
         <ScoreView score={preview} currentNoteIndex={-1} measuresPerLine={2} />
       </div>
@@ -65,6 +93,9 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({ id, label, original, pr
 };
 
 const TransposeLabPage: React.FC = () => {
+  const [auditionState, setAuditionState] = useState<AuditionState>({ stage: 'idle' });
+  // 固定实验室自己的音色，不读取或修改编辑器的偏好；Player 只在首次点击试听时创建。
+  const [audition] = useState(() => createTransposeAudition(() => new Player(), setAuditionState));
   const [mode, setMode] = useState<TransposeLabMode>('transpose');
   const [selectedKey, setSelectedKey] = useState<KeyName>(SOURCE_KEY);
   const [manualDirection, setManualDirection] = useState<TransposeDirection | null>(null);
@@ -90,6 +121,16 @@ const TransposeLabPage: React.FC = () => {
   const chosenPreview = useMemo(() => selectedScore
     ? createTransposeLabPreview(selectedScore, selectedKey, mode, direction)
     : null, [selectedScore, selectedKey, mode, direction]);
+
+  useLayoutEffect(() => {
+    audition.stop();
+  }, [audition, selectedId, selectedSource, selectedKey, mode, direction]);
+
+  useLayoutEffect(() => () => audition.dispose(), [audition]);
+
+  const handleAudition = (section: string, side: AuditionSide, score: Score) => {
+    void audition.play({ section, side }, score);
+  };
 
   useEffect(() => {
     let current = 0;
@@ -205,13 +246,13 @@ const TransposeLabPage: React.FC = () => {
           {selectedId && !selected && <p className="mt-2 text-sm" role="status">所选曲谱已不可用，可以改选其他曲谱。</p>}
         </div>
         {SAMPLE_SCORE && preview && (
-          <PreviewSection id="transpose-example" label="内置示例" original={SAMPLE_SCORE} preview={preview} mode={mode} direction={direction} />
+          <PreviewSection id="transpose-example" label="内置示例" original={SAMPLE_SCORE} preview={preview} mode={mode} direction={direction} audition={auditionState} onAudition={handleAudition} onStop={audition.stop} />
         )}
         {selected && selectedScore && chosenPreview && (
-          <PreviewSection id="transpose-chosen" label={`所选曲谱：${selected.title}`} original={selectedScore} preview={chosenPreview} mode={mode} direction={direction} />
+          <PreviewSection id="transpose-chosen" label={`所选曲谱：${selected.title}`} original={selectedScore} preview={chosenPreview} mode={mode} direction={direction} audition={auditionState} onAudition={handleAudition} onStop={audition.stop} />
         )}
         {selected && parsed?.error && <p className="mt-4 text-sm" role="alert">{selected.title}：{parsed.error}</p>}
-        <p className="mt-3 text-sm text-[#4c6b58]">仅预览，不修改已保存的曲谱。</p>
+        <p className="mt-3 text-sm text-[#4c6b58]">试听使用相同音色和速度，仅供对照，不修改已保存的曲谱。</p>
       </section>
     </main>
   );
