@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import type { MeasureLayout } from '@hh-jianpu/core';
+import type { MeasureLayout, TimeSignature } from '@hh-jianpu/core';
 import NoteView from './NoteView.js';
 
 const LONG_PRESS_MS = 480;
@@ -10,6 +10,9 @@ interface MeasureViewProps {
   layout: MeasureLayout;
   currentNoteIndex: number;
   noteFontSize?: number;
+  /** 本小节实际生效的拍号；只在变拍处或换行后的行首显示。 */
+  timeSignature?: TimeSignature;
+  showTimeSignature?: boolean;
   onNoteClick?: (index: number) => void;
   onMeasureClick?: (measureNumber: number, voiceId?: 'upper' | 'lower') => void;
   onMeasureLongPress?: (measureNumber: number, voiceId?: 'upper' | 'lower') => void;
@@ -18,7 +21,7 @@ interface MeasureViewProps {
   joinedRepeatEnd?: boolean;
 }
 
-const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, onNoteClick, onMeasureClick, onMeasureLongPress, isLoopSelected = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
+const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, timeSignature, showTimeSignature = false, onNoteClick, onMeasureClick, onMeasureLongPress, isLoopSelected = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
   const { measure, x, y, width, notes } = layout;
   const longPressRef = useRef<{ timer: number; startX: number; startY: number; fired: boolean } | null>(null);
 
@@ -141,6 +144,20 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
               cy={repeatCenter + offset * noteFontSize * 0.22} r={noteFontSize * 0.09} stroke="none" />
           )))}
         </g>
+      )}
+
+      {showTimeSignature && timeSignature && (
+        <text
+          data-time-signature="true"
+          x={x + (measure.repeatStart && !joinedRepeatStart ? noteFontSize * 1.1 : noteFontSize * 0.2)}
+          y={y + noteFontSize * 0.62}
+          fontSize={noteFontSize * 0.5}
+          fill="#94A3B8"
+          fontFamily="'JetBrains Mono', monospace"
+          aria-label={`拍号变为 ${timeSignature.beats}/${timeSignature.beatValue}`}
+        >
+          {timeSignature.beats}/{timeSignature.beatValue}
+        </text>
       )}
 
       {/* 小节编号（调试用，生产环境可隐藏） */}

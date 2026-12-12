@@ -1,6 +1,6 @@
 import type * as Tone from 'tone';
 import { Player as SharedPlayer } from '@hh-jianpu/core';
-import type { BeatTransport, PlaybackRuntime } from '@hh-jianpu/core';
+import type { BeatTransport, PlaybackRuntime, PlayerOptions as SharedPlayerOptions } from '@hh-jianpu/core';
 import { createPlaybackOutput } from './audio-output';
 import { TRIANGLE_INSTRUMENT } from './triangle-instrument';
 import type { InstrumentDefinition } from './instrument';
@@ -9,6 +9,7 @@ export type { InstrumentDefinition, InstrumentBank, PlaybackInstrument } from '.
 export interface PlayerOptions {
   readonly instruments?: readonly InstrumentDefinition[];
   readonly instrumentId?: string;
+  readonly instrumentFallback?: SharedPlayerOptions['instrumentFallback'];
   readonly onInstrumentProgress?: (progress: number | null) => void;
 }
 
@@ -30,7 +31,8 @@ export class Player extends SharedPlayer {
     const instruments = options.instruments ?? [TRIANGLE_INSTRUMENT];
     // 运行时在首次播放时才创建，用闭包持有混音增益，避免把静音能力泄漏进 core。
     const outputState: OutputState = { gain: null, muted: false };
-    super({ instruments, instrumentId: options.instrumentId, onInstrumentProgress: options.onInstrumentProgress,
+    super({ instruments, instrumentId: options.instrumentId, instrumentFallback: options.instrumentFallback,
+      onInstrumentProgress: options.onInstrumentProgress,
       runtime: () => createToneRuntime(instruments, {
         onOutputReady: gain => { outputState.gain = gain; applyOutputMute(outputState); },
         onOutputDisposed: () => { outputState.gain = null; },

@@ -7,6 +7,21 @@
 
 <!-- 在此下方追加经验条目 -->
 
+## [LRN-20261212-001] 变拍号行内标记与双声部、节拍器的配合
+
+**状态**: resolved
+
+- 拍号标记选 `@3/4@` 而不是 `#3/4#`：`#` 已是升号前缀，`#3/4#5` 仍是合法音符序列，需要额外边界判断；`@` 没有其他含义，Tokenizer 只需匹配完整标记。
+- 双声部里的行内标记要跟随所在声部，不能无条件复制到两个 stream；否则每条声部行的标记都会在另一声部末尾留下一个“没有小节”的悬挂标记。独立一行的标记才同时作用于两个声部。
+- 每小节拍号统一用 `getMeasureTimeSignatures` 展开；校验、节拍器、预览行首提示都调用它，避免 `metadata.timeSignature` 和 `Measure.timeSignatureChange` 各自解释。
+- 节拍器不能再用全局 `metadata.timeSignature.beats` 循环；应按播放顺序的小节生成拍点，`beatUnit = 4 / beatValue`，这样 3/4 ↔ 4/4 的重音会重置，6/8 也会回到八分音符间隔。
+- 改错误信息时保留原有可匹配子串：`小节 N 时值不符` 后面再补 `（3/4）`，避免大量既有测试和外部提示失效。
+
+### 元数据
+- 来源: user_request
+- 关联文件: packages/core/src/parser/parser.ts, packages/core/src/parser/tokenizer.ts, packages/core/src/player/metronome.ts, packages/core/src/music.ts
+- 标签: time-signature, parser, duet, metronome, syntax-design
+
 ## [LRN-20261211-002] @jachy/black-cat 0.4.1 的朝向、视线与落地反馈
 
 **状态**: resolved

@@ -1,4 +1,4 @@
-export { getScoreVoices, durationInBeats, isLyricNote } from './music.js';
+export { getScoreVoices, durationInBeats, isLyricNote, getMeasureTimeSignatures } from './music.js';
 export { parse } from './parser/index.js';
 export { createLayout } from './renderer/index.js';
 export { Player } from './player/index.js';

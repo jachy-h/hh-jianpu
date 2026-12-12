@@ -15,6 +15,7 @@ import type {
   Duration,
   KeyName,
   TimeSignature,
+  Score,
   ParseError,
   ParseResult,
   LyricsSyllable,
@@ -199,6 +200,18 @@ function associateLyricsToMeasures(
   return errors;
 }
 
+/** 解析变拍号标记内的值，返回可直接展示的错误。 */
+function parseTimeSignatureValue(value: string): { signature?: TimeSignature; error?: string } {
+  const match = value.trim().match(/^(\d+)\s*\/\s*(\d+)$/);
+  if (!match) return { error: '拍号格式应为 3/4，且分子分母为正整数' };
+  const beats = parseInt(match[1], 10);
+  const beatValue = parseInt(match[2], 10);
+  if (beats <= 0) return { error: '拍号分子必须大于 0' };
+  if (beatValue <= 0) return { error: '拍号分母必须大于 0' };
+  if (![2, 4, 8, 16].includes(beatValue)) return { error: '拍号分母应为 2、4、8 或 16' };
+  return { signature: { beats, beatValue } };
+}
+
 /**
  * 将 Token 流解析为音符序列，按小节分组
  */
@@ -209,12 +222,16 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
   let measureNumber = 1;
   let pendingRepeatStart: Token | undefined;
   let openRepeat: Token | undefined;
+  let currentTimeSignatureChange: TimeSignature | undefined;
+  let currentTimeSignatureToken: Token | undefined;
   const articulationPositions = new Map<Note, Token>();
   const reportRepeat = (token: Token, message: string): void => {
     errors.push({ message, position: { line: token.line, column: token.column, offset: token.offset }, length: token.value.length });
   };
   const repeatStartFields = (): Pick<Measure, 'repeatStart' | 'repeatStartRange'> => pendingRepeatStart
     ? { repeatStart: true, repeatStartRange: { from: pendingRepeatStart.offset, to: pendingRepeatStart.offset + pendingRepeatStart.value.length } } : {};
+  const timeSignatureFields = (): Pick<Measure, 'timeSignatureChange'> => currentTimeSignatureChange
+    ? { timeSignatureChange: currentTimeSignatureChange } : {};
 
   // 过滤掉元信息和换行 Token，但保留歌词 Token
   const lyricsTokens = tokens.filter(
@@ -242,6 +259,7 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
     measures.push({
       number: measureNumber,
       ...repeatStartFields(),
+      ...timeSignatureFields(),
       notes: currentNotes,
       sourceRange: { from: measureStartOffset, to: endOffset },
       sourceLine: measureStartLine,
@@ -251,6 +269,8 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
     measureNumber++;
     currentNotes = [];
     pendingRepeatStart = undefined;
+    currentTimeSignatureChange = undefined;
+    currentTimeSignatureToken = undefined;
   };
   while (i < bodyTokens.length) {
     const token = bodyTokens[i];
@@ -264,13 +284,37 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
 
     // 遇到 BARLINE 后，用第一个内容 token 的行号作为新小节起始行号
     if (pendingNewMeasure && !breathOnPreviousBarline && token.type !== 'SLUR_START' && token.type !== 'SLUR_END'
-      && token.type !== 'INTRO_START' && token.type !== 'INTRO_END') {
+      && token.type !== 'INTRO_START' && token.type !== 'INTRO_END' && token.type !== 'TIME_SIGNATURE') {
       if (measureStartLine !== token.line) measureStartOffset = token.offset;
       measureStartLine = token.line;
       pendingNewMeasure = false;
     }
 
     switch (token.type) {
+      case 'TIME_SIGNATURE': {
+        const parsed = parseTimeSignatureValue(token.value);
+        if (parsed.error) {
+          errors.push({
+            message: parsed.error,
+            position: { line: token.line, column: token.column, offset: token.offset },
+            length: Math.max(1, token.value.length + 2),
+          });
+          i++;
+          break;
+        }
+        // 标记本身也是小节边界：先收掉前面的音符，再从标记后开始新拍号的小节。
+        if (currentNotes.some(note => note.type !== 'breath' || note.barlineSide !== 'start')) {
+          saveCurrentMeasure(token.offset);
+        }
+        currentTimeSignatureChange = parsed.signature;
+        currentTimeSignatureToken = token;
+        measureStartOffset = token.offset + token.value.length + 2;
+        measureStartLine = token.line;
+        pendingNewMeasure = true;
+        i++;
+        break;
+      }
+
       case 'REPEAT_START': {
         if (openRepeat) {
           reportRepeat(token, '暂不支持嵌套反复或重复的前反复记号');
@@ -565,23 +609,34 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
       }
     }
     // 已消费的前一音符后缀不能再次作为下一个无空格音符的前缀。
-    if (['NOTE', 'REST', 'TIE', 'BREATH', 'BARLINE', 'REPEAT_START', 'REPEAT_END', 'GRACE_PREFIX'].includes(token.type)) prefixStartIndex = i;
+    if (['NOTE', 'REST', 'TIE', 'BREATH', 'BARLINE', 'REPEAT_START', 'REPEAT_END', 'TIME_SIGNATURE', 'GRACE_PREFIX'].includes(token.type)) prefixStartIndex = i;
   }
 
   // 最后一个小节
   if (currentNotes.length > 0) {
     const lastBodyToken = bodyTokens[bodyTokens.length - 1];
     const measureEnd = lastBodyToken
-      ? lastBodyToken.offset + lastBodyToken.value.length
+      ? lastBodyToken.offset + lastBodyToken.value.length + (lastBodyToken.type === 'TIME_SIGNATURE' ? 2 : 0)
       : measureStartOffset;
     const lineBreakBefore = lastSavedMeasureLine !== -1 && measureStartLine !== lastSavedMeasureLine;
     measures.push({
       number: measureNumber,
       ...repeatStartFields(),
+      ...timeSignatureFields(),
       notes: currentNotes,
       sourceRange: { from: measureStartOffset, to: measureEnd },
       sourceLine: measureStartLine,
       lineBreakBefore,
+    });
+    currentTimeSignatureChange = undefined;
+    currentTimeSignatureToken = undefined;
+  }
+
+  if (currentTimeSignatureChange && currentTimeSignatureToken) {
+    errors.push({
+      message: '变拍号标记后没有小节',
+      position: { line: currentTimeSignatureToken.line, column: currentTimeSignatureToken.column, offset: currentTimeSignatureToken.offset },
+      length: Math.max(1, currentTimeSignatureToken.value.length + 2),
     });
   }
 
@@ -945,12 +1000,14 @@ function validateMeasureBeats(
   timeSignature: TimeSignature
 ): ParseError[] {
   const errors: ParseError[] = [];
-  const expectedBeats = timeSignature.beats;
-  const beatValue = timeSignature.beatValue;
+  let current = timeSignature;
 
   for (const measure of measures) {
+    if (measure.timeSignatureChange) current = measure.timeSignatureChange;
+    const expectedBeats = current.beats;
+    const beatValue = current.beatValue;
     let totalBeats = 0;
-    
+
     for (const note of measure.notes) {
       totalBeats += calculateBeats(note, beatValue);
     }
@@ -959,7 +1016,7 @@ function validateMeasureBeats(
     const diff = Math.abs(totalBeats - expectedBeats);
     if (diff > 0.001) {
       errors.push({
-        message: `小节 ${measure.number} 时值不符：期望 ${expectedBeats} 拍，实际 ${totalBeats.toFixed(2)} 拍`,
+        message: `小节 ${measure.number} 时值不符（${current.beats}/${current.beatValue}）：期望 ${expectedBeats} 拍，实际 ${totalBeats.toFixed(2)} 拍`,
         position: { line: measure.sourceLine ?? 1, column: 1, offset: measure.sourceRange?.from ?? 0 },
         length: (measure.sourceRange?.to ?? 0) - (measure.sourceRange?.from ?? 0),
       });
@@ -967,6 +1024,17 @@ function validateMeasureBeats(
   }
 
   return errors;
+}
+
+/** 首小节前的变拍号标记视为初始拍号，避免元信息和小节各存一份。 */
+function normalizeInitialTimeSignature(score: Score): void {
+  const upper = score.measures[0];
+  const lower = score.secondaryVoice?.measures[0];
+  const initial = upper?.timeSignatureChange ?? lower?.timeSignatureChange;
+  if (!initial) return;
+  score.metadata.timeSignature = initial;
+  if (upper?.timeSignatureChange) delete upper.timeSignatureChange;
+  if (lower?.timeSignatureChange) delete lower.timeSignatureChange;
 }
 
 /**
@@ -995,11 +1063,13 @@ export function parse(source: string): ParseResult {
       };
     }
 
-    // 验证小节时值
-    const beatErrors = validateMeasureBeats(measures, metadata.timeSignature);
+    // 首小节前的标记提升为初始拍号，再按每小节拍号验证时值。
+    const score: Score = { metadata, measures };
+    normalizeInitialTimeSignature(score);
+    const beatErrors = validateMeasureBeats(measures, score.metadata.timeSignature);
 
     return {
-      score: { metadata, measures },
+      score,
       errors: [...parseErrors, ...beatErrors],
     };
   } catch (err) {
@@ -1028,6 +1098,15 @@ function parseTwoVoices(tokens: Token[], metadata: Metadata): ParseResult {
   for (const token of tokens) {
     if (['METADATA_KEY', 'METADATA_VALUE', 'FRONTMATTER_SEPARATOR', 'EOF'].includes(token.type)) continue;
     if (token.type === 'NEWLINE') { target = null; lineHasContent = false; continue; }
+    if (token.type === 'TIME_SIGNATURE') {
+      // 行内标记跟随所在声部；独立标记行则同时应用到两个声部。
+      if (target) streams[target].push(token);
+      else {
+        streams.upper.push(token);
+        streams.lower.push(token);
+      }
+      continue;
+    }
     if (token.type === 'MELODY_MARKER' || token.type === 'LYRICS_MARKER') {
       if (token.value === 'upper' || token.value === 'lower') {
         target = token.value;
@@ -1046,11 +1125,6 @@ function parseTwoVoices(tokens: Token[], metadata: Metadata): ParseResult {
   }
   const upper = parseBody(streams.upper);
   const lower = parseBody(streams.lower);
-  for (const [id, result] of [['upper', upper], ['lower', lower]] as const) {
-    errors.push(...[...result.errors, ...validateMeasureBeats(result.measures, metadata.timeSignature)]
-      .map(error => ({ ...error, message: `[${id}] ${error.message}` })));
-    if (result.measures.length === 0) report(streams[id][0] ?? tokens[0], `[${id}] 缺少声部小节`);
-  }
   if (upper.measures.length !== lower.measures.length) {
     const missing = upper.measures.length < lower.measures.length ? 'upper' : 'lower';
     const number = Math.min(upper.measures.length, lower.measures.length) + 1;
@@ -1058,13 +1132,30 @@ function parseTwoVoices(tokens: Token[], metadata: Metadata): ParseResult {
   }
   for (const [index, measure] of upper.measures.entries()) {
     const other = lower.measures[index];
-    if (other && (Boolean(measure.repeatStart) !== Boolean(other.repeatStart)
-      || Boolean(measure.repeatEnd) !== Boolean(other.repeatEnd))) {
+    if (!other) continue;
+    if (Boolean(measure.repeatStart) !== Boolean(other.repeatStart)
+      || Boolean(measure.repeatEnd) !== Boolean(other.repeatEnd)) {
       const from = other.repeatStartRange?.from ?? other.repeatEndRange?.from ?? other.sourceRange?.from ?? 0;
       errors.push({ message: `第 ${index + 1} 小节上下声部反复记号必须一致`,
         position: { line: other.sourceLine ?? 1, column: 1, offset: from }, length: 3 });
     }
+    const upperChange = measure.timeSignatureChange;
+    const lowerChange = other.timeSignatureChange;
+    if (Boolean(upperChange) !== Boolean(lowerChange)
+      || (upperChange && lowerChange
+        && (upperChange.beats !== lowerChange.beats || upperChange.beatValue !== lowerChange.beatValue))) {
+      errors.push({ message: `第 ${index + 1} 小节上下声部拍号必须一致`,
+        position: { line: other.sourceLine ?? 1, column: 1, offset: other.sourceRange?.from ?? 0 }, length: 3 });
+    }
   }
-  return { score: upper.measures.length || lower.measures.length
-    ? { metadata, measures: upper.measures, secondaryVoice: { id: 'lower', measures: lower.measures } } : null, errors };
+  const score: Score | null = upper.measures.length || lower.measures.length
+    ? { metadata, measures: upper.measures, secondaryVoice: { id: 'lower', measures: lower.measures } } : null;
+  if (score) normalizeInitialTimeSignature(score);
+  const initial = score?.metadata.timeSignature ?? metadata.timeSignature;
+  for (const [id, result] of [['upper', upper], ['lower', lower]] as const) {
+    errors.push(...[...result.errors, ...validateMeasureBeats(result.measures, initial)]
+      .map(error => ({ ...error, message: `[${id}] ${error.message}` })));
+    if (result.measures.length === 0) report(streams[id][0] ?? tokens[0], `[${id}] 缺少声部小节`);
+  }
+  return { score, errors };
 }

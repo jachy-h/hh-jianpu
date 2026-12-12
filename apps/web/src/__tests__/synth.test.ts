@@ -42,6 +42,24 @@ const makePlayer = () => {
   return player;
 };
 
+const makeBank = (): InstrumentBank => ({
+  createVoice: vi.fn(() => ({ noteOn: vi.fn(), noteOff: vi.fn(), releaseAll: vi.fn(), dispose: vi.fn() })),
+  dispose: vi.fn(),
+});
+
+const makePlayerWithFallback = (load: InstrumentDefinition['load'], fallbackBank: InstrumentBank) => {
+  const player = new Player({
+    instruments: [
+      { id: 'sample', label: '采样', load },
+      { id: 'fallback', label: '合成音', load: async () => fallbackBank },
+    ],
+    instrumentFallback: { id: 'fallback', timeoutMs: 2000 },
+  });
+  player.loadScore(parse('1 - - - |').score!);
+  player.setMetronomeEnabled(false);
+  return player;
+};
+
 describe('Player lifecycle and musical timing', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); audio.events.length = 0; audio.draw.length = 0; });
   afterEach(() => { vi.useRealTimers(); });
@@ -276,6 +294,89 @@ describe('Player lifecycle and musical timing', () => {
     await player.play();
     expect(load).toHaveBeenCalledOnce();
     expect(audio.transport.start).toHaveBeenCalledOnce();
+    player.dispose();
+  });
+
+  it('starts with fallback on load failure and retries the selection on the next play', async () => {
+    const sample = makeBank();
+    const fallback = makeBank();
+    const load = vi.fn<InstrumentDefinition['load']>()
+      .mockRejectedValueOnce(new Error('sample unavailable')).mockResolvedValueOnce(sample);
+    const player = makePlayerWithFallback(load, fallback);
+    await player.play();
+    expect(player.instrumentId).toBe('sample');
+    expect(player.activeInstrumentId).toBe('fallback');
+    expect(fallback.createVoice).toHaveBeenCalledOnce();
+    player.stop();
+    await player.play();
+    expect(player.activeInstrumentId).toBe('sample');
+    expect(sample.createVoice).toHaveBeenCalledOnce();
+    expect(load).toHaveBeenCalledTimes(2);
+    player.dispose();
+  });
+
+  it('uses fallback after two seconds and keeps it across loops and resume when the sample finishes late', async () => {
+    const sample = makeBank();
+    const fallback = makeBank();
+    let finish!: (bank: InstrumentBank) => void;
+    const load = vi.fn<InstrumentDefinition['load']>(() => new Promise(resolve => { finish = resolve; }));
+    const player = makePlayerWithFallback(load, fallback);
+    player.setLoopRange({ startMeasure: 1, endMeasure: 1 });
+    const preloading = player.preloadInstrument();
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    const playback = player.play();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(audio.transport.start).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await playback;
+    expect(player.activeInstrumentId).toBe('fallback');
+    finish(sample);
+    await preloading;
+    const onset = audio.events[0];
+    onset.callback(0);
+    const loopEnd = audio.transport.on.mock.calls[0][1] as (time: number) => void;
+    loopEnd(2);
+    onset.callback(2);
+    player.pause();
+    await player.play();
+    expect(player.activeInstrumentId).toBe('fallback');
+    expect(fallback.createVoice).toHaveBeenCalledOnce();
+    expect(sample.createVoice).not.toHaveBeenCalled();
+    player.stop();
+    expect(player.activeInstrumentId).toBeNull();
+    await player.play();
+    expect(player.activeInstrumentId).toBe('sample');
+    expect(load).toHaveBeenCalledOnce();
+    player.dispose();
+  });
+
+  it('does not start the fallback after stopping a slow playback request', async () => {
+    const fallback = makeBank();
+    const player = makePlayerWithFallback(() => new Promise(() => {}), fallback);
+    const playback = player.play();
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+    await vi.advanceTimersByTimeAsync(1000);
+    player.stop();
+    await vi.runOnlyPendingTimersAsync();
+    await playback;
+    expect(fallback.createVoice).not.toHaveBeenCalled();
+    expect(audio.transport.start).not.toHaveBeenCalled();
+    player.dispose();
+  });
+
+  it('uses the warmup fallback decision without another wait after the final count', async () => {
+    const fallback = makeBank();
+    const load = vi.fn<InstrumentDefinition['load']>().mockRejectedValue(new Error('sample unavailable'));
+    const player = makePlayerWithFallback(load, fallback);
+    let playback: Promise<void> | undefined;
+    await player.startMetronomeWarmup(1, () => { playback = player.play(); });
+    expect(audio.transport.start).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(playback).toBeDefined();
+    await playback;
+    expect(player.activeInstrumentId).toBe('fallback');
+    expect(load).toHaveBeenCalledOnce();
     player.dispose();
   });
 

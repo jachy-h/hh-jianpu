@@ -59,3 +59,18 @@ export function stepToward(current: number, target: number, maxDelta: number): n
 export function directionTo(current: number, target: number): 1 | -1 {
   return target >= current ? 1 : -1;
 }
+
+/** 静止时默认朝左，只在少数情况下允许朝右，避免猫一直背对列表内容。 */
+export const REST_FACE_LEFT_CHANCE = 0.78;
+
+/**
+ * 休息/打盹时的朝向：已经朝左就保持，朝右时按概率转回左边。
+ * `random` 可注入，方便测试稳定的分支。
+ */
+export function pickRestFacing(
+  current: 1 | -1,
+  random: () => number = Math.random,
+): 1 | -1 {
+  if (current === -1) return -1;
+  return random() < REST_FACE_LEFT_CHANCE ? -1 : 1;
+}

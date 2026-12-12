@@ -9,11 +9,14 @@ import type { PlaybackRuntime, InstrumentInfo } from './contracts.js';
 import { activeNoteIndices, sustainingNotes } from './session.js';
 import type { InstrumentBank, PlaybackInstrument } from './instrument.js';
 import { createPlaybackMeasures, resolvePlaybackPosition, type PlaybackMeasure, type PlaybackPosition } from './position.js';
+import { createMetronomeClicks } from './metronome.js';
 
 export interface PlayerOptions {
   readonly instruments: readonly InstrumentInfo[];
   readonly runtime: () => Promise<PlaybackRuntime>;
   readonly instrumentId?: string;
+  /** 当所选音色加载失败或超过等待时间时，为本次播放启用备用音色。 */
+  readonly instrumentFallback?: { readonly id: string; readonly timeoutMs: number };
   /** 采样准备进度（0–1），结束时传入 null。 */
   readonly onInstrumentProgress?: (progress: number | null) => void;
 }
@@ -46,6 +49,8 @@ export class Player {
   private readonly instrumentLoads = new Map<string, { promise: Promise<void>; progress: number | null }>();
   private instrumentGeneration = 0;
   private _instrumentId: string;
+  private playbackInstrumentId: string | null = null;
+  private warmupInstrumentId: string | null = null;
   private mutedVoices = new Set<VoiceId>();
   private runtime: PlaybackRuntime | null = null;
   private isInitialized = false;
@@ -67,6 +72,9 @@ export class Player {
     this.instrumentDefinitions = new Map(options.instruments.map(definition => [definition.id, definition]));
     this._instrumentId = options.instrumentId ?? this.instrumentDefinitions.keys().next().value ?? '';
     if (!this.instrumentDefinitions.has(this._instrumentId)) throw new Error('未知播放音色');
+    if (options.instrumentFallback && !this.instrumentDefinitions.has(options.instrumentFallback.id)) {
+      throw new Error('未知备用播放音色');
+    }
   }
 
   /** 切换音色时停止播放并释放声部，保留已准备和正在加载的音色资源。 */
@@ -82,6 +90,11 @@ export class Player {
 
   get instrumentId(): string { return this._instrumentId; }
 
+  /** 当前播放或暂停会话所使用的音色。 */
+  get activeInstrumentId(): string | null {
+    return this._status === 'idle' ? null : this.playbackInstrumentId;
+  }
+
   /** 提前准备当前音色，不启动音频时钟或播放。 */
   async preloadInstrument(): Promise<void> {
     const generation = this.instrumentGeneration;
@@ -89,13 +102,12 @@ export class Player {
     if (generation === this.instrumentGeneration && this.runtime) await this.prepareInstrument();
   }
 
-  private async prepareInstrument(): Promise<void> {
-    const id = this._instrumentId;
+  private async prepareInstrument(id = this._instrumentId): Promise<void> {
     if (this.instrumentBanks.has(id)) return;
     const onProgress = this.options.onInstrumentProgress;
     const pending = this.instrumentLoads.get(id);
     if (pending) {
-      if (pending.progress !== null) onProgress?.(pending.progress);
+      if (pending.progress !== null && id === this._instrumentId) onProgress?.(pending.progress);
       return pending.promise;
     }
     const generation = this.audioGeneration;
@@ -120,6 +132,28 @@ export class Player {
     const load: { promise: Promise<void>; progress: number | null } = { promise, progress: null };
     this.instrumentLoads.set(id, load);
     return promise;
+  }
+
+  private async preparePlaybackInstrument(runtime: PlaybackRuntime, isCurrent: () => boolean): Promise<string | null> {
+    const id = this._instrumentId;
+    const fallback = this.options.instrumentFallback;
+    if (!fallback || fallback.id === id || this.instrumentBanks.has(id)) {
+      await this.prepareInstrument(id);
+      return isCurrent() ? id : null;
+    }
+
+    let cancelTimeout: (() => void) | undefined;
+    const ready = await Promise.race([
+      this.prepareInstrument(id).then(() => true, () => false),
+      new Promise<false>(resolve => {
+        cancelTimeout = runtime.delay(() => resolve(false), fallback.timeoutMs / 1000);
+      }),
+    ]).finally(() => cancelTimeout?.());
+
+    if (!isCurrent()) return null;
+    if (ready) return id;
+    await this.prepareInstrument(fallback.id);
+    return isCurrent() ? fallback.id : null;
   }
 
   private releaseVoices(id?: VoiceId): void {
@@ -238,13 +272,15 @@ export class Player {
     onBeat?: (remainingBeats: number) => void
   ): Promise<void> {
     const generation = ++this.warmupGeneration;
+    this.warmupInstrumentId = null;
     await this.initRuntime();
     if (generation !== this.warmupGeneration) return;
     const runtime = this.runtime!;
     await runtime.start();
     if (generation !== this.warmupGeneration) return;
-    await this.prepareInstrument();
-    if (generation !== this.warmupGeneration) return;
+    const instrumentId = await this.preparePlaybackInstrument(runtime, () => generation === this.warmupGeneration);
+    if (!instrumentId || generation !== this.warmupGeneration) return;
+    this.warmupInstrumentId = instrumentId;
 
     let currentBeat = beats;
 
@@ -284,6 +320,7 @@ export class Player {
   stopMetronomeWarmup(): void {
     // 清除节拍器预热的计时器，防止多次点击时并发执行
     this.warmupGeneration++;
+    this.warmupInstrumentId = null;
     if (this.warmupTimeoutId !== null) {
       this.warmupTimeoutId();
       this.warmupTimeoutId = null;
@@ -312,9 +349,6 @@ export class Player {
     // 确保 AudioContext 已激活（需要用户交互后才能播放）
     await runtime.start();
     if (generation !== this.playbackGeneration) return;
-    await this.prepareInstrument();
-    if (generation !== this.playbackGeneration) return;
-
     // 如果是从暂停状态恢复，直接继续播放
     if (this._status === 'paused') {
       const transport = runtime.transport;
@@ -326,6 +360,15 @@ export class Player {
       runtime.transport.start();
       this.setStatus('playing');
       return;
+    }
+
+    const instrumentId = this.warmupInstrumentId
+      ?? await this.preparePlaybackInstrument(runtime, () => generation === this.playbackGeneration);
+    if (!instrumentId || generation !== this.playbackGeneration) return;
+    this.warmupInstrumentId = null;
+    if (this.playbackInstrumentId !== instrumentId) {
+      this.disposeVoices();
+      this.playbackInstrumentId = instrumentId;
     }
 
     // 用当前 tempo 重新计算时序（确保播放前调整 tempo 滑块立即生效）
@@ -413,31 +456,19 @@ export class Player {
     }
 
     // === 节拍器调度（与音符共用同一 Transport，不互相干扰） ===
-    // 节拍器从延迟后开始，重音从第1拍重新计算
+    // 每个小节按自己的拍号生成拍点，变拍后重音自动回到新小节第一拍。
     if (this._metronomeEnabled && this._score && this.runtime) {
-      const beatsPerMeasure = this._score.metadata.timeSignature.beats;
-      const totalDurationBeats = range ? loopDurationBeats : lastNote ? lastNote.startBeat + lastNote.durationBeats : 0;
-
-      let beatIndex = 0;
-      let beat = 0;
-      while (range ? beat < totalDurationBeats - 0.001 : beat <= totalDurationBeats + 0.01) {
-        const currentBeat = beatIndex % beatsPerMeasure; // 0-based，0 = 强拍
-        const isDownbeat = currentBeat === 0;
-        const capturedBeat = currentBeat + 1; // 转为 1-based
-
+      for (const click of createMetronomeClicks(this._score, this.playbackMeasures)) {
         const callback = (time: number) => {
-          runtime.click(isDownbeat ? 1500 : 1000, time, isDownbeat);
+          runtime.click(click.downbeat ? 1500 : 1000, time, click.downbeat);
           // UI 回调：在主线程触发
           runtime.draw.schedule(() => {
             if (generation === this.playbackGeneration && this._status === 'playing') {
-              this.onBeat?.(capturedBeat, beatsPerMeasure);
+              this.onBeat?.(click.beatInMeasure, click.beatsPerMeasure);
             }
           }, time);
         };
-        transport.schedule(callback, beatToTransportTime(delayBeats + beat));
-
-        beat += 1;
-        beatIndex++;
+        transport.schedule(callback, beatToTransportTime(delayBeats + click.beat));
       }
     }
 
@@ -449,7 +480,7 @@ export class Player {
    * 暂停
    */
   pause(): void {
-    if (!this.runtime) return;
+    if (!this.runtime || this._status !== 'playing') return;
     this.releaseVoices();
     this.runtime.transport.pause();
     this.setStatus('paused');
@@ -519,7 +550,7 @@ export class Player {
   private getInstrumentForEvent(event: ScheduledNote): PlaybackInstrument | undefined {
     const id = event.voiceId ?? 'upper';
     let voice = this.voices.get(id);
-    const bank = this.instrumentBanks.get(this._instrumentId);
+    const bank = this.playbackInstrumentId === null ? undefined : this.instrumentBanks.get(this.playbackInstrumentId);
     if (!voice && bank) {
       voice = bank.createVoice();
       this.voices.set(id, voice);

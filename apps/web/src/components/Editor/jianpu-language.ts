@@ -174,6 +174,9 @@ function tokenizeBody(stream: StringStream): string | null {
   const ch = stream.peek();
   if (ch == null) return null;
 
+  // 变拍号标记 @3/4@ 先整段消费，避免被拆成普通字符。
+  if (stream.match(/^@[^@\s]*@/)) return 'keyword';
+
   // 完整反复记号先于普通小节线匹配。
   if (stream.match(/^(?::\|\|:|\|\|:|:\|\||\|\|)/)) return 'separator';
 

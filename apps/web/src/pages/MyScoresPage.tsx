@@ -119,15 +119,12 @@ const MyScoresPage: React.FC = () => {
   const [isAbandoning, setIsAbandoning] = useState(false);
 
   useEffect(() => {
-    const preloadPiano = () => {
-      const { instrumentId, preloadInstrument } = useStore.getState();
-      if (instrumentId === 'natural-piano' || instrumentId === 'piano') void preloadInstrument();
-    };
+    const preloadSelectedInstrument = () => void useStore.getState().preloadInstrument();
     if (typeof window.requestIdleCallback === 'function') {
-      const task = window.requestIdleCallback(preloadPiano, { timeout: 1500 });
+      const task = window.requestIdleCallback(preloadSelectedInstrument, { timeout: 1500 });
       return () => window.cancelIdleCallback(task);
     }
-    const timer = window.setTimeout(preloadPiano, 600);
+    const timer = window.setTimeout(preloadSelectedInstrument, 600);
     return () => window.clearTimeout(timer);
   }, []);
 

@@ -159,6 +159,8 @@ export interface Measure {
   sourceLine?: number;
   /** 此小节前是否需要换行（由源文本中的换行决定） */
   lineBreakBefore?: boolean;
+  /** 由行内 `@分子/分母@` 标记写入的拍号；标记与当前拍号相同时也会保留。 */
+  timeSignatureChange?: TimeSignature;
 }
 
 /** 双声部的稳定标识；旧谱默认属于 upper。 */

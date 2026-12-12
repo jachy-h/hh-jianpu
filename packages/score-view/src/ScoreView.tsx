@@ -1,6 +1,6 @@
 import './style.css';
 import React, { useMemo, useEffect, useState, useRef, useCallback } from 'react';
-import { createLayout, getScoreVoices } from '@hh-jianpu/core';
+import { createLayout, getMeasureTimeSignatures, getScoreVoices } from '@hh-jianpu/core';
 import type { Score, PlaybackPosition, TimeCursor } from '@hh-jianpu/core';
 import { PlaybackCursor } from './PlaybackCursor.js';
 import { createSlurSegments } from './slur-segments.js';
@@ -181,6 +181,10 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   const voiceIndex = (voiceId?: 'upper' | 'lower'): number => score.secondaryVoice
     ? activeIndices.find(index => layout.allNotes[index]?.voiceId === voiceId) ?? -1 : currentNoteIndex;
   const voices = getScoreVoices(score);
+  const timeSignatures = useMemo(() => {
+    const signatures = getMeasureTimeSignatures(score.measures, score.metadata.timeSignature);
+    return new Map(score.measures.map((measure, index) => [measure.number, signatures[index]]));
+  }, [score]);
   const latestActive = activeIndices.map(index => layout.allNotes[index]).filter(Boolean)
     .sort((a, b) => (b.startBeat ?? 0) - (a.startBeat ?? 0))[0];
 
@@ -438,32 +442,43 @@ const ScoreView: React.FC<ScoreViewProps> = ({
                 {(layoutMode !== 'time' || !readPlaybackPosition) && latestActive && line.measures.some(item => item.measure.number === latestActive.measureNumber) && <rect x={latestActive.x - 3} y={top} width={6} height={bottom - top} fill="#2563EB" opacity={0.16} pointerEvents="none" />}
               </g>;
             })()}
-            {[...line.measures, ...(line.secondaryMeasures ?? [])].map((measureLayout) => (
-              <MeasureView
-                key={`${measureLayout.voiceId ?? 'upper'}-${measureLayout.measure.number}`}
-                layout={measureLayout}
-                joinedRepeatStart={Boolean([...line.measures, ...(line.secondaryMeasures ?? [])].some(previous =>
-                  previous.voiceId === measureLayout.voiceId && previous.measure.number === measureLayout.measure.number - 1 && previous.measure.combinedRepeat))}
-                joinedRepeatEnd={Boolean(measureLayout.measure.combinedRepeat && [...line.measures, ...(line.secondaryMeasures ?? [])].some(next =>
-                  next.voiceId === measureLayout.voiceId && next.measure.number === measureLayout.measure.number + 1 && next.measure.repeatStart))}
-                currentNoteIndex={voiceIndex(measureLayout.voiceId)}
-                noteFontSize={noteFontSize}
-                selectedSourceRange={selectedSourceRange}
-                onNoteClick={onSourceRangeSelect ? index => {
-                  const range = layout.allNotes[index]?.note.sourceRange;
-                  if (range) onSourceRangeSelect(range);
-                  onNoteClick?.(index);
-                } : onNoteClick}
-                onMeasureClick={onSourceRangeSelect ? (number, voiceId) => {
-                  const range = (voiceId === 'lower' ? score.secondaryVoice?.measures : score.measures)
-                    ?.find(item => item.number === number)?.sourceRange;
-                  if (range) onSourceRangeSelect(range);
-                  onMeasureClick?.(number, voiceId);
-                } : onMeasureClick}
-                onMeasureLongPress={onMeasureLongPress}
-                isLoopSelected={Boolean(loopSelection && measureLayout.measure.number >= loopSelection.startMeasure && measureLayout.measure.number <= (loopSelection.endMeasure ?? loopSelection.startMeasure))}
-              />
-            ))}
+            {[...line.measures, ...(line.secondaryMeasures ?? [])].map((measureLayout) => {
+              const signature = timeSignatures.get(measureLayout.measure.number);
+              const isLineStart = line.measures[0] === measureLayout;
+              const differsFromInitial = signature !== undefined
+                && (signature.beats !== score.metadata.timeSignature.beats
+                  || signature.beatValue !== score.metadata.timeSignature.beatValue);
+              const showTimeSignature = measureLayout.voiceId !== 'lower'
+                && (Boolean(measureLayout.measure.timeSignatureChange) || (isLineStart && differsFromInitial));
+              return (
+                <MeasureView
+                  key={`${measureLayout.voiceId ?? 'upper'}-${measureLayout.measure.number}`}
+                  layout={measureLayout}
+                  timeSignature={signature}
+                  showTimeSignature={showTimeSignature}
+                  joinedRepeatStart={Boolean([...line.measures, ...(line.secondaryMeasures ?? [])].some(previous =>
+                    previous.voiceId === measureLayout.voiceId && previous.measure.number === measureLayout.measure.number - 1 && previous.measure.combinedRepeat))}
+                  joinedRepeatEnd={Boolean(measureLayout.measure.combinedRepeat && [...line.measures, ...(line.secondaryMeasures ?? [])].some(next =>
+                    next.voiceId === measureLayout.voiceId && next.measure.number === measureLayout.measure.number + 1 && next.measure.repeatStart))}
+                  currentNoteIndex={voiceIndex(measureLayout.voiceId)}
+                  noteFontSize={noteFontSize}
+                  selectedSourceRange={selectedSourceRange}
+                  onNoteClick={onSourceRangeSelect ? index => {
+                    const range = layout.allNotes[index]?.note.sourceRange;
+                    if (range) onSourceRangeSelect(range);
+                    onNoteClick?.(index);
+                  } : onNoteClick}
+                  onMeasureClick={onSourceRangeSelect ? (number, voiceId) => {
+                    const range = (voiceId === 'lower' ? score.secondaryVoice?.measures : score.measures)
+                      ?.find(item => item.number === number)?.sourceRange;
+                    if (range) onSourceRangeSelect(range);
+                    onMeasureClick?.(number, voiceId);
+                  } : onMeasureClick}
+                  onMeasureLongPress={onMeasureLongPress}
+                  isLoopSelected={Boolean(loopSelection && measureLayout.measure.number >= loopSelection.startMeasure && measureLayout.measure.number <= (loopSelection.endMeasure ?? loopSelection.startMeasure))}
+                />
+              );
+            })}
           </g>
         ))}
 

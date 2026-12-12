@@ -1,4 +1,4 @@
-import type { Measure, NoteElement, Score, VoiceId } from './types/index.js';
+import type { Measure, NoteElement, Score, TimeSignature, VoiceId } from './types/index.js';
 
 /** 以四分音符为一拍计算时值；装饰音和换气不推进时间轴。 */
 export function durationInBeats(note: NoteElement): number {
@@ -9,6 +9,18 @@ export function durationInBeats(note: NoteElement): number {
 /** 是否消费歌词：普通发声音符且不属于前奏。 */
 export function isLyricNote(note: NoteElement): boolean {
   return note.type === 'note' && !note.isGrace && note.introGroup === undefined;
+}
+
+/** 按小节顺序展开实际生效的拍号；没有变化标记的小节继承前一个。 */
+export function getMeasureTimeSignatures(
+  measures: readonly Measure[],
+  initial: TimeSignature,
+): TimeSignature[] {
+  let current = initial;
+  return measures.map(measure => {
+    if (measure.timeSignatureChange) current = measure.timeSignatureChange;
+    return current;
+  });
 }
 
 export interface ScoreVoice {

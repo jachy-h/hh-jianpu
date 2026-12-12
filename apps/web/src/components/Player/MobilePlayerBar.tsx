@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { PlaybackStatus } from '@hh-jianpu/core';
-import { PLAYBACK_INSTRUMENTS } from '../../services/playbackInstruments';
+import { PLAYBACK_INSTRUMENTS } from '../../services/timbres';
 import Modal from '../ui/Modal';
 import RecordingControl from './RecordingControl';
 import type { FollowMode } from '../../services/playbackPreferences';
@@ -40,6 +40,7 @@ interface MobilePlayerBarProps {
   onVoiceMutedChange?: (id: 'upper' | 'lower', muted: boolean) => void;
   isLoading?: boolean;
   instrumentProgress?: number | null;
+  isUsingFallbackInstrument?: boolean;
   instrumentId?: string;
   onInstrumentChange?: (id: string) => void;
   playDelay: number;
@@ -113,6 +114,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
   onVoiceMutedChange,
   isLoading = false,
   instrumentProgress = null,
+  isUsingFallbackInstrument = false,
   instrumentId,
   onInstrumentChange,
   playDelay,
@@ -220,6 +222,9 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
             <div className="truncate font-mono text-[10px] text-played">
               ♩={displayBpm}{practiceSpeed !== 1 ? ` · ${practiceSpeed}×` : ''}
             </div>
+            <div role="status" className="text-[10px] text-played">
+              {isUsingFallbackInstrument ? '临时合成音' : ''}
+            </div>
           </div>
 
           <div className="flex items-center gap-1">
@@ -270,7 +275,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
             <button
               type="button"
               onClick={onStop}
-              disabled={status === 'idle'}
+              disabled={status === 'idle' && !isLoading && !isMetronomeActive}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-ink hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
               title="停止"
               aria-label="停止"
@@ -452,10 +457,9 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                 <button
                   key={instrument.id}
                   type="button"
-                  disabled={instrument.disabled}
                   aria-pressed={instrumentId === instrument.id}
                   onClick={() => onInstrumentChange?.(instrument.id)}
-                  className={`${optionButtonClass(instrumentId === instrument.id)} disabled:cursor-not-allowed disabled:opacity-40`}
+                  className={optionButtonClass(instrumentId === instrument.id)}
                 >
                   {instrument.label}
                 </button>

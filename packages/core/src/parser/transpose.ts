@@ -224,7 +224,9 @@ export function scoreToSource(score: Score): string {
 
     const joinedStart = measureIndex > 0 && score.measures[measureIndex - 1].combinedRepeat;
     const ending = measure.combinedRepeat ? ' :||:' : measure.repeatEnd ? ' :||' : measure.finalBarline ? ' ||' : ' |';
-    const text = (measure.repeatStart && !joinedStart ? '||: ' : '') + measureStr.trimStart() + ending;
+    const timeSignature = measure.timeSignatureChange
+      ? `@${measure.timeSignatureChange.beats}/${measure.timeSignatureChange.beatValue}@ ` : '';
+    const text = (measure.repeatStart && !joinedStart ? '||: ' : '') + timeSignature + measureStr.trimStart() + ending;
     if (measureIndex > 0 && !measure.lineBreakBefore) {
       lines[lines.length - 1] += ` ${text}`;
     } else {

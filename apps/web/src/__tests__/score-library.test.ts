@@ -95,6 +95,15 @@ describe('公共曲谱资源库', () => {
     }
   });
 
+  it('首页示例曲谱包含可播放的变拍号示例', () => {
+    const example = getLibraryScore('examples', 'timeSignatureDemo')!;
+    expect(example.name).toBe('变拍号示例');
+    const score = parse(example.source).score!;
+    expect(score.metadata.timeSignature).toEqual({ beats: 4, beatValue: 4 });
+    expect(score.measures[2].timeSignatureChange).toEqual({ beats: 3, beatValue: 4 });
+    expect(score.measures[4].timeSignatureChange).toEqual({ beats: 4, beatValue: 4 });
+  });
+
   it('默认小星星和资源查找使用稳定 ID，未知 ID 不会命中原型属性', () => {
     expect(DEFAULT_SCORE_SOURCE).toBe(getLibraryScore('examples', 'twinkle')!.source);
     expect(parse(DEFAULT_SCORE_SOURCE).score!.metadata.title).toBe('小星星');

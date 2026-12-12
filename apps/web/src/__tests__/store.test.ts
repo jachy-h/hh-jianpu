@@ -56,20 +56,19 @@ afterEach(() => {
 });
 
 describe('播放音色偏好', () => {
-  it('默认使用自然钢琴，播放中切换到合成音会停止播放并保存偏好', async () => {
+  it('默认使用钢琴，播放中切换到口琴会停止播放并保存偏好', async () => {
     const { useStore } = await setup();
     expect(useStore.getState().instrumentId).toBe('natural-piano');
     await useStore.getState().play();
     const { player, setInstrument } = useStore.getState();
-    setInstrument('triangle');
+    setInstrument('harmonica');
     expect(player.stop).toHaveBeenCalled();
-    expect(player.setInstrument).toHaveBeenCalledWith('triangle');
-    expect(useStore.getState().instrumentId).toBe('triangle');
-    expect(storage.getItem('hh-jianpu-instrument')).toBe('triangle');
+    expect(player.setInstrument).toHaveBeenCalledWith('harmonica');
+    expect(useStore.getState().instrumentId).toBe('harmonica');
+    expect(storage.getItem('hh-jianpu-instrument')).toBe('harmonica');
   });
 
-  it('未知音色偏好回退到自然钢琴，拒绝选择且不打断播放', async () => {
-    const id = 'missing';
+  it.each(['missing', 'piano', 'triangle'])('已下架或未知音色 %s 回退到钢琴，拒绝选择且不打断播放', async (id) => {
     storage.setItem('hh-jianpu-instrument', id);
     const { useStore } = await setup();
     const original = useStore.getState().source;
@@ -82,10 +81,16 @@ describe('播放音色偏好', () => {
     expect(useStore.getState().source).toBe(original);
   });
 
-  it.each(['triangle', 'piano', 'natural-piano'])('恢复已保存的音色偏好 %s', async (id) => {
+  it.each(['natural-piano', 'harmonica', 'harmonica-c', 'guitar', 'violin'])('恢复已保存的音色偏好 %s', async (id) => {
     storage.setItem('hh-jianpu-instrument', id);
     const { useStore } = await setup();
     expect(useStore.getState().instrumentId).toBe(id);
+  });
+
+  it('正式播放的可选音色直接来自 Labs 音色目录', async () => {
+    const { PLAYBACK_INSTRUMENTS, TIMBRE_CATALOG } = await import('../services/timbres');
+    expect(PLAYBACK_INSTRUMENTS.map(instrument => instrument.label)).toEqual(['钢琴', '口琴', 'C 调口琴', '古典吉他', '小提琴']);
+    TIMBRE_CATALOG.forEach(({ voice }, index) => expect(PLAYBACK_INSTRUMENTS[index]).toBe(voice));
   });
 });
 

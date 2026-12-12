@@ -1,7 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { createLayout } from '@hh-jianpu/core';
+import { createLayout, getMeasureTimeSignatures } from '@hh-jianpu/core';
 import type { Score } from '@hh-jianpu/core';
 import MeasureView from './MeasureView.js';
 import { createSlurSegments } from './slur-segments.js';
@@ -105,15 +105,25 @@ export function createScoreExcerpt(score: Score): string {
   const lines = layout.lines.slice(0, score.secondaryVoice ? 1 : 2);
   const last = lines[lines.length - 1];
   const height = last ? last.y + last.height + 32 : 180;
+  const signatures = getMeasureTimeSignatures(score.measures, score.metadata.timeSignature);
+  const timeSignatures = new Map(score.measures.map((measure, index) => [measure.number, signatures[index]]));
   const host = document.createElement('div');
   const root = createRoot(host);
   try {
     flushSync(() => root.render(React.createElement('svg', { xmlns: 'http://www.w3.org/2000/svg', width: 720, height, viewBox: `0 0 720 ${height}` },
-      ...lines.flatMap(line => [...line.measures, ...(line.secondaryMeasures ?? [])].map(measure => React.createElement(MeasureView, {
-        key: `${measure.voiceId}-${measure.measure.number}`, layout: measure, currentNoteIndex: layout.allNotes.find(note => note.note.type === 'note')?.index ?? -1, noteFontSize: 26,
-        joinedRepeatStart: [...line.measures, ...(line.secondaryMeasures ?? [])].some(previous => previous.voiceId === measure.voiceId && previous.measure.number === measure.measure.number - 1 && previous.measure.combinedRepeat),
-        joinedRepeatEnd: Boolean(measure.measure.combinedRepeat && [...line.measures, ...(line.secondaryMeasures ?? [])].some(next => next.voiceId === measure.voiceId && next.measure.number === measure.measure.number + 1 && next.measure.repeatStart)),
-      }))),
+      ...lines.flatMap(line => [...line.measures, ...(line.secondaryMeasures ?? [])].map(measure => {
+        const signature = timeSignatures.get(measure.measure.number);
+        const differsFromInitial = signature !== undefined
+          && (signature.beats !== score.metadata.timeSignature.beats || signature.beatValue !== score.metadata.timeSignature.beatValue);
+        return React.createElement(MeasureView, {
+          key: `${measure.voiceId}-${measure.measure.number}`, layout: measure, currentNoteIndex: layout.allNotes.find(note => note.note.type === 'note')?.index ?? -1, noteFontSize: 26,
+          timeSignature: signature,
+          showTimeSignature: measure.voiceId !== 'lower' && (Boolean(measure.measure.timeSignatureChange)
+            || (line.measures[0] === measure && differsFromInitial)),
+          joinedRepeatStart: [...line.measures, ...(line.secondaryMeasures ?? [])].some(previous => previous.voiceId === measure.voiceId && previous.measure.number === measure.measure.number - 1 && previous.measure.combinedRepeat),
+          joinedRepeatEnd: Boolean(measure.measure.combinedRepeat && [...line.measures, ...(line.secondaryMeasures ?? [])].some(next => next.voiceId === measure.voiceId && next.measure.number === measure.measure.number + 1 && next.measure.repeatStart)),
+        });
+      })),
       ...createSlurSegments(layout, 26).filter(segment => segment.line < lines.length).map(segment => React.createElement('path', { key: `${segment.voiceId}-${segment.group}-${segment.line}`, d: segment.path, fill: 'none', stroke: '#1c1917', strokeWidth: 1.5 })),
       ...createIntroSegments(layout, 26).filter(segment => segment.line < lines.length).flatMap(segment => [
         React.createElement('path', { key: `${segment.voiceId}-intro-${segment.group}-${segment.line}-open`, d: segment.openPath, fill: 'none', stroke: '#1c1917', strokeWidth: 1.5, strokeLinecap: 'round' }),

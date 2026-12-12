@@ -13,6 +13,7 @@ export type TokenType =
   | 'REPEAT_START'   // ||: 前反复
   | 'REPEAT_END'     // :|| 后反复
   | 'BARLINE'        // |
+  | 'TIME_SIGNATURE' // @3/4@ 变拍号标记
   | 'OCTAVE_UP'      // ' (高八度标记)
   | 'OCTAVE_DOWN'    // , (低八度标记)
   | 'UNDERLINE'      // / (减时线)
@@ -410,6 +411,27 @@ export function tokenize(source: string): Token[] {
           hasSpaceBefore: hasSpaceBeforeNext 
         });
         hasSpaceBeforeNext = false;
+      }
+      // 变拍号标记 @3/4@；@ 没有其他含义，不需要额外边界。
+      else if (ch === '@') {
+        const marker = lineContent.slice(i).match(/^@([^@\s]+)@/);
+        if (marker) {
+          tokens.push({
+            type: 'TIME_SIGNATURE',
+            value: marker[1].replace(/／/g, '/'),
+            line,
+            column,
+            offset: baseOffset + i,
+            hasSpaceBefore: hasSpaceBeforeNext,
+          });
+          const length = marker[0].length;
+          i += length - 1;
+          column += length - 1;
+          hasSpaceBeforeNext = false;
+        } else {
+          tokens.push({ type: 'ERROR', value: ch, line, column, offset: baseOffset + i, hasSpaceBefore: hasSpaceBeforeNext });
+          hasSpaceBeforeNext = false;
+        }
       }
       // 升号
       else if (ch === '#') {

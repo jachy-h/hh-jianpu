@@ -3,6 +3,7 @@ import {
   directionTo,
   getPatrolBounds,
   pickNextTarget,
+  pickRestFacing,
   stepToward,
 } from '../components/PagePet/pagePetMotion';
 import { resolvePointerTracking } from '../components/PagePet/pagePetInteraction';
@@ -39,6 +40,16 @@ describe('pagePetMotion', () => {
     expect(directionTo(0, -140)).toBe(-1);
     expect(directionTo(-140, 0)).toBe(1);
     expect(directionTo(-20, -20)).toBe(1);
+  });
+
+  it('keeps facing left once the cat is already left', () => {
+    expect(pickRestFacing(-1, () => 1)).toBe(-1);
+    expect(pickRestFacing(-1, () => 0)).toBe(-1);
+  });
+
+  it('faces left more often than right when resting', () => {
+    expect(pickRestFacing(1, () => 0.5)).toBe(-1);
+    expect(pickRestFacing(1, () => 0.9)).toBe(1);
   });
 });
 

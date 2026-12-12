@@ -89,6 +89,7 @@ const EditorPage: React.FC = () => {
     playbackError,
     instrumentId,
     instrumentProgress,
+    isUsingFallbackInstrument,
     preloadInstrument,
     setInstrument,
     currentNoteIndex,
@@ -436,7 +437,8 @@ const EditorPage: React.FC = () => {
         {(!isMobile || mobileView === 'read') && (
           <PlayerBar
             instrumentId={instrumentId}
-            instrumentProgress={instrumentProgress}
+            instrumentProgress={isUsingFallbackInstrument ? null : instrumentProgress}
+            isUsingFallbackInstrument={isUsingFallbackInstrument}
             onInstrumentChange={setInstrument}
             playButtonRef={playButtonRef}
             status={playbackStatus}

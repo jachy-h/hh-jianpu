@@ -4,7 +4,7 @@ import RecordingControl from './RecordingControl';
 import MobilePlayerBar from './MobilePlayerBar';
 import Modal from '../ui/Modal';
 import type { PlaybackStatus } from "@hh-jianpu/core";
-import { PLAYBACK_INSTRUMENTS, DEFAULT_INSTRUMENT_ID } from '../../services/playbackInstruments';
+import { PLAYBACK_INSTRUMENTS, DEFAULT_INSTRUMENT_ID } from '../../services/timbres';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useIsMobile } from '../../hooks/useIsMobile';
 
@@ -34,6 +34,7 @@ interface PlayerBarProps {
   onVoiceMutedChange?: (id: 'upper' | 'lower', muted: boolean) => void;
   isLoading?: boolean;
   instrumentProgress?: number | null;
+  isUsingFallbackInstrument?: boolean;
   instrumentId?: string;
   onInstrumentChange?: (id: string) => void;
   playDelay: number;
@@ -85,6 +86,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   onVoiceMutedChange,
   isLoading = false,
   instrumentProgress = null,
+  isUsingFallbackInstrument = false,
   instrumentId = DEFAULT_INSTRUMENT_ID,
   onInstrumentChange,
   playDelay,
@@ -124,6 +126,9 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   const isDesktop = useMediaQuery('(min-width: 640px)');
   const isMobile = useIsMobile();
   const isCollapsed = collapsed && !isPinned;
+  const instrumentLabel = isUsingFallbackInstrument
+    ? '临时合成音'
+    : PLAYBACK_INSTRUMENTS.find(instrument => instrument.id === instrumentId)?.label ?? '';
 
   if (isMobile) {
     return (
@@ -135,6 +140,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         onVoiceMutedChange={onVoiceMutedChange}
         isLoading={isLoading}
         instrumentProgress={instrumentProgress}
+        isUsingFallbackInstrument={isUsingFallbackInstrument}
         instrumentId={instrumentId}
         onInstrumentChange={onInstrumentChange}
         playDelay={playDelay}
@@ -262,10 +268,11 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         {isDesktop && <div className="flex flex-wrap items-center justify-center gap-4">
           <MagneticArcMenu
             className="player-arc"
-            triggerAriaLabel={`音色：${PLAYBACK_INSTRUMENTS.find(i => i.id === instrumentId)?.label ?? ''}`}
-            trigger={<><span className="sm:hidden">音色</span><span className="hidden sm:inline">{`音色 · ${PLAYBACK_INSTRUMENTS.find(i => i.id === instrumentId)?.label ?? ''}`}</span></>}
-            items={PLAYBACK_INSTRUMENTS.map(i => ({ id: i.id, label: i.label, icon: i.id === instrumentId ? '✓' : '♫', disabled: i.disabled, onClick: () => onInstrumentChange?.(i.id) }))}
+            triggerAriaLabel={`音色：${instrumentLabel}`}
+            trigger={<span>{`音色 · ${instrumentLabel}`}</span>}
+            items={PLAYBACK_INSTRUMENTS.map(i => ({ id: i.id, label: i.label, icon: i.id === instrumentId ? '✓' : '♫', onClick: () => onInstrumentChange?.(i.id) }))}
           />
+          <span role="status" className="sr-only">{isUsingFallbackInstrument ? '本次播放使用临时合成音' : ''}</span>
           <MagneticArcMenu
             className="player-arc"
             triggerAriaLabel={`预备拍：${playDelay ? `${playDelay} 拍` : '无'}`}
@@ -350,10 +357,9 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                 <button
                   key={instrument.id}
                   type="button"
-                  disabled={instrument.disabled}
                   aria-pressed={instrumentId === instrument.id}
                   onClick={() => onInstrumentChange?.(instrument.id)}
-                  className={`${optionButtonClass(instrumentId === instrument.id)} disabled:cursor-not-allowed disabled:opacity-40`}
+                  className={optionButtonClass(instrumentId === instrument.id)}
                 >
                   {instrument.label}
                 </button>

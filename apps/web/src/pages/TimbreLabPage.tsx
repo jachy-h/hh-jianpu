@@ -5,7 +5,7 @@ import { Player } from '../adapters/audio/synth';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { getStorageLocation } from '../services/storageLocation';
 import { getFilesystemSyncError, loadMyScores, scanScoresFromFileSystem } from '../services/myScores';
-import { LAB_INSTRUMENTS, TIMBRE_ASSETS } from './labInstruments';
+import { PLAYBACK_INSTRUMENTS, TIMBRE_ASSETS, TIMBRE_CATALOG } from '../services/timbres';
 import './labs.css';
 import './timbre-lab.css';
 
@@ -78,7 +78,7 @@ const TimbreLabPage: React.FC = () => {
     const token = ++request.current;
     let player = playerRef.current;
     if (!player) {
-      player = new Player({ instruments: LAB_INSTRUMENTS.map(item => item.voice) });
+      player = new Player({ instruments: PLAYBACK_INSTRUMENTS });
       player.setMetronomeEnabled(false);
       playerRef.current = player;
     }
@@ -129,7 +129,7 @@ const TimbreLabPage: React.FC = () => {
         </label>
         {directoryError && <p role="status">{directoryError} <Link to="/">前往我的谱子检查存储位置</Link></p>}
         <ul className="timbre-grid">
-          {LAB_INSTRUMENTS.map(instrument => {
+          {TIMBRE_CATALOG.map(instrument => {
             const active = activeId === instrument.voice.id;
             const action = active ? '停止' : '试听';
             return (
@@ -139,7 +139,7 @@ const TimbreLabPage: React.FC = () => {
                   <button
                     type="button"
                     className="timbre-preview"
-                    aria-label={`${action}${instrument.name}`}
+                    aria-label={`${action}${instrument.voice.label}`}
                     aria-pressed={active}
                     onClick={() => void handlePreview(instrument.voice.id)}
                   >
@@ -147,7 +147,7 @@ const TimbreLabPage: React.FC = () => {
                   </button>
                 </div>
                 <div className="timbre-card-caption">
-                  <h2>{instrument.name}</h2>
+                  <h2>{instrument.voice.label}</h2>
                   <span className="timbre-card-tuning">{instrument.tuning}</span>
                 </div>
               </li>

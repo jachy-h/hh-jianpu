@@ -94,6 +94,7 @@ export const SYMBOL_GROUPS: readonly SymbolGroup[] = [
     { symbol: '||:', name: '前反复', description: '从这里开始的段落总共演奏两遍，须配后反复。', example: '||: 1 2 3 4 :||', input: '||:' },
     { symbol: ':||', name: '后反复', description: '回到前反复再演奏一次；没有前反复时回曲首。', example: '1 2 3 4 :||', input: ':||' },
     { symbol: ':||:', name: '连接两段反复', description: '结束上一反复段，同时开始下一反复段。', example: ':||: 5 6 7 1 :||', input: ':||:' },
+    { symbol: '@3/4@', name: '变拍号', description: '从这里开始改用新拍号；标记本身会开始新小节，通常写在小节线之后。', example: '1 2 3 4 | @3/4@ 1 2 3 |', input: '@', tip: 'Shift + 2 输入 @；标记本身不占拍。' },
   ] },
   { title: '演奏与装饰', symbols: [
     { symbol: 'v', name: '换气', description: '小写 v，不占拍，也可写在小节线旁。', example: '1 2 v 3 4', input: 'v' },

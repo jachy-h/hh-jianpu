@@ -7,6 +7,7 @@ import {
   directionTo,
   getPatrolBounds,
   pickNextTarget,
+  pickRestFacing,
   randomBetween,
   stepToward,
   type PatrolBounds,
@@ -108,7 +109,7 @@ const PagePetLayer: React.FC = () => {
   const shiftRef = useRef(0);
   const targetShiftRef = useRef<number | null>(null);
   const speedRef = useRef(WALK_SPEED_MIN);
-  const directionRef = useRef<Direction>(1);
+  const directionRef = useRef<Direction>(-1);
   const boundsRef = useRef<PatrolBounds>({ min: -48, max: 0 });
   const hoverRef = useRef(false);
   const reactionUntilRef = useRef(0);
@@ -169,7 +170,7 @@ const PagePetLayer: React.FC = () => {
     if (!host) return undefined;
     const cat = mountBlackCat(host, {
       initialState: 'sit',
-      facing: 'right',
+      facing: 'left',
       autoplay: false,
       label: '小黑猫',
     });
@@ -244,8 +245,8 @@ const PagePetLayer: React.FC = () => {
       playState('sit');
       cat.advance(4000);
       shiftRef.current = 0;
-      directionRef.current = 1;
-      cat.setFacing('right');
+      directionRef.current = -1;
+      cat.setFacing('left');
       behaviorRef.current = { mode: 'rest', napPhase: 'lie', stretchPhase: 'stand' };
       targetShiftRef.current = null;
       syncTransform();
@@ -255,8 +256,8 @@ const PagePetLayer: React.FC = () => {
     shiftRef.current = 0;
     targetShiftRef.current = null;
     speedRef.current = WALK_SPEED_MIN;
-    directionRef.current = 1;
-    cat.setFacing('right');
+    directionRef.current = -1;
+    cat.setFacing('left');
     clockRef.current = 0;
     lastFrameRef.current = 0;
     reactionUntilRef.current = 0;
@@ -293,9 +294,19 @@ const PagePetLayer: React.FC = () => {
       deadlineRef.current = clockRef.current + STRETCH_STAND_MS;
     };
 
+    /** 坐下休息时更常朝左；悬停期间保留用户靠近时选定的朝向。 */
+    const faceRest = () => {
+      if (hoverRef.current) return;
+      const facing = pickRestFacing(directionRef.current);
+      if (facing === directionRef.current) return;
+      directionRef.current = facing;
+      cat.setFacing(facing === 1 ? 'right' : 'left');
+    };
+
     const enterRest = () => {
       behaviorRef.current.mode = 'rest';
       targetShiftRef.current = null;
+      faceRest();
       deadlineRef.current = clockRef.current + randomBetween(REST_MIN_MS, REST_MAX_MS);
       if (hoverRef.current) cat.setExpression('curious');
     };

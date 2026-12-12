@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 import { parse } from '@hh-jianpu/core';
 import { Player } from '../adapters/audio/synth';
+import { TRIANGLE_INSTRUMENT } from '../adapters/audio/triangle-instrument';
 import type { Score, ParseError, PlaybackStatus } from '@hh-jianpu/core';
 import { DEFAULT_SCORE_SOURCE, getLibraryScore } from '../services/scoreLibrary';
 import type { ScoreTemplate } from '../services/scoreLibrary';
 import { AUTO_SAVE_DELAY_MS } from '../config';
-import { PLAYBACK_INSTRUMENTS, loadInstrumentPreference, saveInstrumentPreference } from '../services/playbackInstruments';
+import { loadInstrumentPreference, saveInstrumentPreference } from '../services/playbackInstruments';
+import { PLAYBACK_INSTRUMENTS } from '../services/timbres';
 import {
   validateImage,
   type OCRStatus,
@@ -184,6 +186,7 @@ interface AppState {
   playbackError: string | null;
   instrumentId: string;
   instrumentProgress: number | null;
+  isUsingFallbackInstrument: boolean;
   preloadInstrument: () => Promise<void>;
   setInstrument: (id: string) => void;
   currentNoteIndex: number;
@@ -282,8 +285,9 @@ export const useStore = create<AppState>((set, get) => {
     ? DEFAULT_NOTE_FONT_SIZE_MOBILE
     : DEFAULT_NOTE_FONT_SIZE_DESKTOP;
   const player = new Player({
-    instruments: PLAYBACK_INSTRUMENTS,
+    instruments: [...PLAYBACK_INSTRUMENTS, TRIANGLE_INSTRUMENT],
     instrumentId: initialInstrumentId,
+    instrumentFallback: { id: TRIANGLE_INSTRUMENT.id, timeoutMs: 2000 },
     onInstrumentProgress: (progress) => {
       set({ instrumentProgress: progress === null ? null : Math.round(100 * progress) });
     },
@@ -432,7 +436,7 @@ export const useStore = create<AppState>((set, get) => {
   });
 
   player.setStatusChangeCallback((status: PlaybackStatus) => {
-    set({ playbackStatus: status });
+    set({ playbackStatus: status, isUsingFallbackInstrument: player.activeInstrumentId === TRIANGLE_INSTRUMENT.id });
     if (status === 'idle') {
       set({ currentNoteIndex: -1, activeNoteIndices: [] });
     }
@@ -545,15 +549,16 @@ export const useStore = create<AppState>((set, get) => {
     playbackError: null,
     instrumentId: initialInstrumentId,
     instrumentProgress: null,
+    isUsingFallbackInstrument: false,
     preloadInstrument: async () => {
       try {
         await player.preloadInstrument();
       } catch {
-        // 后台失败后，用户按播放可重试并看到具体的播放错误。
+        // 后台加载失败后，按播放时可重新尝试。
       }
     },
     setInstrument: (id) => {
-      if (!PLAYBACK_INSTRUMENTS.some(instrument => instrument.id === id && !instrument.disabled) || id === get().instrumentId) return;
+      if (!PLAYBACK_INSTRUMENTS.some(instrument => instrument.id === id) || id === get().instrumentId) return;
       get().stop();
       player.setInstrument(id);
       set({ instrumentId: id, instrumentProgress: null });
@@ -686,29 +691,33 @@ export const useStore = create<AppState>((set, get) => {
 
       // 倒计时期间再次触发 → 停止倒计时，不重新开始
       if (isMetronomeActive) {
-        player.stopMetronomeWarmup();
-        set({ countdownValue: 0, isMetronomeActive: false });
+        get().stop();
         return;
       }
 
       /** 实际开始音频播放 */
-      const doPlay = async () => {
+      const doPlay = async (preparedScore?: Score) => {
+        if (request !== playbackRequest) return;
         try {
           set({ isLoading: true });
+          const { score: latestScore, loopSelection: selection, tempo, practiceSpeed } = get();
+          if (!latestScore) return;
           // 暂停状态下直接恢复，不能调用 loadScore（其内部会 stop，导致状态重置为 idle 从头播放）
-          if (player.status !== 'paused') {
-            player.loadScore(get().score!);
+          if (player.status !== 'paused' && latestScore !== preparedScore) {
+            player.loadScore(latestScore);
           }
-          const selection = get().loopSelection;
           player.setLoopRange(selection?.endMeasure !== null && selection
             ? { startMeasure: selection.startMeasure, endMeasure: selection.endMeasure }
             : null);
-          player.setTempo(Math.round(get().tempo * get().practiceSpeed));
+          player.setTempo(Math.round(tempo * practiceSpeed));
           // 延迟已在预热节拍器期间完成，这里不再延迟
           await player.play(0);
         } catch (error) {
-          console.error('播放失败:', error);
-          if (request === playbackRequest) set({ playbackError: '音色加载或播放失败，请重试，或切换为合成音。' });
+          if (request === playbackRequest) {
+            console.error('播放失败:', error);
+            player.stop();
+            set({ playbackError: '音频播放失败，请重试。' });
+          }
         } finally {
           if (request === playbackRequest) set({ isLoading: false });
         }
@@ -719,20 +728,21 @@ export const useStore = create<AppState>((set, get) => {
         set({ countdownValue: playDelay, isMetronomeActive: true, isLoading: true });
 
         try {
+          player.loadScore(score);
+          player.setTempo(Math.round(current.tempo * current.practiceSpeed));
           await player.startMetronomeWarmup(playDelay, () => {
+            if (request !== playbackRequest) return;
             set({ countdownValue: 0, isMetronomeActive: false });
-            void doPlay();
+            void doPlay(score);
           }, (remainingBeats) => {
             if (request === playbackRequest) set({ countdownValue: remainingBeats, isLoading: false });
           });
         } catch (error) {
-          console.error('节拍器预热失败:', error);
-          if (request === playbackRequest) set({
-            isLoading: false,
-            countdownValue: 0,
-            isMetronomeActive: false,
-            playbackError: '音色加载或节拍器启动失败，请重试，或切换为合成音。',
-          });
+          if (request === playbackRequest) {
+            console.error('节拍器预热失败:', error);
+            get().stop();
+            set({ playbackError: '音频加载或节拍器启动失败，请重试。' });
+          }
         }
         return;
       }
