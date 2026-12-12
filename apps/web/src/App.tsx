@@ -3,8 +3,10 @@ const MagneticArcMenuDemo = lazy(() => import('./components/MagneticArcMenu/Magn
 const RecognitionLabPage = import.meta.env.MODE === 'desktop'
   ? null
   : lazy(() => import('./pages/RecognitionLabPage'));
+const TransposeLabPage = lazy(() => import('./pages/TransposeLabPage'));
 const LayoutLabPage = lazy(() => import('./pages/LayoutLabPage'));
 const BeatVisualizerLabPage = lazy(() => import('./pages/BeatVisualizerLabPage'));
+const TimbreLabPage = lazy(() => import('./pages/TimbreLabPage'));
 const MusicSymbolLabPage = lazy(() => import('./pages/MusicSymbolLabPage'));
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import MyScoresPage from './pages/MyScoresPage';
@@ -25,9 +27,11 @@ const App: React.FC = () => {
         <Route path="/edit/:id" element={<EditorPage />} />
 
         <Route path="/labs" element={<LabsPage />} />
+        <Route path="/labs/timbres" element={<Suspense fallback={<div>加载中…</div>}><TimbreLabPage /></Suspense>} />
         {RecognitionLabPage && (
           <Route path="/labs/recognition" element={<Suspense fallback={<div>加载中…</div>}><RecognitionLabPage /></Suspense>} />
         )}
+        <Route path="/labs/transpose" element={<Suspense fallback={<div>加载中…</div>}><TransposeLabPage /></Suspense>} />
         <Route path="/labs/layout" element={<Suspense fallback={<div>加载中…</div>}><LayoutLabPage /></Suspense>} />
         <Route path="/lab/beat-visualizer" element={<Navigate to="/labs/beat-visualizer" replace />} />
         <Route path="/lab/magnetic-arc-menu" element={<Navigate to="/labs/magnetic-arc-menu" replace />} />
