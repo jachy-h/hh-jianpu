@@ -139,8 +139,8 @@ export function createTimeLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
   let width = cfg.width;
   for (const lineGroup of groups) {
     const geometry = voices.map((_, voiceIndex) => {
-      let top = 18 * 1.7;
-      let bottom = 18 * 1.5;
+      let top = font * 1.7;
+      let bottom = font * 1.5;
       let hasLyrics = false;
       let lyricRows = 1;
       for (const metric of lineGroup) for (const entry of metric.rows[voiceIndex].notes) {
@@ -153,7 +153,7 @@ export function createTimeLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
       const lyricY = top + bottom + font * cfg.lyricsFontSizeRatio;
       return { top, lyricY, height: lyricY + (hasLyrics ? font * 0.6 : 0) + (lyricRows - 1) * font * cfg.lyricsFontSizeRatio * 1.6 };
     });
-    const rowY = [y, y + geometry[0].height + gap];
+    const rowY = [y, y + geometry[0].height + font * 0.7];
     const measures: MeasureLayout[][] = voices.map(() => []);
     let x = margin + edgeSpace;
     for (const metric of lineGroup) {
@@ -180,7 +180,7 @@ export function createTimeLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
       });
       x += measureWidth;
     }
-    const height = geometry[0].height + (geometry[1] ? gap + geometry[1].height : 0);
+    const height = geometry[0].height + (geometry[1] ? font * 0.7 + geometry[1].height : 0);
     lines.push({ measures: measures[0], secondaryMeasures: measures[1], y, height });
     width = Math.max(width, x + edgeSpace + margin);
     y += height + Math.max(cfg.lineGap, 36);

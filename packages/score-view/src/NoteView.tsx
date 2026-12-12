@@ -1,4 +1,5 @@
 import React from 'react';
+import { createNoteMetrics, lineCountForBase, lineOffset, lowOctaveOffset } from '@hh-jianpu/core';
 import type { NoteElement } from '@hh-jianpu/core';
 
 interface NoteViewProps {
@@ -74,35 +75,31 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
   // 倚音（装饰音）特殊渲染：小号字体，位置左上（已在 layout 中使用主音符的X坐标）
   const isGrace = note.type === 'note' && note.isGrace;
   const fontSize = isGrace ? Math.max(10, noteFontSize - 6) : noteFontSize;
-  const graceOffsetX = isGrace ? -12 : 0; // 左偏更多
-  const graceOffsetY = isGrace ? -10 : 0;  // 上偏更多
+  const metrics = createNoteMetrics(fontSize);
+  const noteMetrics = createNoteMetrics(noteFontSize);
+  const graceOffsetX = isGrace ? noteMetrics.grace.offsetX : 0;
+  const graceOffsetY = isGrace ? noteMetrics.grace.offsetY : 0;
 
   // 波音标记
   const hasTrill = note.type === 'note' && note.trillType;
 
-  // 根据减时线数量计算低音点起始位置，让低音点始终在最后一条减时线下方
-  // 歌词基线在 noteY + 46（lineY + 76），汉字顶部约 noteY + 33，确保低音点不与歌词重叠
-  let baseOctaveYOffset = 16; // 默认无减时线时在音符下方 16px
-  if (note.type === 'note' && !isGrace) {
-    if (beamGroup !== undefined) {
-      // 在连音组中，beam 线由 MeasureView 统一渲染：主 beam y+12，次级 beam y+16，三级 beam y+20
-      // 低音点放在实际最后一条 beam 下方 8px，避免过度下移导致与歌词重叠
-      if (note.duration.base >= 32) {
-        baseOctaveYOffset = 20 + 8; // 三级 beam y+20，点在 y+28
-      } else if (note.duration.base >= 16) {
-        baseOctaveYOffset = 16 + 8; // 次级 beam y+16，点在 y+24
-      } else if (note.duration.base >= 8) {
-        baseOctaveYOffset = 12 + 8; // 主 beam y+12，点在 y+20
-      }
-    } else {
-      // 独立减时线：单条在 y+12，两条最后一条在 y+24
-      if (note.duration.base >= 16) {
-        baseOctaveYOffset = 24 + 8; // = 32
-      } else if (note.duration.base >= 8) {
-        baseOctaveYOffset = 12 + 8; // = 20
-      }
-    }
-  }
+  // 减时线数量与低八度点位置统一由 note-metrics 计算。
+  const lineCount = !isGrace && (note.type === 'note' || note.type === 'rest')
+    ? lineCountForBase(note.duration.base)
+    : 0;
+  const baseOctaveYOffset = isGrace ? metrics.octaveDot.upOffset : lowOctaveOffset(metrics, lineCount);
+
+  // 波音折线的位置与宽度随字号缩放。
+  const trillBaseY = y - metrics.trill.baseOffset;
+  const trillValleyY = trillBaseY + metrics.trill.amplitude;
+  const createTrillPath = (halfWidth: number, step: number): string => {
+    const segments = Math.max(2, Math.round((halfWidth * 2) / step));
+    return Array.from({ length: segments + 1 }, (_, i) => {
+      const px = x - halfWidth + i * step;
+      const py = i % 2 === 0 ? trillBaseY : trillValleyY;
+      return `${i === 0 ? 'M' : 'L'} ${px},${py}`;
+    }).join(' ');
+  };
 
   return (
     <g
@@ -137,9 +134,9 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
           {note.trillType === 'single' && (
             // 单波音：一个波浪
             <path
-              d={`M ${x - 10},${y - 22} L ${x - 5},${y - 18} L ${x},${y - 22} L ${x + 5},${y - 18} L ${x + 10},${y - 22}`}
+              d={createTrillPath(metrics.trill.halfWidth, metrics.trill.halfWidth / 2)}
               stroke={fillColor}
-              strokeWidth="1.5"
+              strokeWidth={metrics.trill.strokeWidth}
               fill="none"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -149,9 +146,9 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
           {note.trillType === 'double' && (
             // 复波音：两个波浪
             <path
-              d={`M ${x - 12},${y - 22} L ${x - 8},${y - 18} L ${x - 4},${y - 22} L ${x},${y - 18} L ${x + 4},${y - 22} L ${x + 8},${y - 18} L ${x + 12},${y - 22}`}
+              d={createTrillPath(metrics.trill.doubleHalfWidth, metrics.trill.doubleHalfWidth / 3)}
               stroke={fillColor}
-              strokeWidth="1.5"
+              strokeWidth={metrics.trill.strokeWidth}
               fill="none"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -162,9 +159,9 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
             // 下波音：一个波浪加中间垂直线
             <>
               <path
-                d={`M ${x - 10},${y - 22} L ${x - 5},${y - 18} L ${x},${y - 22} L ${x + 5},${y - 18} L ${x + 10},${y - 22}`}
+                d={createTrillPath(metrics.trill.halfWidth, metrics.trill.halfWidth / 2)}
                 stroke={fillColor}
-                strokeWidth="1.5"
+                strokeWidth={metrics.trill.strokeWidth}
                 fill="none"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -172,11 +169,11 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
               />
               <line
                 x1={x}
-                y1={y - 26}
+                y1={y - metrics.trill.lowerLineTop}
                 x2={x}
-                y2={y - 18}
+                y2={y - metrics.trill.lowerLineBottom}
                 stroke={fillColor}
-                strokeWidth="1.5"
+                strokeWidth={metrics.trill.strokeWidth}
                 opacity={0.8}
               />
             </>
@@ -187,7 +184,7 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
       {/* 短顿音实心倒三角 */}
       {note.type === 'note' && note.articulation === 'staccatissimo' && (
         <path
-          d={`M ${x - noteFontSize * 0.25},${y - noteFontSize * 1.75} L ${x + noteFontSize * 0.25},${y - noteFontSize * 1.75} L ${x},${y - noteFontSize * 1.4} Z`}
+          d={`M ${x - metrics.fontSize * 0.25},${y - metrics.articulation.topOffset} L ${x + metrics.fontSize * 0.25},${y - metrics.articulation.topOffset} L ${x},${y - metrics.articulation.topOffset + metrics.fontSize * 0.35} Z`}
           fill={fillColor}
           opacity={0.9}
         />
@@ -215,8 +212,8 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
              <circle
                key={`up-${i}`}
                cx={x + graceOffsetX}
-               cy={y + graceOffsetY - (isGrace ? 12 : 18) - i * 4}
-               r={isGrace ? 1.5 : 2}
+               cy={y + graceOffsetY - metrics.octaveDot.upOffset - i * metrics.octaveDot.step}
+               r={metrics.octaveDot.radius}
                fill={fillColor}
                opacity={isGrace ? 0.7 : 1}
              />
@@ -231,8 +228,8 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
             <circle
               key={`down-${i}`}
               cx={x + graceOffsetX}
-              cy={y + graceOffsetY + (isGrace ? 12 : baseOctaveYOffset) + i * 4}
-              r={isGrace ? 1.5 : 2}
+              cy={y + graceOffsetY + baseOctaveYOffset + i * metrics.octaveDot.step}
+              r={metrics.octaveDot.radius}
               fill={fillColor}
               opacity={isGrace ? 0.7 : 1}
             />
@@ -241,26 +238,19 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
       )}
 
       {/* 减时线（八分音符及更短，但不在连音组中的才单独渲染，倚音不显示） */}
-      {!isGrace && note.duration.base >= 8 && beamGroup === undefined && (
+      {!isGrace && lineCount > 0 && beamGroup === undefined && (
         <>
-          <line
-            x1={x - 8}
-            y1={y + 12}
-            x2={x + 8}
-            y2={y + 12}
-            stroke={fillColor}
-            strokeWidth={1.5}
-          />
-          {note.duration.base >= 16 && (
+          {Array.from({ length: lineCount }).map((_, i) => (
             <line
-              x1={x - 8}
-              y1={y + 24}
-              x2={x + 8}
-              y2={y + 24}
+              key={`underline-${i}`}
+              x1={x - metrics.line.halfWidth}
+              y1={y + lineOffset(metrics, i + 1)}
+              x2={x + metrics.line.halfWidth}
+              y2={y + lineOffset(metrics, i + 1)}
               stroke={fillColor}
-              strokeWidth={1.5}
+              strokeWidth={metrics.line.strokeWidth}
             />
-          )}
+          ))}
         </>
       )}
 
@@ -269,23 +259,23 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
         <>
           {/* 第一条下划线（所有倚音都有） */}
           <line
-            x1={x + graceOffsetX - 6}
-            y1={y + graceOffsetY + 8}
-            x2={x + graceOffsetX + 6}
-            y2={y + graceOffsetY + 8}
+            x1={x + graceOffsetX - metrics.line.halfWidth}
+            y1={y + graceOffsetY + metrics.line.firstOffset}
+            x2={x + graceOffsetX + metrics.line.halfWidth}
+            y2={y + graceOffsetY + metrics.line.firstOffset}
             stroke={fillColor}
-            strokeWidth={1}
+            strokeWidth={metrics.line.strokeWidth}
             opacity={0.7}
           />
           {/* 第二条下划线（仅短倚音有） */}
           {note.graceType === 'short' && (
             <line
-              x1={x + graceOffsetX - 6}
-              y1={y + graceOffsetY + 11}
-              x2={x + graceOffsetX + 6}
-              y2={y + graceOffsetY + 11}
+              x1={x + graceOffsetX - metrics.line.halfWidth}
+              y1={y + graceOffsetY + lineOffset(metrics, 2)}
+              x2={x + graceOffsetX + metrics.line.halfWidth}
+              y2={y + graceOffsetY + lineOffset(metrics, 2)}
               stroke={fillColor}
-              strokeWidth={1}
+              strokeWidth={metrics.line.strokeWidth}
               opacity={0.7}
             />
           )}
@@ -295,17 +285,17 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
       {/* 附点 */}
       {note.type === 'note' && note.dot && (
         <circle
-          cx={x + 12}
+          cx={x + noteMetrics.dot.offsetX}
           cy={y}
-          r={2}
+          r={noteMetrics.dot.radius}
           fill={fillColor}
         />
       )}
       {note.type === 'rest' && note.duration.dots > 0 && (
         <circle
-          cx={x + 12}
+          cx={x + noteMetrics.dot.offsetX}
           cy={y}
-          r={2}
+          r={noteMetrics.dot.radius}
           fill={fillColor}
         />
       )}

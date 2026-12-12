@@ -1,3 +1,4 @@
+import { createNoteMetrics } from '@hh-jianpu/core';
 import type { ScoreLayout, NotePosition } from '@hh-jianpu/core';
 
 export interface SlurSegment {
@@ -18,6 +19,7 @@ export function createSlurSegments(layout: ScoreLayout, fontSize: number): SlurS
     notes.push(note);
     groups.set(key, notes);
   }
+  const metrics = createNoteMetrics(fontSize);
   const segments: SlurSegment[] = [];
   for (const notes of groups.values()) {
     if (notes.length < 2) continue;
@@ -31,13 +33,34 @@ export function createSlurSegments(layout: ScoreLayout, fontSize: number): SlurS
       const lastMeasure = row[row.length - 1];
       const startX = first === notes[0] ? first.x : firstMeasure.x + fontSize * 0.2;
       const endX = last === notes[notes.length - 1] ? last.x : lastMeasure.x + lastMeasure.width - fontSize * 0.2;
-      const symbolClearance = lineNotes.reduce((clearance, position) => {
+      // 圆滑线贴在音符/装饰符号上方，弧高按跨度决定，而不是固定抬高 1.4em。
+      const symbolTop = lineNotes.reduce((clearance, position) => {
         const note = position.note;
         if (note.type !== 'note') return clearance;
-        return Math.max(clearance, note.trillType ? 34 : 0, note.articulation ? 40 : 0, note.octave > 0 ? fontSize * 0.7 + (note.octave - 1) * 4 + 12 : 0);
-      }, 0);
-      const y = first.y - Math.max(24, fontSize * 1.4, symbolClearance);
-      segments.push({ group: first.slurGroup!, voiceId: first.voiceId, line: lineIndex, notes: lineNotes, path: `M ${startX},${y} Q ${(startX + endX) / 2},${y - fontSize} ${endX},${y}` });
+        return Math.max(
+          clearance,
+          note.trillType ? metrics.trill.topOffset + metrics.trill.strokeWidth / 2 : 0,
+          note.articulation === 'staccatissimo' ? metrics.articulation.topOffset : 0,
+          note.octave > 0
+            ? metrics.octaveDot.upOffset
+              + (note.octave - 1) * metrics.octaveDot.step
+              + metrics.octaveDot.radius
+            : 0,
+        );
+      }, metrics.glyphTop);
+      const chordY = first.y - symbolTop - metrics.slur.clearance;
+      const span = Math.abs(endX - startX);
+      const arcHeight = Math.min(
+        metrics.slur.maxHeight,
+        Math.max(metrics.slur.minHeight, span * metrics.slur.spanRatio),
+      );
+      segments.push({
+        group: first.slurGroup!,
+        voiceId: first.voiceId,
+        line: lineIndex,
+        notes: lineNotes,
+        path: `M ${startX},${chordY} Q ${(startX + endX) / 2},${chordY - arcHeight * 2} ${endX},${chordY}`,
+      });
     }
   }
   return segments;

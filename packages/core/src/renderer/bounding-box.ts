@@ -1,5 +1,11 @@
 import { NoteElement, BoundingBox, NoteBoundingBox } from '../types/index.js';
 import { calculateSymbolWidth } from './symbol-width.js';
+import {
+  createNoteMetrics,
+  lineCountForBase,
+  lineOffset,
+  lowOctaveOffset,
+} from './note-metrics.js';
 
 const boundingBoxCache = new Map<string, NoteBoundingBox>();
 
@@ -22,6 +28,8 @@ export function calculateNoteBoundingBox(
   if (boundingBoxCache.has(cacheKey)) {
     return boundingBoxCache.get(cacheKey)!;
   }
+
+  const metrics = createNoteMetrics(fontSize);
   
   // 数字使用等宽字体，字形宽度约为字号的 0.6；升降号与数字居中组合。
   const noteWidth = Math.max(18, fontSize * 0.65) * (note.type === 'note' && note.accidental ? 2 : 1);
@@ -33,73 +41,61 @@ export function calculateNoteBoundingBox(
   let top = y - noteHeight / 2;
   let bottom = y + noteHeight / 2;
   
-  // 处理倚音偏移
+  // 处理倚音偏移（与 NoteView 共用同一套比例）
   if (note.type === 'note' && note.isGrace) {
-    const graceOffsetX = -12; // 来自NoteView.tsx
-    left += graceOffsetX;
-    right += graceOffsetX;
-    // 倚音字体更小
     const graceWidth = calculateSymbolWidth('graceNote', fontSize);
-    left = x + graceOffsetX - graceWidth / 2;
-    right = x + graceOffsetX + graceWidth / 2;
+    left = x + metrics.grace.offsetX - graceWidth / 2;
+    right = x + metrics.grace.offsetX + graceWidth / 2;
   }
   
   // 处理八度点
   if (note.type === 'note' && note.octave !== 0) {
+    const dotCount = Math.abs(note.octave);
     if (note.octave > 0) {
       // 高八度点在上方
-      const dotCount = note.octave;
-      top = Math.min(top, y - (fontSize * 0.7) - (dotCount - 1) * 4);
+      const dotTop = y - metrics.octaveDot.upOffset
+        - (dotCount - 1) * metrics.octaveDot.step
+        - metrics.octaveDot.radius;
+      top = Math.min(top, dotTop);
     } else {
-      // 低八度点在下方，最后一条减时线下方 4px 开始
-      const dotCount = Math.abs(note.octave);
-      let baseY = y + (fontSize * 0.7);
-      if (note.duration.base >= 16) {
-        // 两条减时线最后一条在 y+24，低音点从 y+32 开始（减时线下方 8px）
-        // 歌词在 y+40，最后一个低音点最大在 y+32+(n-1)*4 = y+36，保证 4px 间距
-        // 两个低音点 y+36，歌词 y+40，间距 4px
-        baseY = 32 + (dotCount - 1) * 4;
-      } else if (note.duration.base >= 8) {
-        // 一条减时线在 y+12，低音点从 y+20 开始（减时线下方 8px）
-        baseY = 20 + (dotCount - 1) * 4;
-      } else {
-        // 无减时线
-        baseY = (fontSize * 0.7) + (dotCount - 1) * 4;
-      }
-      bottom = Math.max(bottom, y + baseY);
+      // 低八度点在最后一条减时线下方
+      const lineCount = lineCountForBase(note.duration.base);
+      const dotBottom = y + lowOctaveOffset(metrics, lineCount)
+        + (dotCount - 1) * metrics.octaveDot.step
+        + metrics.octaveDot.radius;
+      bottom = Math.max(bottom, dotBottom);
     }
   }
   
-  // 处理减时线
-  if (note.type === 'note' && note.duration.base >= 8) {
-    const beamWidth = Math.max(21.6, fontSize * 0.65); // 兼容默认字号，较大字号按实际线长和字形宽度计算
+  // 处理减时线（音符与休止都可能带减时线）
+  if ((note.type === 'note' || note.type === 'rest') && note.duration.base >= 8) {
+    const lineCount = lineCountForBase(note.duration.base);
+    // 18px 下保持原有 21.6px 的保守宽度，大字号随线段实际长度扩展。
+    const beamWidth = Math.max(21.6, metrics.line.halfWidth * 2);
     right = Math.max(right, x + beamWidth / 2);
     left = Math.min(left, x - beamWidth / 2);
-    const beamsCount = note.duration.base >= 16 ? 2 : 1;
-    bottom = Math.max(bottom, y + 12 * beamsCount); // 减时线在下方
+    bottom = Math.max(bottom, y + lineOffset(metrics, lineCount) + metrics.line.strokeWidth / 2);
   }
   
   // 处理波音标记
   if (note.type === 'note' && note.trillType) {
-    const trillWidth = calculateSymbolWidth('trillSymbol', fontSize);
-    right = Math.max(right, x + trillWidth / 2);
-    left = Math.min(left, x - trillWidth / 2);
-    top = Math.min(top, y - 22); // 波音标记在上方
+    const trillExtent = metrics.trill.doubleHalfWidth + metrics.trill.strokeWidth / 2;
+    right = Math.max(right, x + trillExtent);
+    left = Math.min(left, x - trillExtent);
+    top = Math.min(top, y - metrics.trill.topOffset - metrics.trill.strokeWidth / 2);
   }
 
   if (note.type === 'note' && note.articulation === 'staccatissimo') {
-    top = Math.min(top, y - fontSize * 1.75);
+    top = Math.min(top, y - metrics.articulation.topOffset);
   }
   
   // 处理附点
-  if (note.type === 'note' && note.dot) {
-    const dotWidth = calculateSymbolWidth('dot', fontSize);
-    right = Math.max(right, x + noteWidth / 2 + dotWidth);
-  }
-
-  if (note.type === 'rest' && note.duration.dots > 0) {
-    const dotWidth = calculateSymbolWidth('dot', fontSize);
-    right = Math.max(right, x + noteWidth / 2 + dotWidth);
+  if ((note.type === 'note' && note.dot) || (note.type === 'rest' && note.duration.dots > 0)) {
+    const dotExtent = Math.max(
+      noteWidth / 2 + calculateSymbolWidth('dot', fontSize),
+      metrics.dot.offsetX + metrics.dot.radius,
+    );
+    right = Math.max(right, x + dotExtent);
   }
   
   const result: NoteBoundingBox = {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { createLayout, getMeasureTimeSignatures } from '@hh-jianpu/core';
+import { createLayout, createNoteMetrics, getMeasureTimeSignatures } from '@hh-jianpu/core';
 import type { Score } from '@hh-jianpu/core';
 import MeasureView from './MeasureView.js';
 import { createSlurSegments } from './slur-segments.js';
@@ -102,6 +102,8 @@ function cardTitle(score: Score, options: ShareCardOptions): string {
 /** 使用谱面同一套布局与音符组件，导出完整行的开头片段。 */
 export function createScoreExcerpt(score: Score): string {
   const layout = createLayout(score, { width: 720, noteFontSize: 26, marginTop: 48, respectSourceLineBreaks: false, measuresPerLine: 3 });
+  const metrics = createNoteMetrics(26);
+  const strokeWidth = metrics.slur.strokeWidth;
   const lines = layout.lines.slice(0, score.secondaryVoice ? 1 : 2);
   const last = lines[lines.length - 1];
   const height = last ? last.y + last.height + 32 : 180;
@@ -124,10 +126,10 @@ export function createScoreExcerpt(score: Score): string {
           joinedRepeatEnd: Boolean(measure.measure.combinedRepeat && [...line.measures, ...(line.secondaryMeasures ?? [])].some(next => next.voiceId === measure.voiceId && next.measure.number === measure.measure.number + 1 && next.measure.repeatStart)),
         });
       })),
-      ...createSlurSegments(layout, 26).filter(segment => segment.line < lines.length).map(segment => React.createElement('path', { key: `${segment.voiceId}-${segment.group}-${segment.line}`, d: segment.path, fill: 'none', stroke: '#1c1917', strokeWidth: 1.5 })),
+      ...createSlurSegments(layout, 26).filter(segment => segment.line < lines.length).map(segment => React.createElement('path', { key: `${segment.voiceId}-${segment.group}-${segment.line}`, d: segment.path, fill: 'none', stroke: '#1c1917', strokeWidth })),
       ...createIntroSegments(layout, 26).filter(segment => segment.line < lines.length).flatMap(segment => [
-        React.createElement('path', { key: `${segment.voiceId}-intro-${segment.group}-${segment.line}-open`, d: segment.openPath, fill: 'none', stroke: '#1c1917', strokeWidth: 1.5, strokeLinecap: 'round' }),
-        React.createElement('path', { key: `${segment.voiceId}-intro-${segment.group}-${segment.line}-close`, d: segment.closePath, fill: 'none', stroke: '#1c1917', strokeWidth: 1.5, strokeLinecap: 'round' }),
+        React.createElement('path', { key: `${segment.voiceId}-intro-${segment.group}-${segment.line}-open`, d: segment.openPath, fill: 'none', stroke: '#1c1917', strokeWidth, strokeLinecap: 'round' }),
+        React.createElement('path', { key: `${segment.voiceId}-intro-${segment.group}-${segment.line}-close`, d: segment.closePath, fill: 'none', stroke: '#1c1917', strokeWidth, strokeLinecap: 'round' }),
       ]),
     )));
     const svg = host.querySelector('svg');

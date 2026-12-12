@@ -103,8 +103,8 @@ export function createDuetLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
     }
     rowExtras.push(extraWidth);
     const geometry = voices.map((_, voiceIndex) => {
-      let top = 18 * 1.7;
-      let bottom = 18 * 1.5;
+      let top = font * 1.7;
+      let bottom = font * 1.5;
       let hasLyrics = false;
       let lyricRows = 1;
       for (const metric of lineGroup) for (const entry of metric.rows[voiceIndex].notes) {
@@ -117,7 +117,7 @@ export function createDuetLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
       const lyricY = top + bottom + font * cfg.lyricsFontSizeRatio;
       return { top, lyricY, height: lyricY + (hasLyrics ? font * 0.6 : 0) + (lyricRows - 1) * font * cfg.lyricsFontSizeRatio * 1.6 };
     });
-    const rowY = [y, y + geometry[0].height + gap];
+    const rowY = [y, y + geometry[0].height + font * 0.7];
     const measures: MeasureLayout[][] = [[], []];
     let x = margin;
     for (const metric of lineGroup) {
@@ -144,7 +144,7 @@ export function createDuetLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
       });
       x += measureWidth;
     }
-    const height = geometry[0].height + gap + geometry[1].height;
+    const height = geometry[0].height + font * 0.7 + geometry[1].height;
     lines.push({ measures: measures[0], secondaryMeasures: measures[1], y, height });
     width = Math.max(width, x + margin);
     y += height + Math.max(cfg.lineGap, 36);

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createNoteMetrics } from '@hh-jianpu/core';
 import type { MeasureLayout, TimeSignature } from '@hh-jianpu/core';
 import NoteView from './NoteView.js';
 
@@ -23,6 +24,7 @@ interface MeasureViewProps {
 
 const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, timeSignature, showTimeSignature = false, onNoteClick, onMeasureClick, onMeasureLongPress, isLoopSelected = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
   const { measure, x, y, width, notes } = layout;
+  const metrics = createNoteMetrics(noteFontSize);
   const longPressRef = useRef<{ timer: number; startX: number; startY: number; fired: boolean } | null>(null);
 
   const clearLongPress = () => {
@@ -168,7 +170,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
         if (group.length < 2) return null;
         const firstNote = group[0];
         const lastNote = group[group.length - 1];
-        const beamY = firstNote.y + 12; // 使用音符的 Y 坐标 + 偏移量
+        const beamY = firstNote.y + metrics.line.firstOffset;
         
         // 判断是否有高亮/已播放状态
         const hasActive = group.some((n) => n.index === currentNoteIndex);
@@ -214,42 +216,42 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
           <g key={`beam-group-${idx}`}>
             {/* 主 beam：连接所有音符 */}
             <line
-              x1={firstNote.x - 8}
+              x1={firstNote.x - metrics.line.halfWidth}
               y1={beamY}
-              x2={lastNote.x + 8}
+              x2={lastNote.x + metrics.line.halfWidth}
               y2={beamY}
               stroke={strokeColor}
-              strokeWidth={1.5}
+              strokeWidth={metrics.line.strokeWidth}
             />
             {/* 次级 beam（十六分音符段） */}
             {secondaryRuns.map((run, runIdx) => {
-              const rx1 = run[0].x - 8;
-              const rx2 = run[run.length - 1].x + 8;
+              const rx1 = run[0].x - metrics.line.halfWidth;
+              const rx2 = run[run.length - 1].x + metrics.line.halfWidth;
               return (
                 <line
                   key={`beam2-${runIdx}`}
                   x1={rx1}
-                  y1={beamY + 4}
+                  y1={beamY + metrics.line.step}
                   x2={rx2}
-                  y2={beamY + 4}
+                  y2={beamY + metrics.line.step}
                   stroke={strokeColor}
-                  strokeWidth={1.5}
+                  strokeWidth={metrics.line.strokeWidth}
                 />
               );
             })}
             {/* 三级 beam（三十二分音符段） */}
             {tertiaryRuns.map((run, runIdx) => {
-              const rx1 = run[0].x - 8;
-              const rx2 = run[run.length - 1].x + 8;
+              const rx1 = run[0].x - metrics.line.halfWidth;
+              const rx2 = run[run.length - 1].x + metrics.line.halfWidth;
               return (
                 <line
                   key={`beam3-${runIdx}`}
                   x1={rx1}
-                  y1={beamY + 8}
+                  y1={beamY + metrics.line.step * 2}
                   x2={rx2}
-                  y2={beamY + 8}
+                  y2={beamY + metrics.line.step * 2}
                   stroke={strokeColor}
-                  strokeWidth={1.5}
+                  strokeWidth={metrics.line.strokeWidth}
                 />
               );
             })}

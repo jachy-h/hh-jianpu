@@ -1,6 +1,6 @@
 import './style.css';
 import React, { useMemo, useEffect, useState, useRef, useCallback } from 'react';
-import { createLayout, getMeasureTimeSignatures, getScoreVoices } from '@hh-jianpu/core';
+import { createLayout, createNoteMetrics, getMeasureTimeSignatures, getScoreVoices } from '@hh-jianpu/core';
 import type { Score, PlaybackPosition, TimeCursor } from '@hh-jianpu/core';
 import { PlaybackCursor } from './PlaybackCursor.js';
 import { createSlurSegments } from './slur-segments.js';
@@ -190,6 +190,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
 
   const slurs = useMemo(() => createSlurSegments(layout, noteFontSize), [layout, noteFontSize]);
   const intros = useMemo(() => createIntroSegments(layout, noteFontSize), [layout, noteFontSize]);
+  const noteMetrics = useMemo(() => createNoteMetrics(noteFontSize), [noteFontSize]);
 
   useEffect(() => {
     if (currentNoteIndex < 0) setFollowPlayback(true);
@@ -501,7 +502,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           const current = voiceIndex(segment.voiceId);
           const hasActive = segment.notes.some((note) => note.index === current);
           const hasPlayed = segment.notes.some((note) => current >= 0 && note.index < current);
-          return <path key={`slur-${segment.voiceId}-${segment.group}-${segment.line}`} d={segment.path} fill="none" stroke={hasActive ? '#2563EB' : hasPlayed ? '#94A3B8' : '#1C1917'} strokeWidth={1.5} opacity={0.8} />;
+          return <path key={`slur-${segment.voiceId}-${segment.group}-${segment.line}`} d={segment.path} fill="none" stroke={hasActive ? '#2563EB' : hasPlayed ? '#94A3B8' : '#1C1917'} strokeWidth={noteMetrics.slur.strokeWidth} opacity={0.8} />;
         })}
         {pitchOverlay && !score.secondaryVoice && (
           <PitchOverlay layout={layout} score={score} noteFontSize={noteFontSize} source={pitchOverlay} />

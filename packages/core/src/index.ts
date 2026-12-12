@@ -1,6 +1,13 @@
 export { getScoreVoices, durationInBeats, isLyricNote, getMeasureTimeSignatures } from './music.js';
 export { parse } from './parser/index.js';
 export { createLayout } from './renderer/index.js';
+export {
+  createNoteMetrics,
+  lineCountForBase,
+  lineOffset,
+  lowOctaveOffset,
+} from './renderer/note-metrics.js';
+export type { NoteMetrics, NoteLineMetrics } from './renderer/note-metrics.js';
 export { Player } from './player/index.js';
 export type { PlayerOptions, InstrumentBank, InstrumentNote, PlaybackInstrument } from './player/index.js';
 export {

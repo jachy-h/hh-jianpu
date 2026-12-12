@@ -31,6 +31,28 @@ describe('跨行圆滑线', () => {
     expect(segments).toHaveLength(1);
     expect(segments[0].notes.map((note) => note.index)).toEqual([0, 1, 2]);
   });
+
+  it('演奏级字号下圆滑线贴近音符并保持在行框内', () => {
+    const slurred = parse('Q (1 2 3 4) |').score!;
+    const layout = createLayout(slurred, {
+      width: 800,
+      noteFontSize: 36,
+      lineHeight: Math.max(60, 36 * 3.3),
+    });
+    const segment = createSlurSegments(layout, 36)[0];
+    const coordinates = segment.path.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+    const chordY = coordinates[1];
+    const controlY = coordinates[3];
+    const apexY = (chordY + controlY) / 2;
+    const first = segment.notes[0];
+    const line = layout.lines[segment.line];
+
+    // 端点只在数字顶部上方留出约 0.3em 的间隙。
+    expect(first.y - chordY).toBeCloseTo(36 * 0.66, 1);
+    // 弧顶不再固定抬高到 1.9em。
+    expect(first.y - apexY).toBeLessThan(36 * 1.1);
+    expect(apexY).toBeGreaterThan(line.y);
+  });
 });
 
 

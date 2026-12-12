@@ -66,6 +66,18 @@ describe('BoundingBoxCalculator', () => {
     expect(bbox.horizontal.width).toBeGreaterThan(18);
   });
 
+  it('should include underlines for rests in the vertical bounds', () => {
+    const rest: NoteElement = {
+      type: 'rest',
+      duration: { base: 8, dots: 0 },
+    };
+
+    const bbox = calculateNoteBoundingBox(rest, 18, 0, 0);
+
+    expect(bbox.vertical.bottom).toBeGreaterThanOrEqual(12);
+    expect(bbox.horizontal.width).toBeGreaterThan(18);
+  });
+
   it('should calculate bounding box for note with trill', () => {
     const note: NoteElement = {
       type: 'note',
