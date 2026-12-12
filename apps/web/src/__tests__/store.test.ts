@@ -384,6 +384,40 @@ describe('草稿新旧比较与练习速度', () => {
 });
 
 
+describe('播放与练习统计', () => {
+  it('播放开始时记录一次练习，暂停恢复不重复，重新播放再记一次', async () => {
+    const { useStore, library } = await setup();
+    const { loadPracticeLog, toPracticeDateKey } = await import('../services/practiceLog');
+    const score = library.createMyScore(source('播放练习'), '播放练习');
+    useStore.getState().loadMyScore(score.id);
+
+    const callback = vi.mocked(useStore.getState().player.setStatusChangeCallback).mock.calls[0][0];
+    callback('playing');
+    expect(library.findMyScore(score.id)?.practiceCount).toBe(1);
+    expect(loadPracticeLog()[toPracticeDateKey(new Date())]).toBe(1);
+
+    callback('paused');
+    callback('playing');
+    expect(library.findMyScore(score.id)?.practiceCount).toBe(1);
+
+    callback('idle');
+    callback('playing');
+    expect(library.findMyScore(score.id)?.practiceCount).toBe(2);
+    expect(loadPracticeLog()[toPracticeDateKey(new Date())]).toBe(2);
+  });
+
+  it('未保存到曲谱库的草稿播放不写入每日练习记录', async () => {
+    const { useStore } = await setup();
+    const { loadPracticeLog } = await import('../services/practiceLog');
+    expect(useStore.getState().currentScoreId).toBeNull();
+
+    const callback = vi.mocked(useStore.getState().player.setStatusChangeCallback).mock.calls[0][0];
+    callback('playing');
+    expect(loadPracticeLog()).toEqual({});
+  });
+});
+
+
 describe('恢复输入校验', () => {
   it.each(['null', '"broken"', '{"source":42,"tempo":-1}'])('损坏的恢复状态 %s 不阻止启动', async (raw) => {
     storage.setItem(DRAFT_KEY, raw);

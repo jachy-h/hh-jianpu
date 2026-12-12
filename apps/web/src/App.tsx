@@ -1,4 +1,11 @@
 import React, { Suspense, lazy } from 'react';
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import MyScoresPage from './pages/MyScoresPage';
+import WebUpdatePrompt from './components/WebUpdate/WebUpdatePrompt';
+
+const EditorPage = lazy(() => import('./pages/EditorPage'));
+const HelpPage = lazy(() => import('./pages/HelpPage'));
+const LabsPage = lazy(() => import('./pages/LabsPage'));
 const MagneticArcMenuDemo = lazy(() => import('./components/MagneticArcMenu/MagneticArcMenuDemo'));
 const RecognitionLabPage = import.meta.env.MODE === 'desktop'
   ? null
@@ -8,12 +15,11 @@ const LayoutLabPage = lazy(() => import('./pages/LayoutLabPage'));
 const BeatVisualizerLabPage = lazy(() => import('./pages/BeatVisualizerLabPage'));
 const TimbreLabPage = lazy(() => import('./pages/TimbreLabPage'));
 const MusicSymbolLabPage = lazy(() => import('./pages/MusicSymbolLabPage'));
-import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
-import MyScoresPage from './pages/MyScoresPage';
-import EditorPage from './pages/EditorPage';
-import HelpPage from './pages/HelpPage';
-import LabsPage from './pages/LabsPage';
-import WebUpdatePrompt from './components/WebUpdate/WebUpdatePrompt';
+const editorRoute = (
+  <Suspense fallback={<div className="p-4 text-sm text-played" role="status">正在打开曲谱…</div>}>
+    <EditorPage />
+  </Suspense>
+);
 
 const App: React.FC = () => {
   return (
@@ -23,10 +29,10 @@ const App: React.FC = () => {
         <Route path="/" element={<MyScoresPage />} />
 
         {/* 编辑器：新建 or 打开指定曲谱 */}
-        <Route path="/edit" element={<EditorPage />} />
-        <Route path="/edit/:id" element={<EditorPage />} />
+        <Route path="/edit" element={editorRoute} />
+        <Route path="/edit/:id" element={editorRoute} />
 
-        <Route path="/labs" element={<LabsPage />} />
+        <Route path="/labs" element={<Suspense fallback={<div role="status">加载中…</div>}><LabsPage /></Suspense>} />
         <Route path="/labs/timbres" element={<Suspense fallback={<div>加载中…</div>}><TimbreLabPage /></Suspense>} />
         {RecognitionLabPage && (
           <Route path="/labs/recognition" element={<Suspense fallback={<div>加载中…</div>}><RecognitionLabPage /></Suspense>} />
@@ -42,7 +48,7 @@ const App: React.FC = () => {
         <Route path="/labs/magnetic-arc-menu" element={<Suspense fallback={<div>加载中…</div>}><MagneticArcMenuDemo /></Suspense>} />
 
         {/* 帮助页 */}
-        <Route path="/help" element={<HelpPage />} />
+        <Route path="/help" element={<Suspense fallback={<div role="status">加载中…</div>}><HelpPage /></Suspense>} />
 
         {/* 其他路由重定向到首页 */}
         <Route path="*" element={<Navigate to="/" replace />} />

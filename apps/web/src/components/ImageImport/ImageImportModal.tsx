@@ -6,6 +6,7 @@ import React, { useState, useRef } from 'react';
 import { useStore } from '../../store/useStore';
 import { ImagePreview } from './ImagePreview';
 import { RecognitionResult } from './RecognitionResult';
+import { RecognitionWaiting } from '../../features/recognition-lab/RecognitionWaiting';
 import { validateImage } from '../../services/ocr';
 import Modal from '../ui/Modal';
 
@@ -22,8 +23,12 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { ocrStatus, ocrResult, ocrError, recognizeImage, applyOCRResult, clearOCRState } =
+  const { ocrStatus, ocrResult, ocrError, ocrProgress, ocrImagePixels, recognizeImage, applyOCRResult, clearOCRState } =
     useStore();
+  const busy = ocrStatus === 'preprocessing' || ocrStatus === 'recognizing' || ocrStatus === 'postprocessing';
+  const waitingProgress = ocrStatus === 'postprocessing'
+    ? { stage: 'assemble' as const, fraction: 1, label: '正在整理结果…' }
+    : ocrProgress;
 
   // 重置状态
   const resetState = () => {
@@ -129,71 +134,66 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
 
         {/* 内容区域 */}
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
-          {/* 未识别时：上传区域 */}
+          {/* 未识别时：上传区域或等待层 */}
           {!ocrResult && ocrStatus !== 'done' && (
-            <div className="space-y-4">
-              {/* 拖拽上传区域 */}
-              {!selectedFile && (
-                <div
-                  onDragEnter={handleDrag}
-                  onDragLeave={handleDrag}
-                  onDragOver={handleDrag}
-                  onDrop={handleDrop}
-                  onClick={() => fileInputRef.current?.click()}
-                  className={`border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-colors ${
-                    dragActive
-                      ? 'border-highlight bg-blue-50'
-                      : 'border-barline hover:border-highlight hover:bg-gray-50'
-                  }`}
-                >
-                  <div className="space-y-3">
-                    <div className="text-6xl">📷</div>
-                    <div>
-                      <p className="text-lg font-medium text-ink">
-                        拖拽图片到此处或点击选择文件
-                      </p>
-                      <p className="text-sm text-played mt-2">
-                        支持 JPG、PNG、WebP 格式，最大 10MB
-                      </p>
+            busy ? (
+              <RecognitionWaiting
+                active
+                phase={ocrStatus === 'preprocessing' ? 'loading' : 'recognize'}
+                progress={waitingProgress}
+                pixels={ocrImagePixels ?? 0}
+                variant="inline"
+              />
+            ) : (
+              <div className="space-y-4">
+                {/* 拖拽上传区域 */}
+                {!selectedFile && (
+                  <div
+                    onDragEnter={handleDrag}
+                    onDragLeave={handleDrag}
+                    onDragOver={handleDrag}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-colors ${
+                      dragActive
+                        ? 'border-highlight bg-blue-50'
+                        : 'border-barline hover:border-highlight hover:bg-gray-50'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="text-6xl">📷</div>
+                      <div>
+                        <p className="text-lg font-medium text-ink">
+                          拖拽图片到此处或点击选择文件
+                        </p>
+                        <p className="text-sm text-played mt-2">
+                          支持 JPG、PNG、WebP 格式，最大 10MB
+                        </p>
+                      </div>
                     </div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/jpg,image/png,image/webp"
+                      onChange={handleFileInputChange}
+                      className="hidden"
+                    />
                   </div>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/jpg,image/png,image/webp"
-                    onChange={handleFileInputChange}
-                    className="hidden"
-                  />
-                </div>
-              )}
+                )}
 
-              {/* 图片预览 */}
-              {selectedFile && (
-                <ImagePreview file={selectedFile} onRemove={() => setSelectedFile(null)} />
-              )}
+                {/* 图片预览 */}
+                {selectedFile && (
+                  <ImagePreview file={selectedFile} onRemove={() => setSelectedFile(null)} />
+                )}
 
-              {/* 识别中状态 */}
-              {(ocrStatus === 'preprocessing' ||
-                ocrStatus === 'recognizing' ||
-                ocrStatus === 'postprocessing') && (
-                <div className="text-center py-8">
-                  <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-highlight mb-4"></div>
-                  <p className="text-lg font-medium text-ink">
-                    {ocrStatus === 'preprocessing' && '正在处理图片...'}
-                    {ocrStatus === 'recognizing' && '正在识别简谱...'}
-                    {ocrStatus === 'postprocessing' && '正在整理结果...'}
-                  </p>
-                  <p className="text-sm text-played mt-2">请稍候，这可能需要 10-30 秒</p>
-                </div>
-              )}
-
-              {/* 错误提示 */}
-              {ocrError && (
-                <div className="bg-red-50 border border-red-200 rounded-md p-4">
-                  <p className="text-sm font-medium text-red-800">❌ {ocrError.message}</p>
-                </div>
-              )}
-            </div>
+                {/* 错误提示 */}
+                {ocrError && (
+                  <div className="bg-red-50 border border-red-200 rounded-md p-4">
+                    <p className="text-sm font-medium text-red-800">❌ {ocrError.message}</p>
+                  </div>
+                )}
+              </div>
+            )
           )}
 
           {/* 已识别：显示结果 */}

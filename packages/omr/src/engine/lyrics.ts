@@ -427,9 +427,20 @@ export async function recognizeLyrics(
   /** 页眉里**已被采纳**的字段区域（标题/词曲/调号/速度/拍号）。第一谱行的上方带与页眉 ROI
    *  几何上重叠，落在这些框里的块一律不进和弦通道——见 jianpu.ts 那处说明。 */
   headerRegions?: TextRegion[],
+  /** 可选进度回调，0–1 为本函数内部进度。 */
+  onProgress?: (fraction: number, label: string) => void,
 ): Promise<{ lyrics: TextRegion[]; chords: TextRegion[] }> {
   const regions: TextRegion[] = [];
   if (!ocr.recognizeTexts || !staff.length) return { lyrics: regions, chords: [] };
+  let reported = -1;
+  const report = (fraction: number, label: string) => {
+    if (!onProgress) return;
+    const next = Math.min(1, Math.max(0, fraction));
+    if (next <= reported) return;
+    reported = next;
+    onProgress(next, label);
+  };
+  report(0.05, '正在定位歌词');
 
   const charMin = numH * 0.5; // 歌词字号下限（约等于音符字号）
   const src = surfaceFromBinary(bin);
@@ -628,6 +639,7 @@ export async function recognizeLyrics(
   }
 
   if (!strips.length) return { lyrics: regions, chords: [] };
+  report(0.15, '正在切分歌词');
   // 优先用**带字位**的 rec：每字带 xFrac → 直接落回源图 x，免去"字数↔连通块格数"按序硬配（错位根源）。
   const posMode = !!ocr.recognizeTextsPos;
   // **上方带的块单独成一批**送 rec：歌词那批的输入必须与「没有上方带」时逐条相同，否则识别结果
@@ -638,11 +650,14 @@ export async function recognizeLyrics(
   chunks.forEach((c, i) => (c.above ? aboveIdx : c.margin ? marginIdx : mainIdx).push(i));
   const textsPos: { ch: string; xFrac: number }[][] | null = posMode ? new Array(chunks.length) : null;
   const texts: string[] | null = posMode ? null : new Array(chunks.length);
-  for (const idxs of [mainIdx, aboveIdx, marginIdx]) {
-    if (!idxs.length) continue;
+  const batches = [mainIdx, aboveIdx, marginIdx].filter((idxs) => idxs.length);
+  let batch = 0;
+  for (const idxs of batches) {
     const st = idxs.map((i) => strips[i]);
     if (textsPos) { const r = await recPos!(st); idxs.forEach((ci, k) => { textsPos[ci] = r[k]; }); }
     else { const r = await ocr.recognizeTexts(st); idxs.forEach((ci, k) => { texts![ci] = r[k]; }); }
+    batch += 1;
+    report(0.2 + (batch / Math.max(1, batches.length)) * 0.6, '正在识别歌词');
   }
   // 整页简体里蹦出来的个别繁体字：形近误判，据候选改回简体（页眉不参与，只看歌词那批）
   await simplifyStrayTraditional(
@@ -653,6 +668,7 @@ export async function recognizeLyrics(
       else texts![s] = [...texts![s]!].map((c, i) => (i === k ? ch : c)).join("");
     },
   );
+  report(0.85, '正在校正歌词');
   if (TR) TR.recPerChunk = textsPos ?? texts!.map((s) => [...s].map((ch) => ({ ch, xFrac: 0 })));
 
   // 每块识别字汇总到 (row,verse)，再按 x 单调最近分配给音符。
@@ -1115,5 +1131,6 @@ export async function recognizeLyrics(
   }
 
   fillLeadingVerses(staff);
+  report(1, '歌词识别完成');
   return { lyrics: dropped.size ? regions.filter((r) => !dropped.has(r)) : regions, chords: chordRegions };
 }

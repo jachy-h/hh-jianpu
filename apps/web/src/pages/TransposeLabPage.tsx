@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { KEY_SEMITONE_OFFSET, midiToNote, noteToMidi, parse, type KeyName } from '@hh-jianpu/core';
-import { ScoreView } from '@hh-jianpu/score-view';
+import ScoreView from '../components/ScoreView/ScoreView';
 import './labs.css';
 
 const SAMPLE = `标题：转调示例

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { parse, type PlaybackStatus } from '@hh-jianpu/core';
+import type { OmrProgress } from '@hh-jianpu/omr';
 import { Player } from '../adapters/audio/synth';
 import Editor from '../components/Editor/Editor';
 import { ResizablePanels } from '../components/ResizablePanels';
@@ -14,6 +15,8 @@ import {
   loadLabImage, melodyLines, slashWhitespaceFix, type LabImage, type RecognitionDraft,
 } from '../features/recognition-lab/recognition';
 import { recognizeInBrowser } from '../features/recognition-lab/browser-engine';
+import { recordTimingSample } from '../features/recognition-lab/progress';
+import { RecognitionWaiting } from '../features/recognition-lab/RecognitionWaiting';
 import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
 import './recognition-lab.css';
 
@@ -28,6 +31,7 @@ const RecognitionLabPage: React.FC = () => {
   const [draft, setDraft] = useState<RecognitionDraft | null>(null);
   const [pendingDraft, setPendingDraft] = useState<RecognitionDraft | null>(null);
   const [busy, setBusy] = useState<'loading' | 'recognize' | null>(null);
+  const [progress, setProgress] = useState<OmrProgress | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
@@ -101,11 +105,21 @@ const RecognitionLabPage: React.FC = () => {
     job.current = request;
     setError('');
     setNotice('');
+    setProgress(null);
     setBusy('recognize');
+    const startedAt = performance.now();
     const before = currentSource.current;
     try {
-      const result = await recognizeInBrowser(nextImage.preview, { signal: request.signal });
+      const result = await recognizeInBrowser(nextImage.preview, {
+        signal: request.signal,
+        onProgress: setProgress,
+      });
       if (request.signal.aborted) return;
+      recordTimingSample({
+        pixels: nextImage.canvas.width * nextImage.canvas.height,
+        totalMs: performance.now() - startedAt,
+        at: Date.now(),
+      });
       if (!before.trim() && currentSource.current === before) handleUseDraft(result);
       else setPendingDraft(result);
     } catch (failure) {
@@ -114,7 +128,10 @@ const RecognitionLabPage: React.FC = () => {
           ? failure.message : '浏览器内识别失败，请重试。');
       }
     } finally {
-      if (!request.signal.aborted) setBusy(null);
+      if (!request.signal.aborted) {
+        setProgress(null);
+        setBusy(null);
+      }
     }
   }, [handleUseDraft]);
 
@@ -124,6 +141,7 @@ const RecognitionLabPage: React.FC = () => {
     job.current = request;
     setError('');
     setNotice('');
+    setProgress(null);
     setBusy('loading');
     try {
       const nextImage = await loadLabImage(file);
@@ -259,13 +277,12 @@ const RecognitionLabPage: React.FC = () => {
                   <button className="recognition-action" onClick={() => input.current?.click()}>选择简谱图片</button>
                 </>}
               </div>}
-              {(busy === 'loading' || busy === 'recognize') && <div className="recognition-transcribing" aria-hidden="true">
-                <div className="recognition-transcribing-notes">
-                  <span>1</span><span>2</span><span>3</span><span>4</span>
-                  <i />
-                </div>
-                <p>{busy === 'loading' ? '正在读取图片…' : '正在转写简谱…'}</p>
-              </div>}
+              <RecognitionWaiting
+                active={busy === 'loading' || busy === 'recognize'}
+                phase={busy === 'loading' ? 'loading' : 'recognize'}
+                progress={progress}
+                pixels={image ? image.canvas.width * image.canvas.height : 0}
+              />
             </div>
           </div>} />
       </section>

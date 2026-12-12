@@ -156,7 +156,7 @@ describe('PracticeHeatmap', () => {
   it('没有记录时给出引导文案', () => {
     const data = buildPracticeHeatmap({}, new Date(2026, 11, 8, 12));
     const html = renderToStaticMarkup(<PracticeHeatmap data={data} />);
-    expect(html).toContain('完成一次录音练习后，这里会点亮');
+    expect(html).toContain('播放或录音后，这里会点亮');
     expect(html).toContain('aria-label="过去一年暂无练习记录"');
   });
 

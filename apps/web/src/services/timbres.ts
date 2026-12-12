@@ -12,6 +12,8 @@ const PIANO = createSampleInstrument({
   id: 'natural-piano', label: '钢琴',
   baseUrl: PIANO_BASE_URL,
   urls: NATURAL_PIANO_SAMPLES,
+  // 给用户在预热时打开曲谱或其他页面留出网络连接。
+  maxConcurrentSamples: 3,
   release: 0.15,
   staccatoRelease: 0.04,
   volume: -6,

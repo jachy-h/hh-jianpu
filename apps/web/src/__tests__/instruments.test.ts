@@ -4,7 +4,7 @@ import { createSampleInstrument } from '../adapters/audio/instruments.js';
 import { createPlaybackOutput, limitOutputSample } from '../adapters/audio/audio-output.js';
 
 const audio = vi.hoisted(() => ({
-  loads: [] as { onload: () => void; onerror: (error: Error) => void }[],
+  loads: [] as { url: string; onload: () => void; onerror: (error: Error) => void }[],
   sources: [] as { stop: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn>; fadeOut: number;
     start: ReturnType<typeof vi.fn>; options: { playbackRate: number; loop: boolean; loopStart: number; loopEnd: number;
       onended: () => void; url: { duration: number; note: string } } }[],
@@ -13,8 +13,8 @@ const audio = vi.hoisted(() => ({
 
 vi.mock('tone', () => ({
   ToneAudioBuffers: class {
-    add(_note: string, _url: string, onload: () => void, onerror: (error: Error) => void) {
-      audio.loads.push({ onload, onerror });
+    add(_note: string, url: string, onload: () => void, onerror: (error: Error) => void) {
+      audio.loads.push({ url, onload, onerror });
     }
     get(note: string) { return { get: () => ({ duration: 1, note }) }; }
     dispose = audio.disposeBuffers;
@@ -51,6 +51,23 @@ describe('sample instrument note lifecycle', () => {
     audio.loads.length = 0; audio.sources.length = 0; audio.connections.length = 0; audio.curves.length = 0;
   });
   afterEach(() => { vi.useRealTimers(); });
+
+  it('fills at most the configured number of sample slots and requests each sample once', async () => {
+    const instrument = createSampleInstrument({
+      id: 'piano', label: '钢琴', baseUrl: '/audio/', maxConcurrentSamples: 2,
+      urls: { C4: 'C4.wav', D4: 'D4.wav', E4: 'E4.wav', F4: 'F4.wav' },
+    });
+    const loading = instrument.load(Tone, output());
+    expect(audio.loads.map(sample => sample.url)).toEqual(['C4.wav', 'D4.wav']);
+    audio.loads[1].onload();
+    expect(audio.loads.map(sample => sample.url)).toEqual(['C4.wav', 'D4.wav', 'E4.wav']);
+    audio.loads[0].onload();
+    expect(audio.loads.map(sample => sample.url)).toEqual(['C4.wav', 'D4.wav', 'E4.wav', 'F4.wav']);
+    audio.loads[2].onload();
+    audio.loads[3].onload();
+    (await loading).dispose();
+    expect(audio.loads).toHaveLength(4);
+  });
 
   it('loops until an explicit noteOff, shares buffers, and isolates same-pitch note IDs and voices', async () => {
     const bus = output();

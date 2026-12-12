@@ -24,9 +24,6 @@ export default defineConfig(({ mode }) => ({
       },
       transformIndexHtml() {
         return [
-          { tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.googleapis.com' } },
-          { tag: 'link', attrs: { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: true } },
-          { tag: 'link', attrs: { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap' } },
           {
             tag: 'script',
             attrs: {

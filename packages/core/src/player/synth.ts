@@ -16,7 +16,11 @@ export interface PlayerOptions {
   readonly runtime: () => Promise<PlaybackRuntime>;
   readonly instrumentId?: string;
   /** 当所选音色加载失败或超过等待时间时，为本次播放启用备用音色。 */
-  readonly instrumentFallback?: { readonly id: string; readonly timeoutMs: number };
+  readonly instrumentFallback?: {
+    readonly id: string;
+    /** 返回 undefined 时，只在音源加载失败后回退。 */
+    readonly timeoutMs: number | ((instrumentId: string) => number | undefined);
+  };
   /** 采样准备进度（0–1），结束时传入 null。 */
   readonly onInstrumentProgress?: (progress: number | null) => void;
 }
@@ -142,13 +146,20 @@ export class Player {
       return isCurrent() ? id : null;
     }
 
-    let cancelTimeout: (() => void) | undefined;
-    const ready = await Promise.race([
-      this.prepareInstrument(id).then(() => true, () => false),
-      new Promise<false>(resolve => {
-        cancelTimeout = runtime.delay(() => resolve(false), fallback.timeoutMs / 1000);
-      }),
-    ]).finally(() => cancelTimeout?.());
+    const timeoutMs = typeof fallback.timeoutMs === 'function' ? fallback.timeoutMs(id) : fallback.timeoutMs;
+    const loading = this.prepareInstrument(id).then(() => true, () => false);
+    let ready: boolean;
+    if (timeoutMs === undefined) {
+      ready = await loading;
+    } else {
+      let cancelTimeout: (() => void) | undefined;
+      ready = await Promise.race([
+        loading,
+        new Promise<false>(resolve => {
+          cancelTimeout = runtime.delay(() => resolve(false), timeoutMs / 1000);
+        }),
+      ]).finally(() => cancelTimeout?.());
+    }
 
     if (!isCurrent()) return null;
     if (ready) return id;

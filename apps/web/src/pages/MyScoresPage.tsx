@@ -1,20 +1,22 @@
 import React, { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useShallow } from 'zustand/react/shallow';
 import { parse } from '@hh-jianpu/core';
 import type { Score } from '@hh-jianpu/core';
 import { useStore } from '../store/useStore';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
-import { ScoreImportModal } from '../components/ScoreImport/ScoreImportModal';
+import { DEFAULT_INSTRUMENT_ID } from '../services/timbres';
 import { ScoreLibrarySaveModal } from '../components/ScoreLibrarySave';
-import { ShareCardModal } from '../components/ShareCard';
 import TopBar from '../components/Layout/TopBar';
-import PagePetLayer from '../components/PagePet/PagePetLayer';
 import ButtonTip from '../components/ui/ButtonTip';
 import DirectoryPermissionHint from '../components/ui/DirectoryPermissionHint';
+import LoadingDialog from '../components/ui/LoadingDialog';
 import Modal from '../components/ui/Modal';
 import PracticeCount from '../components/MyScores/PracticeCount';
 import PracticeHeatmap from '../components/MyScores/PracticeHeatmap';
 import SiteViewCount from '../components/SiteViews/SiteViewCount';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { scheduleAfterPaint, scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 import { buildPracticeHeatmap, clearPracticeLog, loadPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
 import type { MyScore } from '../services/myScores';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
@@ -41,6 +43,9 @@ const LIBRARY_TABS = [
 const DesktopUpdates = import.meta.env.MODE === 'desktop'
   ? lazy(() => import('../components/DesktopUpdates/DesktopUpdates'))
   : null;
+const PagePetLayer = lazy(() => import('../components/PagePet/PagePetLayer'));
+const ScoreImportModal = lazy(() => import('../components/ScoreImport/ScoreImportModal').then(module => ({ default: module.ScoreImportModal })));
+const ShareCardModal = lazy(() => import('../components/ShareCard/ShareCardModal').then(module => ({ default: module.ShareCardModal })));
 
 /** 格式化时间戳 */
 function formatTime(ts: number): string {
@@ -51,8 +56,23 @@ function formatTime(ts: number): string {
 
 const MyScoresPage: React.FC = () => {
   const navigate = useNavigate();
-  const { myScores, saveError, retrySave, duplicateScore, forceSave, currentScoreId, loadMyScore, deleteScore, renameScore, newScore, loadLibraryScore, refreshMyScores } =
-    useStore();
+  const {
+    myScores, saveError, retrySave, duplicateScore, forceSave, currentScoreId,
+    loadMyScore, deleteScore, renameScore, newScore, loadLibraryScore, refreshMyScores,
+  } = useStore(useShallow(state => ({
+    myScores: state.myScores,
+    saveError: state.saveError,
+    retrySave: state.retrySave,
+    duplicateScore: state.duplicateScore,
+    forceSave: state.forceSave,
+    currentScoreId: state.currentScoreId,
+    loadMyScore: state.loadMyScore,
+    deleteScore: state.deleteScore,
+    renameScore: state.renameScore,
+    newScore: state.newScore,
+    loadLibraryScore: state.loadLibraryScore,
+    refreshMyScores: state.refreshMyScores,
+  })));
 
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -73,6 +93,8 @@ const MyScoresPage: React.FC = () => {
   });
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const canShowPagePet = useMediaQuery('(min-width: 640px)');
+  const [pagePetReady, setPagePetReady] = useState(false);
   const [shareScore, setShareScore] = useState<Score | null>(null);
   const [libraryCategories, setLibraryCategories] = useState<readonly LibraryCategorySummary[] | null>(null);
   const [librarySaveTarget, setLibrarySaveTarget] = useState<{ readonly title: string; readonly source: string } | null>(null);
@@ -90,7 +112,7 @@ const MyScoresPage: React.FC = () => {
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
   const isSearching = normalizedQuery.length > 0;
   const visibleScores = myScores.filter((score) => score.title.toLocaleLowerCase().includes(normalizedQuery));
-  // 进入页面时读取一次每日练习记录；录音练习发生在编辑页，返回本页会重新挂载。
+  // 进入页面时读取一次每日练习记录；播放和录音发生在编辑页，返回本页会重新挂载。
   const [practiceHeatmap, setPracticeHeatmap] = useState(() => buildPracticeHeatmap(loadPracticeLog()));
   const libraryMatches = SCORE_CATEGORIES.flatMap(category =>
     category.scores
@@ -119,14 +141,15 @@ const MyScoresPage: React.FC = () => {
   const [isAbandoning, setIsAbandoning] = useState(false);
 
   useEffect(() => {
-    const preloadSelectedInstrument = () => void useStore.getState().preloadInstrument();
-    if (typeof window.requestIdleCallback === 'function') {
-      const task = window.requestIdleCallback(preloadSelectedInstrument, { timeout: 1500 });
-      return () => window.cancelIdleCallback(task);
+    if (canShowPagePet && !pagePetReady) {
+      return scheduleAfterPaint(() => setPagePetReady(true));
     }
-    const timer = window.setTimeout(preloadSelectedInstrument, 600);
-    return () => window.clearTimeout(timer);
-  }, []);
+  }, [canShowPagePet, pagePetReady]);
+
+  useEffect(() => scheduleIdleAfterPaint(() => {
+    const { instrumentId, preloadInstrument } = useStore.getState();
+    if (instrumentId === DEFAULT_INSTRUMENT_ID) void preloadInstrument();
+  }), []);
 
   // ---- 挂载时刷新曲谱列表 ----
   useEffect(() => {
@@ -525,7 +548,7 @@ const MyScoresPage: React.FC = () => {
 
       <main className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
         {/* 黑猫固定在右下角（≥640px）；列表底部预留空间，滚到底时卡片停在猫上方。 */}
-        <PagePetLayer />
+        {canShowPagePet && pagePetReady && <Suspense fallback={null}><PagePetLayer /></Suspense>}
         <div data-page-pet-content className="pointer-events-none relative z-10 mx-auto max-w-3xl space-y-6 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(9rem+env(safe-area-inset-bottom))] [&>*]:pointer-events-auto">
           {DesktopUpdates && <Suspense fallback={null}><DesktopUpdates /></Suspense>}
 
@@ -1128,7 +1151,11 @@ const MyScoresPage: React.FC = () => {
           </div>
       </Modal>
 
-      {isImportOpen && <ScoreImportModal onClose={() => setIsImportOpen(false)} onImport={handleImportScore} />}
+      {isImportOpen && (
+        <Suspense fallback={<LoadingDialog onClose={() => setIsImportOpen(false)} />}>
+          <ScoreImportModal onClose={() => setIsImportOpen(false)} onImport={handleImportScore} />
+        </Suspense>
+      )}
 
       {librarySaveTarget && libraryCategories && (
         <ScoreLibrarySaveModal
@@ -1140,7 +1167,11 @@ const MyScoresPage: React.FC = () => {
         />
       )}
 
-      {shareScore && <ShareCardModal isOpen onClose={() => setShareScore(null)} score={shareScore} />}
+      {shareScore && (
+        <Suspense fallback={<LoadingDialog onClose={() => setShareScore(null)} />}>
+          <ShareCardModal isOpen onClose={() => setShareScore(null)} score={shareScore} />
+        </Suspense>
+      )}
     </div>
   );
 };

@@ -15,6 +15,7 @@ import { recognizeGeometry, type GeometryRow } from "./geometry/recognize";
 import { faintBarCandidate, printedCandidate, type ContrastCandidate, type PrintedCandidate } from "./geometry/candidates";
 import { pairedSamePitchArches, recheckPrintedText, serializeScore } from "./fuse/serialize";
 import { protectedMeasureIndexes, recognizePrintedGroups } from "./fuse/printed-repair";
+import { createProgressReporter } from "./progress";
 
 export interface DocumentRow {
   /** 行框上沿，按图片高度归一化到 0–1。 */
@@ -66,24 +67,35 @@ export async function recognizeDocument(
   options: EngineOptions = {},
 ): Promise<DocumentResult> {
   const backend: OcrBackend = options.backend ?? paddleOcrBackend();
+  const report = createProgressReporter(options.onProgress);
+  report('decode', 0.01, '正在读取图片');
   const decodeStart = performance.now();
   const rgba = await decodeToImage(bytes, mime);
   const bin = rgbaToBinary(rgba.data, rgba.width, rgba.height);
   const gray = { data: toGray(rgba.data, rgba.width, rgba.height), width: rgba.width, height: rgba.height };
   const decodeMs = performance.now() - decodeStart;
+  report('decode', 0.06, '正在准备谱面');
 
   // 几何复核：与 jpeditor 独立的一条识别路径。
+  report('geometry', 0.08, '正在分析谱行');
   const geometry: GeometryRow[] = recognizeGeometry(gray);
+  report('geometry', 0.14, '谱行分析完成');
 
   // 候选图筛选只跑旋律：行数与内小节线都不依赖歌词，选完只跑一遍完整识别。
   const screenBackend = melodyOnly(backend);
   const screenStart = performance.now();
-  const baseScreen = await recognizeJianpu(bin, screenBackend);
+  report('screening', 0.15, '正在筛选旋律');
+  const baseScreen = await recognizeJianpu(bin, screenBackend, (fraction) => {
+    report('screening', 0.15 + fraction * 0.1, '正在筛选旋律');
+  });
   const contrast = faintBarCandidate(gray);
   let chosen = bin;
   let usedContrast: ContrastCandidate | undefined;
   if (contrast) {
-    const alternate = await recognizeJianpu(contrast.image, screenBackend).catch(() => null);
+    report('screening', 0.26, '正在对比淡小节线');
+    const alternate = await recognizeJianpu(contrast.image, screenBackend, (fraction) => {
+      report('screening', 0.26 + fraction * 0.06, '正在对比淡小节线');
+    }).catch(() => null);
     if (alternate && alternate.rows.length >= baseScreen.rows.length
         && interiorBars(alternate.rows) > interiorBars(baseScreen.rows)) {
       chosen = contrast.image;
@@ -91,11 +103,16 @@ export async function recognizeDocument(
     }
   }
   const screeningMs = performance.now() - screenStart;
+  report('screening', 0.33, '旋律筛选完成');
 
   omrProfileReset();
   const recognizeStart = performance.now();
-  const score = await recognizeJianpu(chosen, backend);
+  report('recognize', 0.34, '正在识别音符与歌词');
+  const score = await recognizeJianpu(chosen, backend, (fraction, label) => {
+    report('recognize', 0.34 + fraction * 0.42, label);
+  });
   const recognizeMs = performance.now() - recognizeStart;
+  report('recognize', 0.76, '正在复核');
   const profile = omrProfile();
   const timings = {
     decode: decodeMs,
@@ -116,14 +133,19 @@ export async function recognizeDocument(
   const preparedPrinted = printedCandidate(gray);
   let printed: PrintedCandidate | undefined;
   let alternateRows: StaffRow[] | undefined;
+  report('verify', 0.77, '正在复核印刷谱');
   if (!usedContrast && !score.tempo && headerTexts(score).some((text) => keyMark.test(text))) {
-    const alternate = await recognizeJianpu(preparedPrinted.image, backend).catch(() => null);
+    const alternate = await recognizeJianpu(preparedPrinted.image, backend, (fraction, label) => {
+      report('verify', 0.77 + fraction * 0.07, `复核：${label}`);
+    }).catch(() => null);
     if (alternate && recheckPrintedText(score, alternate)) {
       printed = preparedPrinted;
       alternateRows = alternate.rows.filter((row) => row.nums.length);
     }
   }
+  report('verify', 0.85, '复核完成');
 
+  report('assemble', 0.86, '正在整理初稿');
   const rows = recognizePrintedGroups(detectedRows, preparedPrinted.parentheses, { alternateRows, geometry });
   const pairedTies = pairedSamePitchArches(rows, printed?.edge_curves);
   const serialized = serializeScore({ ...score, rows }, {
@@ -132,6 +154,7 @@ export async function recognizeDocument(
     printed: printed ?? preparedPrinted,
     pairedTies,
   });
+  report('assemble', 0.94, '正在生成简谱');
 
   // 非谱面图片（照片、图表）常被切出若干“音符”但没有小节线，给一条明确提示而不是让用户面对乱码。
   if (!detectedRows.some((row) => row.barlineXs.length)) {
@@ -139,6 +162,7 @@ export async function recognizeDocument(
   }
 
   const height = Math.max(1, bin.h);
+  report('assemble', 0.97, '正在校准谱行位置');
   const documentRows = serialized.rows.map((row, index) => {
     const nums = rows[index]?.nums ?? [];
     if (!nums.length) return { top: 0, bottom: 1, issues: row.issues };
@@ -155,6 +179,7 @@ export async function recognizeDocument(
     };
   });
 
+  report('assemble', 0.99, '识别完成');
   return {
     source: serialized.source,
     rows: documentRows,

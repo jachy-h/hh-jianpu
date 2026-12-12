@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- 练习热力图与曲谱练习次数现在同时统计播放和录音：一次播放会话计一遍，暂停后继续不重复，录音随播放计入一遍。
+
 ## [0.15.0] - 2026-12-12
 
 ### Added

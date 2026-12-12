@@ -1,24 +1,29 @@
 import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
 import { getScoreVoices } from '@hh-jianpu/core';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { useStore } from '../store/useStore';
-import Editor from '../components/Editor/Editor';
 import ScoreView from '../components/ScoreView/ScoreView';
 import PlayerBar from '../components/Player/PlayerBar';
 import Metronome from '../components/Player/Metronome';
 import { getPitchOverlayStore } from '../services/pitchOverlay';
 import { ResizablePanels } from '../components/ResizablePanels';
-import { ImageImportModal, ImageImportButton } from '../components/ImageImport';
+import { ImageImportButton } from '../components/ImageImport/ImageImportButton';
 import { FloatingScoreImage } from '../components/FloatingScoreImage/FloatingScoreImage';
-import { ShareCardButton, ShareCardModal } from '../components/ShareCard';
+import { ShareCardButton } from '../components/ShareCard/ShareCardButton';
 import TopBar from '../components/Layout/TopBar';
 import TopBarActionButton from '../components/Layout/TopBarActionButton';
 import DirectoryPermissionHint from '../components/ui/DirectoryPermissionHint';
+import LoadingDialog from '../components/ui/LoadingDialog';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { loadFollowMode, saveFollowMode, type FollowMode } from '../services/playbackPreferences';
 import { getFilesystemSyncState, reauthorizeFilesystemSync, retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState } from '../services/myScores';
+import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
+
+const Editor = lazy(() => import('../components/Editor/Editor'));
+const ImageImportModal = lazy(() => import('../components/ImageImport/ImageImportModal').then(module => ({ default: module.ImageImportModal })));
+const ShareCardModal = lazy(() => import('../components/ShareCard/ShareCardModal').then(module => ({ default: module.ShareCardModal })));
 
 const readPlaybackPosition = () => useStore.getState().player.getPlaybackPosition();
 
@@ -132,7 +137,7 @@ const EditorPage: React.FC = () => {
   const [isImageImportOpen, setIsImageImportOpen] = useState(false);
   const [importedImage, setImportedImage] = useState<{ url: string; name: string } | null>(null);
   const [importedImageCollapsed, setImportedImageCollapsed] = useState(false);
-  const [isShareCardOpen, setIsShareCardOpen] = useState(false);
+  const [isShareCardOpen, setIsShareCardOpen] = useState<boolean | null>(null);
   const [isEditorFocused, setIsEditorFocused] = useState(false);
   const [isControlPinned] = useState(true);
   const sync = useScoreSourceSync(score, source);
@@ -150,7 +155,11 @@ const EditorPage: React.FC = () => {
     if (importedImage) URL.revokeObjectURL(importedImage.url);
   }, [importedImage]);
 
-  useEffect(() => { void preloadInstrument(); }, [instrumentId, preloadInstrument]);
+  useEffect(() => {
+    if (!isMobile || mobileView === 'read') {
+      return scheduleIdleAfterPaint(() => void preloadInstrument());
+    }
+  }, [instrumentId, isMobile, mobileView, preloadInstrument]);
 
   // 根据路由参数加载曲谱
   useEffect(() => {
@@ -219,24 +228,26 @@ const EditorPage: React.FC = () => {
   };
 
   const editorContent = (
-    <Editor
-      value={source}
-      onChange={setSource}
-      parseErrors={parseErrors}
-      isAutoSaving={isAutoSaving}
-      lastSavedAt={lastSavedAt}
-      saveBlocked={saveStatus === 'duplicate'}
-      duplicateTitle={duplicateScore?.title}
-      onForceSave={forceSave}
-      onTransposeApply={(value) => saveAsNewScore(value, '移调版')}
-      onFocus={() => setIsEditorFocused(true)}
-      onBlur={() => setIsEditorFocused(false)}
-      onScroll={sync.handleEditorScroll}
-      scrollToLine={sync.scrollToLine}
-      clearSelectionToken={sync.clearSelectionToken}
-      onSelectionChange={sync.handleSelectionChange}
-      sourceRangeToLocate={sync.sourceRangeToLocate}
-    />
+    <Suspense fallback={<div className="p-4 text-sm text-played" role="status">正在加载编辑器…</div>}>
+      <Editor
+        value={source}
+        onChange={setSource}
+        parseErrors={parseErrors}
+        isAutoSaving={isAutoSaving}
+        lastSavedAt={lastSavedAt}
+        saveBlocked={saveStatus === 'duplicate'}
+        duplicateTitle={duplicateScore?.title}
+        onForceSave={forceSave}
+        onTransposeApply={(value) => saveAsNewScore(value, '移调版')}
+        onFocus={() => setIsEditorFocused(true)}
+        onBlur={() => setIsEditorFocused(false)}
+        onScroll={sync.handleEditorScroll}
+        scrollToLine={sync.scrollToLine}
+        clearSelectionToken={sync.clearSelectionToken}
+        onSelectionChange={sync.handleSelectionChange}
+        sourceRangeToLocate={sync.sourceRangeToLocate}
+      />
+    </Suspense>
   );
 
   const scoreContent = score ? (
@@ -488,11 +499,11 @@ const EditorPage: React.FC = () => {
 
 
       {/* 图片导入模态框 */}
-      <ImageImportModal
-        isOpen={isImageImportOpen}
-        onClose={() => setIsImageImportOpen(false)}
-        onApplied={handleImageApplied}
-      />
+      {isImageImportOpen && (
+        <Suspense fallback={<LoadingDialog onClose={() => setIsImageImportOpen(false)} />}>
+          <ImageImportModal isOpen onClose={() => setIsImageImportOpen(false)} onApplied={handleImageApplied} />
+        </Suspense>
+      )}
 
       {/* 识别原图浮窗：可拖动、缩放、折叠，方便对照校谱 */}
       {importedImage && (
@@ -506,7 +517,11 @@ const EditorPage: React.FC = () => {
       )}
 
       {/* 分享卡 */}
-      {score && <ShareCardModal isOpen={isShareCardOpen} onClose={() => setIsShareCardOpen(false)} score={score} />}
+      {score && isShareCardOpen !== null && (
+        <Suspense fallback={isShareCardOpen && <LoadingDialog onClose={() => setIsShareCardOpen(false)} />}>
+          <ShareCardModal isOpen={isShareCardOpen} onClose={() => setIsShareCardOpen(false)} score={score} />
+        </Suspense>
+      )}
 
     </div>
   );

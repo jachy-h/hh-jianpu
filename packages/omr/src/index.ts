@@ -23,6 +23,7 @@ export async function warmup(models: ("rec" | "det")[] = ["rec", "det"]): Promis
 
 export { recognizeEngine } from "./recognize";
 export type { EngineOptions, EngineResult } from "./recognize";
+export type { OmrProgress, OmrProgressListener, OmrStage } from "./progress";
 export { recognizeDocument } from "./document";
 export type { DocumentResult, DocumentRow } from "./document";
 export { serializeScore } from "./fuse/serialize";

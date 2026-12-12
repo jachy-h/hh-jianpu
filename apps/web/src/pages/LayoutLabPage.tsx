@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createLayout, parse } from '@hh-jianpu/core';
-import { ScoreView } from '@hh-jianpu/score-view';
+import ScoreView from '../components/ScoreView/ScoreView';
 import './layout-lab.css';
 
 const SAMPLE = `标题：排版练习

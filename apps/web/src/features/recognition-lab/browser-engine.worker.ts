@@ -6,6 +6,7 @@ import {
   paddleOcrBackend,
   recognizeDocument,
   type DocumentResult,
+  type OmrProgress,
 } from "@hh-jianpu/omr";
 
 installBrowser();
@@ -23,6 +24,7 @@ interface Request {
 
 type Response =
   | { readonly type: "result"; readonly result: DocumentResult }
+  | { readonly type: "progress"; readonly progress: OmrProgress }
   | { readonly type: "error"; readonly message: string };
 
 const scope = globalThis as unknown as {
@@ -36,6 +38,7 @@ scope.onmessage = (event) => {
     try {
       const result = await recognizeDocument(new Uint8Array(bytes), mime, {
         backend: melodyOnly ? melodyOnlyBackend() : paddleOcrBackend(),
+        onProgress: (progress) => scope.postMessage({ type: "progress", progress }),
       });
       scope.postMessage({ type: "result", result });
     } catch (error) {

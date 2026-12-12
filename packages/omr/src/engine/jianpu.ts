@@ -1213,7 +1213,19 @@ function mergeBrokenHlines(comps: Component[], numH: number): Component[] {
   return [...rest, ...out];
 }
 
-export async function recognizeJianpu(bin: Binary, ocr: OcrBackend): Promise<RecognizedScore> {
+export async function recognizeJianpu(
+  bin: Binary, ocr: OcrBackend,
+  onProgress?: (fraction: number, label: string) => void,
+): Promise<RecognizedScore> {
+  let reported = -1;
+  const report = (fraction: number, label: string) => {
+    if (!onProgress) return;
+    const next = Math.min(1, Math.max(0, fraction));
+    if (next <= reported) return;
+    reported = next;
+    onProgress(next, label);
+  };
+  report(0.02, '正在分析谱面');
   // 去连通：把贯穿全高的小节线（常像"桥"把弧/增时线粘成一团）从像素上擦掉重做连通域，
   // 让弧/小节线/数字各自独立、以干净连通块流入下面的 classify 与 detectSlurs。
   const raw = connectedComponents(bin, 4);
@@ -1225,6 +1237,7 @@ export async function recognizeJianpu(bin: Binary, ocr: OcrBackend): Promise<Rec
     comps = splitArcInnerDots(bin, comps, estimateNumH(comps));
   }
   const { c, numH } = classify(comps, bin);
+  report(0.08, '正在拆分音符');
 
   // 数字块 → 数字格（拆分粘连/连音，并测各自下划线 div）。
   // 与数字粘连的圆滑线弧帽在此切出，作为合成连通块补进 comps 供 detectSlurs 检测。
@@ -1238,6 +1251,7 @@ export async function recognizeJianpu(bin: Binary, ocr: OcrBackend): Promise<Rec
   const arcComps: Component[] = mergedArcs.map((bb, i) => ({
     id: 1_000_000 + i, bbox: bb, area: bb.w * bb.h, cx: bb.x + bb.w / 2, cy: bb.y + bb.h / 2,
   }));
+  report(0.12, '正在定位音符');
 
   // 曲中转拍号「3/4」：先把分子/分母两个数字格与分数线从音符流里摘出去（见 meterCandidates），
   // 再按 OCR 出的数值校验；读出来不是合法拍号就当误判、把两个数字格放回音符流。
@@ -1282,6 +1296,7 @@ export async function recognizeJianpu(bin: Binary, ocr: OcrBackend): Promise<Rec
   }
 
   const rowsC = groupRows(allCores, numH);
+  report(0.16, '正在整理谱行');
   // 每行的 y 范围 + 穿过的小节线。
   const rowMetaAll = rowsC.map((rd) => {
     const topY = Math.min(...rd.map((k) => k.bbox.y));
@@ -1927,9 +1942,11 @@ export async function recognizeJianpu(bin: Binary, ocr: OcrBackend): Promise<Rec
   for (const r of useRows) r.meters?.sort((a, b) => a.x - b.x);
 
   // 反复线与一/二房：以冒号点对/顶括线几何识别，锚到相邻音符，建模型时提升为小节线。
+  report(0.2, '正在检查反复线');
   await detectRepeatsAndEndings(bin, comps, c.dots, useRows, numH, ocr);
   // segno 𝄋（跳转目标）：字形识别，锚到下方音符所在小节的左线。
   detectSegno(comps, useRows, numH);
+  report(0.24, '正在检查连音符');
 
   // 多连音（三连音 ⌒3⌒）：先于 slur 认——括线的两半自己也够得着圆滑线的判据，认出来后
   // 要把它们从 detectSlurs 的输入里摘掉。「几连」靠 OCR 读括线上那个小号数字；
@@ -1956,7 +1973,9 @@ export async function recognizeJianpu(bin: Binary, ocr: OcrBackend): Promise<Rec
   // 圆滑线/连音线：检测音符上方弧形连通块 → 置位起止音符（不依赖 OCR 后端）。
   // comps 之外再补上与数字粘连切出的弧帽（arcComps）。与小节线粘连的弧已在 untangleBridged
   // 去连通阶段还原为 comps 里的独立连通块，这里天然一并检测。
+  report(0.28, '正在检查圆滑线');
   const slurRefits = detectSlurs(bin, [...comps, ...arcComps].filter((k) => !tupComps.has(k)), useRows, numH);
+  report(0.32, '谱面结构检查完成');
 
   // 页眉：标题/作词/作曲/调号/速度（同样仅 PaddleOCR 后端）。
   // **必须排在歌词/和弦识别之前**：第一谱行的「上方带」（和弦所在）与页眉 ROI 在几何上是重叠的，
@@ -1970,6 +1989,7 @@ export async function recognizeJianpu(bin: Binary, ocr: OcrBackend): Promise<Rec
   let beats = 4, beatType = 4;
   let meters: RecognizedScore["meters"], meterNote: string | undefined;
   let headerRegions: RecognizedScore["headerRegions"];
+  report(0.34, '正在识别页眉');
   if (ocr.recognizeTexts && useRows.length) {
     const h = await recognizeHeader(bin, comps, useRows[0].topY, numH, ocr,
       headerMeters.sort((a, b) => a.bbox.x - b.bbox.x));
@@ -1980,6 +2000,7 @@ export async function recognizeJianpu(bin: Binary, ocr: OcrBackend): Promise<Rec
     tempo = h.tempo; tempoBeat = h.tempoBeat;
     headerRegions = h.regions.length ? h.regions : undefined;
   }
+  report(0.42, '正在识别歌词');
 
   // 歌词：仅当后端支持中文文本识别(PaddleOCR)时，识别乐谱行下方歌词并按 x 对齐到音符。
   let lyricRegions: RecognizedScore["lyricRegions"];
@@ -1987,13 +2008,16 @@ export async function recognizeJianpu(bin: Binary, ocr: OcrBackend): Promise<Rec
   let stanzaRegions: RecognizedScore["stanzaRegions"];
   if (ocr.recognizeTexts) {
     const lyricComps = fermataArcs.size ? comps.filter((k) => !fermataArcs.has(k)) : comps;
-    const lr = await recognizeLyrics(bin, lyricComps, useRows, numH, ocr, headerRegions);
+    const lr = await recognizeLyrics(bin, lyricComps, useRows, numH, ocr, headerRegions,
+      (fraction, label) => report(0.42 + fraction * 0.28, label));
     lyricRegions = lr.lyrics.length ? lr.lyrics : undefined;
     chordRegions = lr.chords.length ? lr.chords : undefined;
     // 谱后单独排版的附段（第 2…N 段印成诗行、不跟音符对齐）：照第 1 段的音位骨架填进去。
     // 要排在下面「digit=0 复原」「隐含 tie 补检」之前——两者都看音符有没有词。
+    report(0.72, '正在补齐附段');
     const st = await recognizeTrailingStanzas(bin, useRows, numH, ocr, lyricRegions);
     if (st.length) stanzaRegions = st;
+    report(0.76, '附段识别完成');
     // 弧配音两可的（整体右偏的弧），等各段歌词都落位后按一字多音的形裁决。
     resolveSlurRefits(slurRefits);
   }
@@ -2026,6 +2050,7 @@ export async function recognizeJianpu(bin: Binary, ocr: OcrBackend): Promise<Rec
       });
     }
   }
+  report(0.84, '正在校正音符');
   // 休止 0 不接附点：尾随休止右侧常有终止线碎块/噪点被误当附点（为基督 r5 末 "0" → 误 "0."）；
   // 简谱附点休止极罕见，休止右侧本就无修饰。放在**复原之后**清零——放在 buildJpNums 里会把
   // 「被误读成 0、复原后是 3」的音符的真附点一并丢掉。
@@ -2074,6 +2099,8 @@ export async function recognizeJianpu(bin: Binary, ocr: OcrBackend): Promise<Rec
 
   const dotDiam = dotSizes.length ? median(dotSizes) : undefined;
 
+  report(0.9, '正在整理延音与八度点');
+  report(1, '正在整理谱面');
   return { key: "C", fifths, beats, beatType, meters, meterNote, rows: useRows, number, numberSide, title, subtitle, credits, tempo, tempoBeat, headerRegions, lyricRegions, chordRegions, stanzaRegions, dotDiam };
 }
 

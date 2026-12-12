@@ -112,9 +112,9 @@ export interface MyScore {
   source: string;
   createdAt: number;
   updatedAt: number;
-  /** 最近一次录音练习时间；与 updatedAt 分开，录音不改变“更新于”。 */
+  /** 最近一次练习时间；与 updatedAt 分开，练习不改变“更新于”。 */
   lastPracticedAt?: number;
-  /** 已完成的录音练习遍数。 */
+  /** 累计练习遍数（播放或录音，一次播放会话计一遍）。 */
   practiceCount?: number;
 }
 
@@ -488,7 +488,7 @@ export function updateMyScore(
   return scores[index];
 }
 
-/** 记录一次完成的录音练习；只更新练习信息，不改变曲谱“更新于”。 */
+/** 记录一次练习；只更新练习信息，不改变曲谱“更新于”。 */
 export function recordScorePractice(id: string, practicedAt = Date.now()): MyScore | null {
   const scores = loadMyScores();
   const index = scores.findIndex((score) => score.id === id);

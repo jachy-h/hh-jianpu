@@ -44,6 +44,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
 }) => {
   const [panelState, setPanelState] = useState<PanelState>(() => defaultExpanded ? 'expanded' : getInitialPanelState());
   const isCollapsed = panelState === 'collapsed';
+  const [hasOpenedEditor, setHasOpenedEditor] = useState(!isCollapsed);
   const [leftWidth, setLeftWidth] = useState(defaultLeftWidth);
   const [isDragging, setIsDragging] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<'editor' | 'preview'>(() =>
@@ -54,6 +55,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   const handleToggleEditor = useCallback(() => {
     setIsDragging(false);
     const nextState = panelState === 'collapsed' ? 'expanded' : 'collapsed';
+    if (nextState === 'expanded') setHasOpenedEditor(true);
     setPanelState(nextState);
     setMobilePanel(nextState === 'collapsed' ? 'preview' : 'editor');
     savePanelState(nextState);
@@ -62,6 +64,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   const handleMobilePanelChange = useCallback((panel: 'editor' | 'preview') => {
     setMobilePanel(panel);
     const nextState = panel === 'preview' ? 'collapsed' : 'expanded';
+    if (nextState === 'expanded') setHasOpenedEditor(true);
     setPanelState(nextState);
     savePanelState(nextState);
   }, []);
@@ -145,14 +148,14 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
           {isCollapsed ? '› 编辑' : '‹ 折叠'}
         </ButtonTip>
       </div>
-      {/* 左侧面板保持挂载，展开时保留编辑状态与滚动位置。 */}
+      {/* 首次打开后保持编辑器挂载，折叠时保留编辑状态与滚动位置。 */}
       <div
         id="panel-editor"
         aria-labelledby="panel-tab-editor"
         className={`${mobilePanel === 'editor' ? 'block' : 'hidden'} w-full min-w-0 flex-1 md:flex-none ${isCollapsed ? 'md:hidden' : 'md:block'} md:w-[var(--panel-width)] border-r border-barline min-h-0 md:pt-11`}
         style={{ '--panel-width': `${leftWidth}%` } as React.CSSProperties}
       >
-        {left}
+        {hasOpenedEditor && left}
       </div>
 
       {/* 分隔线（可拖动） */}

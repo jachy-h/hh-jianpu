@@ -54,61 +54,6 @@
 .recognition-preview { display: flex; flex-direction: column; background: var(--lab-paper); }
 .recognition-preview-bar { padding: 5px 12px; font-size: .82rem; border-bottom: 1px solid var(--lab-rule); }
 .recognition-preview-body { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.recognition-transcribing {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 13px;
-  padding: 20px;
-  background: #faf9f4d6;
-  animation: recognition-transcribing-in .18s ease-out;
-}
-.recognition-transcribing-notes {
-  position: relative;
-  display: flex;
-  gap: 13px;
-  padding: 0 3px 10px;
-  color: var(--lab-accent);
-  font: 600 1.7rem/1 Georgia, "Songti SC", "Noto Serif CJK SC", serif;
-}
-.recognition-transcribing-notes span { animation: recognition-note-pulse 1.15s ease-in-out infinite; }
-.recognition-transcribing-notes span:nth-child(2) { animation-delay: .12s; }
-.recognition-transcribing-notes span:nth-child(3) { animation-delay: .24s; }
-.recognition-transcribing-notes span:nth-child(4) { animation-delay: .36s; }
-.recognition-transcribing-notes i {
-  position: absolute;
-  right: 3px;
-  bottom: 0;
-  left: 3px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--lab-accent);
-  transform-origin: left;
-  animation: recognition-underline 1.5s ease-in-out infinite;
-}
-.recognition-transcribing p { margin: 0; color: var(--lab-muted); font-size: .86rem; letter-spacing: .02em; }
-@keyframes recognition-transcribing-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes recognition-note-pulse {
-  0%, 100% { opacity: .38; transform: translateY(0); }
-  45% { opacity: 1; transform: translateY(-2px); }
-}
-@keyframes recognition-underline {
-  0%, 100% { transform: scaleX(.15); opacity: .35; }
-  50% { transform: scaleX(1); opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .recognition-transcribing,
-  .recognition-transcribing-notes span,
-  .recognition-transcribing-notes i { animation: none; }
-  .recognition-transcribing-notes span { opacity: 1; }
-  .recognition-transcribing-notes i { transform: scaleX(1); opacity: .6; }
-}
 .recognition-score { flex: 1; min-height: 0; overflow: auto; padding: 8px 0 32px; }
 .recognition-empty {
   flex: 1;

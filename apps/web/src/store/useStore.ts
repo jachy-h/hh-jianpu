@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { parse } from '@hh-jianpu/core';
+import type { OmrProgress } from '@hh-jianpu/omr';
 import { Player } from '../adapters/audio/synth';
 import { TRIANGLE_INSTRUMENT } from '../adapters/audio/triangle-instrument';
 import type { Score, ParseError, PlaybackStatus } from '@hh-jianpu/core';
@@ -7,7 +8,7 @@ import { DEFAULT_SCORE_SOURCE, getLibraryScore } from '../services/scoreLibrary'
 import type { ScoreTemplate } from '../services/scoreLibrary';
 import { AUTO_SAVE_DELAY_MS } from '../config';
 import { loadInstrumentPreference, saveInstrumentPreference } from '../services/playbackInstruments';
-import { PLAYBACK_INSTRUMENTS } from '../services/timbres';
+import { DEFAULT_INSTRUMENT_ID, PLAYBACK_INSTRUMENTS } from '../services/timbres';
 import {
   validateImage,
   type OCRStatus,
@@ -17,6 +18,7 @@ import {
 } from '../services/ocr';
 import { recognizeInBrowser } from '../features/recognition-lab/browser-engine';
 import { loadLabImage } from '../features/recognition-lab/recognition';
+import { recordTimingSample } from '../features/recognition-lab/progress';
 import { isMobileLayout } from '../hooks/mobileLayout';
 import {
   loadMyScores,
@@ -230,6 +232,10 @@ interface AppState {
   ocrStatus: OCRStatus;
   ocrResult: OCRResult | null;
   ocrError: OCRError | null;
+  /** 当前识别的真实阶段进度，供等待层显示。 */
+  ocrProgress: OmrProgress | null;
+  /** 预处理后的图片像素数，用于估算识别耗时。 */
+  ocrImagePixels: number | null;
 
   // 我的谱子
   myScores: MyScore[];
@@ -287,7 +293,10 @@ export const useStore = create<AppState>((set, get) => {
   const player = new Player({
     instruments: [...PLAYBACK_INSTRUMENTS, TRIANGLE_INSTRUMENT],
     instrumentId: initialInstrumentId,
-    instrumentFallback: { id: TRIANGLE_INSTRUMENT.id, timeoutMs: 2000 },
+    instrumentFallback: {
+      id: TRIANGLE_INSTRUMENT.id,
+      timeoutMs: id => id === DEFAULT_INSTRUMENT_ID ? undefined : 2000,
+    },
     onInstrumentProgress: (progress) => {
       set({ instrumentProgress: progress === null ? null : Math.round(100 * progress) });
     },
@@ -295,6 +304,8 @@ export const useStore = create<AppState>((set, get) => {
   player.setMetronomeEnabled(initialMetronomeEnabled);
   let playbackRequest = 0;
   let parsedSource = '';
+  /** 当前播放会话是否已经计过练习；暂停恢复不重复计入。 */
+  let practiceRecordedForPlayback = false;
 
   const showDuplicateState = (duplicate: MyScore): void => {
     set({
@@ -438,7 +449,14 @@ export const useStore = create<AppState>((set, get) => {
   player.setStatusChangeCallback((status: PlaybackStatus) => {
     set({ playbackStatus: status, isUsingFallbackInstrument: player.activeInstrumentId === TRIANGLE_INSTRUMENT.id });
     if (status === 'idle') {
+      // 播放结束，下一次起播才算新的一遍练习。
+      practiceRecordedForPlayback = false;
       set({ currentNoteIndex: -1, activeNoteIndices: [] });
+    } else if (status === 'playing' && !practiceRecordedForPlayback) {
+      // 播放和录音都以播放为起点，一次播放会话只计一遍；暂停后继续不重复。
+      practiceRecordedForPlayback = true;
+      const scoreId = get().currentScoreId;
+      if (scoreId) get().recordPractice(scoreId);
     }
   });
 
@@ -664,6 +682,8 @@ export const useStore = create<AppState>((set, get) => {
     ocrStatus: 'idle',
     ocrResult: null,
     ocrError: null,
+    ocrProgress: null,
+    ocrImagePixels: null,
 
     play: async () => {
       if (get().isLoading) return;
@@ -807,7 +827,7 @@ export const useStore = create<AppState>((set, get) => {
 
     // OCR 操作实现：图片只在本机浏览器里识别。
     recognizeImage: async (file: File) => {
-      set({ ocrStatus: 'idle', ocrResult: null, ocrError: null });
+      set({ ocrStatus: 'idle', ocrResult: null, ocrError: null, ocrProgress: null, ocrImagePixels: null });
       const invalid = validateImage(file);
       if (invalid) {
         set({ ocrStatus: 'error', ocrError: invalid });
@@ -818,15 +838,19 @@ export const useStore = create<AppState>((set, get) => {
       try {
         set({ ocrStatus: 'preprocessing' });
         const image = await loadLabImage(file);
-        set({ ocrStatus: 'recognizing' });
-        const draft = await recognizeInBrowser(image.preview);
+        const pixels = image.canvas.width * image.canvas.height;
+        set({ ocrStatus: 'recognizing', ocrImagePixels: pixels });
+        const draft = await recognizeInBrowser(image.preview, {
+          onProgress: (progress) => set({ ocrProgress: progress }),
+        });
         set({ ocrStatus: 'postprocessing' });
+        recordTimingSample({ pixels, totalMs: Date.now() - started, at: Date.now() });
         const result: OCRResult = {
           source: draft.source,
           warnings: [...draft.issues],
           duration: Date.now() - started,
         };
-        set({ ocrStatus: 'done', ocrResult: result, ocrError: null });
+        set({ ocrStatus: 'done', ocrResult: result, ocrError: null, ocrProgress: null });
         return { preview: image.preview, name: image.name };
       } catch (error) {
         set({
@@ -836,6 +860,7 @@ export const useStore = create<AppState>((set, get) => {
             message: error instanceof Error ? error.message : '识别失败，请重试。',
           } satisfies OCRError,
           ocrResult: null,
+          ocrProgress: null,
         });
         return null;
       }
@@ -857,7 +882,7 @@ export const useStore = create<AppState>((set, get) => {
     },
 
     clearOCRState: () => {
-      set({ ocrStatus: 'idle', ocrResult: null, ocrError: null });
+      set({ ocrStatus: 'idle', ocrResult: null, ocrError: null, ocrProgress: null, ocrImagePixels: null });
     },
 
     // ============================================================

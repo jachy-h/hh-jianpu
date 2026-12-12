@@ -103,7 +103,7 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
 
   const summary = totalCount > 0
     ? `${rangeLabel}练习 ${totalCount} 遍 · 坚持 ${activeDays} 天`
-    : '完成一次录音练习后，这里会点亮';
+    : '播放或录音后，这里会点亮';
 
   const ariaLabel = totalCount > 0
     ? `${rangeLabel}练习热力图：共练习 ${totalCount} 遍，坚持 ${activeDays} 天`

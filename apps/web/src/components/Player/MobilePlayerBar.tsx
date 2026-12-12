@@ -106,6 +106,15 @@ const ChevronUpIcon: React.FC = () => (
   </svg>
 );
 
+const LoopIcon: React.FC = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M17 2l4 4-4 4" />
+    <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+    <path d="M7 22l-4-4 4-4" />
+    <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+  </svg>
+);
+
 const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
   playButtonRef,
   status,
@@ -284,15 +293,33 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="grid h-11 w-11 shrink-0 place-items-center justify-self-end rounded-xl border border-barline text-played transition-colors hover:bg-stone-50 hover:text-ink"
-            aria-label="展开演奏控制"
-            title="展开演奏控制"
-          >
-            <ChevronUpIcon />
-          </button>
+          <div className="flex shrink-0 items-center justify-self-end gap-1">
+            {onToggleLoopMode && (
+              <button
+                type="button"
+                onClick={onToggleLoopMode}
+                aria-pressed={loopModeActive}
+                aria-label={loopModeActive ? '退出循环练习' : '开启循环练习'}
+                title={loopModeActive ? '退出循环练习' : '开启循环练习'}
+                className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition-colors ${
+                  loopModeActive
+                    ? 'border-blue-300 bg-blue-50 text-highlight'
+                    : 'border-barline text-played hover:bg-stone-50 hover:text-ink'
+                }`}
+              >
+                <LoopIcon />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-barline text-played transition-colors hover:bg-stone-50 hover:text-ink"
+              aria-label="展开演奏控制"
+              title="展开演奏控制"
+            >
+              <ChevronUpIcon />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -300,7 +327,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         labelledBy="mobile-transport-title"
-        className="!m-0 !mt-auto !max-h-[88dvh] !w-full !rounded-b-none !rounded-t-2xl"
+        className="max-w-none !m-0 !mt-auto !max-h-[88dvh] !w-full !rounded-b-none !rounded-t-2xl"
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-barline px-5 pb-3 pt-2">
           <div className="min-w-0">
@@ -324,69 +351,6 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
         </div>
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
-          <section className="space-y-3">
-            <div className="flex items-center justify-center gap-5">
-              <button
-                type="button"
-                onClick={onStop}
-                className="grid h-11 w-11 place-items-center rounded-full border border-barline text-ink hover:bg-stone-50"
-                aria-label="停止"
-                title="停止"
-              >
-                <StopIcon />
-              </button>
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={handlePlayClick}
-                className={`grid h-16 w-16 place-items-center rounded-full text-white shadow-md ${
-                  isMetronomeActive ? 'bg-amber-500 hover:bg-amber-600' : 'bg-highlight hover:bg-blue-700'
-                } disabled:opacity-60`}
-                aria-label={playLabel}
-                title={playLabel}
-              >
-                {isLoading ? (
-                  <svg className="animate-spin" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none">
-                    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
-                    <path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                  </svg>
-                ) : isMetronomeActive && countdownValue > 0 ? (
-                  <span className="text-xl font-bold tabular-nums">{countdownValue}</span>
-                ) : isPlaying ? (
-                  <PauseIcon />
-                ) : (
-                  <PlayIcon />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={onToggleLoopMode}
-                aria-pressed={loopModeActive}
-                className={`grid h-11 w-11 place-items-center rounded-full border transition-colors ${
-                  loopModeActive ? 'border-blue-300 bg-blue-50 text-highlight' : 'border-barline text-played hover:bg-stone-50'
-                }`}
-                aria-label={loopModeActive ? '退出循环练习' : '开启循环练习'}
-                title={loopModeActive ? '退出循环练习' : '开启循环练习'}
-              >
-                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M17 2l4 4-4 4" />
-                  <path d="M3 11V9a4 4 0 0 1 4-4h14" />
-                  <path d="M7 22l-4-4 4-4" />
-                  <path d="M21 13v2a4 4 0 0 1-4 4H3" />
-                </svg>
-              </button>
-            </div>
-            <p className="text-center text-xs text-played">
-              {loopModeActive
-                ? loopSelection
-                  ? loopSelection.endMeasure === null
-                    ? `已选起点：第 ${loopSelection.startMeasure} 小节，再点终点`
-                    : `循环：第 ${loopSelection.startMeasure}–${loopSelection.endMeasure} 小节`
-                  : '点击曲谱小节设置循环范围'
-                : '停止后回到开头；点按曲谱空白处可显隐顶栏'}
-            </p>
-          </section>
-
           <fieldset>
             <legend className="mb-3 text-sm font-semibold">跟谱方式</legend>
             <div className="grid grid-cols-3 gap-2">

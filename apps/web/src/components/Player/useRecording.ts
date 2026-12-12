@@ -204,8 +204,7 @@ export function useRecording(): RecordingController {
 
     const id = createClipId();
     const createdAt = Date.now();
-    // 一次完整录音计作一遍练习；不修改曲谱的 updatedAt。
-    useStore.getState().recordPractice(session.scoreId);
+    // 一次录音的播放会话已在开始时计作练习，这里不再重复计数。
     // 若录制期间已切换到别的曲谱，只保存文件，不把片段塞进当前曲谱列表。
     if (useStore.getState().currentScoreId === session.scoreId) {
       replaceClips([{

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Player } from '../adapters/audio/synth.js';
+import { Player, type PlayerOptions } from '../adapters/audio/synth.js';
 import { parse } from '@hh-jianpu/core';
 import type { InstrumentBank, InstrumentDefinition } from '../adapters/audio/instruments.js';
 
@@ -47,13 +47,17 @@ const makeBank = (): InstrumentBank => ({
   dispose: vi.fn(),
 });
 
-const makePlayerWithFallback = (load: InstrumentDefinition['load'], fallbackBank: InstrumentBank) => {
+const makePlayerWithFallback = (
+  load: InstrumentDefinition['load'],
+  fallbackBank: InstrumentBank,
+  timeoutMs: NonNullable<PlayerOptions['instrumentFallback']>['timeoutMs'] = 2000,
+) => {
   const player = new Player({
     instruments: [
       { id: 'sample', label: '采样', load },
       { id: 'fallback', label: '合成音', load: async () => fallbackBank },
     ],
-    instrumentFallback: { id: 'fallback', timeoutMs: 2000 },
+    instrumentFallback: { id: 'fallback', timeoutMs },
   });
   player.loadScore(parse('1 - - - |').score!);
   player.setMetronomeEnabled(false);
@@ -297,12 +301,15 @@ describe('Player lifecycle and musical timing', () => {
     player.dispose();
   });
 
-  it('starts with fallback on load failure and retries the selection on the next play', async () => {
+  it.each([
+    { policy: 'timed fallback', timeoutMs: 2000 },
+    { policy: 'wait for the selected instrument', timeoutMs: () => undefined },
+  ])('falls back on load failure and retries on the next play ($policy)', async ({ timeoutMs }) => {
     const sample = makeBank();
     const fallback = makeBank();
     const load = vi.fn<InstrumentDefinition['load']>()
       .mockRejectedValueOnce(new Error('sample unavailable')).mockResolvedValueOnce(sample);
-    const player = makePlayerWithFallback(load, fallback);
+    const player = makePlayerWithFallback(load, fallback, timeoutMs);
     await player.play();
     expect(player.instrumentId).toBe('sample');
     expect(player.activeInstrumentId).toBe('fallback');
@@ -313,6 +320,41 @@ describe('Player lifecycle and musical timing', () => {
     expect(sample.createVoice).toHaveBeenCalledOnce();
     expect(load).toHaveBeenCalledTimes(2);
     player.dispose();
+  });
+
+  it('reuses one pending and decoded bank across idle preloads, slow playback and score changes', async () => {
+    const sample = makeBank();
+    const fallback = makeBank();
+    let finish!: (bank: InstrumentBank) => void;
+    const load = vi.fn<InstrumentDefinition['load']>(() => new Promise(resolve => { finish = resolve; }));
+    const player = makePlayerWithFallback(load, fallback, id => id === 'sample' ? undefined : 2000);
+
+    const homepagePreload = player.preloadInstrument();
+    const scorePreload = player.preloadInstrument();
+    const playback = player.play();
+    try {
+      await vi.waitFor(() => {
+        expect(finish).toBeDefined();
+        expect(audio.start).toHaveBeenCalledOnce();
+      });
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(load).toHaveBeenCalledOnce();
+      expect(audio.transport.start).not.toHaveBeenCalled();
+      expect(player.activeInstrumentId).toBeNull();
+
+      finish(sample);
+      await Promise.all([homepagePreload, scorePreload, playback]);
+      expect(player.activeInstrumentId).toBe('sample');
+      expect(fallback.createVoice).not.toHaveBeenCalled();
+
+      player.loadScore(parse('Q 5 6 7 1 |').score!);
+      await player.preloadInstrument();
+      await player.play();
+      expect(load).toHaveBeenCalledOnce();
+      expect(player.activeInstrumentId).toBe('sample');
+    } finally {
+      player.dispose();
+    }
   });
 
   it('uses fallback after two seconds and keeps it across loops and resume when the sample finishes late', async () => {

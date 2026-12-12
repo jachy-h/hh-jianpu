@@ -1,7 +1,7 @@
 /**
  * 每日练习记录（贡献热力图数据）。
  *
- * 存储键为本地日期 `YYYY-MM-DD`，值为当天完成的录音练习遍数。
+ * 存储键为本地日期 `YYYY-MM-DD`，值为当天完成的练习遍数（播放或录音）。
  * 与曲谱里的累计 `practiceCount` 分开：累计次数用于列表展示，
  * 这里只关心“哪天练了几遍”，方便渲染类似 GitHub 的贡献热力图。
  *
@@ -89,7 +89,7 @@ function persistPracticeLog(log: PracticeLog): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(log));
   } catch {
-    // 存储不可用时不阻塞录音流程，热力图最多缺失这一次记录。
+    // 存储不可用时不阻塞播放或录音流程，热力图最多缺失这一次记录。
   }
 }
 

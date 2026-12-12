@@ -14,6 +14,7 @@ export interface SampleInstrumentOptions {
   readonly label: string;
   readonly baseUrl: string;
   readonly urls: Readonly<Record<string, string | SampleDefinition>>;
+  readonly maxConcurrentSamples?: number;
   readonly release?: number;
   readonly staccatoRelease?: number;
   readonly volume?: number;
@@ -28,12 +29,17 @@ export function createSampleInstrument(options: SampleInstrumentOptions): Instru
         note, definition: typeof value === 'string' ? { url: value } : value,
       }));
       if (!definitions.length) throw new Error('采样音色不能为空');
+      const concurrency = options.maxConcurrentSamples ?? definitions.length;
+      if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error('采样加载并发数必须为正整数');
       let buffers: InstanceType<typeof Tone.ToneAudioBuffers> | undefined;
       let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
         await new Promise<void>((resolve, reject) => {
           let loaded = 0;
+          let nextSample = 0;
           let settled = false;
+          const bank = new tone.ToneAudioBuffers({ baseUrl: options.baseUrl });
+          buffers = bank;
           const fail = (error: Error) => {
             if (settled) return;
             settled = true;
@@ -43,6 +49,11 @@ export function createSampleInstrument(options: SampleInstrumentOptions): Instru
             clearTimeout(timeout);
             timeout = setTimeout(() => fail(new Error('采样加载超时，请重试')), 30000);
           };
+          const loadNext = () => {
+            if (settled || nextSample >= definitions.length) return;
+            const { note, definition } = definitions[nextSample++];
+            bank.add(note, definition.url, sampleLoaded, fail);
+          };
           const sampleLoaded = () => {
             if (settled) return;
             loaded++;
@@ -50,15 +61,14 @@ export function createSampleInstrument(options: SampleInstrumentOptions): Instru
             if (loaded === definitions.length) {
               settled = true;
               resolve();
-            } else resetTimeout();
+            } else {
+              resetTimeout();
+              loadNext();
+            }
           };
           onProgress?.(0, definitions.length);
           resetTimeout();
-          const bank = new tone.ToneAudioBuffers({ baseUrl: options.baseUrl });
-          buffers = bank;
-          for (const { note, definition } of definitions) {
-            bank.add(note, definition.url, sampleLoaded, fail);
-          }
+          for (let i = 0; i < Math.min(concurrency, definitions.length); i++) loadNext();
         });
         const samples = definitions.map(({ note, definition }) => {
           const buffer = buffers!.get(note).get()!;
