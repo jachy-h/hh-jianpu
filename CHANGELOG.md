@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.6] - 2026-12-13
+
 ### Changed
 - 「我的录音」弹窗改为按曲谱分组，同一曲谱的录音按时间倒序排列并标注「第 N 条」，曲谱名、录音条数与回到曲谱入口合并到组头。
 - 「我的录音」每条录音显示音准总分与评级，悬停可查看优秀、良好、偏差比例和覆盖音符数。
