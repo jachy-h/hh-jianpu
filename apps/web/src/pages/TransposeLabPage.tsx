@@ -6,6 +6,7 @@ import { createTransposeAudition, getTransposeAuditionScore, type AuditionSide, 
 import ScoreView from '../components/ScoreView/ScoreView';
 import { loadMyScores, loadMyScoresForPreview } from '../services/myScores';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
+import { PIANO } from '../services/timbres';
 import { createTransposeLabPreview, getTransposeDistances, parseTransposeLabScore, type TransposeDirection, type TransposeLabMode } from '../utils/transposeLab';
 import './labs.css';
 
@@ -57,6 +58,7 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({ id, label, original, pr
   const current = audition.stage !== 'idle' && audition.target.section === id ? audition : null;
   const isActive = current?.stage === 'playing' || current?.stage === 'preparing';
   const currentLabel = current?.target.side === 'original' ? '原谱' : '转换后';
+  const playing = current?.stage === 'playing' ? current : null;
   return (
     <section className="mt-6 min-w-0" aria-labelledby={id}>
       <h2 id={id} className="text-lg font-semibold [overflow-wrap:anywhere]">{label}</h2>
@@ -86,7 +88,13 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({ id, label, original, pr
             {current?.stage === 'preparing' ? `正在准备${currentLabel}…` : current?.stage === 'playing' ? `正在播放${currentLabel}` : ''}
           </div>}
       <div className="rounded-lg border border-[#cdd6ca] bg-[#fffdf5]">
-        <ScoreView score={preview} currentNoteIndex={-1} measuresPerLine={2} />
+        <ScoreView
+          score={isActive && current?.target.side === 'original' ? original : preview}
+          currentNoteIndex={playing?.activeNotes[0] ?? -1}
+          activeNoteIndices={playing?.activeNotes}
+          isPlaying={playing !== null}
+          measuresPerLine={2}
+        />
       </div>
     </section>
   );
@@ -94,8 +102,11 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({ id, label, original, pr
 
 const TransposeLabPage: React.FC = () => {
   const [auditionState, setAuditionState] = useState<AuditionState>({ stage: 'idle' });
-  // 固定实验室自己的音色，不读取或修改编辑器的偏好；Player 只在首次点击试听时创建。
-  const [audition] = useState(() => createTransposeAudition(() => new Player(), setAuditionState));
+  // 首次试听时创建独立的钢琴播放器。
+  const [audition] = useState(() => createTransposeAudition(
+    () => new Player({ instruments: [PIANO], instrumentId: PIANO.id }),
+    setAuditionState,
+  ));
   const [mode, setMode] = useState<TransposeLabMode>('transpose');
   const [selectedKey, setSelectedKey] = useState<KeyName>(SOURCE_KEY);
   const [manualDirection, setManualDirection] = useState<TransposeDirection | null>(null);

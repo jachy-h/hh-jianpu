@@ -56,19 +56,19 @@ afterEach(() => {
 });
 
 describe('播放音色偏好', () => {
-  it('默认使用钢琴，播放中切换到口琴会停止播放并保存偏好', async () => {
+  it('默认使用钢琴，播放中切换到古典吉他会停止播放并保存偏好', async () => {
     const { useStore } = await setup();
     expect(useStore.getState().instrumentId).toBe('natural-piano');
     await useStore.getState().play();
     const { player, setInstrument } = useStore.getState();
-    setInstrument('harmonica');
+    setInstrument('guitar');
     expect(player.stop).toHaveBeenCalled();
-    expect(player.setInstrument).toHaveBeenCalledWith('harmonica');
-    expect(useStore.getState().instrumentId).toBe('harmonica');
-    expect(storage.getItem('hh-jianpu-instrument')).toBe('harmonica');
+    expect(player.setInstrument).toHaveBeenCalledWith('guitar');
+    expect(useStore.getState().instrumentId).toBe('guitar');
+    expect(storage.getItem('hh-jianpu-instrument')).toBe('guitar');
   });
 
-  it.each(['missing', 'piano', 'triangle'])('已下架或未知音色 %s 回退到钢琴，拒绝选择且不打断播放', async (id) => {
+  it.each(['missing', 'piano', 'triangle', 'harmonica', 'harmonica-c', 'xiao', 'dizi'])('已下架或未知音色 %s 回退到钢琴，拒绝选择且不打断播放', async (id) => {
     storage.setItem('hh-jianpu-instrument', id);
     const { useStore } = await setup();
     const original = useStore.getState().source;
@@ -81,16 +81,16 @@ describe('播放音色偏好', () => {
     expect(useStore.getState().source).toBe(original);
   });
 
-  it.each(['natural-piano', 'harmonica', 'harmonica-c', 'guitar', 'violin'])('恢复已保存的音色偏好 %s', async (id) => {
+  it.each(['natural-piano', 'guitar', 'violin'])('恢复已保存的音色偏好 %s', async (id) => {
     storage.setItem('hh-jianpu-instrument', id);
     const { useStore } = await setup();
     expect(useStore.getState().instrumentId).toBe(id);
   });
 
   it('正式播放的可选音色直接来自 Labs 音色目录', async () => {
-    const { PLAYBACK_INSTRUMENTS, TIMBRE_CATALOG } = await import('../services/timbres');
-    expect(PLAYBACK_INSTRUMENTS.map(instrument => instrument.label)).toEqual(['钢琴', '口琴', 'C 调口琴', '古典吉他', '小提琴']);
-    TIMBRE_CATALOG.forEach(({ voice }, index) => expect(PLAYBACK_INSTRUMENTS[index]).toBe(voice));
+    const { PLAYBACK_INSTRUMENTS, SELECTABLE_TIMBRES } = await import('../services/timbres');
+    expect(PLAYBACK_INSTRUMENTS.map(instrument => instrument.label)).toEqual(['钢琴', '古典吉他', '小提琴']);
+    SELECTABLE_TIMBRES.forEach(({ voice }, index) => expect(PLAYBACK_INSTRUMENTS[index]).toBe(voice));
   });
 });
 

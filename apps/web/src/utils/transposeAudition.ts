@@ -9,7 +9,8 @@ export interface AuditionTarget {
 }
 
 export type AuditionState = { readonly stage: 'idle' }
-  | { readonly stage: 'preparing' | 'playing' | 'error'; readonly target: AuditionTarget };
+  | { readonly stage: 'preparing' | 'error'; readonly target: AuditionTarget }
+  | { readonly stage: 'playing'; readonly target: AuditionTarget; readonly activeNotes: number[] };
 
 /** 重记谱只换读法；波音等隐含音也沿用原谱音高。 */
 export function getTransposeAuditionScore(original: Score, preview: Score, mode: TransposeLabMode, side: AuditionSide): Score {
@@ -19,6 +20,7 @@ export function getTransposeAuditionScore(original: Score, preview: Score, mode:
 interface AuditionPlayer {
   setMetronomeEnabled(enabled: boolean): void;
   setStatusChangeCallback(callback: (status: PlaybackStatus) => void): void;
+  setNoteHighlightCallback(callback: (index: number, activeIndices?: number[]) => void): void;
   loadScore(score: Score): void;
   play(): Promise<void>;
   stop(): void;
@@ -41,14 +43,21 @@ export function createTransposeAudition(makePlayer: () => AuditionPlayer, report
         player.loadScore(score);
         report({ stage: 'preparing', target });
         let started = false;
+        let playing = false;
         player.setStatusChangeCallback(status => {
           if (request !== generation) return;
+          playing = status === 'playing';
           if (status === 'playing') {
             started = true;
-            report({ stage: 'playing', target });
+            report({ stage: 'playing', target, activeNotes: [] });
           } else if (status === 'idle') {
             report({ stage: 'idle' });
           }
+        });
+        player.setNoteHighlightCallback((index, activeIndices) => {
+          if (request !== generation || !playing) return;
+          const activeNotes = activeIndices ? [...activeIndices] : index < 0 ? [] : [index];
+          report({ stage: 'playing', target, activeNotes });
         });
         await player.play();
         if (request === generation && !started) throw new Error('试听未开始');

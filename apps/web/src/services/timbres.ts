@@ -1,4 +1,4 @@
-import { createSampleInstrument } from '../adapters/audio/instruments';
+import { createSampleInstrument, createSynthInstrument } from '../adapters/audio/instruments';
 import type { SampleDefinition, SampleInstrumentOptions } from '../adapters/audio/instruments';
 import { TIMBRE_MANIFEST, markTimbreUsed, readTimbreSample } from './timbreCache';
 
@@ -38,7 +38,7 @@ function cachedInstrument(instrumentId: string, label: string, options: CachedIn
   });
 }
 
-const PIANO = cachedInstrument('natural-piano', '钢琴', {
+export const PIANO = cachedInstrument('natural-piano', '钢琴', {
   // 给用户在预热时打开曲谱或其他页面留出网络连接。
   maxConcurrentSamples: 3,
   release: 0.15,
@@ -46,14 +46,38 @@ const PIANO = cachedInstrument('natural-piano', '钢琴', {
   volume: -6,
 });
 
+const RECORDED_OPTIONS = { volume: -4, release: 0.14, staccatoRelease: 0.04 };
+
+const HARMONICA = createSynthInstrument({
+  id: 'harmonica', label: '口琴', volume: -13,
+  partials: [1, 0.36, 0.48, 0.22, 0.32, 0.12, 0.16, 0.08],
+  attack: 0.022, decay: 0.09, sustain: 0.72, release: 0.085,
+});
+const XIAO = createSynthInstrument({
+  id: 'xiao', label: '洞箫', volume: -12,
+  partials: [1, 0.23, 0.10, 0.045, 0.025],
+  attack: 0.065, decay: 0.13, sustain: 0.78, release: 0.14,
+});
+const DIZI = createSynthInstrument({
+  id: 'dizi', label: '笛子', volume: -14,
+  // 用较高次谐波模拟笛膜的明亮共鸣。
+  partials: [1, 0.15, 0.34, 0.08, 0.26, 0.13, 0.21, 0.13, 0.10, 0.055],
+  attack: 0.024, decay: 0.075, sustain: 0.74, release: 0.09,
+});
+
 /** Labs 试听和正式播放共用音色定义和素材。 */
 export const TIMBRE_CATALOG = [
-  { voice: PIANO, image: 'piano', tuning: '随曲谱' },
-  { voice: cachedInstrument('harmonica', '口琴', { volume: -4, release: 0.14, staccatoRelease: 0.04 }), image: 'harmonica', tuning: 'F 调 / C 调采样' },
-  { voice: cachedInstrument('harmonica-c', 'C 调口琴', { volume: -4, release: 0.14, staccatoRelease: 0.04 }), image: 'harmonica', tuning: 'Super 64 半音阶' },
-  { voice: cachedInstrument('guitar', '古典吉他', { volume: -4, release: 0.14, staccatoRelease: 0.04 }), image: 'guitar', tuning: '随曲谱' },
-  { voice: cachedInstrument('violin', '小提琴', { volume: -4, release: 0.14, staccatoRelease: 0.04 }), image: 'violin', tuning: '随曲谱' },
+  { voice: PIANO, image: 'piano', source: '实录' },
+  { voice: HARMONICA, image: 'harmonica', source: '合成音' },
+  { voice: cachedInstrument('harmonica-c', 'C 调口琴', RECORDED_OPTIONS), image: 'harmonica', source: '实录', detail: 'Super 64 半音阶' },
+  { voice: XIAO, image: null, source: '合成音' },
+  { voice: DIZI, image: null, source: '合成音' },
+  { voice: cachedInstrument('guitar', '古典吉他', RECORDED_OPTIONS), image: 'guitar', source: '实录' },
+  { voice: cachedInstrument('violin', '小提琴', RECORDED_OPTIONS), image: 'violin', source: '实录' },
 ];
 
-export const PLAYBACK_INSTRUMENTS = TIMBRE_CATALOG.map(item => item.voice);
+export const SELECTABLE_TIMBRES = TIMBRE_CATALOG.filter(({ voice }) =>
+  ['natural-piano', 'guitar', 'violin'].includes(voice.id),
+);
+export const PLAYBACK_INSTRUMENTS = SELECTABLE_TIMBRES.map(({ voice }) => voice);
 export const DEFAULT_INSTRUMENT_ID = PIANO.id;

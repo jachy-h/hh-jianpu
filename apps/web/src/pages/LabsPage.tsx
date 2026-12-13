@@ -15,7 +15,7 @@ interface Experiment {
 const experiments: readonly Experiment[] = [
   { path: '/labs/instruments', number: '10', title: '乐器跟谱', description: '跟着简谱试听，查看半音阶口琴的吹吸和洞箫的指法。', tag: 'MUSIC' },
   { path: '/labs/transpose', number: '09', title: '移调与调号转换', description: '比较升调、降调与保持音高的调号转换。', tag: 'NOTATION' },
-  { path: '/labs/timbres', number: '08', title: '音色', description: '选择本地曲谱，试听钢琴、口琴、古典吉他和小提琴。', tag: 'MUSIC' },
+  { path: '/labs/timbres', number: '08', title: '音色', description: '选择本地曲谱，试听钢琴、古典吉他和小提琴。', tag: 'MUSIC' },
   { path: '/labs/recognition', number: '07', title: '图片识谱', description: '粘贴或拖入简谱图片，用 Docker 在本机运行识谱容器完成转写。', tag: 'NOTATION' },
   { path: '/labs/layout', number: '03', title: '曲谱排版', description: '对比字号、排版模式与谱面间距。', tag: 'NOTATION' },
   { path: '/labs/beat-visualizer', number: '01', title: '节拍可视化', description: '探索节拍、节奏与动态视觉的关系。', tag: 'MUSIC' },

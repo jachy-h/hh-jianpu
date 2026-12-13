@@ -19,6 +19,7 @@
   place-items: center;
   background: #ede4d3;
 }
+.timbre-picture-plain { aspect-ratio: 1; }
 .timbre-picture img {
   display: block;
   width: 100%;
@@ -48,7 +49,7 @@
 }
 .timbre-preview:focus-visible { outline: 3px solid #a1683a; outline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) {
-  .timbre-picture:not(:hover) .timbre-preview:not(:focus-visible):not([aria-pressed="true"]) {
+  .timbre-picture:not(.timbre-picture-plain):not(:hover) .timbre-preview:not(:focus-visible):not([aria-pressed="true"]) {
     opacity: 0;
   }
 }

@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { HarmonicaDiagram } from '../components/InstrumentFollow/HarmonicaDiagram';
 import { findFollowNote, prepareFollowScore } from '../utils/instrumentFollow';
 import { getHarmonicaFingering, HARMONICA_EXAMPLE } from '../utils/harmonicaFingering';
 
@@ -8,6 +11,25 @@ const findHarmonicaNote = (frames: Parameters<typeof findFollowNote>[0], beat: n
 };
 
 describe('口琴跟谱', () => {
+  it('在十二孔的吹吸两行内标出按键音，并在升半音时点亮对应音符和推键', () => {
+    const { frames } = prepareFollowScore(HARMONICA_EXAMPLE);
+    const note = findFollowNote(frames, 2.2);
+    const html = renderToStaticMarkup(createElement(HarmonicaDiagram, { note, playing: true }));
+    const released = renderToStaticMarkup(createElement(HarmonicaDiagram, { note: null, playing: false }));
+    expect(html.match(/<td>/g)).toHaveLength(24);
+    expect(html.match(/class="harmonica-note"/g)).toHaveLength(24);
+    expect(html).not.toContain('data-slide="false"');
+    expect(released.match(/class="harmonica-note"/g)).toHaveLength(24);
+    expect(released).not.toContain('data-slide="true"');
+    expect(html).toContain('<th scope="col">12</th>');
+    expect(html).toContain('data-slide="true" aria-current="true" aria-label="按推键，#2"');
+    expect(released).toContain('aria-label="1，低 1 个八度"><span class="harmonica-octave" data-position="below"');
+    expect(released).toContain('aria-label="1，高 1 个八度"><span class="harmonica-octave" data-position="above"');
+    expect(html).toContain('aria-label="按推键，#1，低 1 个八度"');
+    expect(html).toContain('aria-label="按推键，#3，低 1 个八度"');
+    expect(html).toContain('data-pressed="true">推键 · 按下');
+  });
+
   it('以 5 孔区分吹、吸和按键吸，不把简谱数字当孔号', () => {
     const { score, frames } = prepareFollowScore(HARMONICA_EXAMPLE);
     expect(score?.metadata.tempo).toBe(72);

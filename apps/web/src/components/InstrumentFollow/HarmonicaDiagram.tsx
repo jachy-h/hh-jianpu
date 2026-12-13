@@ -1,8 +1,13 @@
 import type React from 'react';
-import { getHarmonicaFingering } from '../../utils/harmonicaFingering';
+import { getHarmonicaFingering, HOLE_TUNING } from '../../utils/harmonicaFingering';
 import type { FollowNote } from '../../utils/instrumentFollow';
 
-const HOLES = Array.from({ length: 12 }, (_, index) => index + 1);
+const JIANPU_BY_SEMITONE = ['1', '#1', '2', '#2', '3', '4', '#4', '5', '#5', '6', '#6', '7'];
+const MIDDLE_REGISTER_C = 72;
+const ROWS = [
+  { label: '吹', breath: 'blow' },
+  { label: '吸', breath: 'draw' },
+] as const;
 
 interface HarmonicaDiagramProps {
   readonly note: FollowNote | null;
@@ -11,25 +16,56 @@ interface HarmonicaDiagramProps {
 
 export const HarmonicaDiagram: React.FC<HarmonicaDiagramProps> = ({ note, playing }) => {
   const fingering = note ? getHarmonicaFingering(note.midi) : null;
+  const slide = fingering?.slide ?? false;
   return (
     <figure className="harmonica-instrument">
-      <div className="harmonica-legend" aria-label="图例">
-        <span data-breath="blow">吹</span><span data-breath="draw">吸</span><span data-slide="pressed">按推键</span>
+      <div className="harmonica-body">
+        <table className="harmonica-chart">
+          <caption>C 调 · 十二孔半音阶口琴</caption>
+          <thead>
+            <tr>
+              <th scope="col">孔位</th>
+              {HOLE_TUNING.map((_, index) => <th key={index} scope="col">{index + 1}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {ROWS.map(({ label, breath }, mode) => (
+              <tr key={label} data-breath={breath}>
+                <th scope="row">{label}</th>
+                {HOLE_TUNING.map((tuning, index) => {
+                  const naturalMidi = tuning[mode];
+                  const midi = tuning[mode + (slide ? 2 : 0)];
+                  const raised = midi === naturalMidi + 1;
+                  // 升号跟随原音的级数和八度，例如 B 升半音写作 #7。
+                  const writtenMidi = raised ? naturalMidi : midi;
+                  const digit = `${raised ? '#' : ''}${JIANPU_BY_SEMITONE[writtenMidi % 12]}`;
+                  const octave = Math.floor((writtenMidi - MIDDLE_REGISTER_C) / 12);
+                  const active = fingering?.hole === index + 1 && fingering.breath === breath;
+                  const pitchLabel = octave ? `${digit}，${octave < 0 ? '低' : '高'} ${Math.abs(octave)} 个八度` : digit;
+                  return (
+                    <td key={index}>
+                      <span className="harmonica-note" data-slide={slide}
+                        aria-current={active ? 'true' : undefined} aria-label={slide ? `按推键，${pitchLabel}` : pitchLabel}>
+                        {octave !== 0 && (
+                          <span className="harmonica-octave" data-position={octave < 0 ? 'below' : 'above'} aria-hidden="true">
+                            {Array.from({ length: Math.abs(octave) }, (_, dot) => <i key={dot} />)}
+                          </span>
+                        )}
+                        {digit}
+                      </span>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="harmonica-footer">
+          <div className="harmonica-slide" data-pressed={slide}>
+            推键 · {slide ? '按下' : '松开'}
+          </div>
+        </div>
       </div>
-      <svg className="harmonica-graphic" viewBox="0 0 608 100" aria-hidden="true">
-        <rect className="harmonica-shell" x="4" y="18" width="554" height="64" rx="32" />
-        <path className="harmonica-divider" d="M184 19v62 M360 19v62" />
-        {HOLES.map(hole => (
-          <g key={hole} data-hole={hole} data-breath={fingering?.hole === hole ? fingering.breath : undefined}>
-            <circle cx={30 + (hole - 1) * 44} cy="50" r="19" />
-            <text x={30 + (hole - 1) * 44} y="50" dominantBaseline="central" textAnchor="middle">{hole}</text>
-          </g>
-        ))}
-        <g className="harmonica-slide" data-slide={fingering?.slide ? 'pressed' : undefined}>
-          <path d="M558 42h29v16h-29z" />
-          <rect x="586" y="29" width="15" height="42" rx="7.5" />
-        </g>
-      </svg>
       <figcaption className="harmonica-cue">
         {note && fingering ? <><strong>{fingering.hole} 孔 {fingering.breath === 'blow' ? '吹' : '吸'}</strong>
           {' · '}{note.pitch}{fingering.slide ? ' · 按推键' : ' · 不按推键'}</>

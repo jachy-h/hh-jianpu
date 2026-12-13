@@ -4,7 +4,7 @@ import { Player } from '../adapters/audio/synth';
 import ScoreView from '../components/ScoreView/ScoreView';
 import { loadMyScores, loadMyScoresForPreview } from '../services/myScores';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
-import { PLAYBACK_INSTRUMENTS } from '../services/timbres';
+import { TIMBRE_CATALOG } from '../services/timbres';
 import { HarmonicaDiagram } from '../components/InstrumentFollow/HarmonicaDiagram';
 import { XiaoDiagram } from '../components/InstrumentFollow/XiaoDiagram';
 import { findFollowNote, prepareFollowScore, type FollowNote } from '../utils/instrumentFollow';
@@ -107,7 +107,7 @@ const InstrumentFollowPage: React.FC = () => {
     const request = ++generation.current;
     try {
       const player = playerRef.current ??= instrument === 'harmonica'
-        ? new Player({ instruments: PLAYBACK_INSTRUMENTS, instrumentId: 'harmonica-c' }) : new Player();
+        ? new Player({ instruments: TIMBRE_CATALOG.map(({ voice }) => voice), instrumentId: 'harmonica-c' }) : new Player();
       player.loadScore(score);
       player.setMetronomeEnabled(false);
       player.setVoiceMuted('lower', true);

@@ -14,10 +14,10 @@ const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex
 describe('音色清单', () => {
   it('覆盖钢琴与全部录音音色，且每个采样的体积和哈希与文件一致', () => {
     expect(Object.keys(manifest.instruments)).toEqual([
-      'natural-piano', 'harmonica', 'harmonica-c', 'guitar', 'violin',
+      'natural-piano', 'harmonica', 'harmonica-c', 'guitar', 'violin', 'xiao', 'dizi',
     ]);
     expect(Object.keys(manifest.instruments['natural-piano'].samples)).toHaveLength(30);
-    expect(Object.keys(sourceInstruments).sort()).toEqual(['guitar', 'harmonica', 'harmonica-c', 'violin']);
+    expect(Object.keys(sourceInstruments).sort()).toEqual(['dizi', 'guitar', 'harmonica', 'harmonica-c', 'violin', 'xiao']);
 
     for (const [instrumentId, instrument] of Object.entries(manifest.instruments)) {
       for (const [note, sample] of Object.entries(instrument.samples)) {

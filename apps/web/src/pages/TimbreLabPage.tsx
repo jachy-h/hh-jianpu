@@ -5,7 +5,7 @@ import { Player } from '../adapters/audio/synth';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { getStorageLocation } from '../services/storageLocation';
 import { getFilesystemSyncError, loadMyScores, scanScoresFromFileSystem } from '../services/myScores';
-import { PLAYBACK_INSTRUMENTS, TIMBRE_ASSETS, TIMBRE_CATALOG } from '../services/timbres';
+import { PLAYBACK_INSTRUMENTS, SELECTABLE_TIMBRES, TIMBRE_ASSETS } from '../services/timbres';
 import './labs.css';
 import './timbre-lab.css';
 
@@ -113,7 +113,7 @@ const TimbreLabPage: React.FC = () => {
       <section className="labs-content timbre-content">
         <div className="labs-intro">
           <h1>音色</h1>
-          <div>选择本地曲谱，用不同乐器的实录音色试听。</div>
+          <div>选择本地曲谱，试听钢琴、古典吉他和小提琴的实录音色。</div>
         </div>
         <label className="timbre-score">
           试听曲谱
@@ -129,13 +129,13 @@ const TimbreLabPage: React.FC = () => {
         </label>
         {directoryError && <p role="status">{directoryError} <Link to="/">前往我的谱子检查存储位置</Link></p>}
         <ul className="timbre-grid">
-          {TIMBRE_CATALOG.map(instrument => {
+          {SELECTABLE_TIMBRES.map(instrument => {
             const active = activeId === instrument.voice.id;
             const action = active ? '停止' : '试听';
             return (
               <li className="timbre-card" key={instrument.voice.id}>
-                <div className="timbre-picture">
-                  <img src={`${TIMBRE_ASSETS}${instrument.image}.jpg`} alt="" width="512" height="512" />
+                <div className={instrument.image ? 'timbre-picture' : 'timbre-picture timbre-picture-plain'}>
+                  {instrument.image && <img src={`${TIMBRE_ASSETS}${instrument.image}.jpg`} alt="" width="512" height="512" />}
                   <button
                     type="button"
                     className="timbre-preview"
@@ -148,7 +148,7 @@ const TimbreLabPage: React.FC = () => {
                 </div>
                 <div className="timbre-card-caption">
                   <h2>{instrument.voice.label}</h2>
-                  <span className="timbre-card-tuning">{instrument.tuning}</span>
+                  <span className="timbre-card-tuning">{instrument.source}{instrument.detail && ` · ${instrument.detail}`}</span>
                 </div>
               </li>
             );
