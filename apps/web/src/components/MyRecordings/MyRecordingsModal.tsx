@@ -1,9 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { parse, type Score } from '@hh-jianpu/core';
+import type { PitchSample } from '@hh-jianpu/score-view';
 import Modal from '../ui/Modal';
 import { formatRecordingDuration, formatRecordingTime } from '../../services/recording';
 import { deleteRecordingClip, loadAllRecordingClips } from '../../services/recordings';
+import { scoreRecording, type RecordingScore } from '../../services/recordingScore';
 import { useStore } from '../../store/useStore';
+import { buildRecordingOrdinals } from './recordingPresentation';
 
 interface MyRecordingsModalProps {
   readonly open: boolean;
@@ -16,7 +20,31 @@ interface RecordingEntry {
   readonly url: string;
   readonly durationSec: number;
   readonly createdAt: number;
+  readonly pitchTrack: readonly PitchSample[];
 }
+
+interface RecordingGroupItem {
+  readonly entry: RecordingEntry;
+  readonly orderNo: number;
+  readonly rating: RecordingScore | null;
+}
+
+interface RecordingGroup {
+  readonly scoreId: string;
+  readonly scoreTitle: string | undefined;
+  readonly items: readonly RecordingGroupItem[];
+  readonly latestAt: number;
+}
+
+/** 每个曲谱分组默认只展示最新的几条录音，其余点「查看更多」展开。 */
+const VISIBLE_RECORDINGS_PER_SCORE = 3;
+
+const RATING_DOT_CLASS: Record<RecordingScore['grade'], string> = {
+  perfect: 'bg-emerald-500',
+  great: 'bg-highlight',
+  good: 'bg-amber-500',
+  'keep-going': 'bg-stone-400',
+};
 
 const PlayIcon: React.FC = () => (
   <svg aria-hidden="true" className="ml-0.5 h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
@@ -40,9 +68,38 @@ const TrashIcon: React.FC = () => (
   </svg>
 );
 
+const ScoreIcon: React.FC = () => (
+  <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M9 18V5l10-2v13" />
+    <circle cx="6" cy="18" r="3" />
+    <circle cx="16" cy="16" r="3" />
+  </svg>
+);
+
+const ArrowIcon: React.FC = () => (
+  <svg aria-hidden="true" className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M5 12h13M13 6l6 6-6 6" />
+  </svg>
+);
+
+const ChevronIcon: React.FC<{ readonly rotated: boolean }> = ({ rotated }) => (
+  <svg
+    aria-hidden="true"
+    className={`h-3 w-3 transition-transform ${rotated ? 'rotate-180' : ''}`}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M6 9l6 6 6-6" />
+  </svg>
+);
 
 /**
- * 「我的录音」聚合弹窗：读取所有曲谱的录音，支持试听、删除和跳回曲谱。
+ * 「我的录音」聚合弹窗：读取所有曲谱的录音，按曲谱分组，标注同一曲谱内的第几条，
+ * 展示评分，支持试听、删除和跳回曲谱。
  */
 const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) => {
   const navigate = useNavigate();
@@ -55,6 +112,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
   const [currentSec, setCurrentSec] = useState(0);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [expandedScoreIds, setExpandedScoreIds] = useState<ReadonlySet<string>>(() => new Set());
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const urlsRef = useRef<string[]>([]);
@@ -66,6 +124,64 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
     for (const score of myScores) map.set(score.id, score.title);
     return map;
   }, [myScores]);
+
+  // 评分依赖曲谱内容与录音音高轨迹。曲谱已删除、旧录音没有音高轨迹或双声部时不评分。
+  const ratings = useMemo(() => {
+    const result = new Map<string, RecordingScore>();
+    const scoresById = new Map(myScores.map(score => [score.id, score]));
+    const parsedScores = new Map<string, Score | null>();
+    for (const entry of entries) {
+      if (entry.pitchTrack.length === 0) continue;
+      const scoreRecord = scoresById.get(entry.scoreId);
+      if (!scoreRecord) continue;
+      let parsed: Score | null;
+      if (parsedScores.has(entry.scoreId)) {
+        parsed = parsedScores.get(entry.scoreId) ?? null;
+      } else {
+        parsed = parse(scoreRecord.source).score;
+        parsedScores.set(entry.scoreId, parsed);
+      }
+      const rating = scoreRecording(parsed, entry.pitchTrack);
+      if (rating) result.set(entry.id, rating);
+    }
+    return result;
+  }, [entries, myScores]);
+
+  // 序号只依赖当前录音集合，不写入存储；删除后按剩余录音重新连续编号。
+  const groups = useMemo<RecordingGroup[]>(() => {
+    const ordinals = buildRecordingOrdinals(entries);
+    const byScore = new Map<string, RecordingEntry[]>();
+    for (const entry of entries) {
+      const list = byScore.get(entry.scoreId);
+      if (list) list.push(entry);
+      else byScore.set(entry.scoreId, [entry]);
+    }
+
+    return [...byScore.entries()]
+      .map(([scoreId, list]) => {
+        const sorted = [...list].sort((a, b) => b.createdAt - a.createdAt);
+        return {
+          scoreId,
+          scoreTitle: scoreTitles.get(scoreId),
+          items: sorted.map(entry => ({
+            entry,
+            orderNo: ordinals.get(entry.id) ?? 1,
+            rating: ratings.get(entry.id) ?? null,
+          })),
+          latestAt: sorted[0]?.createdAt ?? 0,
+        };
+      })
+      .sort((a, b) => b.latestAt - a.latestAt);
+  }, [entries, ratings, scoreTitles]);
+
+  const toggleGroup = useCallback((scoreId: string) => {
+    setExpandedScoreIds(previous => {
+      const next = new Set(previous);
+      if (next.has(scoreId)) next.delete(scoreId);
+      else next.add(scoreId);
+      return next;
+    });
+  }, []);
 
   const revokeUrls = useCallback(() => {
     for (const url of urlsRef.current) URL.revokeObjectURL(url);
@@ -86,6 +202,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
         url: URL.createObjectURL(record.blob),
         durationSec: record.durationSec,
         createdAt: record.createdAt,
+        pitchTrack: record.pitchTrack,
       }));
       urlsRef.current = next.map(entry => entry.url);
       setEntries(next);
@@ -111,6 +228,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
       setPlayingId(null);
       setCurrentSec(0);
       setConfirmDeleteId(null);
+      setExpandedScoreIds(new Set());
       revokeUrls();
       setEntries([]);
       return;
@@ -172,13 +290,11 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
     navigate(`/edit/${scoreId}`);
   };
 
-  const countLabel = entries.length > 0 ? `共 ${entries.length} 条录音` : '所有曲谱的练习录音';
-
   return (
-    <Modal open={open} onClose={onClose} labelledBy="my-recordings-title" className="max-w-2xl">
+    <Modal open={open} onClose={onClose} labelledBy="my-recordings-title" className="max-w-3xl !max-h-[min(88dvh,54rem)]">
       {/* 标题栏 */}
-      <div className="flex shrink-0 items-center justify-between gap-4 border-b border-barline bg-gradient-to-br from-blue-50/80 via-paper to-paper px-5 py-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-barline bg-gradient-to-br from-blue-50/80 via-paper to-paper px-5 py-4 sm:px-6">
+        <div className="flex min-w-0 items-start gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-highlight shadow-sm ring-1 ring-blue-100">
             <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -188,7 +304,15 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
           </span>
           <div className="min-w-0">
             <h2 id="my-recordings-title" className="truncate text-lg font-semibold tracking-tight text-ink">我的录音</h2>
-            <p className="mt-0.5 truncate text-xs text-stone-500">{countLabel}</p>
+            <p className="mt-1 text-xs leading-5 text-stone-500">
+              {entries.length > 0 ? (
+                <>
+                  <span className="font-medium text-stone-600">共 {entries.length} 条录音</span>
+                  <span aria-hidden="true" className="mx-1.5 text-stone-300">·</span>
+                  <span>删除录音不会影响练习次数</span>
+                </>
+              ) : '所有曲谱的练习录音'}
+            </p>
           </div>
         </div>
         <button
@@ -206,14 +330,23 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
       {/* 列表 */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4">
         {loading ? (
-          <div className="space-y-2" aria-label="正在读取录音" role="status">
-            {[0, 1, 2].map(index => (
-              <div key={index} className="flex animate-pulse items-center gap-3 rounded-2xl border border-barline/50 bg-white px-3 py-3">
-                <div className="h-10 w-10 shrink-0 rounded-full bg-stone-100" />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="h-3 w-1/2 rounded-full bg-stone-100" />
-                  <div className="h-2.5 w-1/3 rounded-full bg-stone-100" />
+          <div className="space-y-2.5" aria-label="正在读取录音" role="status">
+            {[0, 1].map(groupIndex => (
+              <div key={groupIndex} className="overflow-hidden rounded-2xl border border-barline/60 bg-white">
+                <div className="flex items-center gap-2 border-b border-stone-100 bg-stone-50/70 px-3 py-2.5 sm:px-4">
+                  <div className="h-6 w-6 shrink-0 animate-pulse rounded-full bg-stone-100" />
+                  <div className="h-3 w-1/3 animate-pulse rounded-full bg-stone-100" />
+                  <div className="ml-auto h-2.5 w-10 animate-pulse rounded-full bg-stone-100" />
                 </div>
+                {[0, 1].map(rowIndex => (
+                  <div key={rowIndex} className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
+                    <div className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-stone-100" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="h-3 w-1/2 animate-pulse rounded-full bg-stone-100" />
+                      <div className="h-2 w-2/3 animate-pulse rounded-full bg-stone-100" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ))}
           </div>
@@ -251,121 +384,170 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
             </p>
           </div>
         ) : (
-          <ul className="space-y-1.5">
-            {entries.map(entry => {
-              const isPlaying = playingId === entry.id;
-              const isConfirming = confirmDeleteId === entry.id;
-              const scoreTitle = scoreTitles.get(entry.scoreId);
-              const progress = isPlaying && entry.durationSec > 0
-                ? Math.min(1, currentSec / entry.durationSec)
-                : 0;
+          <div className={groups.length > 1 ? 'md:columns-2 md:gap-x-2.5' : ''}>
+            {groups.map(group => {
+              const scoreLabel = group.scoreTitle ? `《${group.scoreTitle}》` : '已删除的曲谱';
+              const expanded = expandedScoreIds.has(group.scoreId);
+              const canCollapse = group.items.length > VISIBLE_RECORDINGS_PER_SCORE;
+              const visibleItems = expanded ? group.items : group.items.slice(0, VISIBLE_RECORDINGS_PER_SCORE);
+              const hiddenCount = group.items.length - VISIBLE_RECORDINGS_PER_SCORE;
+              const listId = `my-recordings-list-${group.scoreId}`;
 
               return (
-                <li
-                  key={entry.id}
-                  className={`group flex items-center gap-3 rounded-2xl border px-3 py-2.5 transition-colors sm:px-3.5 ${
-                    isPlaying
-                      ? 'border-blue-200 bg-blue-50/60'
-                      : 'border-barline/60 bg-white hover:border-barline hover:bg-stone-50/60'
-                  }`}
+                <section
+                  key={group.scoreId}
+                  aria-label={`${scoreLabel}的录音`}
+                  className="mb-2.5 break-inside-avoid overflow-hidden rounded-2xl border border-barline/60 bg-white"
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleTogglePlay(entry)}
-                    aria-label={isPlaying ? '暂停试听录音' : `试听录音，时长 ${formatRecordingDuration(entry.durationSec)}`}
-                    title={isPlaying ? '暂停试听' : '试听录音'}
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-highlight text-white shadow-sm transition-transform hover:scale-105 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight/40 focus-visible:ring-offset-2"
-                  >
-                    {isPlaying ? <PauseIcon /> : <PlayIcon />}
-                  </button>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      {scoreTitle ? (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenScore(entry.scoreId)}
-                          className="min-w-0 truncate text-left text-sm font-medium text-ink transition-colors hover:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight/35"
-                          title={`打开曲谱：${scoreTitle}`}
-                        >
-                          {scoreTitle}
-                        </button>
-                      ) : (
-                        <span className="min-w-0 truncate text-sm font-medium text-stone-500">曲谱已删除</span>
-                      )}
-                      <span className="shrink-0 text-[11px] tabular-nums text-stone-400">{formatRecordingTime(entry.createdAt)}</span>
-                    </div>
-
-                    <div className="mt-1 flex items-center gap-2 text-[11px] leading-none text-stone-400">
-                      <span className="tabular-nums">{formatRecordingDuration(entry.durationSec)}</span>
-                      <span aria-hidden="true" className="h-0.5 w-0.5 rounded-full bg-stone-300" />
-                      {scoreTitle ? (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenScore(entry.scoreId)}
-                          className="truncate text-left transition-colors hover:text-highlight"
-                        >
-                          回到曲谱练习
-                        </button>
-                      ) : (
-                        <span>录音仍在本地保留</span>
-                      )}
-                    </div>
-
-                    <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-stone-100">
-                      <div
-                        className="h-full rounded-full bg-highlight transition-[width] duration-150"
-                        style={{ width: `${progress * 100}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    {isConfirming ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(entry)}
-                          disabled={deletingId === entry.id}
-                          className="rounded-full bg-red-50 px-2 py-1 text-[11px] font-medium text-error transition-colors hover:bg-red-100 disabled:opacity-50"
-                        >
-                          {deletingId === entry.id ? '删除中…' : '删除'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="rounded-full px-2 py-1 text-[11px] text-stone-500 transition-colors hover:bg-stone-100"
-                        >
-                          取消
-                        </button>
-                      </>
-                    ) : (
+                  <header className="flex items-center gap-2 border-b border-stone-100 bg-stone-50/70 px-3 py-2 sm:px-4">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white text-highlight ring-1 ring-blue-100">
+                      <ScoreIcon />
+                    </span>
+                    <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink" title={group.scoreTitle}>
+                      {scoreLabel}
+                    </h3>
+                    <span className="shrink-0 text-[11px] tabular-nums text-stone-400">
+                      {group.items.length} 条{group.scoreTitle ? '' : ' · 录音仍在本地'}
+                    </span>
+                    {group.scoreTitle && (
                       <button
                         type="button"
-                        onClick={() => void handleDelete(entry)}
-                        aria-label="删除这条录音"
-                        title="删除录音"
-                        className="grid h-8 w-8 place-items-center rounded-full text-stone-300 opacity-70 transition-colors hover:bg-red-50 hover:text-error hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+                        onClick={() => handleOpenScore(group.scoreId)}
+                        className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-stone-500 transition-colors hover:bg-white hover:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight/35"
                       >
-                        <TrashIcon />
+                        回到曲谱
+                        <ArrowIcon />
                       </button>
                     )}
-                  </div>
-                </li>
+                  </header>
+
+                  <ul id={listId} className="divide-y divide-stone-100">
+                    {visibleItems.map(({ entry, orderNo, rating }) => {
+                      const isPlaying = playingId === entry.id;
+                      const isConfirming = confirmDeleteId === entry.id;
+                      const orderLabel = `第 ${orderNo} 条`;
+                      const progress = isPlaying && entry.durationSec > 0
+                        ? Math.min(1, currentSec / entry.durationSec)
+                        : 0;
+
+                      return (
+                        <li
+                          key={entry.id}
+                          className={`relative flex items-center gap-2 overflow-hidden px-2.5 py-1.5 transition-colors sm:px-3 ${
+                            isPlaying ? 'bg-blue-50/60' : 'hover:bg-stone-50/70'
+                          }`}
+                        >
+                          {isPlaying && (
+                            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-blue-100">
+                              <span
+                                className="block h-full bg-highlight transition-[width] duration-150"
+                                style={{ width: `${progress * 100}%` }}
+                              />
+                            </span>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleTogglePlay(entry)}
+                            aria-label={isPlaying ? `暂停试听${scoreLabel}${orderLabel}` : `试听${scoreLabel}${orderLabel}，时长 ${formatRecordingDuration(entry.durationSec)}`}
+                            title={isPlaying ? '暂停试听' : '试听录音'}
+                            className={`grid h-8 w-8 shrink-0 place-items-center rounded-full shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight/40 focus-visible:ring-offset-2 ${
+                              isPlaying
+                                ? 'bg-highlight text-white hover:bg-blue-700'
+                                : 'bg-blue-50 text-highlight ring-1 ring-blue-100 hover:bg-highlight hover:text-white'
+                            }`}
+                          >
+                            {isPlaying ? <PauseIcon /> : <PlayIcon />}
+                          </button>
+
+                          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px] leading-4">
+                            <span className="shrink-0 font-medium tabular-nums text-highlight">{orderLabel}</span>
+                            <span aria-hidden="true" className="h-0.5 w-0.5 shrink-0 rounded-full bg-stone-300" />
+                            <span className="min-w-0 truncate tabular-nums text-stone-400">
+                              {formatRecordingTime(entry.createdAt)}
+                            </span>
+                            <span aria-hidden="true" className="h-0.5 w-0.5 shrink-0 rounded-full bg-stone-300" />
+                            <span className="shrink-0 tabular-nums text-stone-500">
+                              {formatRecordingDuration(entry.durationSec)}
+                            </span>
+                          </div>
+
+                          {rating ? (
+                            <span
+                              className="flex shrink-0 items-center gap-1 text-[11px] leading-4"
+                              title={`音准 ${rating.total} 分 · ${rating.gradeLabel} · 优秀 ${rating.excellentPercent}% · 良好 ${rating.goodPercent}% · 偏差 ${rating.wrongPercent}% · 覆盖 ${rating.practicedNoteCount}/${rating.totalNoteCount} 个音`}
+                            >
+                              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${RATING_DOT_CLASS[rating.grade]}`} />
+                              <span className="font-medium tabular-nums text-stone-600">{rating.total} 分</span>
+                              <span className="hidden text-stone-400 sm:inline">{rating.gradeLabel}</span>
+                            </span>
+                          ) : (
+                            <span className="shrink-0 text-[11px] leading-4 text-stone-300">无评分</span>
+                          )}
+
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            {isConfirming ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDelete(entry)}
+                                  disabled={deletingId === entry.id}
+                                  className="rounded-full bg-red-50 px-2 py-1 text-[11px] font-medium text-error transition-colors hover:bg-red-100 disabled:opacity-50"
+                                >
+                                  {deletingId === entry.id ? '删除中…' : '删除'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="rounded-full px-2 py-1 text-[11px] text-stone-500 transition-colors hover:bg-stone-100"
+                                >
+                                  取消
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => void handleDelete(entry)}
+                                aria-label={`删除${scoreLabel}${orderLabel}录音`}
+                                title="删除录音"
+                                className="grid h-7 w-7 place-items-center rounded-full text-stone-300 opacity-70 transition-colors hover:bg-red-50 hover:text-error hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+                              >
+                                <TrashIcon />
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+
+                  {canCollapse && (
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(group.scoreId)}
+                      aria-expanded={expanded}
+                      aria-controls={listId}
+                      className="flex w-full items-center justify-center gap-1 border-t border-stone-100 px-3 py-2 text-[11px] font-medium text-stone-500 transition-colors hover:bg-stone-50 hover:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-highlight/35"
+                    >
+                      {expanded ? '收起' : `查看更多（还有 ${hiddenCount} 条）`}
+                      <ChevronIcon rotated={expanded} />
+                    </button>
+                  )}
+                </section>
               );
             })}
-          </ul>
+          </div>
         )}
 
         {error && entries.length > 0 && (
-          <p role="alert" className="mx-2 mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-error">{error}</p>
+          <p role="alert" className="mx-1 mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-error">{error}</p>
         )}
       </div>
 
       {/* 底部说明 */}
       <div className="shrink-0 border-t border-barline/80 bg-stone-50/80 px-5 py-3 sm:px-6">
         <p className="text-[11px] leading-5 text-stone-400">
-          录音优先保存在浏览器；选择本地目录后会同步到文件夹里的「录音」子目录。
+          按曲谱分组，最早的一条算第 1 条。录音优先保存在浏览器；选择本地目录后会同步到文件夹里的「录音」子目录。
         </p>
       </div>
 
