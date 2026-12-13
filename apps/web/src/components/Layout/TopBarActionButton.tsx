@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import ButtonTip from '../ui/ButtonTip';
 
 export interface TopBarActionButtonProps {
@@ -18,12 +19,15 @@ export interface TopBarActionButtonProps {
   /** 文字后面的附加标记，例如 BETA。 */
   readonly badge?: React.ReactNode;
   readonly ariaLabel?: string;
+  /** 传入时渲染为路由链接，保留新标签页打开与复制地址等链接语义。 */
+  readonly to?: string;
 }
 
 /**
  * 顶栏统一动作按钮：
  * - 桌面端显示「图标 + 文字」，窄屏只保留图标，避免挤压标题；
- * - 尺寸、圆角、悬停与焦点态和顶栏动作组保持一致。
+ * - 尺寸、圆角、悬停与焦点态和顶栏动作组保持一致；
+ * - 传 `to` 时渲染成链接，样式与按钮态完全一致。
  */
 const TopBarActionButton: React.FC<TopBarActionButtonProps> = ({
   icon,
@@ -36,25 +40,50 @@ const TopBarActionButton: React.FC<TopBarActionButtonProps> = ({
   className = '',
   badge,
   ariaLabel,
-}) => (
-  <ButtonTip
-    tipContent={tip}
-    position="bottom"
-    onClick={onClick}
-    disabled={disabled}
-    variant="nude"
-    size="sm"
-    aria-label={ariaLabel ?? label}
-    title={typeof tip === 'string' ? tip : label}
-    className={`inline-flex h-8 shrink-0 select-none items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-stone-600 transition-[background-color,color,box-shadow] duration-150 hover:bg-white hover:text-blue-700 hover:shadow-[0_1px_3px_rgba(28,25,23,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight/35 disabled:cursor-not-allowed disabled:opacity-40 ${shortLabel ? 'max-sm:px-2' : 'max-sm:w-8 max-sm:px-0'} ${active ? 'bg-white text-highlight shadow-sm' : ''} ${className}`.trim()}
-  >
-    <span aria-hidden="true" className="grid shrink-0 place-items-center">
-      {icon}
-    </span>
-    <span className="hidden whitespace-nowrap md:inline">{label}</span>
-    {shortLabel && <span className="whitespace-nowrap md:hidden">{shortLabel}</span>}
-    {badge}
-  </ButtonTip>
-);
+  to,
+}) => {
+  const actionClassName = `inline-flex h-8 shrink-0 select-none items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-stone-600 transition-[background-color,color,box-shadow] duration-150 hover:bg-white hover:text-blue-700 hover:shadow-[0_1px_3px_rgba(28,25,23,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight/35 disabled:cursor-not-allowed disabled:opacity-40 ${shortLabel ? 'max-sm:px-2' : 'max-sm:w-8 max-sm:px-0'} ${active ? 'bg-white text-highlight shadow-sm' : ''} ${className}`.trim();
+  const title = typeof tip === 'string' ? tip : label;
+  const content = (
+    <>
+      <span aria-hidden="true" className="grid shrink-0 place-items-center">
+        {icon}
+      </span>
+      <span className="hidden whitespace-nowrap md:inline">{label}</span>
+      {shortLabel && <span className="whitespace-nowrap md:hidden">{shortLabel}</span>}
+      {badge}
+    </>
+  );
+
+  if (to) {
+    return (
+      <Link
+        to={to}
+        onClick={onClick}
+        aria-label={ariaLabel ?? label}
+        title={title}
+        className={actionClassName}
+      >
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <ButtonTip
+      tipContent={tip}
+      position="bottom"
+      onClick={onClick}
+      disabled={disabled}
+      variant="nude"
+      size="sm"
+      aria-label={ariaLabel ?? label}
+      title={title}
+      className={actionClassName}
+    >
+      {content}
+    </ButtonTip>
+  );
+};
 
 export default TopBarActionButton;
