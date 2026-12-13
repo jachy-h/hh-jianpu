@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-13
+
 ### Added
 - Labs 的「移调与调号转换」支持从「我的谱子」或内置曲库选择曲谱，与示例联动预览，并分别试听原谱和转换后的结果。
 
