@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRecording, type RecordingClip } from './useRecording';
 import RecordingResult from './RecordingResult';
 import ButtonTip from '../ui/ButtonTip';
@@ -34,6 +35,16 @@ const StopIcon: React.FC = () => (
   </svg>
 );
 
+/** 播放栏最多展示的录音条数，更早的录音仍保存在存储里。 */
+const VISIBLE_CLIP_LIMIT = 5;
+
+/** 录音条目的时间标签：本地时间 `MM/DD HH:mm`。 */
+function formatRecordingLabelTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 const PlayIcon: React.FC = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <polygon points="8,5 20,12 8,19" />
@@ -50,18 +61,52 @@ const PauseIcon: React.FC = () => (
 interface RecordingClipItemProps {
   readonly clip: RecordingClip;
   readonly score: Score | null;
+  readonly active: boolean;
   readonly onDelete: (id: string) => void;
+  readonly onSelect: (clip: RecordingClip) => void;
   readonly onPlaybackState: (clip: RecordingClip, playing: boolean, currentTime: number) => void;
 }
 
-const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, onDelete, onPlaybackState }) => {
+/** 删除确认浮层的估算尺寸，用来决定弹在 ✕ 下方还是上方。 */
+const DELETE_MENU_WIDTH = 176;
+const DELETE_MENU_HEIGHT = 86;
+
+const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, active, onDelete, onSelect, onPlaybackState }) => {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const deleteMenuRef = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [deleteMenu, setDeleteMenu] = useState<{ left: number; top: number } | null>(null);
   const lastReportedTimeRef = useRef(-1);
+  const hasPitch = clip.pitchTrack.length > 0;
   const rating = useMemo(() => scoreRecording(score, clip.pitchTrack), [score, clip.pitchTrack]);
 
   useEffect(() => () => { audioRef.current?.pause(); }, []);
+
+  // 删除确认浮层：点击外部、按 Esc、滚动或缩放窗口时收起。
+  useEffect(() => {
+    if (!deleteMenu) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (deleteMenuRef.current?.contains(target) || deleteButtonRef.current?.contains(target)) return;
+      setDeleteMenu(null);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDeleteMenu(null);
+    };
+    const close = () => setDeleteMenu(null);
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [deleteMenu]);
 
   // MediaRecorder 的 webm 在部分浏览器里 duration 为 Infinity，
   // 不能等 timeupdate 里的 duration 校验通过才上报进度，否则蓝线不会前进。
@@ -97,19 +142,54 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, onDe
     }
   };
 
-  const handleDelete = () => {
+  const handleSelect = () => {
+    if (hasPitch) onSelect(clip);
+  };
+
+  const handleSelectKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    handleSelect();
+  };
+
+  const handleOpenDelete = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (deleteMenu) {
+      setDeleteMenu(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const margin = 8;
+    const left = Math.min(
+      Math.max(margin, rect.right - DELETE_MENU_WIDTH),
+      Math.max(margin, window.innerWidth - DELETE_MENU_WIDTH - margin),
+    );
+    const below = rect.bottom + 6;
+    const top = below + DELETE_MENU_HEIGHT > window.innerHeight - margin
+      ? Math.max(margin, rect.top - DELETE_MENU_HEIGHT - 6)
+      : below;
+    setDeleteMenu({ left, top });
+  };
+
+  const handleConfirmDelete = () => {
+    setDeleteMenu(null);
     audioRef.current?.pause();
     onDelete(clip.id);
   };
 
   return (
     <div
-      className="flex w-full items-center gap-2 rounded-xl border border-barline bg-white/95 px-2 py-1.5 shadow-md"
+      className={`flex w-full items-center gap-2 rounded-xl border px-2 py-1.5 shadow-md transition-colors ${
+        active
+          ? 'border-highlight bg-blue-50 ring-1 ring-highlight/35'
+          : 'border-barline bg-white/95'
+      }`}
       title={rating ? `总分 ${rating.total} 分 · 优秀 ${rating.excellentPercent}% · 有点偏 ${rating.offPercent}% · 覆盖 ${rating.practicedNoteCount}/${rating.totalNoteCount} 个音` : undefined}
     >
       <audio
         ref={audioRef}
         src={clip.url}
+        data-clip-id={clip.id}
         preload="metadata"
         onPlay={() => {
           setPlaying(true);
@@ -142,9 +222,21 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, onDe
       >
         {playing ? <PauseIcon /> : <PlayIcon />}
       </button>
-      <div className="min-w-0 flex-1">
+      <div
+        className={`min-w-0 flex-1 ${hasPitch ? 'cursor-pointer' : ''}`}
+        role={hasPitch ? 'button' : undefined}
+        tabIndex={hasPitch ? 0 : undefined}
+        aria-pressed={hasPitch ? active : undefined}
+        aria-label={hasPitch ? `${formatRecordingLabelTime(clip.createdAt)}${rating ? ` · ${rating.gradeLabel}` : ''}，${active ? '当前显示蓝绿线' : '点击显示蓝绿线'}` : undefined}
+        title={hasPitch ? (active ? '当前显示的录音' : '点击切换蓝绿线') : '这条录音没有音高数据，无法显示蓝绿线'}
+        onClick={handleSelect}
+        onKeyDown={hasPitch ? handleSelectKeyDown : undefined}
+      >
         <div className="flex items-center justify-between gap-2 text-[11px] leading-none text-ink">
-          <span className="truncate">录音{rating ? ` · ${rating.gradeLabel}` : ''}</span>
+          <span className="truncate">
+            {formatRecordingLabelTime(clip.createdAt)}
+            {rating ? ` · ${rating.gradeLabel}` : ''}
+          </span>
           <span className="tabular-nums text-played">{formatRecordingDuration(clip.durationSec)}</span>
         </div>
         {rating && (
@@ -158,14 +250,46 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, onDe
         </div>
       </div>
       <button
+        ref={deleteButtonRef}
         type="button"
-        onClick={handleDelete}
+        onClick={handleOpenDelete}
         aria-label="删除录音"
+        aria-haspopup="dialog"
+        aria-expanded={deleteMenu !== null}
         title="删除录音"
         className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-played transition-colors hover:bg-red-50 hover:text-error"
       >
         ✕
       </button>
+      {deleteMenu && typeof document !== 'undefined' && createPortal(
+        <div
+          ref={deleteMenuRef}
+          role="dialog"
+          aria-label="删除录音确认"
+          className="fixed z-[80] rounded-xl border border-barline bg-white p-2 shadow-xl"
+          style={{ left: deleteMenu.left, top: deleteMenu.top, width: DELETE_MENU_WIDTH }}
+        >
+          <p className="px-1 pb-2 text-xs text-ink">删除这条录音？</p>
+          <div className="flex justify-end gap-1.5">
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setDeleteMenu(null)}
+              className="rounded-lg border border-barline px-2.5 py-1 text-xs text-played transition-colors hover:bg-stone-50"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmDelete}
+              className="rounded-lg bg-error px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-red-700"
+            >
+              删除
+            </button>
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 };
@@ -187,6 +311,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
   const {
     phase,
     clips,
+    activeClipId,
     elapsedSec,
     lastResult,
     error,
@@ -197,13 +322,29 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
     authorizeDirectory,
     dismissStoragePrompt,
     showClipPitch,
+    selectClip,
     deleteClip,
     dismissError,
     dismissResult,
   } = useRecording();
   const score = useStore(state => state.score);
+  const playbackStatus = useStore(state => state.playbackStatus);
+  const countdownValue = useStore(state => state.countdownValue);
+  const isLoading = useStore(state => state.isLoading);
+  const visibleClips = useMemo(
+    () => [...clips].sort((a, b) => b.createdAt - a.createdAt).slice(0, VISIBLE_CLIP_LIMIT),
+    [clips],
+  );
   const saveAsNewScore = useStore(state => state.saveAsNewScore);
   const stackRef = useRef<HTMLDivElement>(null);
+  const handleSelectClip = (clip: RecordingClip) => {
+    if (clip.pitchTrack.length === 0) return;
+    // 切换线条时停掉别的录音试听，避免声音和谱面不同步。
+    stackRef.current?.querySelectorAll('audio').forEach(audio => {
+      if (audio.dataset.clipId !== clip.id) audio.pause();
+    });
+    selectClip(clip);
+  };
   const isRecording = phase !== 'idle';
   const [layoutPromptOpen, setLayoutPromptOpen] = useState(false);
   const [keyPrompt, setKeyPrompt] = useState<KeyPromptState | null>(null);
@@ -331,6 +472,13 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
     stackRef.current?.querySelectorAll('audio').forEach(audio => audio.pause());
   }, [isRecording]);
 
+  // 点击底部常规播放时（含预备拍倒计时），立刻停掉录音试听。
+  useEffect(() => {
+    if (phase !== 'idle') return;
+    if (playbackStatus !== 'playing' && countdownValue === 0 && !isLoading) return;
+    stackRef.current?.querySelectorAll('audio').forEach(audio => audio.pause());
+  }, [countdownValue, isLoading, playbackStatus, phase]);
+
   const statusText = phase === 'arming' ? '准备录音…' : phase === 'paused' ? '已暂停' : '录音中';
 
   return (
@@ -358,8 +506,16 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
             本地录音目录未授权 · 点击授权
           </button>
         )}
-        {clips.map(clip => (
-          <RecordingClipItem key={clip.id} clip={clip} score={score} onDelete={deleteClip} onPlaybackState={showClipPitch} />
+        {visibleClips.map(clip => (
+          <RecordingClipItem
+            key={clip.id}
+            clip={clip}
+            score={score}
+            active={clip.id === activeClipId}
+            onDelete={deleteClip}
+            onSelect={handleSelectClip}
+            onPlaybackState={showClipPitch}
+          />
         ))}
         {error && (
           <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-error shadow-md">
