@@ -357,6 +357,59 @@ describe('Player lifecycle and musical timing', () => {
     }
   });
 
+  it('keeps only the configured number of decoded instrument banks and evicts the least recently used', async () => {
+    const banks = { a: makeBank(), b: makeBank(), c: makeBank() };
+    const player = new Player({
+      instruments: Object.entries(banks).map(([id, bank]) => ({ id, label: id, load: async () => bank })),
+      instrumentId: 'a',
+      maxResidentInstrumentBanks: 2,
+    });
+    player.loadScore(parse('1 - - - |').score!);
+    player.setMetronomeEnabled(false);
+    await player.preloadInstrument();
+    player.setInstrument('b');
+    await player.preloadInstrument();
+    player.setInstrument('c');
+    await player.preloadInstrument();
+    expect(banks.a.dispose).toHaveBeenCalledOnce();
+    expect(banks.b.dispose).not.toHaveBeenCalled();
+    expect(banks.c.dispose).not.toHaveBeenCalled();
+    player.dispose();
+    expect(banks.b.dispose).toHaveBeenCalledOnce();
+    expect(banks.c.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the selected and fallback banks even when they temporarily exceed a limit of one', async () => {
+    const sample = makeBank();
+    const fallback = makeBank();
+    let finish!: (bank: InstrumentBank) => void;
+    const load = vi.fn<InstrumentDefinition['load']>(() => new Promise(resolve => { finish = resolve; }));
+    const player = new Player({
+      instruments: [
+        { id: 'sample', label: '采样', load },
+        { id: 'fallback', label: '合成音', load: async () => fallback },
+      ],
+      instrumentId: 'sample',
+      instrumentFallback: { id: 'fallback', timeoutMs: 2000 },
+      maxResidentInstrumentBanks: 1,
+    });
+    player.loadScore(parse('1 - - - |').score!);
+    player.setMetronomeEnabled(false);
+    const preloading = player.preloadInstrument();
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    const playback = player.play();
+    await vi.advanceTimersByTimeAsync(2000);
+    await playback;
+    expect(player.activeInstrumentId).toBe('fallback');
+    finish(sample);
+    await preloading;
+    expect(sample.dispose).not.toHaveBeenCalled();
+    expect(fallback.dispose).not.toHaveBeenCalled();
+    player.dispose();
+    expect(sample.dispose).toHaveBeenCalledOnce();
+    expect(fallback.dispose).toHaveBeenCalledOnce();
+  });
+
   it('uses fallback after two seconds and keeps it across loops and resume when the sample finishes late', async () => {
     const sample = makeBank();
     const fallback = makeBank();

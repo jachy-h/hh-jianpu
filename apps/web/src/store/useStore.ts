@@ -9,6 +9,7 @@ import type { ScoreTemplate } from '../services/scoreLibrary';
 import { AUTO_SAVE_DELAY_MS } from '../config';
 import { loadInstrumentPreference, saveInstrumentPreference } from '../services/playbackInstruments';
 import { DEFAULT_INSTRUMENT_ID, PLAYBACK_INSTRUMENTS } from '../services/timbres';
+import { sweepTimbreCache } from '../services/timbreCache';
 import {
   validateImage,
   type OCRStatus,
@@ -297,6 +298,8 @@ export const useStore = create<AppState>((set, get) => {
       id: TRIANGLE_INSTRUMENT.id,
       timeoutMs: id => id === DEFAULT_INSTRUMENT_ID ? undefined : 2000,
     },
+    // 同时保留当前音色和最近使用音色；切换第三款时释放最旧的解码 PCM。
+    maxResidentInstrumentBanks: 2,
     onInstrumentProgress: (progress) => {
       set({ instrumentProgress: progress === null ? null : Math.round(100 * progress) });
     },
@@ -574,6 +577,7 @@ export const useStore = create<AppState>((set, get) => {
       } catch {
         // 后台加载失败后，按播放时可重新尝试。
       }
+      void sweepTimbreCache(get().instrumentId);
     },
     setInstrument: (id) => {
       if (!PLAYBACK_INSTRUMENTS.some(instrument => instrument.id === id) || id === get().instrumentId) return;

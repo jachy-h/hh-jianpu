@@ -1,7 +1,10 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import MyScoresPage from './pages/MyScoresPage';
 import WebUpdatePrompt from './components/WebUpdate/WebUpdatePrompt';
+import { useStore } from './store/useStore';
+import { sweepTimbreCache } from './services/timbreCache';
+import { scheduleIdleAfterPaint } from './utils/scheduleAfterPaint';
 
 const EditorPage = lazy(() => import('./pages/EditorPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
@@ -20,6 +23,10 @@ const editorRoute = (
 );
 
 const App: React.FC = () => {
+  useEffect(() => scheduleIdleAfterPaint(() => {
+    void sweepTimbreCache(useStore.getState().instrumentId);
+  }), []);
+
   return (
     <HashRouter>
       <Routes>

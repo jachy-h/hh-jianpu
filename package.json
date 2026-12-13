@@ -5,9 +5,11 @@
   "description": "A web-based dynamic numbered musical notation (jianpu) editor with AI-powered image recognition",
   "scripts": {
     "dev": "node scripts/dev.mjs web",
-    "build": "pnpm build:shared && pnpm --filter @hh-jianpu/web build && pnpm --filter @hh-jianpu/minitool build",
+    "build": "node scripts/build-timbre-manifest.mjs --check && pnpm build:shared && pnpm --filter @hh-jianpu/web build && pnpm --filter @hh-jianpu/minitool build",
     "build:core": "pnpm --filter @hh-jianpu/core build",
-    "build:web": "pnpm build:shared && pnpm --filter @hh-jianpu/web build",
+    "build:web": "node scripts/build-timbre-manifest.mjs --check && pnpm build:shared && pnpm --filter @hh-jianpu/web build",
+    "manifest:timbres": "node scripts/build-timbre-manifest.mjs",
+    "manifest:check": "node scripts/build-timbre-manifest.mjs --check",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
     "omr:import": "node --import tsx experiments/jianpu-omr/calibration/cli.mjs import",

@@ -11,6 +11,7 @@ export interface PlayerOptions {
   readonly instrumentId?: string;
   readonly instrumentFallback?: SharedPlayerOptions['instrumentFallback'];
   readonly onInstrumentProgress?: (progress: number | null) => void;
+  readonly maxResidentInstrumentBanks?: SharedPlayerOptions['maxResidentInstrumentBanks'];
 }
 
 interface OutputState {
@@ -33,6 +34,7 @@ export class Player extends SharedPlayer {
     const outputState: OutputState = { gain: null, muted: false };
     super({ instruments, instrumentId: options.instrumentId, instrumentFallback: options.instrumentFallback,
       onInstrumentProgress: options.onInstrumentProgress,
+      maxResidentInstrumentBanks: options.maxResidentInstrumentBanks,
       runtime: () => createToneRuntime(instruments, {
         onOutputReady: gain => { outputState.gain = gain; applyOutputMute(outputState); },
         onOutputDisposed: () => { outputState.gain = null; },

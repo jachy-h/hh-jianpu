@@ -7,10 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 正式播放和 Labs 试听的音色采样以压缩字节缓存到 IndexedDB，只有实际加载过的音色才写入；缓存带构建期素材版本，30 天未使用清理、旧版本保留 7 天、总量上限 20 MB，超出后按最近使用时间淘汰。
+- 构建期生成音色清单，记录每个采样的 URL、字节数、SHA-256 和循环点；素材与清单不一致时 `pnpm manifest:check` 失败。
+
+### Changed
+- 音频加载器支持从缓存读取压缩字节并自行解码；缓存不可用、配额不足或哈希不一致时回退网络，不阻断播放。
+- 核心播放器最多保留 2 个解码后的音色库；切换第三款音色时释放最久未使用的库，当前选中、播放/暂停会话、暖场和正在加载的音色不参与回收。
+
 ### Removed
 - 移除 Windows 桌面客户端及 Tauri 开发、构建、发布入口，并删除 Gitee 预览发布脚本、配置和本地制品。
 - 移除 Web 端的桌面模式分支与 Tauri 更新组件，图片识谱实验室、站点浏览量和 Web 更新检查恢复为普通 Web 行为。
 - 移除 `@hh-jianpu/omr` 中仅供桌面使用的 Tauri 原生 OCR 分支。
+- 移除不再参与运行时播放的历史教学钢琴 `sustain/` WAV、`piano-samples.json`、生成脚本和对应测试。
 
 ## [0.16.3] - 2026-12-13
 
