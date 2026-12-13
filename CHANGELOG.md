@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.5] - 2026-12-13
+
 ### Added
 - 顶栏右上角新增「实验室」入口，桌面端可一键进入 `/labs`；手机端不显示该入口。
 - 帮助页页脚新增「查看更新日志」入口，进入站内更新日志页，按版本倒序展示本文件的版本记录。
