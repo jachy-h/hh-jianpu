@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.4] - 2026-12-13
+
 ### Added
 - 正式播放和 Labs 试听的音色采样以压缩字节缓存到 IndexedDB，只有实际加载过的音色才写入；缓存带构建期素材版本，30 天未使用清理、旧版本保留 7 天、总量上限 20 MB，超出后按最近使用时间淘汰。
 - 构建期生成音色清单，记录每个采样的 URL、字节数、SHA-256 和循环点；素材与清单不一致时 `pnpm manifest:check` 失败。
