@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Modal from '../ui/Modal';
-import { formatRecordingDuration } from '../../services/recording';
+import { formatRecordingDuration, formatRecordingTime } from '../../services/recording';
 import { deleteRecordingClip, loadAllRecordingClips } from '../../services/recordings';
 import { useStore } from '../../store/useStore';
 
@@ -40,20 +40,6 @@ const TrashIcon: React.FC = () => (
   </svg>
 );
 
-/** 列表里的时间：当天显示「今天」，昨天显示「昨天」，其余显示日期。 */
-function formatRecordingTime(timestamp: number): string {
-  const date = new Date(timestamp);
-  const now = new Date();
-  const pad = (value: number) => String(value).padStart(2, '0');
-  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  const startOfDay = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
-  const dayDiff = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
-
-  if (dayDiff === 0) return `今天 ${time}`;
-  if (dayDiff === 1) return `昨天 ${time}`;
-  if (date.getFullYear() === now.getFullYear()) return `${date.getMonth() + 1}月${date.getDate()}日 ${time}`;
-  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
-}
 
 /**
  * 「我的录音」聚合弹窗：读取所有曲谱的录音，支持试听、删除和跳回曲谱。

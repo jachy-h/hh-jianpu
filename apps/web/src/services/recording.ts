@@ -21,6 +21,23 @@ export function formatRecordingDuration(seconds: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/**
+ * 录音时间标签：今天/昨天显示相对日期，同年显示「月日」，跨年显示完整日期。
+ * 时间精确到分钟。
+ */
+export function formatRecordingTime(timestamp: number, now: Date = new Date()): string {
+  const date = new Date(timestamp);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const startOfDay = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+  const dayDiff = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
+
+  if (dayDiff === 0) return `今天 ${time}`;
+  if (dayDiff === 1) return `昨天 ${time}`;
+  if (date.getFullYear() === now.getFullYear()) return `${date.getMonth() + 1}月${date.getDate()}日 ${time}`;
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+}
+
 /** 把 getUserMedia / MediaRecorder 的异常翻译为可展示的提示。 */
 export function describeMicrophoneError(error: unknown): string {
   if (!error || typeof error !== 'object') return '录音启动失败，请重试';

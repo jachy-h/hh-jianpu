@@ -4,7 +4,7 @@ import { useRecording, type RecordingClip } from './useRecording';
 import RecordingResult from './RecordingResult';
 import ButtonTip from '../ui/ButtonTip';
 import Modal from '../ui/Modal';
-import { formatRecordingDuration } from '../../services/recording';
+import { formatRecordingDuration, formatRecordingTime } from '../../services/recording';
 import { scoreRecording } from '../../services/recordingScore';
 import {
   KEY_OPTIONS,
@@ -37,13 +37,6 @@ const StopIcon: React.FC = () => (
 
 /** 播放栏最多展示的录音条数，更早的录音仍保存在存储里。 */
 const VISIBLE_CLIP_LIMIT = 5;
-
-/** 录音条目的时间标签：本地时间 `MM/DD HH:mm`。 */
-function formatRecordingLabelTime(timestamp: number): string {
-  const date = new Date(timestamp);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 const PlayIcon: React.FC = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -184,7 +177,7 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
           ? 'border-highlight bg-blue-50 ring-1 ring-highlight/35'
           : 'border-barline bg-white/95'
       }`}
-      title={rating ? `总分 ${rating.total} 分 · 优秀 ${rating.excellentPercent}% · 有点偏 ${rating.offPercent}% · 覆盖 ${rating.practicedNoteCount}/${rating.totalNoteCount} 个音` : undefined}
+      title={rating ? `总分 ${rating.total} 分 · 优秀 ${rating.excellentPercent}% · 良好 ${rating.goodPercent}% · 偏差 ${rating.wrongPercent}% · 覆盖 ${rating.practicedNoteCount}/${rating.totalNoteCount} 个音` : undefined}
     >
       <audio
         ref={audioRef}
@@ -227,14 +220,14 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
         role={hasPitch ? 'button' : undefined}
         tabIndex={hasPitch ? 0 : undefined}
         aria-pressed={hasPitch ? active : undefined}
-        aria-label={hasPitch ? `${formatRecordingLabelTime(clip.createdAt)}${rating ? ` · ${rating.gradeLabel}` : ''}，${active ? '当前显示蓝绿线' : '点击显示蓝绿线'}` : undefined}
+        aria-label={hasPitch ? `${formatRecordingTime(clip.createdAt)}${rating ? ` · ${rating.gradeLabel}` : ''}，${active ? '当前显示蓝绿线' : '点击显示蓝绿线'}` : undefined}
         title={hasPitch ? (active ? '当前显示的录音' : '点击切换蓝绿线') : '这条录音没有音高数据，无法显示蓝绿线'}
         onClick={handleSelect}
         onKeyDown={hasPitch ? handleSelectKeyDown : undefined}
       >
         <div className="flex items-center justify-between gap-2 text-[11px] leading-none text-ink">
           <span className="truncate">
-            {formatRecordingLabelTime(clip.createdAt)}
+            {formatRecordingTime(clip.createdAt)}
             {rating ? ` · ${rating.gradeLabel}` : ''}
           </span>
           <span className="tabular-nums text-played">{formatRecordingDuration(clip.durationSec)}</span>
@@ -242,7 +235,7 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
         {rating && (
           <div className="mt-1 flex items-center justify-between gap-2 text-[10px] leading-none">
             <span className="font-semibold text-highlight">{rating.total} 分</span>
-            <span className="truncate text-played">优秀 {rating.excellentPercent}% · 有点偏 {rating.offPercent}%</span>
+            <span className="truncate text-played">优秀 {rating.excellentPercent}% · 良好 {rating.goodPercent}% · 偏差 {rating.wrongPercent}%</span>
           </div>
         )}
         <div className="mt-1 h-0.5 w-full overflow-hidden rounded-full bg-stone-200">
@@ -541,7 +534,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
         {isRecording ? <StopIcon /> : <MicrophoneIcon />}
       </ButtonTip>
 
-      <RecordingResult result={lastResult?.score ?? null} onClose={dismissResult} />
+      <RecordingResult result={lastResult} clips={clips} onClose={dismissResult} />
 
       <Modal
         open={keyPrompt !== null}

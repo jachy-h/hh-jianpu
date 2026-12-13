@@ -1,31 +1,41 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import confetti from 'canvas-confetti';
-import type { RecordingGrade, RecordingScore } from '../../services/recordingScore';
+import { playRecordingResultSound } from '../../adapters/audio/recording-result-sound';
 import Modal from '../ui/Modal';
+import RecordingScoreTip from './RecordingScoreTip';
+
+import { getRecordingResultHistory } from './recordingResultHistory';
+import type { RecordingClip, RecordingResultState } from './useRecording';
+import { isResultInstrument, loadResultInstrument, RESULT_INSTRUMENT_OPTIONS, saveResultInstrument } from './recordingResultPreference';
+import { recordingResultTemplates } from './result-templates';
+import { formatResultDate } from './result-templates/resultChart';
+import './RecordingResult.css';
 
 interface RecordingResultProps {
-  readonly result: RecordingScore | null;
+  readonly result: RecordingResultState | null;
+  readonly clips: readonly RecordingClip[];
   readonly onClose: () => void;
 }
 
-const GRADE_STYLES: Record<RecordingGrade, string> = {
-  perfect: 'text-amber-400 drop-shadow-[0_0_32px_rgba(251,191,36,0.55)]',
-  great: 'text-blue-500 drop-shadow-[0_0_28px_rgba(37,99,235,0.45)]',
-  good: 'text-emerald-500 drop-shadow-[0_0_24px_rgba(16,185,129,0.4)]',
-  'keep-going': 'text-violet-500 drop-shadow-[0_0_24px_rgba(139,92,246,0.4)]',
-};
+const PRACTICE_QUOTES = [
+  ['同一小节，每次都不同。', 'No bar is ever played twice.'],
+  ['重复，是自由的另一种写法。', 'Repetition is another word for freedom.'],
+  ['世界有它的速度，我有我的节拍。', 'The world has its pace. I have my rhythm.'],
+  ['允许几个音，落在世俗之外。', 'Let a few notes fall outside the ordinary.'],
+  ['休止符也算数。', 'Rests count, too.'],
+  ['人生没有标准调。', 'Life has no standard tuning.'],
+  ['一曲有终，余音自由。', 'The piece ends. The echo goes where it likes.'],
+] as const;
+
+function getPracticeQuote(clipId: string) {
+  let index = 0;
+  for (const character of clipId) {
+    index = (index * 31 + character.charCodeAt(0)) % PRACTICE_QUOTES.length;
+  }
+  return PRACTICE_QUOTES[index];
+}
 
 const CONFETTI_COLORS = ['#2563EB', '#16A34A', '#F59E0B', '#EC4899', '#8B5CF6', '#06B6D4', '#EF4444'];
-
-/** 录音评语语音（MiniMax Speech-2.8-HD 合成），失败时回退到浏览器 TTS。 */
-const FEEDBACK_AUDIO: Record<RecordingGrade, string> = {
-  perfect: 'perfect.mp3',
-  great: 'great.mp3',
-  good: 'good.mp3',
-  'keep-going': 'keep-going.mp3',
-};
-
-const FEEDBACK_AUDIO_BASE = `${import.meta.env.BASE_URL}audio/feedback/upbeat-woman/`;
 
 const randomBetween = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -53,59 +63,70 @@ function fireConfetti() {
   return () => window.clearTimeout(timer);
 }
 
-function speak(text: string) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
-  const synth = window.speechSynthesis;
-  synth.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'en-US';
-  utterance.rate = 0.92;
-  utterance.pitch = 1.08;
-  utterance.volume = 1;
-  const voice = synth.getVoices().find(item => item.lang.toLowerCase().startsWith('en-us'))
-    ?? synth.getVoices().find(item => item.lang.toLowerCase().startsWith('en'));
-  if (voice) utterance.voice = voice;
-  synth.speak(utterance);
-}
-
-/** 播放对应评级的合成语音；文件缺失或播放被拦截时回退到浏览器 TTS。 */
-function playFeedback(grade: RecordingGrade, spoken: string): () => void {
-  if (typeof window === 'undefined' || typeof Audio === 'undefined') {
-    speak(spoken);
-    return () => {};
-  }
-  const audio = new Audio(`${FEEDBACK_AUDIO_BASE}${FEEDBACK_AUDIO[grade]}`);
-  let fellBack = false;
-  const fallback = () => {
-    if (fellBack) return;
-    fellBack = true;
-    speak(spoken);
-  };
-  audio.addEventListener('error', fallback);
-  void audio.play().catch(fallback);
-  return () => {
-    audio.removeEventListener('error', fallback);
-    audio.pause();
-    audio.removeAttribute('src');
-    audio.load();
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
-  };
-}
-
-/** 录音结束后的音游式评分动效：大评分、彩带与语音播报。 */
-export const RecordingResult: React.FC<RecordingResultProps> = ({ result, onClose }) => {
-  useEffect(() => {
-    if (!result) return;
-    const clearConfetti = fireConfetti();
-    return clearConfetti;
-  }, [result]);
+export const RecordingResult: React.FC<RecordingResultProps> = ({ result, clips, onClose }) => {
+  const [instrument, setInstrument] = useState(loadResultInstrument);
+  const [downloadState, setDownloadState] = useState<{ clipId: string; phase: 'pending' | 'failed' } | null>(null);
+  const points = useMemo(() => result ? getRecordingResultHistory(result, clips) : [], [result, clips]);
+  const resultClipId = result?.clipId;
 
   useEffect(() => {
     if (!result) return;
-    return playFeedback(result.grade, result.spoken);
+    return fireConfetti();
   }, [result]);
+
+  useEffect(() => {
+    if (!resultClipId) return;
+    return playRecordingResultSound();
+  }, [resultClipId]);
 
   if (!result) return null;
+  const { score } = result;
+  const title = result.scoreSnapshot.metadata.title?.trim() || '未命名曲谱';
+  const { View, exportImage } = recordingResultTemplates[instrument];
+  const templateProps = {
+    title,
+    createdAt: result.createdAt,
+    score,
+    points,
+    quote: getPracticeQuote(result.clipId),
+  };
+  const downloadPhase = downloadState?.clipId === result.clipId ? downloadState.phase : undefined;
+  const clipId = result.clipId;
+  const partial = score.practicedNoteCount < score.totalNoteCount;
+
+  const handleInstrumentChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const nextInstrument = event.target.value;
+    if (!isResultInstrument(nextInstrument)) return;
+    setInstrument(nextInstrument);
+    saveResultInstrument(nextInstrument);
+    setDownloadState(null);
+  };
+
+  const handleDownload = async () => {
+    if (downloadPhase === 'pending') return;
+    setDownloadState({ clipId, phase: 'pending' });
+    try {
+      const blob = await exportImage(templateProps);
+      const url = URL.createObjectURL(blob);
+      try {
+        const fileTitle = title.replace(/[<>:"/\\|?*]/g, '_').trim().slice(0, 80) || '练习海报';
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${fileTitle}-${formatResultDate(new Date(templateProps.createdAt))}.png`;
+        document.body.append(link);
+        try {
+          link.click();
+        } finally {
+          link.remove();
+        }
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      }
+      setDownloadState(state => state?.clipId === clipId ? null : state);
+    } catch {
+      setDownloadState(state => state?.clipId === clipId ? { clipId, phase: 'failed' } : state);
+    }
+  };
 
   return (
     <Modal
@@ -114,46 +135,35 @@ export const RecordingResult: React.FC<RecordingResultProps> = ({ result, onClos
       onClose={onClose}
       onConfirm={onClose}
       labelledBy="recording-result-title"
-      className="z-[70] bg-stone-950/55 backdrop-blur-sm"
+      closeOnBackdrop={false}
+      className="z-[70] bg-stone-950/65 backdrop-blur-sm"
     >
-      <div className="recording-result-card relative w-full max-w-md overflow-hidden rounded-[2rem] border border-white/60 bg-paper px-6 py-8 text-center shadow-2xl">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-0 h-44 rounded-full bg-gradient-to-b from-amber-200/70 via-amber-100/30 to-transparent blur-2xl" />
-        <p className="relative text-[11px] font-semibold uppercase tracking-[0.35em] text-played">录音评分</p>
-        <h2 id="recording-result-title" className={`recording-result-grade relative mt-4 text-6xl font-black tracking-tight sm:text-7xl ${GRADE_STYLES[result.grade]}`}>
-          {result.headline}
-        </h2>
-        <p className="relative mt-2 text-lg font-semibold text-ink">{result.gradeLabel}</p>
+      <div className="practice-result">
+        <View {...templateProps} />
 
-        <div className="relative mt-6 flex items-end justify-center gap-1">
-          <span className="recording-result-score text-7xl font-black tabular-nums text-highlight">{result.total}</span>
-          <span className="pb-3 text-base font-semibold text-played">分</span>
-        </div>
-
-        <div className="relative mt-6 grid grid-cols-2 gap-3 text-sm">
-          <div className="rounded-2xl bg-emerald-50 px-3 py-3">
-            <p className="text-xs font-medium text-emerald-700">优秀</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-600">{result.excellentPercent}%</p>
+        <div className="practice-result-actions">
+          <label className="practice-result-instrument">
+            <span>海报乐器</span>
+            <select value={instrument} onChange={handleInstrumentChange} disabled={downloadPhase === 'pending'}>
+              {RESULT_INSTRUMENT_OPTIONS.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+            </select>
+          </label>
+          <button type="button" className="practice-result-continue" onClick={onClose}>继续练习</button>
+          <div className="practice-result-links">
+            <RecordingScoreTip key={clipId}>
+              <p>{partial && score.grade === 'keep-going' ? '这一段已经留下记录，下次再试试。' : score.message}</p>
+              <p>{partial
+                ? `片段 · ${score.practicedNoteCount} / ${score.totalNoteCount} 音`
+                : `全曲 · ${score.totalNoteCount} 音`}</p>
+              <p>偏差半个音以内计为优秀，半个音到 1.5 个半音计为良好，超过 1.5 个半音计为偏差。总分按优秀 100 分、良好 70 分、偏差 40 分加权。</p>
+              <p>折线包含本曲最近 10 次有效成绩。历史录音按本次曲谱重新评分，改谱会影响分数，删除的录音会从折线移除。</p>
+            </RecordingScoreTip>
+            <button type="button" className="practice-result-download" onClick={handleDownload} disabled={downloadPhase === 'pending'}>
+              {downloadPhase === 'pending' ? '正在生成…' : '下载图片'}
+            </button>
           </div>
-          <div className="rounded-2xl bg-amber-50 px-3 py-3">
-            <p className="text-xs font-medium text-amber-700">有点偏</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-amber-600">{result.offPercent}%</p>
-          </div>
+          {downloadPhase === 'failed' && <p className="practice-result-error" role="status">图片生成失败，请再试一次。</p>}
         </div>
-
-        <p className="relative mt-4 text-sm leading-6 text-played">{result.message}</p>
-        <p className="relative mt-1 text-[11px] leading-5 text-played/80">
-          {result.practicedNoteCount < result.totalNoteCount
-            ? `本次按已练习的 ${result.practicedNoteCount} 个音评分（全曲 ${result.totalNoteCount} 个音）`
-            : `本次按全曲 ${result.totalNoteCount} 个音评分`}
-        </p>
-        <p className="relative mt-0.5 text-[11px] leading-5 text-played/80">偏差半个音以内计为优秀；总分按优秀 100 分、有点偏 60 分加权。</p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="relative mt-6 w-full rounded-xl bg-highlight px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight"
-        >
-          继续练习
-        </button>
       </div>
     </Modal>
   );

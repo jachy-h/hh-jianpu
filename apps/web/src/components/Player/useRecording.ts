@@ -57,6 +57,8 @@ interface RecordingSession {
 
 export interface RecordingResultState {
   readonly clipId: string;
+  readonly scoreId: string;
+  readonly scoreSnapshot: Score;
   readonly score: RecordingScore;
   readonly createdAt: number;
 }
@@ -230,7 +232,9 @@ export function useRecording(): RecordingController {
         pitchOverlay.set({ active: true, samples: session.pitchTrack, revealTime: null });
       }
       const result = scoreRecording(session.score, session.pitchTrack);
-      if (result) setLastResult({ clipId: id, score: result, createdAt });
+      if (result && session.score) {
+        setLastResult({ clipId: id, scoreId: session.scoreId, scoreSnapshot: session.score, score: result, createdAt });
+      }
     }
 
     const saveTask = saveRecordingClip({
