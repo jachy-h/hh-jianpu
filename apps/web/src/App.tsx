@@ -10,6 +10,7 @@ const MagneticArcMenuDemo = lazy(() => import('./components/MagneticArcMenu/Magn
 const RecognitionLabPage = import.meta.env.MODE === 'desktop'
   ? null
   : lazy(() => import('./pages/RecognitionLabPage'));
+const InstrumentFollowPage = lazy(() => import('./pages/InstrumentFollowPage'));
 const TransposeLabPage = lazy(() => import('./pages/TransposeLabPage'));
 const LayoutLabPage = lazy(() => import('./pages/LayoutLabPage'));
 const BeatVisualizerLabPage = lazy(() => import('./pages/BeatVisualizerLabPage'));
@@ -37,6 +38,8 @@ const App: React.FC = () => {
         {RecognitionLabPage && (
           <Route path="/labs/recognition" element={<Suspense fallback={<div>加载中…</div>}><RecognitionLabPage /></Suspense>} />
         )}
+        <Route path="/labs/harmonica" element={<Navigate to="/labs/instruments" replace />} />
+        <Route path="/labs/instruments" element={<Suspense fallback={<div>加载中…</div>}><InstrumentFollowPage /></Suspense>} />
         <Route path="/labs/transpose" element={<Suspense fallback={<div>加载中…</div>}><TransposeLabPage /></Suspense>} />
         <Route path="/labs/layout" element={<Suspense fallback={<div>加载中…</div>}><LayoutLabPage /></Suspense>} />
         <Route path="/lab/beat-visualizer" element={<Navigate to="/labs/beat-visualizer" replace />} />
