@@ -8,8 +8,6 @@ import { useSiteViewCount } from '../../hooks/useSiteViewCount';
 const SiteViewCount: React.FC = () => {
   const count = useSiteViewCount();
 
-  if (import.meta.env.MODE === 'desktop') return null;
-
   return (
     <p
       className="min-h-5 text-center text-[11px] leading-5 text-gray-400"

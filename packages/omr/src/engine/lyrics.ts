@@ -511,7 +511,7 @@ export async function recognizeLyrics(
       if (!inBand(c) || b.h >= charMin || b.h < 3 || b.w >= numH * 0.8) continue; // 只收小墨块(punct 尺寸)
       // 垂直容差用 numH*0.9：句末标点坐在**基线**、其中心比本行字心低约半个字高（实测 dcy 差 ~9~11px），
       // 卡在原来的 numH*0.5(=10) 边界上——不同浏览器/WebView 的 JPEG 解码有 ±1px 抖动即可让它时收时漏
-      // （同一图在无头 Edge 收得到、在 tauri WebView 却漏 W1 句号）。放宽到 0.9 远离边界，仍远小于 verse
+      // （同一图在无头 Edge 收得到、在部分 WebView 却漏 W1 句号）。放宽到 0.9 远离边界，仍远小于 verse
       // 行距一半(~1.3字号)，不会误挂到相邻 verse 行。
       const ln = findLineByY(lines, dcy, dcy(c), numH * 0.9);
       if (!ln) continue;

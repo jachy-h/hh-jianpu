@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- 移除 Windows 桌面客户端及 Tauri 开发、构建、发布入口，并删除 Gitee 预览发布脚本、配置和本地制品。
+- 移除 Web 端的桌面模式分支与 Tauri 更新组件，图片识谱实验室、站点浏览量和 Web 更新检查恢复为普通 Web 行为。
+- 移除 `@hh-jianpu/omr` 中仅供桌面使用的 Tauri 原生 OCR 分支。
+
 ## [0.16.3] - 2026-12-13
 
 ### Added

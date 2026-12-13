@@ -19,7 +19,7 @@ export async function recognizeMusicppDetailed(bytes: Uint8Array, mime?: string)
   const _tDecode = performance.now();
   omrProfileReset();
   const score = await recognizeJianpu(bin, paddleOcrBackend());
-  // 分阶段计时诊断：设 globalThis.__omrDebug=true 打印（decode / infer(IPC+推理) / CTC / 预处理+几何）。
+  // 分阶段计时诊断：设 globalThis.__omrDebug=true 打印（decode / infer(推理) / CTC / 预处理+几何）。
   if ((globalThis as { __omrDebug?: boolean }).__omrDebug) {
     const p = omrProfile();
     const total = performance.now() - _t0, decode = _tDecode - _t0, recog = performance.now() - _tDecode;

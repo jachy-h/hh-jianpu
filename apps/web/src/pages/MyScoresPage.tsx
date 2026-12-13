@@ -40,9 +40,6 @@ const LIBRARY_TABS = [
   { id: MY_SCORES_TAB_ID, name: '我的谱子' },
   ...SCORE_CATEGORIES.map((category) => ({ id: category.id, name: category.name })),
 ] as const;
-const DesktopUpdates = import.meta.env.MODE === 'desktop'
-  ? lazy(() => import('../components/DesktopUpdates/DesktopUpdates'))
-  : null;
 const PagePetLayer = lazy(() => import('../components/PagePet/PagePetLayer'));
 const ScoreImportModal = lazy(() => import('../components/ScoreImport/ScoreImportModal').then(module => ({ default: module.ScoreImportModal })));
 const ShareCardModal = lazy(() => import('../components/ShareCard/ShareCardModal').then(module => ({ default: module.ShareCardModal })));
@@ -550,8 +547,6 @@ const MyScoresPage: React.FC = () => {
         {/* 黑猫固定在右下角（≥640px）；列表底部预留空间，滚到底时卡片停在猫上方。 */}
         {canShowPagePet && pagePetReady && <Suspense fallback={null}><PagePetLayer /></Suspense>}
         <div data-page-pet-content className="pointer-events-none relative z-10 mx-auto max-w-3xl space-y-6 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-[calc(9rem+env(safe-area-inset-bottom))] [&>*]:pointer-events-auto">
-          {DesktopUpdates && <Suspense fallback={null}><DesktopUpdates /></Suspense>}
-
           {/* 首次使用 / 快速开始 */}
           {isQuickStartVisible && (
             <section

@@ -4,9 +4,7 @@ node_modules
 **/node_modules
 **/__pycache__
 apps/web/dist
-apps/web/desktop-dist
 apps/minitool/build
-apps/desktop
 packages/*/dist
 experiments/jianpu-omr/vendor
 experiments/jianpu-omr/.venv

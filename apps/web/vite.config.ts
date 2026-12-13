@@ -6,7 +6,7 @@ import appVersion from './vite-plugin-app-version';
 import { createScoreLibraryMiddleware } from './server/score-library/api.mjs';
 import { GOATCOUNTER_COUNT_ENDPOINT } from './src/analyticsConfig';
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   // GitHub Pages 部署时使用仓库名作为 base 路径, 这里用子域名了，所以直接设置为根路径
   base: '/',
   plugins: [
@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => ({
     audioInline(),
     appVersion(),
     react(),
-    mode !== 'desktop' && {
+    {
       name: 'web-hosted-services',
       configureServer(server) {
         server.middlewares.use(createScoreLibraryMiddleware({
@@ -44,12 +44,12 @@ export default defineConfig(({ mode }) => ({
       },
     },
   ],
-  build: { outDir: mode === 'desktop' ? 'desktop-dist' : 'dist' },
+  build: { outDir: 'dist' },
   // 识谱 Worker 会拉进 onnxruntime-web 的大块依赖，必须用 ESM 输出才能代码分割。
   worker: { format: 'es' },
   server: {
     host: '127.0.0.1',
-    port: mode === 'desktop' ? 4002 : 4000,
+    port: 4000,
     strictPort: true,
   },
   resolve: {
@@ -58,4 +58,4 @@ export default defineConfig(({ mode }) => ({
       '@': '/src',
     },
   }
-}));
+});
