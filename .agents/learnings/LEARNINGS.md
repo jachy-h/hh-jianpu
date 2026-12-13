@@ -7,6 +7,21 @@
 
 <!-- 在此下方追加经验条目 -->
 
+## [LRN-20261213-001] 列表页黑猫的睡眠、朝向与跑步位移
+
+**状态**: resolved
+
+- `@jachy/black-cat` 的 `pointerTracking` 只在状态机的 `idle` / `sit` / `lie` 且未处于过渡时生效；给 `walk` / `run` 配眼部跟随不会报错，但也不会真正应用。默认跟随放在 `rest`（`sit`）最稳定。
+- `play('run')` 从 `sit` 出发会先走 `stand-up`（660ms）再走 `run-start`（420ms），中间 `cat.state` 是 `idle`。若等 `state === 'run'` 才位移，会出现近 1 秒原地跑步；应在 `idle` 就开始移动（起身段仍按 `sit` 挡住，避免滑步）。
+- 跑动目标至少取活动区 55%（下限 72px）才够跑完 `run-start` 前摇，短目标会在进入 `run` 前就到站。缩窗后目标被夹到当前位置时直接回坐姿，避免目标为空时反复 `run`。
+- 鼠标空闲入睡用事件时间戳而不是 rAF 轮询；活动监听只在猫挂载且可见时注册。切回标签页要把时间戳重置，否则会立刻入睡。
+- 静止姿态一律 `setFacing('left')`，只在朝目标向右走/跑时朝右；悬停不要按鼠标所在侧转身，否则会和「只能在走路时朝右」冲突。
+
+### 元数据
+- 来源: user_request
+- 关联文件: apps/web/src/components/PagePet/PagePetLayer.tsx, apps/web/src/components/PagePet/pagePetMotion.ts, apps/web/src/components/PagePet/pagePetInteraction.ts
+- 标签: page-pet, black-cat, idle-sleep, facing, run
+
 ## [LRN-20261212-001] 变拍号行内标记与双声部、节拍器的配合
 
 **状态**: resolved

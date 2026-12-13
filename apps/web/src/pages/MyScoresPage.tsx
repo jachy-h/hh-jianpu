@@ -16,7 +16,7 @@ import PracticeCount from '../components/MyScores/PracticeCount';
 import PracticeHeatmap from '../components/MyScores/PracticeHeatmap';
 import SiteViewCount from '../components/SiteViews/SiteViewCount';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { scheduleAfterPaint, scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
+import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 import { buildPracticeHeatmap, clearPracticeLog, loadPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
 import type { MyScore } from '../services/myScores';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
@@ -139,7 +139,8 @@ const MyScoresPage: React.FC = () => {
 
   useEffect(() => {
     if (canShowPagePet && !pagePetReady) {
-      return scheduleAfterPaint(() => setPagePetReady(true));
+      // 宽屏也等首屏进入空闲后才下载并挂载黑猫，避免和列表首屏抢资源。
+      return scheduleIdleAfterPaint(() => setPagePetReady(true));
     }
   }, [canShowPagePet, pagePetReady]);
 

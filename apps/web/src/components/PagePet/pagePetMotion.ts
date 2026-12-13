@@ -60,17 +60,30 @@ export function directionTo(current: number, target: number): 1 | -1 {
   return target >= current ? 1 : -1;
 }
 
-/** 静止时默认朝左，只在少数情况下允许朝右，避免猫一直背对列表内容。 */
-export const REST_FACE_LEFT_CHANCE = 0.78;
+/** 跑动目标至少要离开起点 72px，避免起跑两步就到站。 */
+export const RUN_TARGET_MIN_TRAVEL = 72;
+/** 跑动目标还要覆盖活动区一半以上，保证有持续可见的位移。 */
+export const RUN_TARGET_SPAN_RATIO = 0.55;
 
 /**
- * 休息/打盹时的朝向：已经朝左就保持，朝右时按概率转回左边。
- * `random` 可注入，方便测试稳定的分支。
+ * 给跑步挑一个足够远的目标：优先落在活动区另一端附近，
+ * 随机点离当前位置太近时退回到较远的一端。
  */
-export function pickRestFacing(
-  current: 1 | -1,
+export function pickRunTarget(
+  current: number,
+  bounds: PatrolBounds,
   random: () => number = Math.random,
-): 1 | -1 {
-  if (current === -1) return -1;
-  return random() < REST_FACE_LEFT_CHANCE ? -1 : 1;
+): number {
+  const span = bounds.max - bounds.min;
+  if (span <= 0) return bounds.min;
+
+  const minTravel = Math.min(span, Math.max(RUN_TARGET_MIN_TRAVEL, span * RUN_TARGET_SPAN_RATIO));
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const target = bounds.min + random() * span;
+    if (Math.abs(target - current) >= minTravel) return target;
+  }
+
+  const farEnd = bounds.max - current >= current - bounds.min ? bounds.max : bounds.min;
+  if (Math.abs(farEnd - current) > 1) return farEnd;
+  return bounds.min + span / 2;
 }
