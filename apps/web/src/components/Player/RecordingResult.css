@@ -97,13 +97,3 @@
   background: #182738;
   font-size: 0.85rem;
 }
-
-.practice-result-instrument select {
-  min-height: 2.65rem;
-  min-width: 6.5rem;
-  padding-inline: 0.55rem;
-  border: 1px solid #8291a2;
-  border-radius: 0.45rem;
-  background: #263a52;
-  color: #f1f5fa;
-}

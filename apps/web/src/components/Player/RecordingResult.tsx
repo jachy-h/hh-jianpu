@@ -2,11 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { playRecordingResultSound } from '../../adapters/audio/recording-result-sound';
 import Modal from '../ui/Modal';
+import Select from '../ui/Select';
 import RecordingScoreTip from './RecordingScoreTip';
 
 import { getRecordingResultHistory } from './recordingResultHistory';
 import type { RecordingClip, RecordingResultState } from './useRecording';
-import { isResultInstrument, loadResultInstrument, RESULT_INSTRUMENT_OPTIONS, saveResultInstrument } from './recordingResultPreference';
+import type { ResultInstrument } from './recordingResultPreference';
+import { loadResultInstrument, RESULT_INSTRUMENT_OPTIONS, saveResultInstrument } from './recordingResultPreference';
 import { recordingResultTemplates } from './result-templates';
 import { formatResultDate } from './result-templates/resultChart';
 import './RecordingResult.css';
@@ -94,9 +96,7 @@ export const RecordingResult: React.FC<RecordingResultProps> = ({ result, clips,
   const clipId = result.clipId;
   const partial = score.practicedNoteCount < score.totalNoteCount;
 
-  const handleInstrumentChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    const nextInstrument = event.target.value;
-    if (!isResultInstrument(nextInstrument)) return;
+  const handleInstrumentChange = (nextInstrument: ResultInstrument) => {
     setInstrument(nextInstrument);
     saveResultInstrument(nextInstrument);
     setDownloadState(null);
@@ -142,12 +142,21 @@ export const RecordingResult: React.FC<RecordingResultProps> = ({ result, clips,
         <View {...templateProps} />
 
         <div className="practice-result-actions">
-          <label className="practice-result-instrument">
+          <div className="practice-result-instrument">
             <span>海报乐器</span>
-            <select value={instrument} onChange={handleInstrumentChange} disabled={downloadPhase === 'pending'}>
-              {RESULT_INSTRUMENT_OPTIONS.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
-            </select>
-          </label>
+            <Select
+              ariaLabel="海报乐器"
+              tone="dark"
+              size="md"
+              placement="top"
+              align="right"
+              value={instrument}
+              options={RESULT_INSTRUMENT_OPTIONS.map(option => ({ value: option.id, label: option.label }))}
+              onChange={handleInstrumentChange}
+              disabled={downloadPhase === 'pending'}
+              className="min-w-[6.5rem]"
+            />
+          </div>
           <button type="button" className="practice-result-continue" onClick={onClose}>继续练习</button>
           <div className="practice-result-links">
             <RecordingScoreTip key={clipId}>

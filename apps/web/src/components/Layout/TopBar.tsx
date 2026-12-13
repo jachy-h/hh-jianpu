@@ -79,9 +79,14 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
           </span>
           <span className="hidden sm:inline">hh-jianpu</span>
         </Link>
-        <span className="hidden shrink-0 text-[11px] text-gray-400 sm:inline" aria-label={`版本 ${APP_VERSION}`}>
+        <Link
+          to="/changelog"
+          title="查看更新日志"
+          aria-label={`版本 ${APP_VERSION}，查看更新日志`}
+          className="hidden shrink-0 rounded text-[11px] text-gray-400 underline-offset-2 transition-colors hover:text-gray-600 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight sm:inline"
+        >
           {APP_VERSION}
-        </span>
+        </Link>
 
         {subtitle && (
           <div className="hidden min-w-0 flex-1 overflow-hidden text-sm sm:block">

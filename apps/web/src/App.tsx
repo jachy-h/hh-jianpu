@@ -8,6 +8,7 @@ import { scheduleIdleAfterPaint } from './utils/scheduleAfterPaint';
 
 const EditorPage = lazy(() => import('./pages/EditorPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
+const ChangelogPage = lazy(() => import('./pages/ChangelogPage'));
 const LabsPage = lazy(() => import('./pages/LabsPage'));
 const MagneticArcMenuDemo = lazy(() => import('./components/MagneticArcMenu/MagneticArcMenuDemo'));
 const RecognitionLabPage = lazy(() => import('./pages/RecognitionLabPage'));
@@ -52,6 +53,9 @@ const App: React.FC = () => {
 
         {/* 帮助页 */}
         <Route path="/help" element={<Suspense fallback={<div role="status">加载中…</div>}><HelpPage /></Suspense>} />
+
+        {/* 更新日志 */}
+        <Route path="/changelog" element={<Suspense fallback={<div role="status">加载中…</div>}><ChangelogPage /></Suspense>} />
 
         {/* 其他路由重定向到首页 */}
         <Route path="*" element={<Navigate to="/" replace />} />

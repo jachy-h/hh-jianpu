@@ -363,7 +363,11 @@ const HelpPage: React.FC = () => {
               </section>
             </div>
             <a href="#/lab/beat-visualizer" className="mt-8 inline-block underline">节拍可视化实验室 →</a>
-            <footer className="mt-12 border-t border-barline pt-5 text-xs leading-6 text-stone-500">使用帮助 {HELP_PAGE_VERSION} · 更新于 {HELP_PAGE_UPDATED_DATE}</footer>
+            <footer className="mt-12 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-barline pt-5 text-xs leading-6 text-stone-500">
+              <span>使用帮助 {HELP_PAGE_VERSION} · 更新于 {HELP_PAGE_UPDATED_DATE}</span>
+              <span aria-hidden="true">·</span>
+              <Link to="/changelog" className="font-medium text-blue-700 hover:underline">查看更新日志 →</Link>
+            </footer>
           </div>
         </main>
       </div>

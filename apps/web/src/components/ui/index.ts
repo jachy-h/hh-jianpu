@@ -6,3 +6,6 @@ export type { ButtonTipProps } from './ButtonTip';
 
 export { default as Modal } from './Modal';
 export type { ModalProps } from './Modal';
+
+export { default as Select } from './Select';
+export type { SelectOption, SelectProps } from './Select';

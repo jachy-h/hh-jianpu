@@ -239,7 +239,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
             disabled={status !== 'ready'}
             className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            下载图片
+            下载原图
           </button>
         </div>
       </div>

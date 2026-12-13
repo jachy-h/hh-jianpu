@@ -344,97 +344,113 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         </div>
       )}
 
-      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} labelledBy="layout-settings-title" className="h-[calc(100dvh-2rem)] max-w-md sm:h-auto">
-        <div className="flex shrink-0 items-start justify-between border-b border-barline px-5 py-4 sm:px-6 sm:py-5">
-          <div><h2 id="layout-settings-title" className="text-lg font-semibold">播放与排版设置</h2><p className="mt-1 text-sm text-played">调整音色、准备拍和曲谱显示</p></div>
+      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} labelledBy="layout-settings-title" className="h-[calc(100dvh-2rem)] max-w-md sm:h-fit sm:max-w-2xl">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-barline px-5 py-4 sm:px-6">
+          <div>
+            <h2 id="layout-settings-title" className="text-lg font-semibold">播放与排版设置</h2>
+            <p className="mt-1 text-sm text-played">调整音色、准备拍和曲谱显示</p>
+          </div>
           <button type="button" aria-label="关闭设置" onClick={() => setSettingsOpen(false)} className="rounded px-2 py-1 text-played hover:bg-stone-100">✕</button>
         </div>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
-          <fieldset>
-            <legend className="mb-3 text-sm font-semibold">音色</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {PLAYBACK_INSTRUMENTS.map(instrument => (
-                <button
-                  key={instrument.id}
-                  type="button"
-                  aria-pressed={instrumentId === instrument.id}
-                  onClick={() => onInstrumentChange?.(instrument.id)}
-                  className={optionButtonClass(instrumentId === instrument.id)}
-                >
-                  {instrument.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
 
-          <fieldset>
-            <legend className="mb-3 text-sm font-semibold">预备拍</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {DELAY_BEATS.map(beats => (
-                <button
-                  key={beats}
-                  type="button"
-                  aria-pressed={playDelay === beats}
-                  onClick={() => onPlayDelayChange(beats)}
-                  className={optionButtonClass(playDelay === beats)}
-                >
-                  {beats ? `${beats}拍` : '无'}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend className="mb-3 text-sm font-semibold">字号</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {FONT_SIZES.map(size => (
-                <button
-                  key={size.value}
-                  type="button"
-                  aria-pressed={noteFontSize === size.value}
-                  onClick={() => onNoteFontSizeChange(size.value)}
-                  className={optionButtonClass(noteFontSize === size.value)}
-                >
-                  {size.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend className="mb-3 text-sm font-semibold">排版模式</legend>
-            <div className="grid gap-2">
-              {LAYOUT_OPTIONS.map(option =>
-                <label key={option.value} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 ${layoutMode === option.value ? 'border-blue-300 bg-blue-50' : 'border-barline hover:bg-stone-50'}`}>
-                  <input type="radio" name="layout-mode" value={option.value} checked={layoutMode === option.value} onChange={() => onLayoutModeChange(option.value)} className="mt-1 accent-blue-600" />
-                  <span><span className="block text-sm font-medium">{option.label}</span><span className="mt-1 block text-xs text-played">{option.description}</span></span>
-                </label>)}
-            </div>
-          </fieldset>
-
-          <label className="flex cursor-pointer items-center justify-between gap-4 border-t border-barline pt-4"><span><span className="block text-sm font-medium">按源码换行</span><span className="mt-1 block text-xs text-played">保留谱文中指定的换行位置</span></span><input type="checkbox" checked={respectSourceLineBreaks} onChange={event => onRespectSourceLineBreaksChange(event.target.checked)} className="h-4 w-4 accent-blue-600" /></label>
-
-          {voices?.length ? (
-            <fieldset className="border-t border-barline pt-4">
-              <legend className="mb-3 text-sm font-semibold">声部</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {voices.map(voice => {
-                  const muted = mutedVoices.includes(voice.id);
-                  return (
-                    <button
-                      key={voice.id}
-                      type="button"
-                      aria-pressed={!muted}
-                      onClick={() => onVoiceMutedChange?.(voice.id, !muted)}
-                      className={optionButtonClass(!muted)}
-                    >
-                      {voice.name} · {muted ? '静音' : '发声'}
-                    </button>
-                  );
-                })}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+          <div className="space-y-5">
+            <fieldset>
+              <legend className="mb-2 text-sm font-semibold">音色</legend>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {PLAYBACK_INSTRUMENTS.map(instrument => (
+                  <button
+                    key={instrument.id}
+                    type="button"
+                    aria-pressed={instrumentId === instrument.id}
+                    onClick={() => onInstrumentChange?.(instrument.id)}
+                    className={optionButtonClass(instrumentId === instrument.id)}
+                  >
+                    {instrument.label}
+                  </button>
+                ))}
               </div>
             </fieldset>
-          ) : null}
+
+            {/* 桌面端双栏：左侧音色/节奏细项，右侧排版；把原本一长列压成两段。 */}
+            <div className="space-y-5 sm:grid sm:grid-cols-2 sm:gap-x-6 sm:gap-y-5 sm:space-y-0">
+              <div className="space-y-5">
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">预备拍</legend>
+                  <div className="grid grid-cols-4 gap-2">
+                    {DELAY_BEATS.map(beats => (
+                      <button
+                        key={beats}
+                        type="button"
+                        aria-pressed={playDelay === beats}
+                        onClick={() => onPlayDelayChange(beats)}
+                        className={optionButtonClass(playDelay === beats)}
+                      >
+                        {beats ? `${beats}拍` : '无'}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">字号</legend>
+                  <div className="grid grid-cols-4 gap-2">
+                    {FONT_SIZES.map(size => (
+                      <button
+                        key={size.value}
+                        type="button"
+                        aria-pressed={noteFontSize === size.value}
+                        onClick={() => onNoteFontSizeChange(size.value)}
+                        className={optionButtonClass(noteFontSize === size.value)}
+                      >
+                        {size.label}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+
+                {voices?.length ? (
+                  <fieldset>
+                    <legend className="mb-2 text-sm font-semibold">声部</legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      {voices.map(voice => {
+                        const muted = mutedVoices.includes(voice.id);
+                        return (
+                          <button
+                            key={voice.id}
+                            type="button"
+                            aria-pressed={!muted}
+                            onClick={() => onVoiceMutedChange?.(voice.id, !muted)}
+                            className={optionButtonClass(!muted)}
+                          >
+                            {voice.name} · {muted ? '静音' : '发声'}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ) : null}
+              </div>
+
+              <div className="space-y-5">
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">排版模式</legend>
+                  <div className="grid gap-2">
+                    {LAYOUT_OPTIONS.map(option =>
+                      <label key={option.value} className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-1.5 ${layoutMode === option.value ? 'border-blue-300 bg-blue-50' : 'border-barline hover:bg-stone-50'}`}>
+                        <input type="radio" name="layout-mode" value={option.value} checked={layoutMode === option.value} onChange={() => onLayoutModeChange(option.value)} className="mt-0.5 accent-blue-600" />
+                        <span className="min-w-0"><span className="block text-sm font-medium">{option.label}</span><span className="mt-0.5 block text-[11px] leading-4 text-played">{option.description}</span></span>
+                      </label>)}
+                  </div>
+                </fieldset>
+
+                <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-barline px-3 py-2">
+                  <span><span className="block text-sm font-medium">按源码换行</span><span className="mt-0.5 block text-xs text-played">保留谱文中指定的换行位置</span></span>
+                  <input type="checkbox" checked={respectSourceLineBreaks} onChange={event => onRespectSourceLineBreaksChange(event.target.checked)} className="h-4 w-4 accent-blue-600" />
+                </label>
+              </div>
+            </div>
+          </div>
         </div>
       </Modal>
     </div>

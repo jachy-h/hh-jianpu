@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 帮助页页脚新增「查看更新日志」入口，进入站内更新日志页，按版本倒序展示本文件的版本记录。
+- 新增统一下拉组件 `Select`，自绘选项弹层，支持方向键、Home/End、Enter、Escape 与首字母跳转，并提供浅色、深色两套外观。
+
+### Changed
+- 桌面端「播放与排版设置」改为双栏紧凑布局，弹窗高度随内容收缩，不再占满整屏。
+- 练习结束海报的「海报乐器」改用统一下拉组件。
+
 ## [0.16.4] - 2026-12-13
 
 ### Added
