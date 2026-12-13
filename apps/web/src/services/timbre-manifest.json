@@ -1,0 +1,559 @@
+{
+  "version": "9db8fe4b0980b5af",
+  "instruments": {
+    "natural-piano": {
+      "baseUrl": "audio/piano/",
+      "samples": {
+        "A0": {
+          "url": "A0.mp3",
+          "bytes": 113969,
+          "sha256": "f62d50bd977679e1316063866ece754604b8c214d73b7e3033372c75d9064c03"
+        },
+        "A1": {
+          "url": "A1.mp3",
+          "bytes": 115061,
+          "sha256": "17fa1e363f9fad67c3357be54a6defc4fca5a5c2aada21de84b30254f9cb2f5b"
+        },
+        "A2": {
+          "url": "A2.mp3",
+          "bytes": 81678,
+          "sha256": "20601d890f44a3c22499c7b61f52e571795df1fe5a01fac553dded7b6379e1d4"
+        },
+        "A3": {
+          "url": "A3.mp3",
+          "bytes": 74526,
+          "sha256": "8e108fe228e34e32f6b4e61efff732eec53058a9e6f05a8d8e719598b132c4f9"
+        },
+        "A4": {
+          "url": "A4.mp3",
+          "bytes": 61148,
+          "sha256": "a62df24a2c84cea8d18c1fa8aca7c18c877ba2b76a00a591256fa74d3ce54ac3"
+        },
+        "A5": {
+          "url": "A5.mp3",
+          "bytes": 45747,
+          "sha256": "9e5cee1fe9cf68b7193623d46a27c8956e572c1ff234ca0e11599b556050dec6"
+        },
+        "A6": {
+          "url": "A6.mp3",
+          "bytes": 30013,
+          "sha256": "b6064a657592c63c03561d2ce1092607c14e1d8091445d50065d0ec819ff6fbc"
+        },
+        "A7": {
+          "url": "A7.mp3",
+          "bytes": 18730,
+          "sha256": "751c0a0acd00bad6e52749063dac56a0def9870242b053c68ab45cbe8d083fc1"
+        },
+        "C1": {
+          "url": "C1.mp3",
+          "bytes": 110199,
+          "sha256": "caba05f0be4d9f6030adcc033208b49ac54e47d58edc57b743085b095b4ea395"
+        },
+        "C2": {
+          "url": "C2.mp3",
+          "bytes": 110357,
+          "sha256": "7029a9e84f748433bc33d067ee13d37d0b866768f09ae6c7dac8e2e98e1e53ca"
+        },
+        "C3": {
+          "url": "C3.mp3",
+          "bytes": 78036,
+          "sha256": "bb70dd921d81b3dda561c19b5c029292ae5a6fba1947e364bf274218ce19a9d1"
+        },
+        "C4": {
+          "url": "C4.mp3",
+          "bytes": 78718,
+          "sha256": "689eaa4c2fd7f29a2cc0e386eec462156d523a87d701269e5e2458e66056f4f6"
+        },
+        "C5": {
+          "url": "C5.mp3",
+          "bytes": 68920,
+          "sha256": "2f5b0f7422063010fb379e684bfdf2daa3911dcd2251413d79fa2a53029fdc30"
+        },
+        "C6": {
+          "url": "C6.mp3",
+          "bytes": 28065,
+          "sha256": "0d3232edd13ba69fd5caf4a295060ae0fd533b8a1433ae0a038644d70715c907"
+        },
+        "C7": {
+          "url": "C7.mp3",
+          "bytes": 18963,
+          "sha256": "694b512fac99ba7f7290c045d9c18e94724a7ebcc319b937baabc62125814283"
+        },
+        "C8": {
+          "url": "C8.mp3",
+          "bytes": 18914,
+          "sha256": "b4b5f321751b544ee7f0d6d3e3f1ef52873dd4a6aee91ba41e6c8e61e17a084c"
+        },
+        "D#1": {
+          "url": "Ds1.mp3",
+          "bytes": 120625,
+          "sha256": "1c02b816b85d2fa938815fdf04d7d327ff20068f1aadc3c97052144c735afa0c"
+        },
+        "D#2": {
+          "url": "Ds2.mp3",
+          "bytes": 110796,
+          "sha256": "a106cdec93aa4e767e36809fc9cdaa6b92453fb9f18d5fc28ac4eb0f9f239ecd"
+        },
+        "D#3": {
+          "url": "Ds3.mp3",
+          "bytes": 78717,
+          "sha256": "4fe73ea3f2c59a1dbfb35cff1d9d8a9e38cb12ef39a91a13083729544cdafed5"
+        },
+        "D#4": {
+          "url": "Ds4.mp3",
+          "bytes": 73519,
+          "sha256": "663e8bb3e2d0fa23a30526dcd7ab0e42609c193c07025647ef46badcf81ec211"
+        },
+        "D#5": {
+          "url": "Ds5.mp3",
+          "bytes": 58179,
+          "sha256": "bf71096e653ab7ceca3914b9fd44d8c27fe83c162564c5db34bd06b94eb14b8c"
+        },
+        "D#6": {
+          "url": "Ds6.mp3",
+          "bytes": 31395,
+          "sha256": "eb643014d9f926f1a5f9f51fc4a1ed8c07c6da36ce164d5b221d7b878a53f142"
+        },
+        "D#7": {
+          "url": "Ds7.mp3",
+          "bytes": 22136,
+          "sha256": "d51f4c51bed719f51e75ad22d5b9ac4b4d1a4749d02ef31ea03696de46fa5e77"
+        },
+        "F#1": {
+          "url": "Fs1.mp3",
+          "bytes": 115010,
+          "sha256": "5cbb51d2a0a55a9ef3656671ca72e336856813949055bb6c189cf990655335cf"
+        },
+        "F#2": {
+          "url": "Fs2.mp3",
+          "bytes": 102320,
+          "sha256": "dd34c708274eeba35da1fd99fc31ef904e390ff02f6864aefe8a13261f8a8327"
+        },
+        "F#3": {
+          "url": "Fs3.mp3",
+          "bytes": 77933,
+          "sha256": "960fefd90f56608b7edf958dadfeca893cff5744ab9034d61e419401fe45ce9c"
+        },
+        "F#4": {
+          "url": "Fs4.mp3",
+          "bytes": 68219,
+          "sha256": "613652f5c96e35736ce6a46bc4ddb6ba1076d1fb16a35a4c22c14e67efdde57c"
+        },
+        "F#5": {
+          "url": "Fs5.mp3",
+          "bytes": 51597,
+          "sha256": "ed2fdf543274ea72ddd4eb634a16356531a5f4040b2a60d34fb12a5c72cbf22f"
+        },
+        "F#6": {
+          "url": "Fs6.mp3",
+          "bytes": 26478,
+          "sha256": "c584d2b4e96a37b12c920ed3212d149abedf25342389bfdc557b2fac847ab11c"
+        },
+        "F#7": {
+          "url": "Fs7.mp3",
+          "bytes": 22709,
+          "sha256": "e9ce71e0f7dc39c1d0033d656cf57e3aa8b303127147f194cc92b04e2b648a9f"
+        }
+      }
+    },
+    "harmonica": {
+      "baseUrl": "labs/timbres/",
+      "samples": {
+        "A4": {
+          "url": "harmonica-f/A4.mp3",
+          "bytes": 31705,
+          "sha256": "f4af9edf66fffb76fc7673fdf0dcd1a98d56d8da890adc737aec83e6032e51fc",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "A5": {
+          "url": "harmonica-f/A5.mp3",
+          "bytes": 31705,
+          "sha256": "a586f855019e1a714eca70a146f2d3b257e7dcd69d4662a77007c6d5bcd77745",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "C4": {
+          "url": "harmonica-f/C4.mp3",
+          "bytes": 31705,
+          "sha256": "14ac68530e10cee80e629cb174d0597f3f38e05c3319e354233d799918157927",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "C5": {
+          "url": "harmonica-f/C5.mp3",
+          "bytes": 31705,
+          "sha256": "942f38c2b07eea860cd88a65c3e513bdcd6a58eba685f52938544b1368f39f3c",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "C6": {
+          "url": "harmonica-f/C6.mp3",
+          "bytes": 31705,
+          "sha256": "d1a9bff2c4d3891e09c5de2d95807bb37bc783422b34a4c656594ff28c2620ac",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "C7": {
+          "url": "harmonica-f/C7.mp3",
+          "bytes": 31705,
+          "sha256": "c28256fef19dfdeb05184d07855b335e568cd7f29d362b3b27396b4793882bf8",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "E4": {
+          "url": "harmonica-f/E4.mp3",
+          "bytes": 31705,
+          "sha256": "423aa1ac167bde001e81d89e63912b514b641e0983fd05a19a4ab496ce3e50ff",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "E5": {
+          "url": "harmonica-f/E5.mp3",
+          "bytes": 31705,
+          "sha256": "62b235dc7d8be283ceb56e4ae05fc17f13a1eed2772f17dfa6b9c5ad4c2270ba",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "E6": {
+          "url": "harmonica-f/E6.mp3",
+          "bytes": 31705,
+          "sha256": "9b5ff555f4923d73c29fa79f7757844cba7a301df5f008716199e8051da78167",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "F4": {
+          "url": "harmonica-f/F4.mp3",
+          "bytes": 31705,
+          "sha256": "5e730a76c86cb82c7915027f2d158460d829c0ca281045cd013eadda1d21f252",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "F5": {
+          "url": "harmonica-f/F5.mp3",
+          "bytes": 31705,
+          "sha256": "ca1a9e7a43fce48192ee87059d4b35b75ebe94d6e87757e9e90fea88512d10e3",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "G4": {
+          "url": "harmonica-f/G4.mp3",
+          "bytes": 31705,
+          "sha256": "8a82806d00fb18dc858855846b17085f90dddd43e92e70bd9ff2ff7f00af5101",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "G5": {
+          "url": "harmonica-f/G5.mp3",
+          "bytes": 31705,
+          "sha256": "6c44a15e94a38d38c4087294e58cf1c2e7e4c87693ec5a4f3658bec4bc8a9550",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "G6": {
+          "url": "harmonica-f/G6.mp3",
+          "bytes": 31705,
+          "sha256": "f10dd2bfd9126543caef7865a2ab6369c855c73995c2b623b1b36e05fe9c4b39",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        }
+      }
+    },
+    "harmonica-c": {
+      "baseUrl": "labs/timbres/",
+      "samples": {
+        "C3": {
+          "url": "harmonica-super64/C3.mp3",
+          "bytes": 31705,
+          "sha256": "431f96666a67f5894a23b8d9243be5dd6a68fed3c74fd186bc3685ddc684b41d",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "C4": {
+          "url": "harmonica-super64/C4.mp3",
+          "bytes": 31705,
+          "sha256": "3c9ad8db97b1fdd45116986a48bd6f2aee7533ea4cbd46304ddcdfd75d3af60f",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "C5": {
+          "url": "harmonica-super64/C5.mp3",
+          "bytes": 31705,
+          "sha256": "edbb4cf721157bd27acdb5b4c6c7d15f9732602e81738b47ab11babc4c77767e",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "C6": {
+          "url": "harmonica-super64/C6.mp3",
+          "bytes": 31705,
+          "sha256": "072da20f42e3ef8771a83dfb58ea43a4f010cbc73061de627248726ea798f03a",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "C7": {
+          "url": "harmonica-super64/C7.mp3",
+          "bytes": 31705,
+          "sha256": "7fd8a8956d814e054117458e8ee8ca10b87af6a3a6dc48e2e01324ed50e09478",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "E3": {
+          "url": "harmonica-super64/E3.mp3",
+          "bytes": 31705,
+          "sha256": "155109a1c38f56e6ae8ed64934e7ea60c141c19835ecce073b98c51143d436cc",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "E4": {
+          "url": "harmonica-super64/E4.mp3",
+          "bytes": 31705,
+          "sha256": "073f4b64b80bcad3fc35eb286b838f39d72af332953473ef2511d4d3217ba076",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "E5": {
+          "url": "harmonica-super64/E5.mp3",
+          "bytes": 31705,
+          "sha256": "4d7b0e67cc55c307afb744eaa2ced57355a3bd5c8a82d8abe6ad016237f45214",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "E6": {
+          "url": "harmonica-super64/E6.mp3",
+          "bytes": 31705,
+          "sha256": "96d33c0ff526796aa8786daffd3d5f41d9cd7929e23993dbfede0c57318d6a22",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "G3": {
+          "url": "harmonica-super64/G3.mp3",
+          "bytes": 31705,
+          "sha256": "544c74b55e1a5b29e279634c6a9703b5fb83f51c4fd17c1c31997c5eb6148cb0",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "G4": {
+          "url": "harmonica-super64/G4.mp3",
+          "bytes": 31705,
+          "sha256": "4c336404b5eefb89592bcd83b15740077a8d5ecad3c2be396d3b372fe9a4a9b4",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "G5": {
+          "url": "harmonica-super64/G5.mp3",
+          "bytes": 31705,
+          "sha256": "8d2c6d1b3579e964111233ebf8a173b2d1458e98d62d73e17e4bfe82b4a52cbe",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "G6": {
+          "url": "harmonica-super64/G6.mp3",
+          "bytes": 31705,
+          "sha256": "01e51541d5ea49be7d171b28b48b9015387e136f80bc66933a2c1e27c533bc37",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        }
+      }
+    },
+    "guitar": {
+      "baseUrl": "labs/timbres/",
+      "samples": {
+        "A2": {
+          "url": "guitar/A2.mp3",
+          "bytes": 68381,
+          "sha256": "90f33e9717162bbffc95a28ae65ae28ba6e87c22a1af38b9562836d759371305"
+        },
+        "A3": {
+          "url": "guitar/A3.mp3",
+          "bytes": 31078,
+          "sha256": "64eb54671b2c6896e2015c7165eb2fd1fcf88cbeb70cb5e3fa74e1430de4ea00"
+        },
+        "A4": {
+          "url": "guitar/A4.mp3",
+          "bytes": 50200,
+          "sha256": "1c696c811b76d96fd3f566d840b50b91a6c46c826a17a46209859cd1eb2d2a79"
+        },
+        "A5": {
+          "url": "guitar/A5.mp3",
+          "bytes": 20420,
+          "sha256": "f415923cc25dda181fb6127f917ce90aed7ba96c1b74c9ed36592a9f52ea8fb4"
+        },
+        "C2": {
+          "url": "guitar/C2.mp3",
+          "bytes": 96907,
+          "sha256": "1730d45bc12585afee04718c21c55f86d592ec6b2c6b34098a7fba4e1ffbda28"
+        },
+        "C3": {
+          "url": "guitar/C3.mp3",
+          "bytes": 52394,
+          "sha256": "9d41c52c118f8dfd692a7434ffa70553aed1b777f4648f1d6610b25e74990804"
+        },
+        "C4": {
+          "url": "guitar/C4.mp3",
+          "bytes": 29824,
+          "sha256": "df487b4659f896746a4e6495474e2987afa9b987752e8cf16bd12106f14f7bef"
+        },
+        "C5": {
+          "url": "guitar/C5.mp3",
+          "bytes": 19480,
+          "sha256": "5454d4280e61620e2ac3b89e75d21141178ec12fe3ee8eb392e42173ee079474"
+        },
+        "C6": {
+          "url": "guitar/C6.mp3",
+          "bytes": 11643,
+          "sha256": "9b3c2367c21682f935c4497215a03315b68e40b68307bb9fb8146a7a8ae5009d"
+        },
+        "E2": {
+          "url": "guitar/E2.mp3",
+          "bytes": 60858,
+          "sha256": "54d8614d9e4803d79b6372068bb70b5bc8866ff32e52f7b0aae0e80c31682e76"
+        },
+        "E3": {
+          "url": "guitar/E3.mp3",
+          "bytes": 57723,
+          "sha256": "8e30b766929b9a9bfcf9207e458f47149c806b600513d8266badf2015b33a540"
+        },
+        "E4": {
+          "url": "guitar/E4.mp3",
+          "bytes": 45811,
+          "sha256": "25aed45a2c0486fcb122c0502aa9f7346a8515b1e3a414e20e3e8445bcdeb550"
+        },
+        "E5": {
+          "url": "guitar/E5.mp3",
+          "bytes": 16972,
+          "sha256": "b34e699f2de4ee3d3005a4d38603d43b431c66ac4b0bc5eba8f3a34d546218ce"
+        },
+        "G2": {
+          "url": "guitar/G2.mp3",
+          "bytes": 63679,
+          "sha256": "4bf68721117b87fcbf00a4aefd7a97f6fcd7283f136e37643297f3aff48812e5"
+        },
+        "G3": {
+          "url": "guitar/G3.mp3",
+          "bytes": 56783,
+          "sha256": "38445fb2e3f08dea92324c05ce65bbc1dcec13366e6281fded935b037755aeb2"
+        },
+        "G4": {
+          "url": "guitar/G4.mp3",
+          "bytes": 29824,
+          "sha256": "bc707e5934782781627e9b4dca04b41fac4da2661d6667f4c23d9b7008c532ce"
+        },
+        "G5": {
+          "url": "guitar/G5.mp3",
+          "bytes": 17912,
+          "sha256": "27f970fdb4803496bd94ac41ccc14606b8729e98bd515fd1645923b738c1bab6"
+        }
+      }
+    },
+    "violin": {
+      "baseUrl": "labs/timbres/",
+      "samples": {
+        "A3": {
+          "url": "violin/A3.mp3",
+          "bytes": 31705,
+          "sha256": "aa42207c66fbe81a048a9f2574c4ad58f0acc230226c001cf7408f4cbe730c37",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "A4": {
+          "url": "violin/A4.mp3",
+          "bytes": 31705,
+          "sha256": "fd694996a89d8df85a7b35b41d2e4c5a737d8d9fad6858fa93648d652c11e242",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "A5": {
+          "url": "violin/A5.mp3",
+          "bytes": 31705,
+          "sha256": "d455297d43c6e87348e010288b77876c4c52f7c289a38ff9ba73ee13e70d710c",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "A6": {
+          "url": "violin/A6.mp3",
+          "bytes": 31705,
+          "sha256": "35f699c198235f420f6f8228129bd4bed6df80f32a0c68d90cbcee63e746cc18",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "C4": {
+          "url": "violin/C4.mp3",
+          "bytes": 31705,
+          "sha256": "f8e417da84e47332d128d648538925e43f0954d0c538e72d460661cd15d22fcc",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "C5": {
+          "url": "violin/C5.mp3",
+          "bytes": 31705,
+          "sha256": "89397d9cd2c143002ee56fc50e7d37a70e285ba175abc60f0765fef338e795db",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "C6": {
+          "url": "violin/C6.mp3",
+          "bytes": 31705,
+          "sha256": "031ea4f6ab82a345ea0a70f575319c2647e26aa94451964d3e8a31579dc27f8e",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "C7": {
+          "url": "violin/C7.mp3",
+          "bytes": 31705,
+          "sha256": "337f8c1c6209ec96bb533355b8ece8ab4764c5237b787ec7a4331a3791ff63e3",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "E4": {
+          "url": "violin/E4.mp3",
+          "bytes": 31705,
+          "sha256": "a08fa1bb04acfa10c5271c5f9ada856e4a236e315c2ffcce74d716f4d3e69fc5",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "E5": {
+          "url": "violin/E5.mp3",
+          "bytes": 31705,
+          "sha256": "77ed774eb977fb7edb88911afd56c0075252aea9e616df985e380e85ee02efc6",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "E6": {
+          "url": "violin/E6.mp3",
+          "bytes": 31705,
+          "sha256": "92644095932dafdbb30e82f348eebc5471219184b32532a66bba9bd1649d6ef2",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "G3": {
+          "url": "violin/G3.mp3",
+          "bytes": 31705,
+          "sha256": "2b34ef4cda0026cc17d3002a3a25b9f9288a3976a16278d8006fd546dd76bb15",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "G4": {
+          "url": "violin/G4.mp3",
+          "bytes": 31705,
+          "sha256": "6d0ac4f6e4e565c85e5fffa51b43d4cbc64037ad310ff75ae3dfe2a38fb90928",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "G5": {
+          "url": "violin/G5.mp3",
+          "bytes": 31705,
+          "sha256": "9b3949b6cfbe526a350bb064ed444e735ef0ac2081d3e976cd0af000ded65b09",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        },
+        "G6": {
+          "url": "violin/G6.mp3",
+          "bytes": 31705,
+          "sha256": "d998b1278d1e32c704cc59ba0969c8447fd37cd67202b6555a6b4d61b1dda9e0",
+          "loopStart": 1.25,
+          "loopEnd": 2.5
+        }
+      }
+    }
+  }
+}

@@ -18,6 +18,15 @@ export interface SampleInstrumentOptions {
   readonly release?: number;
   readonly staccatoRelease?: number;
   readonly volume?: number;
+  /** 提供时从压缩字节加载并自行解码；未提供时保持 ToneAudioBuffers 的 URL 加载。 */
+  readonly loadSampleBytes?: (url: string) => Promise<ArrayBuffer>;
+  /** 全部采样准备完成后的回调；缓存使用时间等副作用不应阻断加载。 */
+  readonly onLoaded?: () => void;
+}
+
+interface LoadedSample extends SampleDefinition {
+  readonly midi: number;
+  readonly buffer: AudioBuffer;
 }
 
 /** 采样音源负责音高与持续/释放方式，结束时间完全由外部 noteOff 决定。 */
@@ -38,7 +47,7 @@ export function createSampleInstrument(options: SampleInstrumentOptions): Instru
           let loaded = 0;
           let nextSample = 0;
           let settled = false;
-          const bank = new tone.ToneAudioBuffers({ baseUrl: options.baseUrl });
+          const bank = new tone.ToneAudioBuffers({ baseUrl: options.loadSampleBytes ? '' : options.baseUrl });
           buffers = bank;
           const fail = (error: Error) => {
             if (settled) return;
@@ -48,11 +57,6 @@ export function createSampleInstrument(options: SampleInstrumentOptions): Instru
           const resetTimeout = () => {
             clearTimeout(timeout);
             timeout = setTimeout(() => fail(new Error('采样加载超时，请重试')), 30000);
-          };
-          const loadNext = () => {
-            if (settled || nextSample >= definitions.length) return;
-            const { note, definition } = definitions[nextSample++];
-            bank.add(note, definition.url, sampleLoaded, fail);
           };
           const sampleLoaded = () => {
             if (settled) return;
@@ -66,11 +70,27 @@ export function createSampleInstrument(options: SampleInstrumentOptions): Instru
               loadNext();
             }
           };
+          const loadNext = () => {
+            if (settled || nextSample >= definitions.length) return;
+            const { note, definition } = definitions[nextSample++];
+            if (options.loadSampleBytes) {
+              options.loadSampleBytes(definition.url)
+                .then(bytes => tone.getContext().decodeAudioData(bytes))
+                .then(buffer => {
+                  if (settled) return;
+                  bank.add(note, buffer);
+                  sampleLoaded();
+                })
+                .catch(fail);
+              return;
+            }
+            bank.add(note, definition.url, sampleLoaded, fail);
+          };
           onProgress?.(0, definitions.length);
           resetTimeout();
           for (let i = 0; i < Math.min(concurrency, definitions.length); i++) loadNext();
         });
-        const samples = definitions.map(({ note, definition }) => {
+        const samples: LoadedSample[] = definitions.map(({ note, definition }) => {
           const buffer = buffers!.get(note).get()!;
           if (definition.loopStart !== undefined || definition.loopEnd !== undefined) {
             if (definition.loopStart === undefined || definition.loopEnd === undefined
@@ -81,6 +101,7 @@ export function createSampleInstrument(options: SampleInstrumentOptions): Instru
           return { ...definition, midi: tone.Frequency(note).toMidi(), buffer };
         });
         const loadedBuffers = buffers!;
+        try { options.onLoaded?.(); } catch { /* 缓存元数据更新失败不应阻断播放。 */ }
         return {
           createVoice: () => {
             const gain = new tone.Gain({ context: output.context, gain: tone.dbToGain(options.volume ?? 0) }).connect(output);

@@ -4,8 +4,12 @@ import type { PitchSample } from '@hh-jianpu/score-view';
 
 /** 偏差在半个音以内计为优秀。 */
 const EXCELLENT_LIMIT_SEMITONES = 0.5;
-/** “有点偏”的音也按 60 分计入总分，整体以鼓励为主。 */
-const OFF_WEIGHT = 0.6;
+/** 偏差在 1.5 个半音以内计为良好，超过计为偏差。 */
+const GOOD_LIMIT_SEMITONES = 1.5;
+/** 三档音准的计分权重，整体以鼓励为主。 */
+const EXCELLENT_WEIGHT = 1;
+const GOOD_WEIGHT = 0.7;
+const WRONG_WEIGHT = 0.4;
 
 export type RecordingGrade = 'perfect' | 'great' | 'good' | 'keep-going';
 
@@ -13,9 +17,11 @@ export interface RecordingScore {
   /** 0–100 的总分。 */
   readonly total: number;
   readonly excellentPercent: number;
-  readonly offPercent: number;
+  readonly goodPercent: number;
+  readonly wrongPercent: number;
   readonly excellentCount: number;
-  readonly offCount: number;
+  readonly goodCount: number;
+  readonly wrongCount: number;
   readonly evaluatedCount: number;
   /** 本次实际练习到的音符数。 */
   readonly practicedNoteCount: number;
@@ -23,24 +29,22 @@ export interface RecordingScore {
   readonly totalNoteCount: number;
   readonly grade: RecordingGrade;
   readonly gradeLabel: string;
-  /** 大标题与语音播报使用的英文。 */
+  /** 成绩海报上的英文评级。 */
   readonly headline: string;
-  readonly spoken: string;
   readonly message: string;
 }
 
 interface GradeText {
   readonly gradeLabel: string;
   readonly headline: string;
-  readonly spoken: string;
   readonly message: string;
 }
 
 const GRADE_TEXT: Record<RecordingGrade, GradeText> = {
-  perfect: { gradeLabel: '完美', headline: 'PERFECT', spoken: 'Perfect', message: '音准非常稳定，状态完美！' },
-  great: { gradeLabel: '很棒', headline: 'GREAT', spoken: 'Great', message: '大部分音都很准，继续保持！' },
-  good: { gradeLabel: '不错', headline: 'GOOD', spoken: 'Good', message: '整体完成得不错，再稳一点会更好。' },
-  'keep-going': { gradeLabel: '继续加油', headline: 'KEEP GOING', spoken: 'Keep going', message: '已经完整演奏一遍，下次一定会更准！' },
+  perfect: { gradeLabel: '完美', headline: 'PERFECT', message: '音准非常稳定，状态完美！' },
+  great: { gradeLabel: '很棒', headline: 'GREAT', message: '大部分音都很准，继续保持！' },
+  good: { gradeLabel: '不错', headline: 'GOOD', message: '整体完成得不错，再稳一点会更好。' },
+  'keep-going': { gradeLabel: '继续加油', headline: 'KEEP GOING', message: '已经完整演奏一遍，下次一定会更准！' },
 };
 
 /** 曲谱中每个发声元素对应的绝对 MIDI；延音线沿用前一个音。 */
@@ -77,7 +81,8 @@ export function scoreRecording(score: Score | null, samples: readonly PitchSampl
   const { pitches, totalNoteCount } = buildCorrectPitches(score);
   const practicedNotes = new Set<number>();
   let excellentCount = 0;
-  let offCount = 0;
+  let goodCount = 0;
+  let wrongCount = 0;
   for (const sample of samples) {
     if (sample.n === undefined || !Number.isFinite(sample.m)) continue;
     const correctMidi = pitches.get(sample.n);
@@ -85,21 +90,28 @@ export function scoreRecording(score: Score | null, samples: readonly PitchSampl
     practicedNotes.add(sample.n);
     const diff = Math.abs(sample.m - correctMidi);
     if (diff <= EXCELLENT_LIMIT_SEMITONES) excellentCount += 1;
-    else offCount += 1;
+    else if (diff <= GOOD_LIMIT_SEMITONES) goodCount += 1;
+    else wrongCount += 1;
   }
-  const evaluatedCount = excellentCount + offCount;
+  const evaluatedCount = excellentCount + goodCount + wrongCount;
   if (evaluatedCount === 0) return null;
 
   const excellentPercent = Math.round((excellentCount / evaluatedCount) * 100);
-  const offPercent = 100 - excellentPercent;
-  const total = Math.round(((excellentCount + offCount * OFF_WEIGHT) / evaluatedCount) * 100);
+  const goodPercent = Math.round((goodCount / evaluatedCount) * 100);
+  const wrongPercent = Math.max(0, 100 - excellentPercent - goodPercent);
+  const total = Math.round((
+    (excellentCount * EXCELLENT_WEIGHT + goodCount * GOOD_WEIGHT + wrongCount * WRONG_WEIGHT)
+    / evaluatedCount
+  ) * 100);
   const grade: RecordingGrade = total >= 95 ? 'perfect' : total >= 85 ? 'great' : total >= 70 ? 'good' : 'keep-going';
   return {
     total,
     excellentPercent,
-    offPercent,
+    goodPercent,
+    wrongPercent,
     excellentCount,
-    offCount,
+    goodCount,
+    wrongCount,
     evaluatedCount,
     practicedNoteCount: practicedNotes.size,
     totalNoteCount,

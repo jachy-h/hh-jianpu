@@ -3,7 +3,7 @@ import {
   directionTo,
   getPatrolBounds,
   pickNextTarget,
-  pickRestFacing,
+  pickRunTarget,
   stepToward,
 } from '../components/PagePet/pagePetMotion';
 import { resolvePointerTracking } from '../components/PagePet/pagePetInteraction';
@@ -42,20 +42,29 @@ describe('pagePetMotion', () => {
     expect(directionTo(-20, -20)).toBe(1);
   });
 
-  it('keeps facing left once the cat is already left', () => {
-    expect(pickRestFacing(-1, () => 1)).toBe(-1);
-    expect(pickRestFacing(-1, () => 0)).toBe(-1);
+  it('picks a run target far enough to keep moving', () => {
+    const bounds = { min: -140, max: 0 };
+    expect(pickRunTarget(0, bounds, () => 0.1)).toBe(-126);
+    expect(pickRunTarget(0, bounds, () => 0.5)).toBe(-140);
+    expect(pickRunTarget(-140, bounds, () => 0.5)).toBe(0);
   });
 
-  it('faces left more often than right when resting', () => {
-    expect(pickRestFacing(1, () => 0.5)).toBe(-1);
-    expect(pickRestFacing(1, () => 0.9)).toBe(1);
+  it('keeps run targets inside the playground even on short stages', () => {
+    const bounds = { min: -48, max: 0 };
+    const target = pickRunTarget(0, bounds, () => 0.5);
+    expect(target).toBeGreaterThanOrEqual(bounds.min);
+    expect(target).toBeLessThanOrEqual(bounds.max);
+    expect(Math.abs(target)).toBe(48);
   });
 });
 
 describe('resolvePointerTracking', () => {
   it('matches the cursor with eyes and a light head turn while resting', () => {
     expect(resolvePointerTracking('rest', true)).toEqual({ eyes: 0.65, head: 0.28, scope: 'window' });
+  });
+
+  it('keeps the eyes on the cursor with less head movement while lying down', () => {
+    expect(resolvePointerTracking('lie', true)).toEqual({ eyes: 0.55, head: 0.12, scope: 'window' });
   });
 
   it('only moves the eyes while walking or running', () => {

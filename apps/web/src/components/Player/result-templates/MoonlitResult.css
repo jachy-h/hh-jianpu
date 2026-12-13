@@ -1,0 +1,159 @@
+.moonlit-result {
+  --moonlit-paper: #ceced8;
+  --moonlit-ink: #193246;
+  --moonlit-accent: #a83b2b;
+  --moonlit-serif: "Songti SC", "Noto Serif CJK SC", SimSun, Georgia, serif;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 133.333cqw;
+  overflow: hidden;
+  border-radius: 0.6rem;
+  background: #d5d5de;
+  color: var(--moonlit-ink);
+  box-shadow: 0 1rem 3rem #0005;
+}
+
+.moonlit-result-artwork {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  width: 100%;
+  height: auto;
+}
+
+.moonlit-result-header {
+  min-height: 82.5cqw;
+  padding: 6.8cqw 6cqw 0;
+}
+
+.moonlit-result-header time {
+  display: block;
+  font-size: 3.5cqw;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.035em;
+}
+
+.moonlit-result-header h2 {
+  display: -webkit-box;
+  max-width: 68cqw;
+  margin-top: 3.5cqw;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font: 700 6.1cqw/1.14 var(--moonlit-serif);
+}
+
+.moonlit-result-number {
+  margin-top: 3cqw;
+  color: #325a74;
+  font: 400 22cqw/0.94 Georgia, serif;
+  letter-spacing: -0.06em;
+  white-space: nowrap;
+}
+
+.moonlit-result-number span {
+  margin-left: 2cqw;
+  color: var(--moonlit-ink);
+  font: 600 4.2cqw/1 var(--moonlit-serif);
+  letter-spacing: normal;
+}
+
+.moonlit-result-grade {
+  margin-top: 1.8cqw;
+  max-width: 43cqw;
+  font-size: 3cqw;
+  letter-spacing: 0.12em;
+}
+
+.moonlit-result-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2.6cqw;
+  padding: 0 7.7cqw 5.4cqw;
+}
+
+.moonlit-result-line {
+  margin: 0;
+}
+
+.moonlit-result-line svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.moonlit-result-line text {
+  fill: currentColor;
+  font: 11px ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.moonlit-result-latest {
+  color: var(--moonlit-accent);
+}
+
+.moonlit-result-line figcaption {
+  margin-top: 0.6cqw;
+  color: #344756;
+  font-size: max(0.625rem, 2.9cqw);
+  text-align: right;
+}
+
+.moonlit-result-line figcaption span {
+  margin-left: 1.4cqw;
+}
+
+.moonlit-result-content blockquote {
+  margin: 0;
+  font: 600 4.65cqw/1.4 var(--moonlit-serif);
+}
+
+.moonlit-result-content blockquote [lang="en"] {
+  margin-top: 0.8cqw;
+  font: 400 max(0.69rem, 3.25cqw)/1.25 ui-sans-serif, system-ui, sans-serif;
+}
+
+.moonlit-result-content footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.3rem;
+  margin-top: auto;
+  font-size: max(0.69rem, 2.95cqw);
+}
+
+.moonlit-result-content footer span {
+  margin-inline: 0.15em;
+}
+
+.moonlit-result[data-instrument="harmonica"] {
+  --moonlit-paper: #24385a;
+  --moonlit-ink: #fff0c9;
+  --moonlit-accent: #ff806e;
+  background: var(--moonlit-paper);
+}
+
+.moonlit-result[data-instrument="harmonica"] .moonlit-result-header {
+  min-height: 65cqw;
+}
+
+.moonlit-result[data-instrument="harmonica"] .moonlit-result-header h2 {
+  max-width: 58cqw;
+}
+
+.moonlit-result[data-instrument="harmonica"] .moonlit-result-number,
+.moonlit-result[data-instrument="harmonica"] .moonlit-result-line figcaption {
+  color: var(--moonlit-ink);
+}
+
+.moonlit-result[data-instrument="harmonica"] .moonlit-result-content {
+  gap: 4cqw;
+}
+
+.moonlit-result[data-instrument="harmonica"] .moonlit-result-content footer {
+  margin-top: 0;
+}

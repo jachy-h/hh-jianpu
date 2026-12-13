@@ -63,16 +63,9 @@ pnpm build
 
 识谱引擎是独立包 [`packages/omr`](packages/omr/README.md)，同一份代码也供离线评测使用。编辑器顶栏的「识图」入口走同一套浏览器识别。
 
-### Windows 客户端开发
-
-- `pnpm dev:desktop` 启动本地桌面调试窗口，使用独立的 4002 端口。
-- `pnpm release:desktop <版本号>` 构建、验签并发布 Windows x64 预览版到 Gitee。加上 `--build-only` 可在本机生成签名制品。
-
-构建环境、签名配置和原型验收步骤见[桌面客户端说明](apps/desktop/README.md)。
-
 ### 自动部署
 
-只有推送 `v*` 版本标签才会触发 GitHub Actions：依次运行 lint、共享包构建、测试、模块边界检查、Web 构建，并部署到 GitHub Pages。普通提交、PR 和手动操作都不会触发。客户端不在 Actions 中构建，需要时使用 `pnpm build:desktop` 在本机构建。
+只有推送 `v*` 版本标签才会触发 GitHub Actions：依次运行 lint、共享包构建、测试、模块边界检查、Web 构建，并部署到 GitHub Pages。普通提交、PR 和手动操作都不会触发。
 
 ---
 

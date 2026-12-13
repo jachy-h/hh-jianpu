@@ -1,12 +1,11 @@
 {
   "name": "@hh-jianpu/web",
-  "version": "0.16.2",
+  "version": "0.16.4",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "build:desktop": "tsc -b && vite build --mode desktop",
     "preview": "vite preview",
     "lint": "eslint src/",
     "test": "vitest run"
@@ -26,8 +25,6 @@
     "@hh-jianpu/score-view": "workspace:*",
     "@jachy/black-cat": "0.4.1",
     "@lezer/highlight": "^1.2.3",
-    "@tauri-apps/api": "2.13.0",
-    "@tauri-apps/plugin-updater": "2.14.1",
     "canvas-confetti": "^1.9.4",
     "jsonc-parser": "^3.3.1",
     "motion": "^14.8.0",

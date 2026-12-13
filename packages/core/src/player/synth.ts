@@ -23,6 +23,8 @@ export interface PlayerOptions {
   };
   /** 采样准备进度（0–1），结束时传入 null。 */
   readonly onInstrumentProgress?: (progress: number | null) => void;
+  /** 解码后音色库的驻留上限；默认 2，当前选中和正在播放的音色始终保留。 */
+  readonly maxResidentInstrumentBanks?: number;
 }
 
 export type NoteHighlightCallback = (noteIndex: number, activeIndices?: number[]) => void;
@@ -50,6 +52,8 @@ export class Player {
   private noteSequence = 0;
   private loopEndHandler: ((time: number) => void) | null = null;
   private readonly instrumentBanks = new Map<string, InstrumentBank>();
+  private instrumentBankRecency: string[] = [];
+  private readonly maxResidentInstrumentBanks: number;
   private readonly instrumentLoads = new Map<string, { promise: Promise<void>; progress: number | null }>();
   private instrumentGeneration = 0;
   private _instrumentId: string;
@@ -79,6 +83,9 @@ export class Player {
     if (options.instrumentFallback && !this.instrumentDefinitions.has(options.instrumentFallback.id)) {
       throw new Error('未知备用播放音色');
     }
+    const maxResident = options.maxResidentInstrumentBanks ?? 2;
+    if (!Number.isInteger(maxResident) || maxResident < 1) throw new Error('音色库驻留上限必须为正整数');
+    this.maxResidentInstrumentBanks = maxResident;
   }
 
   /** 切换音色时停止播放并释放声部，保留已准备和正在加载的音色资源。 */
@@ -88,7 +95,10 @@ export class Player {
     this.stop();
     this.instrumentGeneration++;
     this.disposeVoices();
+    this.playbackInstrumentId = null;
     this._instrumentId = id;
+    this.touchInstrumentBank(id);
+    this.trimInstrumentBanks();
     this.options.onInstrumentProgress?.(null);
   }
 
@@ -106,8 +116,46 @@ export class Player {
     if (generation === this.instrumentGeneration && this.runtime) await this.prepareInstrument();
   }
 
+  private touchInstrumentBank(id: string): void {
+    const index = this.instrumentBankRecency.indexOf(id);
+    if (index >= 0) this.instrumentBankRecency.splice(index, 1);
+    this.instrumentBankRecency.push(id);
+  }
+
+  private protectedInstrumentBanks(): Set<string> {
+    const protectedIds = new Set<string>([this._instrumentId]);
+    if (this.playbackInstrumentId) protectedIds.add(this.playbackInstrumentId);
+    if (this.warmupInstrumentId) protectedIds.add(this.warmupInstrumentId);
+    for (const id of this.instrumentLoads.keys()) protectedIds.add(id);
+    return protectedIds;
+  }
+
+  private disposeInstrumentBank(id: string): void {
+    const bank = this.instrumentBanks.get(id);
+    if (!bank) return;
+    this.instrumentBanks.delete(id);
+    const index = this.instrumentBankRecency.indexOf(id);
+    if (index >= 0) this.instrumentBankRecency.splice(index, 1);
+    bank.dispose();
+  }
+
+  /** 超出驻留上限时释放最久未使用的音色库，播放和预热中的库不参与回收。 */
+  private trimInstrumentBanks(): void {
+    if (this.instrumentBanks.size <= this.maxResidentInstrumentBanks) return;
+    const protectedIds = this.protectedInstrumentBanks();
+    const candidates = this.instrumentBankRecency.filter(id => this.instrumentBanks.has(id) && !protectedIds.has(id));
+    for (const id of candidates) {
+      if (this.instrumentBanks.size <= this.maxResidentInstrumentBanks) break;
+      this.disposeInstrumentBank(id);
+    }
+    this.instrumentBankRecency = this.instrumentBankRecency.filter(id => this.instrumentBanks.has(id));
+  }
+
   private async prepareInstrument(id = this._instrumentId): Promise<void> {
-    if (this.instrumentBanks.has(id)) return;
+    if (this.instrumentBanks.has(id)) {
+      this.touchInstrumentBank(id);
+      return;
+    }
     const onProgress = this.options.onInstrumentProgress;
     const pending = this.instrumentLoads.get(id);
     if (pending) {
@@ -124,8 +172,11 @@ export class Player {
           load.progress = loaded / total;
           if (id === this._instrumentId) onProgress(load.progress);
         }));
-        if (generation === this.audioGeneration) this.instrumentBanks.set(id, bank);
-        else bank.dispose();
+        if (generation === this.audioGeneration) {
+          this.instrumentBanks.set(id, bank);
+          this.touchInstrumentBank(id);
+          this.trimInstrumentBanks();
+        } else bank.dispose();
       } finally {
         if (generation === this.audioGeneration) {
           this.instrumentLoads.delete(id);
@@ -292,6 +343,8 @@ export class Player {
     const instrumentId = await this.preparePlaybackInstrument(runtime, () => generation === this.warmupGeneration);
     if (!instrumentId || generation !== this.warmupGeneration) return;
     this.warmupInstrumentId = instrumentId;
+    this.touchInstrumentBank(instrumentId);
+    this.trimInstrumentBanks();
 
     let currentBeat = beats;
 
@@ -381,6 +434,8 @@ export class Player {
       this.disposeVoices();
       this.playbackInstrumentId = instrumentId;
     }
+    this.touchInstrumentBank(instrumentId);
+    this.trimInstrumentBanks();
 
     // 用当前 tempo 重新计算时序（确保播放前调整 tempo 滑块立即生效）
     if (this._score) {
@@ -578,8 +633,8 @@ export class Player {
     this.instrumentGeneration++;
     this.instrumentLoads.clear();
     this.disposeVoices();
-    for (const bank of this.instrumentBanks.values()) bank.dispose();
-    this.instrumentBanks.clear();
+    for (const id of [...this.instrumentBanks.keys()]) this.disposeInstrumentBank(id);
+    this.instrumentBankRecency = [];
     this.options.onInstrumentProgress?.(null);
     this.runtime?.dispose();
     this.runtime = null;

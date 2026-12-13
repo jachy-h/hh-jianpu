@@ -7,7 +7,7 @@ import {
   directionTo,
   getPatrolBounds,
   pickNextTarget,
-  pickRestFacing,
+  pickRunTarget,
   randomBetween,
   stepToward,
   type PatrolBounds,
@@ -27,18 +27,22 @@ const REST_MAX_MS = 5200;
 const NAP_LIE_MS = 1500;
 const NAP_SLEEP_MIN_MS = 8000;
 const NAP_SLEEP_MAX_MS = 20_000;
+/** 鼠标连续没有动作这么久，就在下一个稳定坐姿趴下睡觉。 */
+const IDLE_SLEEP_MS = 30_000;
+const NAP_WAKE_TIMEOUT_MS = 2500;
 const WALK_SPEED_MIN = 38;
 const WALK_SPEED_MAX = 54;
-const RUN_SPEED_MIN = 90;
-const RUN_SPEED_MAX = 130;
+const RUN_SPEED_MIN = 120;
+const RUN_SPEED_MAX = 160;
 const JUMP_MS = 1500;
 const STRETCH_STAND_MS = 500;
 const STRETCH_DURATION_MS = 1700;
 const REACTION_MS = 1100;
 const DISMISS_MS = 200;
-const PET_HOVER_DELAY_MS = 1200;
-const PET_RETRY_MS = 150;
-const PET_RETRY_LIMIT_MS = 3000;
+const HOVER_ACTION_DELAY_MS = 1200;
+const HOVER_ACTION_COOLDOWN_MS = 4000;
+const HOVER_RETRY_MS = 300;
+const HOVER_LIE_MS = 2600;
 const PET_REACTION_MS = 1700;
 const WAKE_SLEEPY_MS = 1600;
 const WAVE_DURATION_MS = 1500;
@@ -72,15 +76,24 @@ function createLandingDust(): SVGGElement {
 }
 
 type Direction = 1 | -1;
-type PetMode = 'rest' | 'walk' | 'run' | 'nap' | 'stretch' | 'jump';
-type NapPhase = 'lie' | 'sleep';
+type PetMode = 'rest' | 'walk' | 'run' | 'lie' | 'nap' | 'stretch' | 'jump';
+type NapPhase = 'lie' | 'sleep' | 'wake';
+type NapReason = 'short' | 'idle';
 type StretchPhase = 'stand' | 'act';
 
 interface PetBehavior {
   mode: PetMode;
   napPhase: NapPhase;
+  napReason: NapReason;
   stretchPhase: StretchPhase;
 }
+
+const REST_BEHAVIOR: PetBehavior = {
+  mode: 'rest',
+  napPhase: 'lie',
+  napReason: 'short',
+  stretchPhase: 'stand',
+};
 
 const PagePetLayer: React.FC = () => {
   const hidden = useStore((state) => state.pagePetHidden);
@@ -102,7 +115,7 @@ const PagePetLayer: React.FC = () => {
   const dustAnimationRef = useRef<Animation | null>(null);
 
   // 行为状态放在 ref 里，避免每帧触发 React 重渲染。
-  const behaviorRef = useRef<PetBehavior>({ mode: 'rest', napPhase: 'lie', stretchPhase: 'stand' });
+  const behaviorRef = useRef<PetBehavior>({ ...REST_BEHAVIOR });
   const clockRef = useRef(0);
   const lastFrameRef = useRef(0);
   const deadlineRef = useRef(INITIAL_REST_MS);
@@ -115,8 +128,10 @@ const PagePetLayer: React.FC = () => {
   const reactionUntilRef = useRef(0);
   const stretchStartedAtRef = useRef(0);
   const lastShiftRef = useRef(Number.NaN);
-  const petAtRef = useRef(0);
-  const petDeadlineRef = useRef(0);
+  const lastActivityRef = useRef(0);
+  const napStartedAtRef = useRef(0);
+  const hoverNextAtRef = useRef(0);
+  const hoverUntilRef = useRef(0);
   const trackingKeyRef = useRef('');
 
   /** 把当前位置写到 DOM；只在变化时写。朝向由包内 `setFacing` 负责。 */
@@ -125,10 +140,6 @@ const PagePetLayer: React.FC = () => {
       lastShiftRef.current = shiftRef.current;
       wrapperRef.current.style.transform = `translate3d(${shiftRef.current.toFixed(2)}px, 0, 0)`;
     }
-  }, []);
-
-  const applyFacing = useCallback((direction: Direction) => {
-    catRef.current?.setFacing(direction === 1 ? 'right' : 'left');
   }, []);
 
   /** 行为切换时按模式更新视线跟随；相同配置不重复下发给包。 */
@@ -247,8 +258,10 @@ const PagePetLayer: React.FC = () => {
       shiftRef.current = 0;
       directionRef.current = -1;
       cat.setFacing('left');
-      behaviorRef.current = { mode: 'rest', napPhase: 'lie', stretchPhase: 'stand' };
+      behaviorRef.current = { ...REST_BEHAVIOR };
       targetShiftRef.current = null;
+      hoverNextAtRef.current = 0;
+      hoverUntilRef.current = 0;
       syncTransform();
       return undefined;
     }
@@ -262,82 +275,144 @@ const PagePetLayer: React.FC = () => {
     lastFrameRef.current = 0;
     reactionUntilRef.current = 0;
     hoverRef.current = false;
-    petAtRef.current = 0;
-    petDeadlineRef.current = 0;
+    hoverNextAtRef.current = 0;
+    hoverUntilRef.current = 0;
+    lastActivityRef.current = 0;
+    napStartedAtRef.current = 0;
     deadlineRef.current = INITIAL_REST_MS;
-    behaviorRef.current = { mode: 'rest', napPhase: 'lie', stretchPhase: 'stand' };
+    behaviorRef.current = { ...REST_BEHAVIOR };
     playState('sit');
     cat.setExpression(null);
     syncTransform();
 
+    const faceLeft = () => {
+      directionRef.current = -1;
+      cat.setFacing('left');
+    };
+
     const startMove = (mode: 'walk' | 'run', minSpeed: number, maxSpeed: number) => {
       const bounds = boundsRef.current;
-      const target = pickNextTarget(shiftRef.current, bounds);
+      const current = shiftRef.current;
+      const target = mode === 'run' ? pickRunTarget(current, bounds) : pickNextTarget(current, bounds);
+      if (Math.abs(target - current) < 1) {
+        playState('sit');
+        enterRest();
+        return;
+      }
       targetShiftRef.current = target;
-      directionRef.current = directionTo(shiftRef.current, target);
+      directionRef.current = directionTo(current, target);
       cat.setFacing(directionRef.current === 1 ? 'right' : 'left');
       speedRef.current = randomBetween(minSpeed, maxSpeed);
       behaviorRef.current.mode = mode;
       playState(mode === 'run' ? 'run' : 'walk');
     };
 
-    const startNap = () => {
-      behaviorRef.current = { mode: 'nap', napPhase: 'lie', stretchPhase: 'stand' };
+    const startNap = (reason: NapReason) => {
+      behaviorRef.current = { mode: 'nap', napPhase: 'lie', napReason: reason, stretchPhase: 'stand' };
+      napStartedAtRef.current = clockRef.current;
+      targetShiftRef.current = null;
+      faceLeft();
+      cat.setExpression(null);
       playState('lie');
       deadlineRef.current = clockRef.current + NAP_LIE_MS;
     };
 
+    const startHoverLie = () => {
+      behaviorRef.current = { mode: 'lie', napPhase: 'lie', napReason: 'short', stretchPhase: 'stand' };
+      targetShiftRef.current = null;
+      faceLeft();
+      playState('lie');
+      deadlineRef.current = clockRef.current + HOVER_LIE_MS;
+    };
+
     const startStretch = () => {
-      behaviorRef.current = { mode: 'stretch', napPhase: 'lie', stretchPhase: 'stand' };
+      behaviorRef.current = { mode: 'stretch', napPhase: 'lie', napReason: 'short', stretchPhase: 'stand' };
+      targetShiftRef.current = null;
+      faceLeft();
       stretchStartedAtRef.current = clockRef.current;
       playState('idle');
       deadlineRef.current = clockRef.current + STRETCH_STAND_MS;
     };
 
-    /** 坐下休息时更常朝左；悬停期间保留用户靠近时选定的朝向。 */
-    const faceRest = () => {
-      if (hoverRef.current) return;
-      const facing = pickRestFacing(directionRef.current);
-      if (facing === directionRef.current) return;
-      directionRef.current = facing;
-      cat.setFacing(facing === 1 ? 'right' : 'left');
-    };
-
+    /** 所有静止姿态一律朝左；只有向右走/跑时才转身。 */
     const enterRest = () => {
-      behaviorRef.current.mode = 'rest';
+      behaviorRef.current = { ...REST_BEHAVIOR };
       targetShiftRef.current = null;
-      faceRest();
+      faceLeft();
       deadlineRef.current = clockRef.current + randomBetween(REST_MIN_MS, REST_MAX_MS);
-      if (hoverRef.current) cat.setExpression('curious');
+      if (hoverRef.current) {
+        cat.setExpression('curious');
+        if (hoverNextAtRef.current === 0 && hoverUntilRef.current === 0) {
+          hoverNextAtRef.current = clockRef.current + HOVER_ACTION_DELAY_MS;
+        }
+      }
     };
 
-    /** 悬停够久后招手 + 爱心；等不到坐姿就重试，超时放弃。 */
-    const tryHoverPet = (clock: number) => {
-      if (!hoverRef.current || petAtRef.current <= 0 || clock < petAtRef.current) return;
+    /** 睡眠中醒来的过渡：sleep → lie → sit，期间先显示 sleepy。 */
+    const wakeFromNap = () => {
       const behavior = behaviorRef.current;
-      if (behavior.mode === 'jump' || behavior.mode === 'nap') {
-        petAtRef.current = 0;
+      if (behavior.mode !== 'nap' || behavior.napPhase === 'wake') return;
+      if (behavior.napPhase === 'sleep') {
+        behavior.napPhase = 'wake';
+        playState('lie');
+        cat.setExpression('sleepy');
+        reactionUntilRef.current = clockRef.current + WAKE_SLEEPY_MS;
+        deadlineRef.current = clockRef.current + NAP_WAKE_TIMEOUT_MS;
         return;
       }
-      if (cat.state !== 'sit') {
-        petAtRef.current = clock > petDeadlineRef.current ? 0 : clock + PET_RETRY_MS;
+      playState('sit');
+      enterRest();
+    };
+
+    /** 悬停轻互动：招手 + 爱心 / 趴下片刻 / 伸懒腰，动作之间留冷却。 */
+    const tryHoverPet = (clock: number) => {
+      if (!hoverRef.current || hoverUntilRef.current > 0) return;
+      if (hoverNextAtRef.current <= 0 || clock < hoverNextAtRef.current) return;
+      const behavior = behaviorRef.current;
+      if (behavior.mode !== 'rest' || cat.state !== 'sit') return;
+
+      hoverNextAtRef.current = 0;
+      const roll = Math.random();
+      if (roll < 0.5) {
+        if (!cat.playAction('wave')) {
+          hoverNextAtRef.current = clock + HOVER_RETRY_MS;
+          return;
+        }
+        cat.setLayer('heart', true);
+        cat.setExpression('happy');
+        reactionUntilRef.current = clock + PET_REACTION_MS;
+        hoverUntilRef.current = clock + PET_REACTION_MS;
+        deadlineRef.current = clock + WAVE_DURATION_MS;
         return;
       }
-      if (!cat.playAction('wave')) {
-        petAtRef.current = clock > petDeadlineRef.current ? 0 : clock + PET_RETRY_MS;
+
+      if (roll < 0.75) {
+        startHoverLie();
+        hoverUntilRef.current = clock + HOVER_LIE_MS + HOVER_RETRY_MS;
         return;
       }
-      cat.setLayer('heart', true);
-      cat.setExpression('happy');
-      reactionUntilRef.current = clock + PET_REACTION_MS;
-      petAtRef.current = 0;
-      behaviorRef.current = { mode: 'rest', napPhase: 'lie', stretchPhase: 'stand' };
-      targetShiftRef.current = null;
-      deadlineRef.current = clock + WAVE_DURATION_MS;
+
+      startStretch();
+      hoverUntilRef.current = clock + STRETCH_STAND_MS + STRETCH_DURATION_MS + HOVER_RETRY_MS * 2;
+    };
+
+    /** 动作结束后重新允许悬停互动，并保持 curious 表情。 */
+    const updateHoverTimer = (clock: number) => {
+      if (!hoverRef.current) {
+        hoverNextAtRef.current = 0;
+        hoverUntilRef.current = 0;
+        return;
+      }
+      if (hoverUntilRef.current > 0 && clock >= hoverUntilRef.current) {
+        hoverUntilRef.current = 0;
+        hoverNextAtRef.current = clock + HOVER_ACTION_COOLDOWN_MS;
+        if (reactionUntilRef.current === 0) cat.setExpression('curious');
+      }
     };
 
     const update = (delta: number) => {
       const clock = clockRef.current;
+      const idleFor = clock - lastActivityRef.current;
 
       if (reactionUntilRef.current > 0 && clock >= reactionUntilRef.current) {
         reactionUntilRef.current = 0;
@@ -345,6 +420,7 @@ const PagePetLayer: React.FC = () => {
       }
 
       applyTracking(behaviorRef.current.mode);
+      updateHoverTimer(clock);
       tryHoverPet(clock);
 
       const behavior = behaviorRef.current;
@@ -358,31 +434,55 @@ const PagePetLayer: React.FC = () => {
       }
 
       if (behavior.mode === 'nap') {
-        // 悬停不打断打盹；等鼠标离开后再按计时醒。
-        if (hovered || clock < deadlineRef.current) return;
+        // 空闲睡眠只在鼠标再次活动时叫醒；随机小盹按计时醒。
+        if (behavior.napReason === 'idle' && lastActivityRef.current > napStartedAtRef.current) {
+          wakeFromNap();
+          return;
+        }
+        if (behavior.napPhase === 'wake') {
+          if (cat.state === 'lie' || clock >= deadlineRef.current) {
+            playState('sit');
+            enterRest();
+          }
+          return;
+        }
+        if (clock < deadlineRef.current) return;
         if (behavior.napPhase === 'lie') {
+          // 先等趴下的过渡真正结束，避免在半空中切到 sleep。
+          if (cat.state !== 'lie') {
+            deadlineRef.current = clock + 120;
+            return;
+          }
           behavior.napPhase = 'sleep';
           playState('sleep');
-          deadlineRef.current = clock + randomBetween(NAP_SLEEP_MIN_MS, NAP_SLEEP_MAX_MS);
+          deadlineRef.current = behavior.napReason === 'idle'
+            ? Number.POSITIVE_INFINITY
+            : clock + randomBetween(NAP_SLEEP_MIN_MS, NAP_SLEEP_MAX_MS);
         } else {
-          playState('sit');
-          enterRest();
+          behavior.napPhase = 'wake';
+          playState('lie');
+          deadlineRef.current = clock + NAP_WAKE_TIMEOUT_MS;
         }
         return;
       }
 
+      if (behavior.mode === 'lie') {
+        if (clock < deadlineRef.current) return;
+        playState('sit');
+        enterRest();
+        return;
+      }
+
       if (behavior.mode === 'walk' || behavior.mode === 'run') {
-        // 悬停时原地坐下，离开后重新排下一次动作。
-        if (hovered) {
+        const target = targetShiftRef.current;
+        if (target === null) {
           playState('sit');
           enterRest();
           return;
         }
-        const target = targetShiftRef.current;
-        if (target === null) {
-          enterRest();
-          return;
-        }
+        // 等包内状态机离开 sit 再移动：起身过渡期间原地不滑步，
+        // run-start 这类起跑前摇可以边起步边移动。
+        if (cat.state !== 'walk' && cat.state !== 'run' && cat.state !== 'idle') return;
         shiftRef.current = stepToward(shiftRef.current, target, (speedRef.current * delta) / 1000);
         if (shiftRef.current === target) {
           targetShiftRef.current = null;
@@ -420,27 +520,48 @@ const PagePetLayer: React.FC = () => {
         return;
       }
 
+      // 悬停期间只做轻互动，不巡逻、不打盹。
       if (hovered) return;
-      if (clock < deadlineRef.current) return;
       // 等站姿/坐姿稳定后再安排下一个动作，避免在趴下或跑动过渡中起步。
       if (cat.state !== 'sit' && cat.state !== 'idle') {
         deadlineRef.current = clock + 150;
         return;
       }
+      // 鼠标长时间没动：先让当前这一趟走完，再趴下睡觉。
+      if (idleFor >= IDLE_SLEEP_MS) {
+        startNap('idle');
+        return;
+      }
+      if (clock < deadlineRef.current) return;
 
       const roll = Math.random() * 100;
-      if (roll < 45) {
+      if (roll < 42) {
         startMove('walk', WALK_SPEED_MIN, WALK_SPEED_MAX);
-      } else if (roll < 60) {
+      } else if (roll < 58) {
         startMove('run', RUN_SPEED_MIN, RUN_SPEED_MAX);
-      } else if (roll < 85) {
-        startNap();
-      } else if (roll < 95) {
+      } else if (roll < 78) {
+        startNap('short');
+      } else if (roll < 90) {
         startStretch();
       } else {
         deadlineRef.current = clock + randomBetween(REST_MIN_MS, REST_MAX_MS);
       }
     };
+
+    // 只记录最后一次输入时间，不在 rAF 里轮询事件。
+    const markActivity = () => {
+      lastActivityRef.current = clockRef.current;
+    };
+    const activityEvents: ReadonlyArray<readonly [string, AddEventListenerOptions | undefined]> = [
+      ['pointermove', { passive: true }],
+      ['pointerdown', { passive: true }],
+      ['wheel', { passive: true }],
+      ['keydown', undefined],
+      ['scroll', { passive: true }],
+    ];
+    for (const [name, options] of activityEvents) {
+      window.addEventListener(name, markActivity, options);
+    }
 
     let raf = 0;
     const loop = (now: number) => {
@@ -464,11 +585,16 @@ const PagePetLayer: React.FC = () => {
 
     const handleVisibilityChange = () => {
       lastFrameRef.current = 0;
+      // 切回页面时重新计时，避免刚回来就被判定为空闲。
+      if (!document.hidden) lastActivityRef.current = clockRef.current;
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       cancelAnimationFrame(raf);
+      for (const [name, options] of activityEvents) {
+        window.removeEventListener(name, markActivity, options);
+      }
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [applyTracking, hidden, playLandingDust, playState, reduceMotion, smallScreen, syncTransform]);
@@ -480,22 +606,19 @@ const PagePetLayer: React.FC = () => {
   const handlePointerEnter = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'touch' || reduceMotion) return;
     hoverRef.current = true;
+    lastActivityRef.current = clockRef.current;
+    hoverNextAtRef.current = clockRef.current + HOVER_ACTION_DELAY_MS;
+    hoverUntilRef.current = 0;
 
-    // 从哪边靠近就朝哪边转身；脚底锚点由包内 setFacing 保持。
-    const rect = event.currentTarget.getBoundingClientRect();
-    const faceRight = event.clientX >= rect.left + rect.width / 2;
-    directionRef.current = faceRight ? 1 : -1;
-    applyFacing(directionRef.current);
-
+    // 悬停不再按鼠标所在侧转身；跳跃和打盹中的姿态也保持原朝向。
     if (behaviorRef.current.mode === 'nap' || behaviorRef.current.mode === 'jump') return;
     catRef.current?.setExpression('curious');
-    petAtRef.current = clockRef.current + PET_HOVER_DELAY_MS;
-    petDeadlineRef.current = petAtRef.current + PET_RETRY_LIMIT_MS;
-  }, [applyFacing, reduceMotion]);
+  }, [reduceMotion]);
 
   const handlePointerLeave = useCallback(() => {
     hoverRef.current = false;
-    petAtRef.current = 0;
+    hoverNextAtRef.current = 0;
+    hoverUntilRef.current = 0;
     if (reactionUntilRef.current === 0) catRef.current?.setExpression(null);
   }, []);
 
@@ -506,24 +629,27 @@ const PagePetLayer: React.FC = () => {
     const cat = catRef.current;
     if (!cat) return;
 
-    petAtRef.current = 0;
+    lastActivityRef.current = clockRef.current;
     targetShiftRef.current = null;
     if (behaviorRef.current.mode === 'jump') return;
 
     if (behaviorRef.current.mode === 'nap') {
       // 先坐起来，短暂 sleepy，再由 update 恢复；不直接弹成 happy。
-      behaviorRef.current = { mode: 'rest', napPhase: 'lie', stretchPhase: 'stand' };
+      behaviorRef.current = { ...REST_BEHAVIOR };
       playState('sit');
       cat.setExpression('sleepy');
       reactionUntilRef.current = clockRef.current + WAKE_SLEEPY_MS;
       deadlineRef.current = clockRef.current + WAKE_SLEEPY_MS;
-    } else {
-      behaviorRef.current.mode = 'jump';
-      playState('jump');
-      deadlineRef.current = clockRef.current + JUMP_MS;
-      cat.setExpression('happy');
-      reactionUntilRef.current = clockRef.current + REACTION_MS;
+      return;
     }
+
+    behaviorRef.current.mode = 'jump';
+    cat.setFacing('left');
+    directionRef.current = -1;
+    playState('jump');
+    deadlineRef.current = clockRef.current + JUMP_MS;
+    cat.setExpression('happy');
+    reactionUntilRef.current = clockRef.current + REACTION_MS;
   }, [playState, reduceMotion]);
 
   const handleContextMenu = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
@@ -531,7 +657,9 @@ const PagePetLayer: React.FC = () => {
     event.stopPropagation();
     if (dismissTimerRef.current !== null) return;
 
-    petAtRef.current = 0;
+    hoverRef.current = false;
+    hoverNextAtRef.current = 0;
+    hoverUntilRef.current = 0;
     setLeaving(true);
     dismissTimerRef.current = window.setTimeout(() => {
       dismissTimerRef.current = null;

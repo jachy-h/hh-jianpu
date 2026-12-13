@@ -5,6 +5,8 @@ import { createPlaybackOutput, limitOutputSample } from '../adapters/audio/audio
 
 const audio = vi.hoisted(() => ({
   loads: [] as { url: string; onload: () => void; onerror: (error: Error) => void }[],
+  decoded: [] as { note: string; buffer: { duration: number; note: string } }[],
+  decode: vi.fn(async () => ({ duration: 1, note: 'decoded' })),
   sources: [] as { stop: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn>; fadeOut: number;
     start: ReturnType<typeof vi.fn>; options: { playbackRate: number; loop: boolean; loopStart: number; loopEnd: number;
       onended: () => void; url: { duration: number; note: string } } }[],
@@ -13,12 +15,20 @@ const audio = vi.hoisted(() => ({
 
 vi.mock('tone', () => ({
   ToneAudioBuffers: class {
-    add(_note: string, url: string, onload: () => void, onerror: (error: Error) => void) {
-      audio.loads.push({ url, onload, onerror });
+    add(_note: string, url: string | { duration: number; note: string }, onload?: () => void, onerror?: (error: Error) => void) {
+      if (typeof url === 'string') {
+        audio.loads.push({ url, onload: onload!, onerror: onerror! });
+      } else {
+        audio.decoded.push({ note: _note, buffer: url });
+      }
     }
-    get(note: string) { return { get: () => ({ duration: 1, note }) }; }
+    get(note: string) {
+      const decoded = audio.decoded.find(item => item.note === note);
+      return { get: () => decoded?.buffer ?? { duration: 1, note } };
+    }
     dispose = audio.disposeBuffers;
   },
+  getContext: () => ({ decodeAudioData: audio.decode }),
   Gain: class {
     toDestination() { return this; }
     connect(destination: unknown) { audio.connections.push(destination); return this; }
@@ -48,7 +58,8 @@ const output = () => new Tone.Gain(1);
 describe('sample instrument note lifecycle', () => {
   beforeEach(() => {
     vi.useFakeTimers(); vi.clearAllMocks();
-    audio.loads.length = 0; audio.sources.length = 0; audio.connections.length = 0; audio.curves.length = 0;
+    audio.loads.length = 0; audio.decoded.length = 0; audio.sources.length = 0;
+    audio.connections.length = 0; audio.curves.length = 0;
   });
   afterEach(() => { vi.useRealTimers(); });
 
@@ -102,6 +113,38 @@ describe('sample instrument note lifecycle', () => {
     expect(audio.disposeBuffers).toHaveBeenCalledOnce();
     expect(audio.connections).toEqual([bus, bus]);
     expect(audio.curves).toHaveLength(0);
+  });
+
+  it('loads cached bytes, decodes with concurrency, reports progress and marks the instrument loaded', async () => {
+    const loadSampleBytes = vi.fn(async (url: string) => new TextEncoder().encode(url).buffer);
+    const onLoaded = vi.fn();
+    const progress = vi.fn();
+    const instrument = createSampleInstrument({
+      id: 'cached', label: '缓存音色', baseUrl: '/audio/',
+      urls: { C4: 'C4.wav', D4: 'D4.wav' },
+      maxConcurrentSamples: 1,
+      loadSampleBytes,
+      onLoaded,
+    });
+    const bank = await instrument.load(Tone, output(), progress);
+    expect(loadSampleBytes.mock.calls.map(call => call[0])).toEqual(['C4.wav', 'D4.wav']);
+    expect(audio.decode).toHaveBeenCalledTimes(2);
+    expect(progress.mock.calls).toEqual([[0, 2], [1, 2], [2, 2]]);
+    expect(onLoaded).toHaveBeenCalledOnce();
+    expect(audio.loads).toHaveLength(0);
+    bank.dispose();
+    expect(audio.disposeBuffers).toHaveBeenCalledOnce();
+  });
+
+  it('cleans up when cached bytes cannot be decoded and keeps loading recoverable', async () => {
+    audio.decode.mockRejectedValueOnce(new Error('decode failed'));
+    const instrument = createSampleInstrument({
+      id: 'cached', label: '缓存音色', baseUrl: '/audio/',
+      urls: { C4: 'C4.wav' },
+      loadSampleBytes: async () => new ArrayBuffer(1),
+    });
+    await expect(instrument.load(Tone, output())).rejects.toThrow('decode failed');
+    expect(audio.disposeBuffers).toHaveBeenCalledOnce();
   });
 
   it('restores a paused sample from the sustain loop rather than repeating its attack', async () => {

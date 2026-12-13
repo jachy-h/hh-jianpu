@@ -10,6 +10,8 @@ interface ModalProps {
   readonly describedBy?: string;
   /** 追加到弹窗根节点的类名，用于控制宽度、层级等。 */
   readonly className?: string;
+  /** 点击遮罩是否关闭，默认 true；需要避免误触时设为 false。 */
+  readonly closeOnBackdrop?: boolean;
   /**
    * dialog：原生 <dialog>（默认，自带焦点约束）；
    * overlay：自绘遮罩，用于需要与页面层叠配合的动效弹窗（如彩带）。
@@ -38,6 +40,7 @@ const Modal: React.FC<ModalProps> = ({
   labelledBy,
   describedBy,
   className = '',
+  closeOnBackdrop = true,
   variant = 'dialog',
   children,
 }) => {
@@ -92,9 +95,10 @@ const Modal: React.FC<ModalProps> = ({
 
   const handleBackdropClick = useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
-      if (event.target === event.currentTarget) onCloseRef.current();
+      if (!closeOnBackdrop || event.target !== event.currentTarget) return;
+      onCloseRef.current();
     },
-    [],
+    [closeOnBackdrop],
   );
 
   const handleKeyDown = useCallback(

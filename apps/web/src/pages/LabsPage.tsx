@@ -12,7 +12,7 @@ interface Experiment {
   readonly external?: boolean;
 }
 
-const webExperiments: readonly Experiment[] = [
+const experiments: readonly Experiment[] = [
   { path: '/labs/instruments', number: '10', title: '乐器跟谱', description: '跟着简谱试听，查看半音阶口琴的吹吸和洞箫的指法。', tag: 'MUSIC' },
   { path: '/labs/transpose', number: '09', title: '移调与调号转换', description: '比较升调、降调与保持音高的调号转换。', tag: 'NOTATION' },
   { path: '/labs/timbres', number: '08', title: '音色', description: '选择本地曲谱，试听钢琴、口琴、古典吉他和小提琴。', tag: 'MUSIC' },
@@ -22,10 +22,6 @@ const webExperiments: readonly Experiment[] = [
   { path: '/labs/magnetic-arc-menu', number: '02', title: '磁吸弧形菜单', description: '体验沿弧线展开、随指针轻盈响应的操作菜单。', tag: 'INTERACTION' },
   { path: '/labs/music-symbol', number: '04', title: '音符符号', description: '基于 SMuFL 与 Bravura 的六种基本音符展示组件。', tag: 'NOTATION' },
 ];
-
-const experiments = import.meta.env.MODE === 'desktop'
-  ? webExperiments.filter(experiment => experiment.path !== '/labs/recognition')
-  : webExperiments;
 
 const ExperimentItem: React.FC<{ experiment: Experiment }> = ({ experiment }) => {
   const content = (

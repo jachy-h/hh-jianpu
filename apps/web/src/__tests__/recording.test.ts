@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   describeMicrophoneError,
   formatRecordingDuration,
+  formatRecordingTime,
   selectRecordingMimeType,
 } from '../services/recording';
 
@@ -20,6 +21,14 @@ describe('recording', () => {
     expect(formatRecordingDuration(61.6)).toBe('1:02');
     expect(formatRecordingDuration(Number.NaN)).toBe('0:00');
     expect(formatRecordingDuration(-3)).toBe('0:00');
+  });
+
+  it('录音时间按今天、昨天、月日或完整日期展示', () => {
+    const now = new Date(2026, 11, 13, 10, 0, 0);
+    expect(formatRecordingTime(new Date(2026, 11, 13, 8, 57).getTime(), now)).toBe('今天 08:57');
+    expect(formatRecordingTime(new Date(2026, 11, 12, 12, 33).getTime(), now)).toBe('昨天 12:33');
+    expect(formatRecordingTime(new Date(2026, 11, 9, 13, 11).getTime(), now)).toBe('12月9日 13:11');
+    expect(formatRecordingTime(new Date(2025, 11, 9, 13, 11).getTime(), now)).toBe('2025年12月9日');
   });
 
   it('麦克风异常翻译为可读提示', () => {

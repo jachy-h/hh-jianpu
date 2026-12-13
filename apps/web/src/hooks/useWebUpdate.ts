@@ -20,8 +20,7 @@ export interface WebUpdateState {
 
 /**
  * 检查线上是否有新的构建。
- * 页面加载后立即检查，之后定时、回到前台和网络恢复时补查；
- * 桌面端已有 Tauri updater，开发环境不请求。
+ * 页面加载后立即检查，之后定时、回到前台和网络恢复时补查；开发环境不请求。
  */
 export function useWebUpdate(): WebUpdateState {
   const [current] = useState<AppVersionInfo | null>(() => readCurrentVersionInfo(document));
@@ -32,7 +31,6 @@ export function useWebUpdate(): WebUpdateState {
   const mounted = useRef(false);
 
   const supported = import.meta.env.PROD
-    && import.meta.env.MODE !== 'desktop'
     && current !== null;
 
   useEffect(() => {

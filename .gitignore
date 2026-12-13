@@ -14,6 +14,6 @@ artifacts/
 apps/minitool/audio-probe-dist/
 apps/minitool/build/
 packages/score-library/src/resources.generated.ts
-apps/web/desktop-dist/
-apps/desktop/src-tauri/target/
-apps/desktop/src-tauri/gen/
+
+# Local promotion drafts and assets
+/docs/宣传/

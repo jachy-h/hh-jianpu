@@ -7,7 +7,7 @@ const score = parse('---\n标题：评分测试\n调号：C\n拍号：4/4\n速�
 const sample = (n: number, m: number): PitchSample => ({ t: n * 0.1, m, b: n, n });
 
 describe('录音评分', () => {
-  it('偏差半个音以内计为优秀，超过则计为有点偏', () => {
+  it('偏差半个音以内计为优秀，半个音到 1.5 个半音计为良好', () => {
     const result = scoreRecording(score, [
       sample(0, 60),
       sample(1, 62.5),
@@ -15,22 +15,54 @@ describe('录音评分', () => {
       sample(3, 65.2),
     ])!;
     expect(result.excellentCount).toBe(3);
-    expect(result.offCount).toBe(1);
+    expect(result.goodCount).toBe(1);
+    expect(result.wrongCount).toBe(0);
     expect(result.excellentPercent).toBe(75);
-    expect(result.offPercent).toBe(25);
-    expect(result.total).toBe(90);
+    expect(result.goodPercent).toBe(25);
+    expect(result.wrongPercent).toBe(0);
+    expect(result.total).toBe(93);
     expect(result.grade).toBe('great');
+  });
+
+  it('按 0.5 与 1.5 个半音分界统计三档', () => {
+    const result = scoreRecording(score, [
+      sample(0, 60),
+      sample(1, 62.6),
+      sample(2, 65.5),
+      sample(3, 66.6),
+    ])!;
+    expect(result.excellentCount).toBe(1);
+    expect(result.goodCount).toBe(2);
+    expect(result.wrongCount).toBe(1);
+    expect(result.excellentPercent).toBe(25);
+    expect(result.goodPercent).toBe(50);
+    expect(result.wrongPercent).toBe(25);
+    expect(result.total).toBe(70);
+    expect(result.grade).toBe('good');
   });
 
   it('全部优秀时总分 100 并给出 Perfect', () => {
     const result = scoreRecording(score, [sample(0, 60), sample(1, 62.4), sample(2, 63.6), sample(3, 65)])!;
     expect(result.excellentPercent).toBe(100);
-    expect(result.offPercent).toBe(0);
+    expect(result.goodPercent).toBe(0);
+    expect(result.wrongPercent).toBe(0);
     expect(result.total).toBe(100);
     expect(result.practicedNoteCount).toBe(4);
     expect(result.totalNoteCount).toBe(4);
     expect(result.grade).toBe('perfect');
-    expect(result.spoken).toBe('Perfect');
+    expect(result.headline).toBe('PERFECT');
+  });
+
+  it('全良好按 70 分、全偏差按 40 分加权', () => {
+    const good = scoreRecording(score, [sample(0, 60.6), sample(1, 62.6), sample(2, 64.6), sample(3, 65.6)])!;
+    expect(good.goodPercent).toBe(100);
+    expect(good.total).toBe(70);
+    expect(good.grade).toBe('good');
+
+    const wrong = scoreRecording(score, [sample(0, 62), sample(1, 64), sample(2, 66), sample(3, 67)])!;
+    expect(wrong.wrongPercent).toBe(100);
+    expect(wrong.total).toBe(40);
+    expect(wrong.grade).toBe('keep-going');
   });
 
   it('中途停止只按已经练习的音计算，不把后半段计入分母', () => {

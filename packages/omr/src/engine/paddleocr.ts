@@ -1,5 +1,5 @@
 // musicpp 方案的**本地**数字/歌词/页眉 OCR：PaddleOCR **PP-OCRv6_small** 识别模型（ONNX，经
-// onnxruntime-web 在浏览器/桌面离线推理）。替代 tesseract.js —— 实测对真实扫描简谱数字 0-7 准确率 100%
+// onnxruntime-web 在浏览器离线推理）。替代 tesseract.js —— 实测对真实扫描简谱数字 0-7 准确率 100%
 // （tesseract 约 69%，常把 6 误读为 0）。rec 从 PP-OCRv4(6623字) → v5_mobile(18383字) → **v6_small**(18708字)：
 // v5 视觉偏向高频「他」把「祂」读错，v6_small 同一 48px 二值条上「祂」全对；配合 jianpu.ts 的矮块补高 +
 // 空心环校验（0 从不带斜线），6 曲音符 100%、歌词/词曲 ~100%。模型与字典见 public/redist/ocr/
@@ -18,76 +18,26 @@ const REC_H = 48, REC_MAXW = 320, REC_MAXW_LONG = 2048;
 
 let _chars: string[] | null = null;
 let _initPromise: Promise<void> | null = null;
-let _ready = false; // 字典(+ 非 Tauri 下 rec session)就绪
+let _ready = false; // 字典与 rec session 就绪
 
 type OnnxOut = { data: Float32Array; dims: number[] };
 
-// 分阶段计时（临时 profiling）：infer=IPC+推理，ctc=CTC 解码，其余在 backend 内即预处理(canvas+归一化)。
+// 分阶段计时（临时 profiling）：infer=推理，ctc=CTC 解码，其余在 backend 内即预处理(canvas+归一化)。
 const _prof = { infer: 0, ctc: 0, calls: 0 };
 export function omrProfile(): { infer: number; ctc: number; calls: number } { return { ..._prof }; }
 export function omrProfileReset(): void { _prof.infer = 0; _prof.ctc = 0; _prof.calls = 0; }
 
-// ── 原生 OCR（Tauri 桌面）：把张量交给 Rust ort 跑 session.run，比浏览器 wasm 多线程快 ~3×，
-//    且完全绕开 WebKit(WKWebView) 多线程 wasm worker 冷启动挂死的问题（桌面不再依赖浏览器推理）。──
-function isTauri(): boolean {
-  return typeof window !== "undefined" && ("__TAURI_INTERNALS__" in window || "__TAURI__" in window);
-}
-/** 桌面默认走原生；globalThis.__omrNative=false 可强制回退浏览器 wasm（调试/对比用）。 */
-function nativeOcr(): boolean {
-  const ov = (globalThis as { __omrNative?: boolean }).__omrNative;
-  return typeof ov === "boolean" ? ov : isTauri();
-}
-
 type ArgmaxOut = { idx: Int32Array; N: number; T: number };
 
-/** 底层：Tauri 原始字节 IPC。withGlobalTauri=true → window.__TAURI__.core.invoke 全局可用。 */
-async function tauriInvokeRaw(cmd: string, req: ArrayBuffer): Promise<ArrayBuffer> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const invoke = (window as any).__TAURI__?.core?.invoke as
-    | ((cmd: string, args?: unknown) => Promise<ArrayBuffer>)
-    | undefined;
-  if (!invoke) throw new Error("Tauri invoke 不可用");
-  const raw = await invoke(cmd, req);
-  // invoke 对返回 ipc::Response 一般给 ArrayBuffer；防御性兼容 TypedArray 视图。
-  return raw instanceof ArrayBuffer
-    ? raw
-    : ((raw as ArrayBufferView).buffer.slice(
-        (raw as ArrayBufferView).byteOffset,
-        (raw as ArrayBufferView).byteOffset + (raw as ArrayBufferView).byteLength,
-      ) as ArrayBuffer);
-}
-
-/** 单张量 omr_onnx：请求 int32[model,mode,ndims,dims...]+f32[data]。 */
-async function nativeInvoke(model: number, mode: number, chw: Float32Array, dims: number[]): Promise<ArrayBuffer> {
-  const nInts = 3 + dims.length;
-  const req = new ArrayBuffer(nInts * 4 + chw.byteLength);
-  const iv = new Int32Array(req, 0, nInts);
-  iv[0] = model; iv[1] = mode; iv[2] = dims.length;
-  for (let i = 0; i < dims.length; i++) iv[3 + i] = dims[i];
-  new Float32Array(req, nInts * 4).set(chw); // nInts*4 恒为 4 的倍数 → 对齐合法
-  return tauriInvokeRaw("omr_onnx", req);
-}
-
-/** 完整 f32 输出（mode=0）：原生走 Rust，浏览器走 ort-web。用于需原始 logits/概率图的路径
- *  （rankDigits 取各类最大分、det 取概率图做连通域）。 */
-async function nativeRun(model: number, chw: Float32Array, dims: number[]): Promise<OnnxOut> {
-  const resp = await nativeInvoke(model, 0, chw, dims);
-  const nd = new Int32Array(resp, 0, 1)[0];
-  const outDims = Array.from(new Int32Array(resp, 4, nd));
-  const data = new Float32Array(resp, (1 + nd) * 4); // (1+nd)*4 对齐合法
-  return { data, dims: outDims };
-}
 async function runRec(chw: Float32Array, dims: number[]): Promise<OnnxOut> {
-  if (nativeOcr()) return nativeRun(0, chw, dims);
   return omrRuntime().run("rec", chw, dims);
 }
 async function runDet(chw: Float32Array, dims: number[]): Promise<OnnxOut> {
-  if (nativeOcr()) return nativeRun(1, chw, dims);
   return omrRuntime().run("det", chw, dims);
 }
 
-/** 本地（非 Tauri）单张量 rec → 每时间步 argmax [N,T]（TS 内做 argmax，成本同原先 CTC 内层）。 */
-async function localRecArgmax(chw: Float32Array, dims: number[]): Promise<ArgmaxOut> {
+/** 单张量 rec → 每时间步 argmax [N,T]（TS 内做 argmax，成本同原先 CTC 内层）。 */
+async function recArgmax(chw: Float32Array, dims: number[]): Promise<ArgmaxOut> {
   const o = await omrRuntime().run("rec", chw, dims);
   const [N, T, C] = o.dims;
   const arr = o.data;
@@ -100,45 +50,12 @@ async function localRecArgmax(chw: Float32Array, dims: number[]): Promise<Argmax
   return { idx, N, T };
 }
 
-/** **一次 IPC 跑多个 rec 输入**，各自返回 argmax [N,T]。原生：单次 omr_onnx_batch 携带全部张量，
- *  Rust 内部逐个 session.run（逐个=算力最优）→ 把 Tauri 每次往返(~数 ms)从 N 次压到 1 次；
- *  非 Tauri：本地逐个（无 IPC 成本）。这是原生下的关键优化（IPC 往返开销 >> 批量算力差异）。 */
+/** 批量 rec → 各自 argmax [N,T]。逐条推理。 */
 async function runRecArgmaxMany(inputs: { chw: Float32Array; dims: number[] }[]): Promise<ArgmaxOut[]> {
   if (!inputs.length) return [];
   const _t = performance.now(); _prof.calls++;
-  if (nativeOcr()) {
-    // 请求：int32[count] + count×(int32[model=0,mode=1,ndims,dims...] + f32[data])
-    let bytes = 4;
-    for (const inp of inputs) bytes += (3 + inp.dims.length) * 4 + inp.chw.byteLength;
-    const req = new ArrayBuffer(bytes);
-    const dv = new DataView(req);
-    const u8 = new Uint8Array(req);
-    let off = 0;
-    dv.setInt32(off, inputs.length, true); off += 4;
-    for (const inp of inputs) {
-      dv.setInt32(off, 0, true); off += 4;                    // model=rec
-      dv.setInt32(off, 1, true); off += 4;                    // mode=argmax
-      dv.setInt32(off, inp.dims.length, true); off += 4;
-      for (const d of inp.dims) { dv.setInt32(off, d, true); off += 4; }
-      u8.set(new Uint8Array(inp.chw.buffer, inp.chw.byteOffset, inp.chw.byteLength), off);
-      off += inp.chw.byteLength; // 恒 4 的倍数
-    }
-    const resp = await tauriInvokeRaw("omr_onnx_batch", req);
-    const rv = new DataView(resp);
-    let ro = 0;
-    const count = rv.getInt32(ro, true); ro += 4;
-    const out: ArgmaxOut[] = [];
-    for (let i = 0; i < count; i++) {
-      const nd = rv.getInt32(ro, true); ro += 4;
-      const N = rv.getInt32(ro, true), T = rv.getInt32(ro + 4, true); ro += nd * 4;
-      const idx = new Int32Array(resp.slice(ro, ro + N * T * 4)); ro += N * T * 4;
-      out.push({ idx, N, T });
-    }
-    _prof.infer += performance.now() - _t;
-    return out;
-  }
   const out: ArgmaxOut[] = [];
-  for (const inp of inputs) out.push(await localRecArgmax(inp.chw, inp.dims));
+  for (const inp of inputs) out.push(await recArgmax(inp.chw, inp.dims));
   _prof.infer += performance.now() - _t;
   return out;
 }
@@ -155,17 +72,15 @@ async function ensureSession(): Promise<void> {
     // line-ending normalization that becomes a real newline after every title
     // and lyric character. Accept either line ending and reject empty lines.
     _chars = ["", ...dictText.split(/\r?\n/).filter((l) => l.length)];
-    if (nativeOcr()) { _ready = true; return; } // 原生(Tauri)：推理在 Rust，无需 session
     await omrRuntime().prepare("rec"); // 提前拉起 rec（21MB，别等首次推理才加载）
     _ready = true;
   })();
   return _initPromise;
 }
 
-/** 懒加载 PP-OCRv4 检测(DBNet)模型。原生(Tauri)下推理在 Rust，只需 ensureSession(字典)。 */
+/** 懒加载 PP-OCRv4 检测(DBNet)模型。 */
 async function ensureDetSession(): Promise<void> {
   await ensureSession();
-  if (nativeOcr()) return;
   await omrRuntime().prepare("det");
 }
 
@@ -273,10 +188,10 @@ async function inferLogits(cell: Surface, maxW = REC_MAXW): Promise<{ arr: Float
   return { arr: o.data, T, C, w, tensorW };
 }
 
-/** 批量 CTC 带位解码：多个画布 → 各自 [{ch,xFrac,x1Frac}]，**一次 IPC**。xFrac/x1Frac∈[0,1]：该字在
+/** 批量 CTC 带位解码：多个画布 → 各自 [{ch,xFrac,x1Frac}]。xFrac/x1Frac∈[0,1]：该字在
  *  输入内容宽度上的**左缘/右缘**（CTC 非空标签连续run 的起止时间步换算）。xFrac 沿用原「起点」语义
  *  (歌词按它对齐音符，勿动)；x1Frac 为新增右缘，供按**字符边界间隙**(右字左缘−左字右缘)判词间空格。
- *  用于歌词条 & 页眉框——把逐条 N 次 IPC 压到 1 次。 */
+ *  用于歌词条 & 页眉框，批量推理一次处理多条。 */
 async function recognizeCharsPosMany(cells: Surface[], maxW: number | "auto" = REC_MAXW): Promise<{ ch: string; xFrac: number; x1Frac: number }[][]> {
   if (!cells.length) return [];
   // "auto"：逐条按其**自身宽度**定上限——常规歌词条 ≤320 → 与旧行为完全一致；只有切不开的超宽条
@@ -323,7 +238,7 @@ function digitClassIdx(): number[] {
  * 一条文本画布 → 逐字候选（含 top1 本身，置信度降序）。
  *
  * 走的是 `inferLogits` 那条整张 `[T,C]` 的路（`rankDigits` 同款），不是常规识别的 argmax 通道：
- * 后者在原生侧就把 logits 压成了索引，TS 这边拿不到次优。字符的划分与 `recognizeCharsPosMany`
+ * 后者直接做 argmax，TS 这边拿不到次优。字符的划分与 `recognizeCharsPosMany`
  * 同口径（一段连续非空标签 run = 一个字），每个 run 里对各类取该区间的最大 logit 排序。
  * 只给「疑似形近误判」的少数条重跑，故按条推理、不批量。
  */
@@ -382,12 +297,11 @@ async function rankDigitCandidates(cell: Surface): Promise<number[]> {
 //   ① 宽 48≪320 → 单格计算量降 ~2.8x；② 批量摊薄每次 run 的固定开销 → 再 ~1.85x。
 // 数字 OCR 实测从 ~6.2s 降到 ~1.2s。宽 48 足够（单字方形，CTC 时间步够分辨 0-7）。
 const DIGIT_W = REC_H;       // 数字格宽（=48，近方形）
-// 每批格数=64：窄张量(48宽)批量对原生 onnxruntime 算力无害(实测 64 批甚至略优于逐格)，又把数字
-// IPC 次数压到 ~3。注意**歌词条(320宽)相反**——大 batch 会让算力暴跌(+200ms)，故歌词逐条不批。
+// 每批格数=64：窄张量(48宽)批量算力开销小(实测 64 批甚至略优于逐格)，又把数字
+// 批量推理次数压到 ~3。注意**歌词条(320宽)相反**——大 batch 会让算力暴跌(+200ms)，故歌词逐条不批。
 const DIGIT_BATCH = 64;
 
-/** 批量识别数字格 → 各格 CTC 解码字符串。数字格统一缩到 48×48，按 DIGIT_BATCH 分块成若干张量，
- *  **一次 IPC** 发全部块（Rust 内部逐块 session.run）。 */
+/** 批量识别数字格 → 各格 CTC 解码字符串。数字格统一缩到 48×48，按 DIGIT_BATCH 分块成若干张量。 */
 async function recognizeDigitCells(cells: Surface[]): Promise<string[]> {
   await ensureSession();
   const chars = _chars!;
@@ -410,7 +324,7 @@ async function recognizeDigitCells(cells: Surface[]): Promise<string[]> {
     inputs.push({ chw, dims: [N, 3, REC_H, DIGIT_W] });
     sizes.push(N);
   }
-  const results = await runRecArgmaxMany(inputs); // 一次 IPC
+  const results = await runRecArgmaxMany(inputs);
   const out: string[] = [];
   const _t0 = performance.now();
   results.forEach((r, bi) => {
@@ -474,7 +388,7 @@ export function paddleOcrBackend(): OcrBackend {
     async recognizeTexts(strips: Surface[]): Promise<string[]> {
       if (!strips.length) return [];
       await ensureSession();
-      // 全部歌词条一次 IPC（Rust 内部逐条推理=算力最优，往返只 1 次）。
+      // 全部歌词条一次批量推理。
       return (await recognizeCharsPosMany(strips, "auto")).map((cp) => cp.map((c) => c.ch).join(""));
     },
     async rankTextChars(strips: Surface[], k = 5): Promise<{ ch: string; alts: string[] }[][]> {
@@ -491,13 +405,13 @@ export function paddleOcrBackend(): OcrBackend {
     async recognizeTextsPos(strips: Surface[]): Promise<{ ch: string; xFrac: number }[][]> {
       if (!strips.length) return [];
       await ensureSession();
-      return recognizeCharsPosMany(strips, "auto"); // 一次 IPC
+      return recognizeCharsPosMany(strips, "auto");
     },
     async recognizeRegion(bin: Binary, region: Rect): Promise<{ text: string; bbox: Rect; chars?: { text: string; cx: number; x1?: number }[] }[]> {
       await ensureSession();
       const src = surfaceFromBinary(bin);
       const boxes = await detectRegion(src, region);
-      // 先裁出所有页眉框画布，再一次 IPC 批量 rec（放宽宽上限免长英文行被压扁）。
+      // 先裁出所有页眉框画布，再批量 rec（放宽宽上限免长英文行被压扁）。
       const items: { cv: Surface; x: number; y: number; w: number; h: number }[] = [];
       for (const b of boxes) {
         const x = Math.max(0, Math.round(b.x)), y = Math.max(0, Math.round(b.y));

@@ -1,15 +1,16 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import MyScoresPage from './pages/MyScoresPage';
 import WebUpdatePrompt from './components/WebUpdate/WebUpdatePrompt';
+import { useStore } from './store/useStore';
+import { sweepTimbreCache } from './services/timbreCache';
+import { scheduleIdleAfterPaint } from './utils/scheduleAfterPaint';
 
 const EditorPage = lazy(() => import('./pages/EditorPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
 const LabsPage = lazy(() => import('./pages/LabsPage'));
 const MagneticArcMenuDemo = lazy(() => import('./components/MagneticArcMenu/MagneticArcMenuDemo'));
-const RecognitionLabPage = import.meta.env.MODE === 'desktop'
-  ? null
-  : lazy(() => import('./pages/RecognitionLabPage'));
+const RecognitionLabPage = lazy(() => import('./pages/RecognitionLabPage'));
 const InstrumentFollowPage = lazy(() => import('./pages/InstrumentFollowPage'));
 const TransposeLabPage = lazy(() => import('./pages/TransposeLabPage'));
 const LayoutLabPage = lazy(() => import('./pages/LayoutLabPage'));
@@ -23,6 +24,10 @@ const editorRoute = (
 );
 
 const App: React.FC = () => {
+  useEffect(() => scheduleIdleAfterPaint(() => {
+    void sweepTimbreCache(useStore.getState().instrumentId);
+  }), []);
+
   return (
     <HashRouter>
       <Routes>
@@ -35,9 +40,7 @@ const App: React.FC = () => {
 
         <Route path="/labs" element={<Suspense fallback={<div role="status">加载中…</div>}><LabsPage /></Suspense>} />
         <Route path="/labs/timbres" element={<Suspense fallback={<div>加载中…</div>}><TimbreLabPage /></Suspense>} />
-        {RecognitionLabPage && (
-          <Route path="/labs/recognition" element={<Suspense fallback={<div>加载中…</div>}><RecognitionLabPage /></Suspense>} />
-        )}
+        <Route path="/labs/recognition" element={<Suspense fallback={<div>加载中…</div>}><RecognitionLabPage /></Suspense>} />
         <Route path="/labs/harmonica" element={<Navigate to="/labs/instruments" replace />} />
         <Route path="/labs/instruments" element={<Suspense fallback={<div>加载中…</div>}><InstrumentFollowPage /></Suspense>} />
         <Route path="/labs/transpose" element={<Suspense fallback={<div>加载中…</div>}><TransposeLabPage /></Suspense>} />
