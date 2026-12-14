@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.8] - 2026-12-14
+
 ### Changed
 - 示例曲谱移除「东北民谣-移调版（G♯ 调）」，新增「望春风」（G 调，80 BPM，16 小节）。
 
