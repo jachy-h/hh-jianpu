@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRecording, type RecordingClip } from './useRecording';
 import RecordingResult from './RecordingResult';
@@ -287,9 +287,14 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
   );
 };
 
+export interface RecordingControlHandle {
+  start(): void;
+}
+
 interface RecordingControlProps {
   readonly layoutMode: 'natural' | 'aligned' | 'time';
   readonly onLayoutModeChange: (mode: 'natural' | 'aligned' | 'time') => void;
+  readonly controlRef?: React.Ref<RecordingControlHandle>;
 }
 
 interface KeyPromptState {
@@ -300,7 +305,7 @@ interface KeyPromptState {
 }
 
 /** 播放栏里的录音按钮：静音播放曲谱动画，同时录制麦克风；完成的片段在按钮上方试听/删除。 */
-const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayoutModeChange }) => {
+const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayoutModeChange, controlRef }) => {
   const {
     phase,
     clips,
@@ -409,6 +414,12 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
     setDontRemindToday(false);
     setKeyPrompt({ currentKey, score: currentScore, source: store.source, scoreId: store.currentScoreId });
   };
+
+  useImperativeHandle(controlRef, () => ({
+    start() {
+      if (phase === 'idle' && !keyPrompt && !layoutPromptOpen && !storagePromptOpen) handleRecordClick();
+    },
+  }));
 
   const confirmKeyPrompt = () => {
     if (!keyPrompt) return;

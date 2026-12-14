@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { MagneticArcMenu } from '../MagneticArcMenu/MagneticArcMenu';
-import RecordingControl from './RecordingControl';
+import RecordingControl, { type RecordingControlHandle } from './RecordingControl';
 import MobilePlayerBar from './MobilePlayerBar';
 import Modal from '../ui/Modal';
 import type { PlaybackStatus } from "@hh-jianpu/core";
@@ -28,6 +28,7 @@ const FONT_SIZES = [
 
 interface PlayerBarProps {
   playButtonRef?: React.RefObject<HTMLButtonElement>;
+  recordingControlRef?: React.Ref<RecordingControlHandle>;
   status: PlaybackStatus;
   voices?: { id: 'upper' | 'lower'; name: string }[];
   mutedVoices?: ('upper' | 'lower')[];
@@ -80,6 +81,7 @@ const optionButtonClass = (active: boolean) =>
 
 const PlayerBar: React.FC<PlayerBarProps> = ({
   playButtonRef,
+  recordingControlRef,
   status,
   voices,
   mutedVoices = [],
@@ -134,6 +136,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
     return (
       <MobilePlayerBar
         playButtonRef={playButtonRef}
+        recordingControlRef={recordingControlRef}
         status={status}
         voices={voices}
         mutedVoices={mutedVoices}
@@ -211,7 +214,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
 
       {/* 按钮区域右移，留出 pin 按钮空间 */}
       <div className="ml-8 flex min-w-0 flex-wrap items-center justify-center gap-1.5 sm:gap-4">
-        <RecordingControl layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} />
+        <RecordingControl layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} controlRef={recordingControlRef} />
 
         <button
           onClick={onStop}

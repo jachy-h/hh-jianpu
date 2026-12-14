@@ -54,6 +54,9 @@ interface ScoreViewProps {
   pitchOverlay?: PitchOverlaySource | null;
   /** 预览/实验室用的布局覆盖；生产调用保持省略。 */
   layoutConfig?: Partial<LayoutConfig>;
+  /** 供宿主页接入曲谱滚动区自身的焦点与键盘操作。 */
+  viewportProps?: Pick<React.HTMLAttributes<HTMLDivElement>,
+    'className' | 'role' | 'aria-label' | 'aria-keyshortcuts' | 'onClick' | 'onFocus' | 'onBlur' | 'onKeyDown'>;
 }
 
 const ScoreView: React.FC<ScoreViewProps> = ({
@@ -85,6 +88,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   scrollToMeasure,
   pitchOverlay = null,
   layoutConfig,
+  viewportProps,
 }) => {
   // 响应式：根据预览容器宽度自动调整
   const [containerWidth, setContainerWidth] = useState(width || 800);
@@ -340,10 +344,11 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           恢复播放跟随
         </button>
       )}
-      <div ref={containerRef} className="score-view" onClick={(event) => {
+      <div ref={containerRef} {...viewportProps} className={`score-view ${viewportProps?.className ?? ''}`.trim()} onClick={(event) => {
         const target = event.target;
         if (target instanceof Element && target.closest('[role="button"]')) return;
         onClearSourceRange?.();
+        viewportProps?.onClick?.(event);
       }} onPointerDown={() => { userScroll.current = true; }} onScroll={() => {
         const container = containerRef.current;
         if (!container || !userScroll.current || isPlaying) return;
@@ -365,9 +370,11 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           touchStart.current = null;
         }
       }} onTouchEnd={() => { touchStart.current = null; }} onTouchCancel={() => { touchStart.current = null; }} onKeyDown={(event) => {
+        viewportProps?.onKeyDown?.(event);
+        if (event.defaultPrevented) return;
         userScroll.current = true;
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) setFollowPlayback(false);
-      }} tabIndex={0} aria-label="曲谱预览">
+      }} tabIndex={0} aria-label={viewportProps?.['aria-label'] ?? '曲谱预览'}>
       <svg
         width={layout.width}
         height={canvasHeight}

@@ -1,10 +1,11 @@
 import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
 import { getScoreVoices } from '@hh-jianpu/core';
-import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { useStore } from '../store/useStore';
 import ScoreView from '../components/ScoreView/ScoreView';
 import PlayerBar from '../components/Player/PlayerBar';
+import type { RecordingControlHandle } from '../components/Player/RecordingControl';
 import Metronome from '../components/Player/Metronome';
 import { getPitchOverlayStore } from '../services/pitchOverlay';
 import { ResizablePanels } from '../components/ResizablePanels';
@@ -28,40 +29,10 @@ const ShareCardModal = lazy(() => import('../components/ShareCard/ShareCardModal
 
 const readPlaybackPosition = () => useStore.getState().player.getPlaybackPosition();
 
-/** 处理空格键播放/暂停/取消倒计时 */
-function useKeyboardShortcut(
-  playButtonRef: React.RefObject<HTMLButtonElement>,
-  onPlay: () => void,
-  onPause: () => void,
-  status: 'idle' | 'playing' | 'paused',
-  isMetronomeActive: boolean,
-  isEditorFocused: boolean
-) {
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // 空格键响应播放/暂停
-      if (e.code !== 'Space') return;
-      
-      // 编辑器聚焦时不响应空格键（避免与编辑冲突）
-      if (isEditorFocused) return;
-
-      e.preventDefault();
-      if (status === 'playing') {
-        onPause();
-      } else if (isMetronomeActive) {
-        // 倒计时期间：停止倒计时（play() 内部检测 isMetronomeActive 会停止）
-        onPlay();
-      } else {
-        onPlay();
-      }
-      // 触发后将焦点设置到播放按钮
-      playButtonRef.current?.focus();
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onPlay, onPause, status, isMetronomeActive, playButtonRef, isEditorFocused]);
-}
+const PREVIEW_CONTROL_SELECTOR = [
+  'button', 'a[href]', 'input', 'select', 'textarea', 'summary', '[tabindex]',
+  '[contenteditable]', '[role="button"]', '[role="link"]', '[role="dialog"]',
+].join(', ');
 
 const PencilIcon: React.FC = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -141,6 +112,8 @@ const EditorPage: React.FC = () => {
   const [importedImageCollapsed, setImportedImageCollapsed] = useState(false);
   const [isShareCardOpen, setIsShareCardOpen] = useState<boolean | null>(null);
   const [isEditorFocused, setIsEditorFocused] = useState(false);
+  const [isPlaybackFocused, setIsPlaybackFocused] = useState(false);
+  const [isWindowFocused, setIsWindowFocused] = useState(() => typeof document !== 'undefined' && document.hasFocus());
   const [isControlPinned] = useState(true);
   const sync = useScoreSourceSync(score, source);
   const [respectSourceLineBreaks, setRespectSourceLineBreaks] = useState(true);
@@ -148,6 +121,7 @@ const EditorPage: React.FC = () => {
 
   const [filesystemSync, setFilesystemSync] = useState<FilesystemSyncState>(getFilesystemSyncState());
   const playButtonRef = useRef<HTMLButtonElement>(null);
+  const recordingControlRef = useRef<RecordingControlHandle>(null);
   const pitchOverlay = getPitchOverlayStore();
   // 供全局 paste 监听判断识图弹窗是否已打开，避免重复接管粘贴。
   const imageImportOpenRef = useRef(isImageImportOpen);
@@ -189,15 +163,43 @@ const EditorPage: React.FC = () => {
 
   useEffect(() => () => { useStore.getState().stop(); }, []);
 
-  // 键盘快捷键：空格键播放/暂停/取消倒计时；移动端全屏编辑时不抢占空格。
-  useKeyboardShortcut(
-    playButtonRef,
-    play,
-    pause,
-    playbackStatus,
-    isMetronomeActive,
-    isEditorFocused || (isMobile && mobileView === 'edit'),
-  );
+  useEffect(() => {
+    const handleWindowFocus = () => setIsWindowFocused(true);
+    const handleWindowBlur = () => setIsWindowFocused(false);
+    window.addEventListener('focus', handleWindowFocus);
+    window.addEventListener('blur', handleWindowBlur);
+    return () => {
+      window.removeEventListener('focus', handleWindowFocus);
+      window.removeEventListener('blur', handleWindowBlur);
+    };
+  }, []);
+
+  const handlePlaybackAreaClick = (event: React.MouseEvent<HTMLElement>) => {
+    const { currentTarget, target } = event;
+    if (!(target instanceof Element) || !currentTarget.contains(target) || event.defaultPrevented) return;
+    if (target.closest(PREVIEW_CONTROL_SELECTOR) === currentTarget) {
+      currentTarget.focus({ preventScroll: true });
+    }
+  };
+
+  const handlePlaybackAreaRef = useCallback((area: HTMLElement | null) => {
+    if (!area) setIsPlaybackFocused(false);
+  }, []);
+
+  const handlePlaybackAreaKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.target !== event.currentTarget || event.defaultPrevented ||
+        event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
+
+    if (event.key === ' ') {
+      event.preventDefault();
+      if (!event.repeat) playButtonRef.current?.click();
+    } else if (event.key === 'Enter' && !event.repeat) {
+      event.preventDefault();
+      recordingControlRef.current?.start();
+    }
+  };
 
   // 路由或断点变化时回到读谱态；用户手动切换编辑不会被打断。
   useEffect(() => {
@@ -280,7 +282,7 @@ const EditorPage: React.FC = () => {
   );
 
   const scoreContent = score ? (
-    <div className="flex h-full flex-col">
+    <div ref={handlePlaybackAreaRef} className="flex h-full flex-col">
       {/* 错误提示条 */}
       {parseErrors.length > 0 && (
         <div className="space-y-1 border-l-4 border-error bg-error/10 px-4 py-3">
@@ -318,6 +320,16 @@ const EditorPage: React.FC = () => {
           layoutMode={layoutMode}
           compactHeader={isMobile}
           pitchOverlay={pitchOverlay}
+          viewportProps={{
+            className: 'focus:outline-none',
+            role: 'region',
+            'aria-label': '播放区',
+            'aria-keyshortcuts': 'Space Enter',
+            onClick: handlePlaybackAreaClick,
+            onFocus: event => setIsPlaybackFocused(event.target === event.currentTarget),
+            onBlur: () => setIsPlaybackFocused(false),
+            onKeyDown: handlePlaybackAreaKeyDown,
+          }}
         />
       </div>
     </div>
@@ -336,6 +348,10 @@ const EditorPage: React.FC = () => {
       )}
     </div>
   );
+
+  const focusedPanel = isWindowFocused && !isImageImportOpen && !isShareCardOpen
+    ? isEditorFocused ? 'editor' : isPlaybackFocused ? 'preview' : null
+    : null;
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
@@ -466,6 +482,7 @@ const EditorPage: React.FC = () => {
               defaultExpanded={openEditor}
               left={editorContent}
               right={scoreContent}
+              focusedPanel={focusedPanel}
               minLeftWidth={300}
               minRightWidth={300}
               defaultLeftWidth={35}
@@ -481,6 +498,7 @@ const EditorPage: React.FC = () => {
             isUsingFallbackInstrument={isUsingFallbackInstrument}
             onInstrumentChange={setInstrument}
             playButtonRef={playButtonRef}
+            recordingControlRef={recordingControlRef}
             status={playbackStatus}
             voices={score?.secondaryVoice ? getScoreVoices(score) : undefined}
             mutedVoices={mutedVoices}

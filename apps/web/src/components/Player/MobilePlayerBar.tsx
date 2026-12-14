@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import type { PlaybackStatus } from '@hh-jianpu/core';
 import { PLAYBACK_INSTRUMENTS } from '../../services/timbres';
 import Modal from '../ui/Modal';
-import RecordingControl from './RecordingControl';
+import RecordingControl, { type RecordingControlHandle } from './RecordingControl';
 import type { FollowMode } from '../../services/playbackPreferences';
 import { useOrientationLock } from '../../hooks/useOrientationLock';
 
@@ -34,6 +34,7 @@ type LayoutMode = (typeof LAYOUT_OPTIONS)[number]['value'];
 
 interface MobilePlayerBarProps {
   playButtonRef?: React.RefObject<HTMLButtonElement>;
+  recordingControlRef?: React.Ref<RecordingControlHandle>;
   status: PlaybackStatus;
   voices?: { id: 'upper' | 'lower'; name: string }[];
   mutedVoices?: ('upper' | 'lower')[];
@@ -117,6 +118,7 @@ const LoopIcon: React.FC = () => (
 
 const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
   playButtonRef,
+  recordingControlRef,
   status,
   voices,
   mutedVoices = [],
@@ -237,7 +239,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
           </div>
 
           <div className="flex items-center gap-1">
-            <RecordingControl layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} />
+            <RecordingControl layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} controlRef={recordingControlRef} />
             <button
               ref={playButtonRef}
               type="button"

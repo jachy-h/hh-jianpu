@@ -32,7 +32,19 @@ interface ResizablePanelsProps {
   minRightWidth?: number;
   defaultLeftWidth?: number;
   defaultExpanded?: boolean;
+  focusedPanel?: 'editor' | 'preview' | null;
 }
+
+const PanelFocusLight: React.FC<{ active: boolean; className: string }> = ({
+  active, className,
+}) => (
+  <span
+    aria-hidden="true"
+    className={`pointer-events-none h-2 w-2 rounded-full transition-colors ${active
+      ? 'bg-highlight shadow-[0_0_7px_currentColor] text-highlight'
+      : 'border border-stone-400 bg-stone-200'} ${className}`}
+  />
+);
 
 export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   left,
@@ -41,6 +53,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   minRightWidth = 300,
   defaultLeftWidth = 50, // 默认 50%
   defaultExpanded = false,
+  focusedPanel,
 }) => {
   const [panelState, setPanelState] = useState<PanelState>(() => defaultExpanded ? 'expanded' : getInitialPanelState());
   const isCollapsed = panelState === 'collapsed';
@@ -123,6 +136,11 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
 
   return (
     <div ref={containerRef} className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden md:flex-row">
+      {focusedPanel !== undefined && (
+        <span className="sr-only" role="status">
+          {focusedPanel === 'editor' ? '焦点在编辑区' : focusedPanel === 'preview' ? '焦点在播放区' : '焦点在两区之外'}
+        </span>
+      )}
       <div className="flex shrink-0 gap-1 border-b border-barline bg-paper p-2 md:hidden" role="tablist" aria-label="编辑与预览">
         {(['editor', 'preview'] as const).map((panel) => (
           <button
@@ -147,6 +165,9 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
           onClick={handleToggleEditor}>
           {isCollapsed ? '› 编辑' : '‹ 折叠'}
         </ButtonTip>
+        {isCollapsed && focusedPanel !== undefined && (
+          <PanelFocusLight active={focusedPanel === 'preview'} className="absolute left-full top-1/2 ml-2 -translate-y-1/2" />
+        )}
       </div>
       {/* 首次打开后保持编辑器挂载，折叠时保留编辑状态与滚动位置。 */}
       <div
@@ -167,6 +188,12 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
         `}
         onMouseDown={handleMouseDown}
       >
+        {focusedPanel !== undefined && (
+          <>
+            <PanelFocusLight active={focusedPanel === 'editor'} className="absolute right-full top-3 z-10 mr-2" />
+            <PanelFocusLight active={focusedPanel === 'preview'} className="absolute left-full top-3 z-10 ml-2" />
+          </>
+        )}
         {/* 拖动提示（悬停时显示） */}
         <div className="absolute inset-0 flex items-center justify-center">
           <div className="w-1 h-12 bg-blue-500 rounded opacity-0 group-hover:opacity-100 transition-opacity" />

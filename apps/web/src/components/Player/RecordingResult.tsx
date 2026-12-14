@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { playRecordingResultSound } from '../../adapters/audio/recording-result-sound';
+import { getPracticeQuote } from '../../practiceQuotes';
 import Modal from '../ui/Modal';
 import Select from '../ui/Select';
 import RecordingScoreTip from './RecordingScoreTip';
@@ -17,24 +18,6 @@ interface RecordingResultProps {
   readonly result: RecordingResultState | null;
   readonly clips: readonly RecordingClip[];
   readonly onClose: () => void;
-}
-
-const PRACTICE_QUOTES = [
-  ['同一小节，每次都不同。', 'No bar is ever played twice.'],
-  ['重复，是自由的另一种写法。', 'Repetition is another word for freedom.'],
-  ['世界有它的速度，我有我的节拍。', 'The world has its pace. I have my rhythm.'],
-  ['允许几个音，落在世俗之外。', 'Let a few notes fall outside the ordinary.'],
-  ['休止符也算数。', 'Rests count, too.'],
-  ['人生没有标准调。', 'Life has no standard tuning.'],
-  ['一曲有终，余音自由。', 'The piece ends. The echo goes where it likes.'],
-] as const;
-
-function getPracticeQuote(clipId: string) {
-  let index = 0;
-  for (const character of clipId) {
-    index = (index * 31 + character.charCodeAt(0)) % PRACTICE_QUOTES.length;
-  }
-  return PRACTICE_QUOTES[index];
 }
 
 const CONFETTI_COLORS = ['#2563EB', '#16A34A', '#F59E0B', '#EC4899', '#8B5CF6', '#06B6D4', '#EF4444'];
