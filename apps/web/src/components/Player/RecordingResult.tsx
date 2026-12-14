@@ -157,7 +157,10 @@ export const RecordingResult: React.FC<RecordingResultProps> = ({ result, clips,
               className="min-w-[6.5rem]"
             />
           </div>
-          <button type="button" className="practice-result-continue" onClick={onClose}>继续练习</button>
+          <button type="button" className="practice-result-continue" onClick={onClose}>
+            <span>继续练习</span>
+            <span className="practice-result-continue-keys" aria-hidden="true">回车 / 空格</span>
+          </button>
           <div className="practice-result-links">
             <RecordingScoreTip key={clipId}>
               <p>{partial && score.grade === 'keep-going' ? '这一段已经留下记录，下次再试试。' : score.message}</p>

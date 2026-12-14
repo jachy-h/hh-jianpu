@@ -354,7 +354,8 @@ const HelpPage: React.FC = () => {
                   <p>在谱文的小节之间按回车，预览会尽量按你的换行显示。屏幕放不下时会自动在小节之间换行；单个小节过宽时可以横向滚动。</p>
                 </Fold>
                 <Fold title="能拍照或上传图片识谱吗？">
-                  <p>图片识谱暂未开放。可以手动输入，或在首页导入 JSON / JSONC 曲谱文件。</p>
+                  <p>可以。编辑器顶栏点「识图」，支持选择图片、拖拽图片，或直接粘贴（⌘V / Ctrl+V）截图；识别在浏览器本机完成，图片不会上传。</p>
+                  <p>识别完成后可以选择替换或追加到编辑器，再对照原图手动修正。</p>
                 </Fold>
               </section>
               <section {...sectionProps('symbols')} aria-labelledby="symbols-title">

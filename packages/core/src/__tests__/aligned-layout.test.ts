@@ -18,7 +18,7 @@ describe('小节对齐排版', () => {
   });
   it('窄屏拆行后小节均不丢失且保留音符索引', () => {
     const score = parse('Q 1 2 3 | 4 5 6 | 1 2 3 |\nQ 5/ 1/ 5 - | 1 2 3 | 4 5 6 |').score!;
-    const layout = createLayout(score, { width: 320, noteFontSize: 24, layoutMode: 'aligned' });
+    const layout = createLayout(score, { width: 320, noteFontSize: 24, layoutMode: 'aligned', marginLeft: 40 });
     expect(layout.lines.flatMap(line => line.measures).map(m => m.measure.number)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(layout.allNotes.map(note => note.index)).toEqual(layout.allNotes.map((_, index) => index));
     expect(layout.lines.every(line => line.measures.at(-1)!.x + line.measures.at(-1)!.width <= layout.width - 40 + 0.01)).toBe(true);

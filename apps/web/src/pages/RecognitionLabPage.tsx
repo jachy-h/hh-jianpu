@@ -10,6 +10,7 @@ import { createMyScore } from '../services/myScores';
 import { applyImageRepair, changedRows, lyricAlignmentMayChange, measureHasDiagnostic, measureScope, repairKnownErrors, selectedTargets,
   type SelectionRange } from '../features/recognition-lab/repairs';
 import { FloatingScoreImage } from '../components/FloatingScoreImage/FloatingScoreImage';
+import { clipboardImageFile } from '../components/ImageImport/clipboardImage';
 import { CalibrationSave } from '../features/recognition-lab/CalibrationSave';
 import {
   loadLabImage, melodyLines, slashWhitespaceFix, type LabImage, type RecognitionDraft,
@@ -163,8 +164,7 @@ const RecognitionLabPage: React.FC = () => {
 
   useEffect(() => {
     const handlePaste = (event: ClipboardEvent) => {
-      const item = [...(event.clipboardData?.items ?? [])].find(value => value.type.startsWith('image/'));
-      const file = item?.getAsFile();
+      const file = clipboardImageFile(event.clipboardData);
       if (file) { event.preventDefault(); void handleFile(file); }
     };
     window.addEventListener('paste', handlePaste);

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 interface ModalProps {
   readonly open: boolean;
   readonly onClose: () => void;
-  /** 回车确认：焦点不在输入控件或按钮上时，按回车执行主操作。 */
+  /** 回车（overlay 变体也含空格）确认：焦点不在输入控件或按钮上时执行主操作。 */
   readonly onConfirm?: () => void;
   readonly labelledBy?: string;
   readonly describedBy?: string;
@@ -31,6 +31,7 @@ const isInteractiveTarget = (target: EventTarget | null): boolean => (
 /**
  * 统一弹窗：原生 <dialog> 自带焦点约束、Escape 关闭与顶层显示。
  * 确认型弹窗传入 onConfirm 后，回车等同于主操作；
+ * overlay 变体因焦点落在弹窗根节点上，空格也可确认。
  * 主按钮可加 data-modal-autofocus，打开时自动聚焦，回车即触发。
  */
 const Modal: React.FC<ModalProps> = ({
@@ -81,9 +82,12 @@ const Modal: React.FC<ModalProps> = ({
         onCloseRef.current();
         return;
       }
-      if (event.key !== 'Enter' || !onConfirmRef.current || event.isComposing || event.repeat) return;
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if (!onConfirmRef.current || event.isComposing || event.repeat) return;
       if (isInteractiveTarget(event.target)) return;
       event.preventDefault();
+      // 空格在编辑页是播放/暂停快捷键，确认关闭后不再让页面响应。
+      event.stopPropagation();
       onConfirmRef.current();
     };
     document.addEventListener('keydown', handleKeyDown);

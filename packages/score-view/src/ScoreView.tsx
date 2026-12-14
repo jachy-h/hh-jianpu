@@ -1,8 +1,8 @@
 import './style.css';
 import React, { useMemo, useEffect, useState, useRef, useCallback } from 'react';
 import { createLayout, createNoteMetrics, getMeasureTimeSignatures, getScoreVoices } from '@hh-jianpu/core';
-import type { Score, PlaybackPosition, TimeCursor } from '@hh-jianpu/core';
-import { PlaybackCursor } from './PlaybackCursor.js';
+import type { LayoutConfig, Score, PlaybackPosition, TimeCursor } from '@hh-jianpu/core';
+import { PlaybackCursor, RUNNING_CAT_BOTTOM_SPACE } from './PlaybackCursor.js';
 import { createSlurSegments } from './slur-segments.js';
 import { createIntroSegments } from './intro-segments.js';
 import MeasureView from './MeasureView.js';
@@ -52,6 +52,8 @@ interface ScoreViewProps {
   scrollToMeasure?: number;
   /** 录音音高叠加层；双声部曲谱暂不渲染。 */
   pitchOverlay?: PitchOverlaySource | null;
+  /** 预览/实验室用的布局覆盖；生产调用保持省略。 */
+  layoutConfig?: Partial<LayoutConfig>;
 }
 
 const ScoreView: React.FC<ScoreViewProps> = ({
@@ -82,6 +84,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   loopSelection,
   scrollToMeasure,
   pitchOverlay = null,
+  layoutConfig,
 }) => {
   // 响应式：根据预览容器宽度自动调整
   const [containerWidth, setContainerWidth] = useState(width || 800);
@@ -160,13 +163,14 @@ const ScoreView: React.FC<ScoreViewProps> = ({
       respectSourceLineBreaks,
       layoutMode,
       noteFontSize,
-      lineHeight: Math.max(60, noteFontSize * 3.3),
-      // 时值模式为 1.5 倍黑猫在播放线下方保留空间，避免覆盖下一行。
-      ...(layoutMode === 'time' ? { lineGap: 50 } : {}),
       ...(compactHeader ? { marginTop: 48 } : {}),
+      ...layoutConfig,
     }),
-    [score, finalWidth, measuresPerLine, respectSourceLineBreaks, layoutMode, noteFontSize, compactHeader]
+    [score, finalWidth, measuresPerLine, respectSourceLineBreaks, layoutMode, noteFontSize, compactHeader, layoutConfig]
   );
+
+  // 时值模式在最后一行下方还有播放小猫，SVG 需要额外的底部画布，否则会被裁掉。
+  const canvasHeight = layout.height + (layoutMode === 'time' && readPlaybackPosition ? RUNNING_CAT_BOTTOM_SPACE : 0);
 
   // 以最长谱行为基准整体居中，保留各行共同的左起点。
   const scoreOffset = useMemo(() => {
@@ -366,8 +370,8 @@ const ScoreView: React.FC<ScoreViewProps> = ({
       }} tabIndex={0} aria-label="曲谱预览">
       <svg
         width={layout.width}
-        height={layout.height}
-        viewBox={`0 0 ${layout.width} ${layout.height}`}
+        height={canvasHeight}
+        viewBox={`0 0 ${layout.width} ${canvasHeight}`}
         className="score-svg"
       >
         {/* 标题 */}

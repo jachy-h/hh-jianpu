@@ -17,12 +17,30 @@
 }
 
 .practice-result-continue {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 4.75rem;
   min-height: 2.9rem;
   border-radius: 0.65rem;
   background: #e6edf4;
   color: #193246;
   font-size: 0.95rem;
   font-weight: 650;
+}
+
+.practice-result-continue-keys {
+  position: absolute;
+  inset-inline-end: 0.9rem;
+  color: #7a8fa0;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.practice-result-continue:hover .practice-result-continue-keys {
+  color: #5a7183;
 }
 
 .practice-result-continue:hover {

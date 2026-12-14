@@ -1,6 +1,9 @@
 export { getScoreVoices, durationInBeats, isLyricNote, getMeasureTimeSignatures } from './music.js';
 export { parse } from './parser/index.js';
 export { createLayout } from './renderer/index.js';
+export type { LayoutConfig } from './renderer/index.js';
+export { LAYOUT_TUNING } from './renderer/layout-tuning.js';
+export type { LayoutTuning } from './renderer/layout-tuning.js';
 export {
   createNoteMetrics,
   lineCountForBase,

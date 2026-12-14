@@ -9,6 +9,7 @@ import Metronome from '../components/Player/Metronome';
 import { getPitchOverlayStore } from '../services/pitchOverlay';
 import { ResizablePanels } from '../components/ResizablePanels';
 import { ImageImportButton } from '../components/ImageImport/ImageImportButton';
+import { clipboardImageFile } from '../components/ImageImport/clipboardImage';
 import { FloatingScoreImage } from '../components/FloatingScoreImage/FloatingScoreImage';
 import { ShareCardButton } from '../components/ShareCard/ShareCardButton';
 import TopBar from '../components/Layout/TopBar';
@@ -135,6 +136,7 @@ const EditorPage: React.FC = () => {
   } = useStore();
 
   const [isImageImportOpen, setIsImageImportOpen] = useState(false);
+  const [pastedImage, setPastedImage] = useState<File | null>(null);
   const [importedImage, setImportedImage] = useState<{ url: string; name: string } | null>(null);
   const [importedImageCollapsed, setImportedImageCollapsed] = useState(false);
   const [isShareCardOpen, setIsShareCardOpen] = useState<boolean | null>(null);
@@ -147,8 +149,25 @@ const EditorPage: React.FC = () => {
   const [filesystemSync, setFilesystemSync] = useState<FilesystemSyncState>(getFilesystemSyncState());
   const playButtonRef = useRef<HTMLButtonElement>(null);
   const pitchOverlay = getPitchOverlayStore();
+  // 供全局 paste 监听判断识图弹窗是否已打开，避免重复接管粘贴。
+  const imageImportOpenRef = useRef(isImageImportOpen);
+  imageImportOpenRef.current = isImageImportOpen;
 
   useEffect(() => subscribeFilesystemSync(setFilesystemSync), []);
+
+  // 编辑页直接粘贴图片：打开识图弹窗并载入预览；其他弹窗打开时不接管。
+  useEffect(() => {
+    const handlePaste = (event: ClipboardEvent) => {
+      if (imageImportOpenRef.current || document.querySelector('dialog[open]')) return;
+      const file = clipboardImageFile(event.clipboardData);
+      if (!file) return;
+      event.preventDefault();
+      setPastedImage(file);
+      setIsImageImportOpen(true);
+    };
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, []);
 
   // 识别原图只在本次编辑会话里保留，替换或离开页面时释放。
   useEffect(() => () => {
@@ -225,6 +244,16 @@ const EditorPage: React.FC = () => {
   const handleImageApplied = (image: { url: string; name: string }) => {
     setImportedImage(image);
     setImportedImageCollapsed(false);
+  };
+
+  const handleImageImportOpen = () => {
+    setPastedImage(null);
+    setIsImageImportOpen(true);
+  };
+
+  const handleImageImportClose = () => {
+    setIsImageImportOpen(false);
+    setPastedImage(null);
   };
 
   const editorContent = (
@@ -402,7 +431,7 @@ const EditorPage: React.FC = () => {
                   disabledReason={!score ? '先输入可解析的曲谱' : '先修正曲谱错误再分享'}
                 />
                 {/* 图片识别 */}
-                <ImageImportButton onClick={() => setIsImageImportOpen(true)} />
+                <ImageImportButton onClick={handleImageImportOpen} />
               </>
             )}
           </>
@@ -500,8 +529,13 @@ const EditorPage: React.FC = () => {
 
       {/* 图片导入模态框 */}
       {isImageImportOpen && (
-        <Suspense fallback={<LoadingDialog onClose={() => setIsImageImportOpen(false)} />}>
-          <ImageImportModal isOpen onClose={() => setIsImageImportOpen(false)} onApplied={handleImageApplied} />
+        <Suspense fallback={<LoadingDialog onClose={handleImageImportClose} />}>
+          <ImageImportModal
+            isOpen
+            onClose={handleImageImportClose}
+            initialFile={pastedImage}
+            onApplied={handleImageApplied}
+          />
         </Suspense>
       )}
 

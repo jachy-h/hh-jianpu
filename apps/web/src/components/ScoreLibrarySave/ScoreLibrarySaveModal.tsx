@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { parse } from '@hh-jianpu/core';
 import ButtonTip from '../ui/ButtonTip';
 import Modal from '../ui/Modal';
+import Select, { type SelectOption } from '../ui/Select';
 import {
   saveScoreToLibrary,
   type LibraryCategorySummary,
@@ -33,6 +34,10 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
   const enabledCategories = useMemo(() => categories.filter(category => category.enabled), [categories]);
+  const categoryOptions = useMemo<SelectOption<string>[]>(() => [
+    ...enabledCategories.map(category => ({ value: category.id, label: category.name })),
+    { value: NEW_CATEGORY_VALUE, label: '＋ 新建分类' },
+  ], [enabledCategories]);
   const [name, setName] = useState(title);
   const [categoryId, setCategoryId] = useState(() => enabledCategories[0]?.id ?? NEW_CATEGORY_VALUE);
   const [newCategoryName, setNewCategoryName] = useState('');
@@ -126,20 +131,17 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
             />
           </label>
 
-          <label className="block space-y-1.5">
+          <div className="block space-y-1.5">
             <span className="text-sm font-medium text-ink">保存到分类</span>
-            <select
+            <Select
+              ariaLabel="保存到分类"
               value={categoryId}
-              onChange={(event) => setCategoryId(event.target.value)}
+              options={categoryOptions}
+              onChange={setCategoryId}
               disabled={isSaving}
-              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
-            >
-              {enabledCategories.map(category => (
-                <option key={category.id} value={category.id}>{category.name}</option>
-              ))}
-              <option value={NEW_CATEGORY_VALUE}>＋ 新建分类</option>
-            </select>
-          </label>
+              className="w-full"
+            />
+          </div>
 
           {isCreatingCategory && (
             <label className="block space-y-1.5">

@@ -3,22 +3,11 @@ import { durationInBeats, getScoreVoices, isLyricNote } from '../music.js';
 import { calculateNoteBoundingBox } from './bounding-box.js';
 import { groupMeasures } from './line-groups.js';
 import type { LayoutConfig } from './layout.js';
+import { LAYOUT_TUNING } from './layout-tuning.js';
 
 // 时值排版横向宽度调试参数；除歌词字符宽度外，均为音符字号的倍数。
 // 实际每拍宽度取各项避碰约束的最大值，调小某一项不一定改变最终结果。
-const TIME_LAYOUT_SPACING = {
-  minMargin: 2.2,           // 谱行两侧最小边距
-  minAvailableWidth: 2,     // 分行计算的最小可用宽度
-  noteGap: 0.4,             // 相邻符号或歌词之间的额外间隙
-  graceStep: 1.4,           // 同拍附件的逐个横向偏移
-  accidentalLeft: 0.625,      // 升降号左侧预留
-  minInset: 1,              // 小节线到起音位置的最小偏移
-  insetPadding: 0.25,      // 最宽左侧内容与普通小节线之间的额外留白
-  minPixelsPerBeat: 1.4,   // 每拍宽度的基础下限
-  measureEndPadding: 0.25, // 末音与普通小节线之间的额外留白
-  repeatPadding: 0.8,      // 反复点和双线的避让空间
-  narrowLyricWidth: 0.65,  // 单个西文字符的估算宽度（中文为 1）
-} as const;
+// 默认值见 layout-tuning.ts 的 time.spacing。
 
 interface TimedNote {
   readonly position: NotePosition;
@@ -31,10 +20,12 @@ interface TimedNote {
 export function createTimeLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
   const voices = getScoreVoices(score);
   const font = cfg.noteFontSize;
-  const margin = Math.max(cfg.marginLeft, 18 * TIME_LAYOUT_SPACING.minMargin);
-  const available = Math.max(font * TIME_LAYOUT_SPACING.minAvailableWidth, cfg.width - margin * 2);
+  const tuning = cfg.tuning ?? LAYOUT_TUNING;
+  const spacing = tuning.time.spacing;
+  const margin = Math.max(cfg.marginLeft, 18 * spacing.minMargin);
+  const available = Math.max(font * spacing.minAvailableWidth, cfg.width - margin * 2);
   const maxMeasures = cfg.measuresPerLine === undefined ? Infinity : Math.max(1, Math.floor(cfg.measuresPerLine));
-  const gap = 18 * TIME_LAYOUT_SPACING.noteGap;
+  const gap = 18 * spacing.noteGap;
   const indices = voices.map(voice => voice.indexOffset);
   const count = Math.max(...voices.map(voice => voice.measures.length));
   let measureBeat = 0;
@@ -65,7 +56,7 @@ export function createTimeLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
           const nextNote = notes[next].position.note;
           if (nextNote.type !== 'breath' || !nextNote.barlineSide) remaining++;
         }
-        return { ...entry, offset: -remaining * font * TIME_LAYOUT_SPACING.graceStep };
+        return { ...entry, offset: -remaining * font * spacing.graceStep };
       });
       return { measure, notes: timed, duration: beat };
     });
@@ -83,9 +74,9 @@ export function createTimeLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
         if (entry.position.note.type === 'breath' && entry.position.note.barlineSide) continue;
         const box = calculateNoteBoundingBox(entry.position.note, font, entry.offset, 0).horizontal;
         const lyricWidth = Math.max(0, ...entry.lyrics.map(lyric => lyric && !lyric.isPlaceholder
-          ? Array.from(lyric.text).reduce((sum, char) => sum + (char.codePointAt(0)! > 255 ? 1 : TIME_LAYOUT_SPACING.narrowLyricWidth), 0) * font * cfg.lyricsFontSizeRatio : 0));
+          ? Array.from(lyric.text).reduce((sum, char) => sum + (char.codePointAt(0)! > 255 ? 1 : spacing.narrowLyricWidth), 0) * font * cfg.lyricsFontSizeRatio : 0));
         const left = Math.max(-box.left, lyricWidth / 2 - entry.offset,
-          entry.position.note.type === 'note' && entry.position.note.accidental ? font * TIME_LAYOUT_SPACING.accidentalLeft - entry.offset : 0);
+          entry.position.note.type === 'note' && entry.position.note.accidental ? font * spacing.accidentalLeft - entry.offset : 0);
         const right = Math.max(box.right, lyricWidth / 2 + entry.offset);
         const beat = measureStart + entry.beat;
         const previous = groups[groups.length - 1];
@@ -104,11 +95,11 @@ export function createTimeLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
     const first = groups[0];
     const measure = metrics[index].rows[voiceIndex].measure;
     return measure.repeatStart && first && first.beat === metrics[index].startBeat
-      ? [first.left + font * TIME_LAYOUT_SPACING.repeatPadding] : [];
+      ? [first.left + font * spacing.repeatPadding] : [];
   }));
-  const inset = Math.max(font * TIME_LAYOUT_SPACING.minInset, ...allGroups.map(group => group.left + font * TIME_LAYOUT_SPACING.insetPadding), ...repeatInsets);
+  const inset = Math.max(font * spacing.minInset, ...allGroups.map(group => group.left + font * spacing.insetPadding), ...repeatInsets);
   const edgeSpace = Math.max(inset, ...allGroups.map(group => group.right + gap));
-  let pixelsPerBeat = 18 * TIME_LAYOUT_SPACING.minPixelsPerBeat;
+  let pixelsPerBeat = font * spacing.minPixelsPerBeat;
   for (const [voiceIndex, voiceGroups] of groupsByVoice.entries()) {
     let previous: { beat: number; right: number } | undefined;
     let endBeat = 0;
@@ -123,14 +114,14 @@ export function createTimeLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
       // 反复记号只在实际存在时占用额外空间，普通小节线使用较小留白。
       if (previous && endBeat > previous.beat) {
         const measure = metrics[index].rows[voiceIndex].measure;
-        const endPadding = measure.repeatEnd || measure.combinedRepeat ? TIME_LAYOUT_SPACING.repeatPadding : TIME_LAYOUT_SPACING.measureEndPadding;
+        const endPadding = measure.repeatEnd || measure.combinedRepeat ? spacing.repeatPadding : spacing.measureEndPadding;
         pixelsPerBeat = Math.max(pixelsPerBeat, (inset + previous.right + font * endPadding) / (endBeat - previous.beat));
       }
     }
   }
   for (const metric of metrics) metric.width = metric.duration * pixelsPerBeat;
 
-  const groups = groupMeasures(metrics, Math.max(font * TIME_LAYOUT_SPACING.minAvailableWidth, available - edgeSpace * 2), maxMeasures, metric => metric.width,
+  const groups = groupMeasures(metrics, Math.max(font * spacing.minAvailableWidth, available - edgeSpace * 2), maxMeasures, metric => metric.width,
     metric => cfg.respectSourceLineBreaks && metric.rows.some(row => Boolean(row.measure.lineBreakBefore)));
 
   const allNotes: NotePosition[] = [];
@@ -139,21 +130,26 @@ export function createTimeLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
   let width = cfg.width;
   for (const lineGroup of groups) {
     const geometry = voices.map((_, voiceIndex) => {
-      let top = font * 1.7;
-      let bottom = font * 1.5;
+      // 行高按本行实际符号范围计算；最小留白避免空行塌陷。
+      let top = font * tuning.time.minTopPaddingRatio;
+      let bottom = font * tuning.time.minBottomPaddingRatio;
       let hasLyrics = false;
       let lyricRows = 1;
       for (const metric of lineGroup) for (const entry of metric.rows[voiceIndex].notes) {
         const box = calculateNoteBoundingBox(entry.position.note, font, 0, 0).vertical;
-        top = Math.max(top, -box.top + (entry.position.slurGroup !== undefined ? font * 1.6 : font * 0.5));
-        bottom = Math.max(bottom, box.bottom + font * 0.5);
+        top = Math.max(top, -box.top + (entry.position.slurGroup !== undefined ? font * tuning.time.slurHeadroomRatio : font * tuning.time.notePaddingRatio));
+        bottom = Math.max(bottom, box.bottom + font * tuning.time.notePaddingRatio);
         hasLyrics ||= entry.lyrics.some(lyric => lyric && !lyric.isPlaceholder);
         lyricRows = Math.max(lyricRows, entry.lyrics.length);
       }
       const lyricY = top + bottom + font * cfg.lyricsFontSizeRatio;
-      return { top, lyricY, height: lyricY + (hasLyrics ? font * 0.6 : 0) + (lyricRows - 1) * font * cfg.lyricsFontSizeRatio * 1.6 };
+      // 无歌词时不预留歌词区，避免两行之间出现整块空白；有歌词时仍按歌词行数扩展。
+      const height = hasLyrics
+        ? lyricY + font * tuning.time.lyricClearanceRatio + (lyricRows - 1) * font * cfg.lyricsFontSizeRatio * tuning.time.lyricRowGapRatio
+        : top + bottom;
+      return { top, lyricY, height };
     });
-    const rowY = [y, y + geometry[0].height + font * 0.7];
+    const rowY = [y, y + geometry[0].height + font * tuning.time.duetRowGapRatio];
     const measures: MeasureLayout[][] = voices.map(() => []);
     let x = margin + edgeSpace;
     for (const metric of lineGroup) {
@@ -173,17 +169,17 @@ export function createTimeLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
           return position;
         });
         const lyrics = row.notes.flatMap((entry, index) => entry.lyrics.flatMap((lyric, verse) => lyric ? [{ ...lyric, x: notes[index].x,
-          y: rowY[voiceIndex] + geo.lyricY + verse * font * cfg.lyricsFontSizeRatio * 1.6, noteIndex: notes[index].index }] : []));
+          y: rowY[voiceIndex] + geo.lyricY + verse * font * cfg.lyricsFontSizeRatio * tuning.time.lyricRowGapRatio, noteIndex: notes[index].index }] : []));
         measures[voiceIndex].push({ measure: row.measure, voiceId: voices[voiceIndex].id, x, y: rowY[voiceIndex],
           width: measureWidth, height: geo.height, notes, lyrics,
           timeGeometry: { startBeat: metric.startBeat, endBeat: metric.startBeat + metric.duration, originX: x + inset, pixelsPerBeat } });
       });
       x += measureWidth;
     }
-    const height = geometry[0].height + (geometry[1] ? font * 0.7 + geometry[1].height : 0);
+    const height = geometry[0].height + (geometry[1] ? font * tuning.time.duetRowGapRatio + geometry[1].height : 0);
     lines.push({ measures: measures[0], secondaryMeasures: measures[1], y, height });
     width = Math.max(width, x + edgeSpace + margin);
-    y += height + Math.max(cfg.lineGap, 36);
+    y += height + Math.max(cfg.lineGap, tuning.time.minLineGap);
   }
   // 全曲索引按声部连续排列，和调度、编辑器源码映射共享同一规则。
   allNotes.sort((a, b) => a.index - b.index);

@@ -1,13 +1,21 @@
 import type { LineLayout, MeasureLayout, NotePosition, ScoreLayout } from '../types/index.js';
 import { durationInBeats } from '../music.js';
 import { calculateNoteBoundingBox } from './bounding-box.js';
+import type { LayoutConfig } from './layout.js';
+import type { LayoutTuning } from './layout-tuning.js';
 
 interface Entry { note: NotePosition; beat: number; offset: number; left: number; right: number }
 interface Column { width: number; centers: Map<number, number> }
 
 /** 按行内序号共享小节列和起拍点，宽度不足时继续拆行。 */
-export function alignScoreLayout(layout: ScoreLayout, font: number, margin: number, lineGap: number): ScoreLayout {
-  const available = Math.max(font * 2, layout.width - margin * 2);
+export function alignScoreLayout(layout: ScoreLayout, cfg: LayoutConfig, tuning: LayoutTuning): ScoreLayout {
+  const font = cfg.noteFontSize;
+  const duet = layout.lines.some(line => line.secondaryMeasures?.length);
+  const margin = duet ? Math.max(cfg.marginLeft, font * tuning.aligned.duetMarginRatio) : cfg.marginLeft;
+  const lineGap = duet
+    ? Math.max(cfg.lineGap, font * tuning.aligned.duetLineGapRatio)
+    : Math.max(cfg.lineGap, cfg.lyricsOffset + font * tuning.natural.lyricClearanceRatio);
+  const available = Math.max(font * tuning.aligned.minAvailableWidthRatio, layout.width - margin * 2);
   const entries = (measure: MeasureLayout): Entry[] => {
     let beat = 0;
     const result: Entry[] = [];
@@ -23,11 +31,11 @@ export function alignScoreLayout(layout: ScoreLayout, font: number, margin: numb
           if (durationInBeats(next.note) > 0) break;
         }
       }
-      const offset = -remaining * font * 1.4;
+      const offset = -remaining * font * tuning.aligned.graceStepRatio;
       const box = calculateNoteBoundingBox(note.note, font, offset, 0).horizontal;
       const lyric = measure.lyrics?.filter(item => item.noteIndex === note.index && !item.isPlaceholder) ?? [];
-      const lyricWidth = Math.max(0, ...lyric.map(item => Array.from(item.text).reduce((sum, char) => sum + (char.codePointAt(0)! > 255 ? 1 : 0.65), 0) * font * 0.85));
-      result.push({ note, beat, offset, left: Math.max(-box.left, lyricWidth / 2 - offset, font * 0.4), right: Math.max(box.right, lyricWidth / 2 + offset, font * 0.4) });
+      const lyricWidth = Math.max(0, ...lyric.map(item => Array.from(item.text).reduce((sum, char) => sum + (char.codePointAt(0)! > 255 ? 1 : tuning.aligned.narrowLyricWidth), 0) * font * cfg.lyricsFontSizeRatio));
+      result.push({ note, beat, offset, left: Math.max(-box.left, lyricWidth / 2 - offset, font * tuning.aligned.minNoteMarginRatio), right: Math.max(box.right, lyricWidth / 2 + offset, font * tuning.aligned.minNoteMarginRatio) });
       beat += duration;
     }
     return result;
@@ -40,20 +48,20 @@ export function alignScoreLayout(layout: ScoreLayout, font: number, margin: numb
       const all = measures.flatMap(entries);
       const beats = [...new Set(all.map(item => item.beat))].sort((a, b) => a - b);
       const centers = new Map<number, number>();
-      let cursor = font * 0.8;
+      let cursor = font * tuning.aligned.columnPaddingRatio;
       let right = 0;
       let prev = 0;
       for (const beat of beats) {
         const atBeat = all.filter(item => item.beat === beat);
         const left = Math.max(...atBeat.map(item => item.left));
-        cursor += centers.size ? Math.max(right + left + 18 * 0.4, Math.sqrt(beat - prev) * 18 * 1.8) : left;
+        cursor += centers.size ? Math.max(right + left + 18 * tuning.aligned.columnGapRatio, Math.sqrt(beat - prev) * 18 * tuning.aligned.beatSpacingRatio) : left;
         centers.set(beat, cursor);
         right = Math.max(...atBeat.map(item => item.right));
         prev = beat;
       }
-      const repeatPadding = measures.some(item => item.measure.repeatStart || item.measure.repeatEnd) ? font * 2 : 0;
-      if (repeatPadding && centers.size) for (const [beat, x] of centers) centers.set(beat, x + font);
-      return { centers, width: Math.max(font * 2, cursor + right + font * 0.8 + repeatPadding) };
+      const repeatPadding = measures.some(item => item.measure.repeatStart || item.measure.repeatEnd) ? font * tuning.aligned.repeatPaddingRatio : 0;
+      if (repeatPadding && centers.size) for (const [beat, x] of centers) centers.set(beat, x + font * tuning.aligned.repeatShiftRatio);
+      return { centers, width: Math.max(font * tuning.aligned.minColumnWidthRatio, cursor + right + font * tuning.aligned.columnPaddingRatio + repeatPadding) };
     });
   };
   let columns = columnsFor();
