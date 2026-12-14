@@ -104,6 +104,13 @@ describe('公共曲谱资源库', () => {
     expect(score.measures[4].timeSignatureChange).toEqual({ beats: 4, beatValue: 4 });
   });
 
+  it('首页示例曲谱包含望春风，且不再包含东北民谣移调版', () => {
+    const example = getLibraryScore('examples', 'wangchunfeng')!;
+    expect(example.name).toBe('望春风');
+    expect(parse(example.source).score!.metadata).toMatchObject({ title: '望春风', key: 'G', tempo: 80 });
+    expect(getLibraryScore('examples', 'dongbei-original')).toBeUndefined();
+  });
+
   it('默认小星星和资源查找使用稳定 ID，未知 ID 不会命中原型属性', () => {
     expect(DEFAULT_SCORE_SOURCE).toBe(getLibraryScore('examples', 'twinkle')!.source);
     expect(parse(DEFAULT_SCORE_SOURCE).score!.metadata.title).toBe('小星星');

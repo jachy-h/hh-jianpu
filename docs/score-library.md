@@ -68,7 +68,7 @@ packages/score-library/resources/scores/
 
 通过根目录 `pnpm dev` 或 `pnpm dev:minitool` 开发时，资源变化会触发共享包重建与页面更新；已部署的网站需要重新构建和部署。先运行 `pnpm build:shared` 校验所有启用资源的解析与播放事件，再运行 `pnpm test` 检查分类与曲谱行为，配置错误与重复 ID 会指出文件名；`pnpm build:web` 验证打包。打开新增曲目检查谱面、播放及移调。
 
-迁移时保留原曲谱 ID 和谱文。旧独立 Markdown 中的东北民谣以 `dongbei-original` 保存，列表名标注 G♯ 调，用以区分原示例列表中的 G 调版本。
+示例分类保留 `wangchunfeng`（望春风），可作为移调、低八度与连续十六分音符的检查样本。
 
 ## 导入和下载
 
