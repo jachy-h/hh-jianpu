@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.9] - 2026-12-14
+
 ### Added
 - 共享目录新增练习会话文件 `hh-jianpu-practice-sessions.json`：每次练习追加一条记录，两个环境同时练习也能精确累计，重复同步不重复计数。
 - 曲谱清单升级到 v2，新增删除墓碑（删除时间与「保留录音」处理方式）和别名表 `mergedInto`；被合并的旧 ID 仍能打开曲谱、看到录音与练习记录。
