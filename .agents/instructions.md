@@ -139,6 +139,13 @@ export { parse } from './parser.js';
 export * from './types.js';
 ```
 
+### 固定文案与配置
+
+- ✅ **集中配置**: 面向用户的固定文案（鼓励语、海报短句、提示语、帮助话术等）和可调参数，统一放在 `apps/web/src/*Config.ts` 或同目录的独立配置文件中，例如 `config.ts`（应用常量）、`practiceConfig.ts`（练习鼓励语）、`practiceQuotes.ts`（练习海报短句）、`analyticsConfig.ts`（站点统计）。
+- ✅ **单一信源**: 新增或修改固定文案时只改配置文件，组件通过 import 读取，不在 JSX、事件处理或工具函数里复制同一份文案。
+- ✅ **组件保持轻量**: 组件只负责读取配置并渲染，挑选/计算逻辑可以跟配置放在同一文件（如 `practiceEncouragementForCount`、`getPracticeQuote`），方便测试。
+- ✅ **例外**: 单个按钮、标签等一次性短文本可以留在组件内；一旦成组出现、需要复用或需要统一调整措辞，就抽到配置文件。
+
 ---
 
 ## 架构指南

@@ -57,6 +57,7 @@ pnpm lint         # Lint 检查
 - 接口用 `interface`，命名 `PascalCase`
 - 函数 `camelCase`，常量 `UPPER_SNAKE_CASE`
 - React: 箭头函数 + `React.FC`，`handle` 前缀事件处理
+- 固定配置文案（鼓励语、海报短句、提示语等）放独立配置文件，不在组件里硬编码
 - Commit: Conventional Commits (`feat:`, `fix:`, `docs:`, etc.)
 
 ### 工作流
