@@ -1,0 +1,422 @@
+/**
+ * 共享练习会话。
+ *
+ * 累计次数和热力图改为“事件式”记录：每次练习追加一条会话，
+ * 同步时按会话 ID 取并集，因此重复同步不会重复计数，两个环境各练各的也会累计。
+ *
+ * localStorage 是浏览器副本；选择目录后镜像到
+ * `hh-jianpu-practice-sessions.json`，读写一律“读—合并—写”。
+ */
+
+import { getActiveDirectoryHandle } from './storageLocation';
+import { PRACTICE_SESSIONS_FILE_NAME, isSafeStorageSegment } from './storageLayout';
+import { toPracticeDateKey } from './practiceDate';
+import { collectScoreIds, resolveScoreAlias } from './scoreAliases';
+
+const STORAGE_KEY = 'hh-jianpu-practice-sessions';
+const FILE_FORMAT = 'hh-jianpu-practice-sessions';
+const FILE_VERSION = 1;
+/** 损坏或异常数据的上限，避免把 localStorage 撑爆。 */
+const MAX_SESSIONS = 20000;
+
+export interface PracticeSession {
+  readonly id: string;
+  readonly scoreId: string;
+  readonly at: number;
+}
+
+export interface PracticeBaseline {
+  /** 升级前已经累计的次数（不含会话）。 */
+  readonly count: number;
+  readonly lastPracticedAt: number;
+  readonly seededAt: number;
+}
+
+export interface PracticeSessionsSnapshot {
+  readonly sessions: readonly PracticeSession[];
+  readonly baselines: Readonly<Record<string, PracticeBaseline>>;
+  /** 已删除曲谱的 ID → 删除时间，读取与合并时都过滤。 */
+  readonly deleted: Readonly<Record<string, number>>;
+}
+
+export interface DerivedPractice {
+  readonly practiceCount: number;
+  readonly lastPracticedAt: number;
+}
+
+const EMPTY_SNAPSHOT: PracticeSessionsSnapshot = { sessions: [], baselines: {}, deleted: {} };
+
+let cache: PracticeSessionsSnapshot | null = null;
+let cacheRaw: string | null = null;
+let syncQueue: Promise<void> = Promise.resolve();
+
+function sanitizeSession(value: unknown): PracticeSession | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const record = value as { id?: unknown; scoreId?: unknown; at?: unknown };
+  if (typeof record.id !== 'string' || !isSafeStorageSegment(record.id)) return null;
+  if (typeof record.scoreId !== 'string' || !isSafeStorageSegment(record.scoreId)) return null;
+  if (typeof record.at !== 'number' || !Number.isFinite(record.at) || record.at <= 0) return null;
+  return { id: record.id, scoreId: record.scoreId, at: record.at };
+}
+
+function sanitizeBaseline(value: unknown): PracticeBaseline | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const record = value as { count?: unknown; lastPracticedAt?: unknown; seededAt?: unknown };
+  if (typeof record.count !== 'number' || !Number.isFinite(record.count) || record.count < 0) return null;
+  const lastPracticedAt = typeof record.lastPracticedAt === 'number' && Number.isFinite(record.lastPracticedAt)
+    ? Math.max(0, record.lastPracticedAt) : 0;
+  const seededAt = typeof record.seededAt === 'number' && Number.isFinite(record.seededAt)
+    ? record.seededAt : lastPracticedAt;
+  return { count: Math.floor(record.count), lastPracticedAt, seededAt };
+}
+
+function sanitizeDeleted(value: unknown): Record<string, number> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  const deleted: Record<string, number> = {};
+  for (const [id, at] of Object.entries(value as Record<string, unknown>)) {
+    if (!isSafeStorageSegment(id)) continue;
+    if (typeof at !== 'number' || !Number.isFinite(at) || at <= 0) continue;
+    deleted[id] = at;
+  }
+  return deleted;
+}
+
+function isDeletedScore(id: string, deleted: Readonly<Record<string, number>>): boolean {
+  if (deleted[id] !== undefined) return true;
+  const canonical = resolveScoreAlias(id);
+  return canonical !== id && deleted[canonical] !== undefined;
+}
+
+function sanitizeSnapshot(value: unknown): PracticeSessionsSnapshot {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return EMPTY_SNAPSHOT;
+  const record = value as { sessions?: unknown; baselines?: unknown; deleted?: unknown };
+  const deleted = sanitizeDeleted(record.deleted);
+  const sessions: PracticeSession[] = [];
+  const seen = new Set<string>();
+  if (Array.isArray(record.sessions)) {
+    for (const item of record.sessions) {
+      const session = sanitizeSession(item);
+      if (!session || seen.has(session.id) || isDeletedScore(session.scoreId, deleted)) continue;
+      seen.add(session.id);
+      sessions.push(session);
+      if (sessions.length >= MAX_SESSIONS) break;
+    }
+  }
+  const baselines: Record<string, PracticeBaseline> = {};
+  if (typeof record.baselines === 'object' && record.baselines !== null && !Array.isArray(record.baselines)) {
+    for (const [id, value] of Object.entries(record.baselines as Record<string, unknown>)) {
+      if (!isSafeStorageSegment(id) || isDeletedScore(id, deleted)) continue;
+      const baseline = sanitizeBaseline(value);
+      if (baseline) baselines[id] = baseline;
+    }
+  }
+  return { sessions, baselines, deleted };
+}
+
+export function loadPracticeSessions(): PracticeSessionsSnapshot {
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    raw = null;
+  }
+  // 内存缓存与 localStorage 同步失效（例如另一处清空了存储）。
+  if (cache && raw === cacheRaw) return cache;
+  try {
+    cache = raw ? sanitizeSnapshot(JSON.parse(raw)) : EMPTY_SNAPSHOT;
+  } catch {
+    cache = EMPTY_SNAPSHOT;
+  }
+  cacheRaw = raw;
+  return cache;
+}
+
+function persistPracticeSessions(snapshot: PracticeSessionsSnapshot): PracticeSessionsSnapshot {
+  cache = snapshot;
+  try {
+    cacheRaw = JSON.stringify(snapshot);
+    localStorage.setItem(STORAGE_KEY, cacheRaw);
+  } catch {
+    // 存储不可用时不阻塞播放或录音，次数最多缺失这一次。
+  }
+  return snapshot;
+}
+
+function pickBaseline(base: PracticeBaseline | undefined, incoming: PracticeBaseline): PracticeBaseline {
+  if (!base) return incoming;
+  return {
+    count: Math.max(base.count, incoming.count),
+    lastPracticedAt: Math.max(base.lastPracticedAt, incoming.lastPracticedAt),
+    seededAt: Math.min(base.seededAt, incoming.seededAt),
+  };
+}
+
+/** 会话按 ID 取并集，基线取较大值，删除记录取并集后过滤。 */
+export function mergePracticeSessions(
+  base: PracticeSessionsSnapshot,
+  incoming: PracticeSessionsSnapshot,
+): PracticeSessionsSnapshot {
+  const deleted: Record<string, number> = { ...base.deleted };
+  for (const [id, at] of Object.entries(incoming.deleted)) {
+    deleted[id] = Math.max(deleted[id] ?? 0, at);
+  }
+
+  const sessions = new Map<string, PracticeSession>();
+  for (const session of [...base.sessions, ...incoming.sessions]) {
+    if (isDeletedScore(session.scoreId, deleted)) continue;
+    sessions.set(session.id, session);
+  }
+
+  const baselines: Record<string, PracticeBaseline> = {};
+  for (const source of [base.baselines, incoming.baselines]) {
+    for (const [id, baseline] of Object.entries(source)) {
+      if (isDeletedScore(id, deleted)) continue;
+      baselines[id] = pickBaseline(baselines[id], baseline);
+    }
+  }
+
+  return {
+    sessions: [...sessions.values()].sort((a, b) => a.at - b.at),
+    baselines,
+    deleted,
+  };
+}
+
+// ============================================================
+// 目录镜像
+// ============================================================
+
+function serializeSnapshot(snapshot: PracticeSessionsSnapshot): string {
+  return JSON.stringify({
+    format: FILE_FORMAT,
+    version: FILE_VERSION,
+    sessions: snapshot.sessions,
+    baselines: snapshot.baselines,
+    deleted: snapshot.deleted,
+  }, null, 2) + '\n';
+}
+
+function parseSnapshotFile(text: string): PracticeSessionsSnapshot | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (typeof parsed !== 'object' || parsed === null) return null;
+    const record = parsed as { format?: unknown; version?: unknown };
+    if (record.format !== FILE_FORMAT || record.version !== FILE_VERSION) return null;
+    return sanitizeSnapshot(parsed);
+  } catch {
+    return null;
+  }
+}
+
+async function readSnapshotFromDirectory(handle: FileSystemDirectoryHandle): Promise<PracticeSessionsSnapshot> {
+  let text: string;
+  try {
+    const file = await (await handle.getFileHandle(PRACTICE_SESSIONS_FILE_NAME)).getFile();
+    text = await file.text();
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'NotFoundError') return EMPTY_SNAPSHOT;
+    throw error;
+  }
+  const parsed = parseSnapshotFile(text);
+  // 文件存在但读不懂时保留原文件，避免把历史会话覆盖成空。
+  if (!parsed) throw new Error('练习会话文件无法解析，已保留原文件。');
+  return parsed;
+}
+
+async function writeSnapshotToDirectory(
+  handle: FileSystemDirectoryHandle,
+  snapshot: PracticeSessionsSnapshot,
+): Promise<void> {
+  const fileHandle = await handle.getFileHandle(PRACTICE_SESSIONS_FILE_NAME, { create: true });
+  const content = serializeSnapshot(snapshot);
+  if (await (await fileHandle.getFile()).text() === content) return;
+  const writable = await fileHandle.createWritable();
+  await writable.write(content);
+  await writable.close();
+}
+
+/**
+ * 与目录里的会话合并后写回。
+ * 未选择目录或权限暂失时只保留浏览器副本。
+ */
+export async function syncPracticeSessionsToFileSystem(): Promise<void> {
+  syncQueue = syncQueue.then(async () => {
+    const handle = await getActiveDirectoryHandle().catch(() => null);
+    if (!handle) return;
+    const local = loadPracticeSessions();
+    const disk = await readSnapshotFromDirectory(handle);
+    const merged = mergePracticeSessions(local, disk);
+    persistPracticeSessions(merged);
+    await writeSnapshotToDirectory(handle, merged);
+  }).catch(() => undefined);
+  await syncQueue;
+}
+
+/** 读取目录会话并合入本地，再把合并结果写回目录。 */
+export async function scanPracticeSessionsFromFileSystem(): Promise<PracticeSessionsSnapshot> {
+  const handle = await getActiveDirectoryHandle().catch(() => null);
+  if (!handle) return loadPracticeSessions();
+  const disk = await readSnapshotFromDirectory(handle).catch(() => null);
+  if (!disk) return loadPracticeSessions();
+  const merged = mergePracticeSessions(loadPracticeSessions(), disk);
+  persistPracticeSessions(merged);
+  syncQueue = syncQueue.then(() => writeSnapshotToDirectory(handle, merged)).catch(() => undefined);
+  await syncQueue;
+  return merged;
+}
+
+/** 把本地会话合并进已有数据（备份恢复），并异步镜像到目录。 */
+export function mergePracticeSessionsIntoStorage(value: unknown): PracticeSessionsSnapshot {
+  const incoming = sanitizeSnapshot(value);
+  const merged = mergePracticeSessions(loadPracticeSessions(), incoming);
+  persistPracticeSessions(merged);
+  void syncPracticeSessionsToFileSystem();
+  return merged;
+}
+
+/** 备份用的纯数据快照；删除记录不进入备份。 */
+export function serializePracticeSessionsSnapshot(): { sessions: PracticeSession[]; baselines: Record<string, PracticeBaseline> } {
+  const snapshot = loadPracticeSessions();
+  return { sessions: [...snapshot.sessions], baselines: { ...snapshot.baselines } };
+}
+
+function sessionId(at: number): string {
+  const random = Math.random().toString(36).slice(2, 10);
+  return `${Math.floor(at).toString(36)}-${random}`;
+}
+
+/** 记录一次练习会话，返回写入后的本地快照。 */
+export function recordPracticeSession(scoreId: string, at = Date.now()): PracticeSessionsSnapshot {
+  const canonical = resolveScoreAlias(scoreId);
+  const snapshot = loadPracticeSessions();
+  const next = persistPracticeSessions({
+    ...snapshot,
+    sessions: [...snapshot.sessions, { id: sessionId(at), scoreId: canonical, at }].slice(-MAX_SESSIONS),
+    deleted: Object.fromEntries(Object.entries(snapshot.deleted).filter(([id]) => id !== canonical)),
+  });
+  void syncPracticeSessionsToFileSystem();
+  return next;
+}
+
+function countSessions(ids: ReadonlySet<string>): number {
+  const snapshot = loadPracticeSessions();
+  let count = 0;
+  for (const session of snapshot.sessions) if (ids.has(session.scoreId)) count += 1;
+  return count;
+}
+
+/**
+ * 升级前的累计次数转成一次性基线。
+ *
+ * 曲谱记录里的次数可能已经包含共享会话（另一环境写回的展示快照），
+ * 因此基线取“记录次数 − 当前会话数”，避免重复计数。
+ */
+export function ensurePracticeBaseline(score: {
+  readonly id: string;
+  readonly practiceCount?: number;
+  readonly lastPracticedAt?: number;
+}, seed?: { readonly practiceCount?: number; readonly lastPracticedAt?: number }): void {
+  const ids = collectScoreIds(score.id);
+  const canonical = resolveScoreAlias(score.id);
+  const snapshot = loadPracticeSessions();
+  if (snapshot.deleted[canonical] !== undefined) return;
+  if (ids.some(id => snapshot.baselines[id])) return;
+
+  const storedCount = Math.max(score.practiceCount ?? 0, seed?.practiceCount ?? 0);
+  const storedLast = Math.max(score.lastPracticedAt ?? 0, seed?.lastPracticedAt ?? 0);
+  const count = Math.max(0, storedCount - countSessions(new Set(ids)));
+  persistPracticeSessions({
+    ...snapshot,
+    baselines: {
+      ...snapshot.baselines,
+      [canonical]: {
+        count,
+        lastPracticedAt: storedLast,
+        seededAt: Date.now(),
+      },
+    },
+  });
+}
+
+/** 合并后把旧 ID 的基线并入 canonical，避免同一份历史被重复读取。 */
+export function consolidatePracticeBaselines(aliases: Readonly<Record<string, string>>): void {
+  if (Object.keys(aliases).length === 0) return;
+  const snapshot = loadPracticeSessions();
+  const baselines = { ...snapshot.baselines };
+  let changed = false;
+  for (const [oldId, canonicalId] of Object.entries(aliases)) {
+    const oldBaseline = baselines[oldId];
+    if (!oldBaseline) continue;
+    baselines[canonicalId] = pickBaseline(baselines[canonicalId], oldBaseline);
+    delete baselines[oldId];
+    changed = true;
+  }
+  if (changed) persistPracticeSessions({ ...snapshot, baselines });
+}
+
+/** 计算某首曲谱的累计次数与最近练习时间。 */
+export function getDerivedPractice(scoreId: string): DerivedPractice {
+  const ids = new Set(collectScoreIds(scoreId));
+  const snapshot = loadPracticeSessions();
+  let baselineCount = 0;
+  let lastPracticedAt = 0;
+  for (const id of ids) {
+    const baseline = snapshot.baselines[id];
+    if (!baseline) continue;
+    baselineCount = Math.max(baselineCount, baseline.count);
+    lastPracticedAt = Math.max(lastPracticedAt, baseline.lastPracticedAt);
+  }
+  let sessions = 0;
+  for (const session of snapshot.sessions) {
+    if (!ids.has(session.scoreId)) continue;
+    sessions += 1;
+    lastPracticedAt = Math.max(lastPracticedAt, session.at);
+  }
+  return { practiceCount: baselineCount + sessions, lastPracticedAt };
+}
+
+/** 删除曲谱时清除它和别名的会话与基线，并写共享删除记录。 */
+export function deletePracticeForScore(scoreId: string): void {
+  const ids = new Set(collectScoreIds(scoreId));
+  const snapshot = loadPracticeSessions();
+  const at = Date.now();
+  const deleted = { ...snapshot.deleted };
+  for (const id of ids) deleted[id] = at;
+  const baselines = { ...snapshot.baselines };
+  for (const id of ids) delete baselines[id];
+  persistPracticeSessions({
+    sessions: snapshot.sessions.filter(session => !ids.has(session.scoreId)),
+    baselines,
+    deleted,
+  });
+  void syncPracticeSessionsToFileSystem();
+}
+
+/** 重新导入或重新创建同名 ID 的曲谱时，解除练习删除记录。 */
+export function clearPracticeDeletion(scoreId: string): void {
+  const ids = collectScoreIds(scoreId);
+  const snapshot = loadPracticeSessions();
+  const deleted = { ...snapshot.deleted };
+  let changed = false;
+  for (const id of ids) {
+    if (deleted[id] === undefined) continue;
+    delete deleted[id];
+    changed = true;
+  }
+  if (changed) persistPracticeSessions({ ...snapshot, deleted });
+}
+
+/** 每日练习次数：只统计新会话，旧每日记录由 practiceLog 另加。 */
+export function practiceSessionDays(): Record<string, number> {
+  const days: Record<string, number> = {};
+  for (const session of loadPracticeSessions().sessions) {
+    const key = toPracticeDateKey(new Date(session.at));
+    days[key] = (days[key] ?? 0) + 1;
+  }
+  return days;
+}
+
+/** 清除全部会话与基线（放弃存储时调用）。 */
+export function clearPracticeSessions(): void {
+  persistPracticeSessions(EMPTY_SNAPSHOT);
+}

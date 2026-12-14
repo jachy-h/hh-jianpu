@@ -6,6 +6,7 @@ import Modal from '../ui/Modal';
 import { formatRecordingDuration, formatRecordingTime } from '../../services/recording';
 import { deleteRecordingClip, loadAllRecordingClips } from '../../services/recordings';
 import { scoreRecording, type RecordingScore } from '../../services/recordingScore';
+import { ensureScoresReconciled } from '../../services/myScores';
 import { useStore } from '../../store/useStore';
 import { buildRecordingOrdinals } from './recordingPresentation';
 
@@ -17,6 +18,7 @@ interface MyRecordingsModalProps {
 interface RecordingEntry {
   readonly id: string;
   readonly scoreId: string;
+  readonly storageScoreId: string;
   readonly url: string;
   readonly durationSec: number;
   readonly createdAt: number;
@@ -193,12 +195,16 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
     setLoading(true);
     setError(null);
     try {
+      // 先把另一环境的合并、删除与别名补齐，再按 canonical ID 分组。
+      await ensureScoresReconciled().catch(() => undefined);
+      useStore.getState().refreshMyScores();
       const records = await loadAllRecordingClips();
       if (request !== loadRequestRef.current) return;
       revokeUrls();
       const next = records.map(record => ({
         id: record.id,
         scoreId: record.scoreId,
+        storageScoreId: record.storageScoreId,
         url: URL.createObjectURL(record.blob),
         durationSec: record.durationSec,
         createdAt: record.createdAt,
@@ -267,7 +273,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
     setDeletingId(entry.id);
     setError(null);
     try {
-      await deleteRecordingClip(entry.scoreId, entry.id);
+      await deleteRecordingClip(entry.storageScoreId, entry.id);
       if (playingId === entry.id) {
         requestedPlayIdRef.current = null;
         audioRef.current?.pause();
@@ -278,8 +284,8 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
       urlsRef.current = urlsRef.current.filter(url => url !== entry.url);
       setEntries(previous => previous.filter(item => item.id !== entry.id));
       setConfirmDeleteId(null);
-    } catch {
-      setError('删除失败，请稍后重试');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : '删除失败，请稍后重试');
     } finally {
       setDeletingId(null);
     }

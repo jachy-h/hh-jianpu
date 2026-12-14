@@ -5,6 +5,10 @@
  * - IndexedDB 是浏览器内的主副本，保证页面刷新、目录权限暂失时仍可试听；
  * - 选择了本地目录时，额外镜像到 path_a/录音/<scoreId>/，与「曲谱」目录并列；
  * - 浏览器不支持 File System Access API 时只使用 IndexedDB。
+ *
+ * 共享目录里同一首谱可能因历史原因存在多个 scoreId。对外统一使用 canonical
+ * scoreId 归组，`storageScoreId` 保留原始目录 ID，用于删除时定位文件。
+ * 单条录音删除写入共享墓碑，避免另一环境的浏览器缓存把已删录音复活。
  */
 
 import {
@@ -15,16 +19,20 @@ import {
   requestDirectoryPermission,
 } from '../storageLocation';
 import {
+  DELETED_RECORDINGS_FILE_NAME,
   isSafeStorageSegment,
   RECORDINGS_DIRECTORY_NAME,
   RECORDING_METADATA_FORMAT,
 } from '../storageLayout';
+import { collectScoreIds, ensureScoreAliases, resolveScoreAlias } from '../scoreAliases';
 import type { PitchSample } from '@hh-jianpu/score-view';
 
 const DB_NAME = 'hh-jianpu-recordings';
 const DB_VERSION = 1;
 const STORE_NAME = 'recordings';
 const SCORE_INDEX = 'scoreId';
+const TOMBSTONE_FORMAT = 'hh-jianpu-deleted-recordings';
+const TOMBSTONE_VERSION = 1;
 
 export type RecordingStorageMode = 'browser' | 'directory';
 
@@ -40,7 +48,10 @@ export class RecordingStorageError extends Error {
 
 export interface StoredRecording {
   readonly id: string;
+  /** 归组用的 canonical 曲谱 ID。 */
   readonly scoreId: string;
+  /** 实际存放目录/浏览器索引使用的原始曲谱 ID。 */
+  readonly storageScoreId: string;
   readonly mimeType: string;
   readonly durationSec: number;
   readonly createdAt: number;
@@ -142,12 +153,63 @@ function toStoredRecording(record: RecordingRecord): StoredRecording {
   return {
     id: record.id,
     scoreId: record.scoreId,
+    storageScoreId: record.scoreId,
     mimeType: record.mimeType,
     durationSec: record.durationSec,
     createdAt: record.createdAt,
     blob: record.blob,
     pitchTrack: normalizePitchTrack(record.pitchTrack),
   };
+}
+
+// ============================================================
+// 单条录音删除墓碑（共享目录）
+// ============================================================
+
+let tombstoneWrites: Promise<void> = Promise.resolve();
+
+async function readRecordingTombstones(): Promise<Map<string, number>> {
+  const handle = await getActiveDirectoryHandle().catch(() => null);
+  return handle ? readDirectoryTombstones(handle).catch(() => new Map()) : new Map();
+}
+
+async function readDirectoryTombstones(handle: FileSystemDirectoryHandle): Promise<Map<string, number>> {
+  try {
+    const file = await (await handle.getFileHandle(DELETED_RECORDINGS_FILE_NAME)).getFile();
+    const parsed: unknown = JSON.parse(await file.text());
+    if (typeof parsed !== 'object' || parsed === null) throw new Error('无法读取录音删除记录，请检查所选目录。');
+    const record = parsed as { format?: unknown; version?: unknown; clips?: unknown };
+    if (record.format !== TOMBSTONE_FORMAT || record.version !== TOMBSTONE_VERSION) throw new Error('无法读取录音删除记录，请检查所选目录。');
+    if (typeof record.clips !== 'object' || record.clips === null || Array.isArray(record.clips)) throw new Error('无法读取录音删除记录，请检查所选目录。');
+    const tombstones = new Map<string, number>();
+    for (const [id, at] of Object.entries(record.clips as Record<string, unknown>)) {
+      if (!isSafeStorageSegment(id) || typeof at !== 'number' || !Number.isFinite(at)) continue;
+      tombstones.set(id, at);
+    }
+    return tombstones;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'NotFoundError') return new Map();
+    throw error;
+  }
+}
+
+async function recordRecordingDeletions(clipIds: readonly string[], handle: FileSystemDirectoryHandle): Promise<void> {
+  if (clipIds.length === 0) return;
+  const write = tombstoneWrites.then(async () => {
+    const tombstones = await readDirectoryTombstones(handle);
+    const at = Date.now();
+    for (const id of clipIds) if (isSafeStorageSegment(id)) tombstones.set(id, at);
+    const fileHandle = await handle.getFileHandle(DELETED_RECORDINGS_FILE_NAME, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(JSON.stringify({
+      format: TOMBSTONE_FORMAT,
+      version: TOMBSTONE_VERSION,
+      clips: Object.fromEntries(tombstones),
+    }, null, 2));
+    await writable.close();
+  });
+  tombstoneWrites = write.catch(() => undefined);
+  await write;
 }
 
 // ============================================================
@@ -215,7 +277,8 @@ async function listBrowserRecordingIds(scoreId: string): Promise<string[]> {
   }
 }
 
-async function readAllBrowserRecordings(): Promise<StoredRecording[]> {  let db: IDBDatabase;
+async function readAllBrowserRecordings(): Promise<StoredRecording[]> {
+  let db: IDBDatabase;
   try {
     db = await openRecordingDB();
   } catch {
@@ -326,7 +389,8 @@ async function getScoreRecordingDirectory(
 async function writeRecordingToDirectory(recording: StoredRecording): Promise<void> {
   const root = await getRecordingsRoot(true);
   if (!root) throw new RecordingStorageError('permission', '所选目录不可用，请重新授权');
-  const scoreDirectory = await getScoreRecordingDirectory(root, recording.scoreId, true);
+  // 目录名用原始存储 ID，避免把旧录音搬到新目录后另一环境找不到。
+  const scoreDirectory = await getScoreRecordingDirectory(root, recording.storageScoreId, true);
   if (!scoreDirectory) throw new RecordingStorageError('permission', '无法创建录音目录');
 
   const fileName = `${recording.id}.${recordingFileExtension(recording.mimeType)}`;
@@ -339,7 +403,7 @@ async function writeRecordingToDirectory(recording: StoredRecording): Promise<vo
     format: RECORDING_METADATA_FORMAT,
     version: 1,
     id: recording.id,
-    scoreId: recording.scoreId,
+    scoreId: recording.storageScoreId,
     mimeType: recording.mimeType,
     durationSec: recording.durationSec,
     createdAt: recording.createdAt,
@@ -371,6 +435,7 @@ async function readDirectoryRecordings(scoreId: string): Promise<StoredRecording
       recordings.push({
         id: metadata.id,
         scoreId: metadata.scoreId,
+        storageScoreId: metadata.scoreId,
         mimeType: metadata.mimeType,
         durationSec: metadata.durationSec,
         createdAt: metadata.createdAt,
@@ -406,8 +471,8 @@ async function listDirectoryRecordingIds(scoreId: string): Promise<string[]> {
   return ids;
 }
 
-async function deleteDirectoryRecording(scoreId: string, clipId: string): Promise<void> {
-  const root = await getRecordingsRoot(false);
+async function deleteDirectoryRecording(scoreId: string, clipId: string, handle: FileSystemDirectoryHandle): Promise<void> {
+  const root = await handle.getDirectoryHandle(RECORDINGS_DIRECTORY_NAME);
   if (!root) return;
   const scoreDirectory = await getScoreRecordingDirectory(root, scoreId, false);
   if (!scoreDirectory) return;
@@ -443,26 +508,51 @@ export async function ensureRecordingStorage(): Promise<RecordingStorageMode> {
   throw new RecordingStorageError('needs-directory', '请先选择录音保存位置');
 }
 
-/** 读取某首曲谱的全部录音，目录中的文件会补写进浏览器副本。 */
+/**
+ * 读取某首曲谱的全部录音，目录中的文件会补写进浏览器副本。
+ * 已合并的旧 ID 会一起读取，并归到请求的 canonical ID 下。
+ */
 export async function loadRecordingClips(scoreId: string): Promise<StoredRecording[]> {
   if (!isSafeStorageSegment(scoreId)) return [];
+  const aliases = await ensureScoreAliases();
+  const requested = resolveScoreAlias(scoreId, aliases);
+  const ids = collectScoreIds(requested, aliases);
+  const tombstones = await readRecordingTombstones();
   const byId = new Map<string, StoredRecording>();
-  for (const recording of await readBrowserRecordings(scoreId)) byId.set(recording.id, recording);
-  for (const recording of await readDirectoryRecordings(scoreId).catch(() => [])) {
-    if (byId.has(recording.id)) continue;
-    byId.set(recording.id, recording);
-    // 等浏览器副本落盘后再返回，避免刚加载就删除时被后台写入复活。
-    await putBrowserRecording(recording).catch(() => undefined);
+
+  for (const id of ids) {
+    for (const recording of await readBrowserRecordings(id)) {
+      if (!tombstones.has(recording.id)) byId.set(recording.id, recording);
+    }
+    for (const recording of await readDirectoryRecordings(id).catch(() => [])) {
+      if (tombstones.has(recording.id) || byId.has(recording.id)) continue;
+      byId.set(recording.id, recording);
+      // 等浏览器副本落盘后再返回，避免刚加载就删除时被后台写入复活。
+      await putBrowserRecording(recording).catch(() => undefined);
+    }
   }
-  return [...byId.values()].sort((a, b) => b.createdAt - a.createdAt);
+
+  return [...byId.values()]
+    .map(recording => ({ ...recording, scoreId: requested }))
+    .sort((a, b) => b.createdAt - a.createdAt);
 }
 
-/** 只统计某首曲谱的录音数量，不读取音频内容；目录与浏览器副本按录音 ID 去重。 */
+/** 只统计某首曲谱（含已合并旧 ID）的录音数量，不读取音频内容。 */
 export async function countRecordingClips(scoreId: string): Promise<number> {
   if (!isSafeStorageSegment(scoreId)) return 0;
-  const ids = new Set(await listBrowserRecordingIds(scoreId));
-  for (const id of await listDirectoryRecordingIds(scoreId).catch(() => [])) ids.add(id);
-  return ids.size;
+  const aliases = await ensureScoreAliases();
+  const ids = collectScoreIds(resolveScoreAlias(scoreId, aliases), aliases);
+  const tombstones = await readRecordingTombstones();
+  const clipIds = new Set<string>();
+  for (const id of ids) {
+    for (const clipId of await listBrowserRecordingIds(id)) {
+      if (!tombstones.has(clipId)) clipIds.add(clipId);
+    }
+    for (const clipId of await listDirectoryRecordingIds(id).catch(() => [])) {
+      if (!tombstones.has(clipId)) clipIds.add(clipId);
+    }
+  }
+  return clipIds.size;
 }
 
 /**
@@ -470,8 +560,12 @@ export async function countRecordingClips(scoreId: string): Promise<number> {
  * 浏览器副本优先；已授权目录中尚未同步的录音会补写进浏览器副本。
  */
 export async function loadAllRecordingClips(): Promise<StoredRecording[]> {
+  const aliases = await ensureScoreAliases();
+  const tombstones = await readRecordingTombstones();
   const byId = new Map<string, StoredRecording>();
-  for (const recording of await readAllBrowserRecordings()) byId.set(recording.id, recording);
+  for (const recording of await readAllBrowserRecordings()) {
+    if (!tombstones.has(recording.id)) byId.set(recording.id, recording);
+  }
 
   const root = await getRecordingsRoot(false);
   if (root) {
@@ -480,21 +574,25 @@ export async function loadAllRecordingClips(): Promise<StoredRecording[]> {
       const handle = entry as FileSystemHandle;
       if (handle.kind !== 'directory' || !isSafeStorageSegment(name)) continue;
       for (const recording of await readDirectoryRecordings(name).catch(() => [])) {
-        if (byId.has(recording.id)) continue;
+        if (tombstones.has(recording.id) || byId.has(recording.id)) continue;
         byId.set(recording.id, recording);
         await putBrowserRecording(recording).catch(() => undefined);
       }
     }
   }
 
-  return [...byId.values()].sort((a, b) => b.createdAt - a.createdAt);
+  return [...byId.values()]
+    .map(recording => ({ ...recording, scoreId: resolveScoreAlias(recording.scoreId, aliases) }))
+    .sort((a, b) => b.createdAt - a.createdAt);
 }
 
 /** 保存录音：IndexedDB 主副本 + 已授权目录的镜像。 */
 export async function saveRecordingClip(input: SaveRecordingInput): Promise<SaveRecordingResult> {
+  const storageScoreId = resolveScoreAlias(input.scoreId);
   const recording: StoredRecording = {
     id: input.id,
-    scoreId: input.scoreId,
+    scoreId: storageScoreId,
+    storageScoreId,
     mimeType: input.mimeType || 'audio/webm',
     durationSec: input.durationSec,
     createdAt: input.createdAt,
@@ -532,17 +630,40 @@ export async function saveRecordingClip(input: SaveRecordingInput): Promise<Save
   return { recording, warning };
 }
 
-export async function deleteRecordingClip(scoreId: string, clipId: string): Promise<void> {
-  await deleteBrowserRecording(clipId).catch(() => undefined);
-  await deleteDirectoryRecording(scoreId, clipId).catch(() => undefined);
+/** 删除单条录音；`storageScoreId` 用录音的原始目录 ID。 */
+export async function deleteRecordingClip(storageScoreId: string, clipId: string): Promise<void> {
+  const handle = await getActiveDirectoryHandle();
+  if (!handle && (await getStorageLocation()).type === 'fileSystem') {
+    throw new RecordingStorageError('permission', '录音删除尚未同步，请重新授权目录后重试。');
+  }
+  if (handle) {
+    // 先持久化删除记录，文件清理失败时也不会重新导入这条录音。
+    try {
+      await recordRecordingDeletions([clipId], handle);
+    } catch {
+      throw new RecordingStorageError('write-failed', '无法写入录音删除记录，请检查目录权限后重试。');
+    }
+    await deleteDirectoryRecording(storageScoreId, clipId, handle).catch(() => undefined);
+    await deleteBrowserRecording(clipId).catch(() => undefined);
+  } else {
+    await deleteBrowserRecording(clipId);
+  }
 }
 
-/** 删除一首曲谱的全部录音（删除曲谱时调用）。 */
+/** 删除一首曲谱（含已合并旧 ID）的全部录音。 */
 export async function deleteRecordingsForScore(scoreId: string): Promise<void> {
-  await deleteBrowserRecordingsForScore(scoreId).catch(() => undefined);
+  const aliases = await ensureScoreAliases();
+  const ids = collectScoreIds(resolveScoreAlias(scoreId, aliases), aliases);
   const root = await getRecordingsRoot(false).catch(() => null);
-  if (!root) return;
-  await root.removeEntry(scoreId, { recursive: true }).catch(() => undefined);
+  const clipIds = new Set<string>();
+  for (const id of ids) {
+    for (const clipId of await listBrowserRecordingIds(id)) clipIds.add(clipId);
+    for (const clipId of await listDirectoryRecordingIds(id).catch(() => [])) clipIds.add(clipId);
+    await deleteBrowserRecordingsForScore(id).catch(() => undefined);
+    if (root) await root.removeEntry(id, { recursive: true }).catch(() => undefined);
+  }
+  const handle = await getActiveDirectoryHandle().catch(() => null);
+  if (handle) await recordRecordingDeletions([...clipIds], handle).catch(() => undefined);
 }
 
 /** 在所选目录下创建“录音”文件夹（选择存储位置后立即调用，便于用户确认布局）。 */
@@ -554,7 +675,9 @@ export async function prepareRecordingDirectory(): Promise<void> {
 export async function migrateRecordingsToFileSystem(): Promise<void> {
   const root = await getActiveDirectoryHandle();
   if (!root) return;
+  const tombstones = await readRecordingTombstones();
   for (const recording of await readAllBrowserRecordings()) {
+    if (tombstones.has(recording.id)) continue;
     try {
       await writeRecordingToDirectory(recording);
     } catch {

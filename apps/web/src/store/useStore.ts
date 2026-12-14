@@ -29,6 +29,7 @@ import {
   deleteMyScore,
   findIdenticalScore,
   recordScorePractice,
+  resolveScoreId,
   type MyScore,
 } from '../services/myScores';
 import { deleteRecordingsForScore } from '../services/recordings';
@@ -466,6 +467,9 @@ export const useStore = create<AppState>((set, get) => {
   return {
     source: initialSource,
     setSource: (s: string) => {
+      if (s !== get().source && (get().player.status !== 'idle' || get().isLoading || get().isMetronomeActive)) {
+        get().stop();
+      }
       if (get().loopSelection || get().loopModeActive) {
         get().player.setLoopRange(null);
         set({ loopSelection: null, loopModeActive: false });
@@ -896,33 +900,35 @@ export const useStore = create<AppState>((set, get) => {
     loadMyScore: (id: string) => {
       if (!flushPendingEdit()) return;
       get().stop();
-      const scores = loadMyScores();
-      const found = scores.find((s) => s.id === id);
+      const found = findMyScore(id);
       if (!found) return;
       get().player.setLoopRange(null);
       set({ loopSelection: null, loopModeActive: false });
-      set({ currentScoreId: id });
+      set({ currentScoreId: found.id });
       get().setSourceImmediate(found.source);
-      savePersistedState(buildPersistedState(found.source, get().tempo, get().playDelay, id));
+      savePersistedState(buildPersistedState(found.source, get().tempo, get().playDelay, found.id));
     },
 
     deleteScore: (id: string, options) => {
       if (!flushPendingEdit()) return;
+      const targetId = resolveScoreId(id);
       try {
-        deleteMyScore(id);
+        deleteMyScore(id, options);
       } catch {
         set({ saveStatus: 'error', saveError: '删除未保存，请重试或下载备份。' });
         return;
       }
       // 默认与曲谱同生命周期；用户也可以选择保留录音。
       if (options?.deleteRecordings !== false) {
-        void deleteRecordingsForScore(id).catch(() => undefined);
+        void deleteRecordingsForScore(targetId).catch(() => undefined);
       }
       const updated = loadMyScores();
-      const clearDeletedDuplicate = (get().duplicateScore?.id === id || get().currentScoreId === id)
+      const activeScoreId = get().currentScoreId;
+      const currentScoreId = activeScoreId ? resolveScoreId(activeScoreId) : null;
+      const clearDeletedDuplicate = (get().duplicateScore?.id === targetId || currentScoreId === targetId)
         ? { duplicateScore: null, ...(get().saveStatus === 'duplicate' ? { saveStatus: 'idle' as const } : {}) }
         : {};
-      if (get().currentScoreId === id) {
+      if (currentScoreId === targetId) {
         set({ currentScoreId: null, myScores: updated, ...clearDeletedDuplicate });
         savePersistedState(buildPersistedState(get().source, get().tempo, get().playDelay, null));
       } else {
@@ -932,7 +938,7 @@ export const useStore = create<AppState>((set, get) => {
 
     renameScore: (id: string, title: string): RenameScoreResult => {
       if (!flushPendingEdit()) return { status: 'failed' };
-      const existing = loadMyScores().find((score) => score.id === id);
+      const existing = findMyScore(id);
       if (!existing) return { status: 'failed' };
       const titleHeader = /^(\s*(?:标题|title)\s*[:：]).*$/mi;
       const hasTitleHeader = titleHeader.test(existing.source);
@@ -944,15 +950,15 @@ export const useStore = create<AppState>((set, get) => {
       }
       // 标题和谱文都没有变化时不写库，也避免已有重复谱在空重命名时误报。
       if (title === existing.title && source === existing.source) return { status: 'saved' };
-      const duplicate = findIdenticalScore(source, id);
+      const duplicate = findIdenticalScore(source, existing.id);
       if (duplicate) return { status: 'duplicate', duplicateTitle: duplicate.title };
       try {
-        updateMyScore(id, { title, source });
+        updateMyScore(existing.id, { title, source });
       } catch {
         set({ saveStatus: 'error', saveError: '重命名未保存，请重试或下载备份。' });
         return { status: 'failed' };
       }
-      if (get().currentScoreId === id) {
+      if (get().currentScoreId === existing.id) {
         get().setSourceImmediate(source);
       }
       set({ myScores: loadMyScores() });

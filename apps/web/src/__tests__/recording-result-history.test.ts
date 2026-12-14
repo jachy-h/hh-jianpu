@@ -15,7 +15,7 @@ const RESULT: RecordingResultState = {
 };
 
 function buildClip(id: string, createdAt: number, fields: Partial<RecordingClip> = {}): RecordingClip {
-  return { id, createdAt, scoreId: 'score', url: '', durationSec: 4, pitchTrack: FULL_PITCH, ...fields };
+  return { id, createdAt, scoreId: 'score', storageScoreId: 'score', url: '', durationSec: 4, pitchTrack: FULL_PITCH, ...fields };
 }
 
 describe('练习海报折线数据', () => {

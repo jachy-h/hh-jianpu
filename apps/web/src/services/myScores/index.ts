@@ -16,17 +16,110 @@ import {
   getStorageLocation,
   requestDirectoryPermission,
 } from '../storageLocation';
-import { loadPracticeLog, mergePracticeLogIntoStorage, recordPracticeDay } from '../practiceLog';
-import { MANIFEST_FILE_NAME, SCORES_DIRECTORY_NAME } from '../storageLayout';
+import {
+  loadLegacyPracticeLog,
+  mergePracticeLogIntoStorage,
+  scanPracticeLogFromFileSystem,
+} from '../practiceLog';
+import { SCORES_DIRECTORY_NAME, isSafeStorageSegment } from '../storageLayout';
+import {
+  mergeManifests,
+  readManifest,
+  writeManifest,
+  type ManifestDeletion,
+  type StorageManifest,
+} from '../storageManifest';
+import {
+  clearScoreAliases,
+  collectScoreIds,
+  loadScoreAliases,
+  markScoreAliasesHydrated,
+  mergeScoreAliases,
+  removeScoreAlias,
+  resolveScoreAlias,
+} from '../scoreAliases';
+import { clusterScores, normalizeScoreSource, scoreIdentityKey } from '../scoreIdentity';
+import {
+  clearPracticeDeletion,
+  consolidatePracticeBaselines,
+  deletePracticeForScore,
+  ensurePracticeBaseline,
+  getDerivedPractice,
+  mergePracticeSessionsIntoStorage,
+  recordPracticeSession,
+  serializePracticeSessionsSnapshot,
+} from '../practiceSessions';
+import { deleteRecordingsForScore } from '../recordings';
+
+export { normalizeScoreSource } from '../scoreIdentity';
 
 const STORAGE_KEY = 'hh-jianpu-my-scores';
+/** 本环境见过/同步过的曲谱 ID；没有扫描过的目录文件不会被误删。 */
+const KNOWN_IDS_KEY = 'hh-jianpu-known-score-ids';
+/** 等待写入共享清单的删除墓碑。 */
+const DELETIONS_KEY = 'hh-jianpu-score-deletions';
 
 // 稳定 ID 的可逆文件名编码；备份导入仅接受字母、数字、下划线与短横线。
 function safeFileName(id: string): string {
   return `${encodeURIComponent(id).replace(/\./g, '%2E')}.jsonc`;
 }
 
-const MANIFEST_FILE = MANIFEST_FILE_NAME;
+function loadStoredIdList(key: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return new Set();
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((id): id is string => typeof id === 'string' && isSafeStorageSegment(id)));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveStoredIdList(key: string, ids: ReadonlySet<string>): void {
+  try {
+    localStorage.setItem(key, JSON.stringify([...ids].sort()));
+  } catch {
+    // 记录失败只会影响下一次同步是否清理旧文件，不影响曲谱本身。
+  }
+}
+
+export function loadKnownScoreIds(): Set<string> {
+  return loadStoredIdList(KNOWN_IDS_KEY);
+}
+
+function saveKnownScoreIds(ids: ReadonlySet<string>): void {
+  saveStoredIdList(KNOWN_IDS_KEY, ids);
+}
+
+function loadPendingDeletions(): Record<string, ManifestDeletion> {
+  try {
+    const raw = localStorage.getItem(DELETIONS_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+    const deletions: Record<string, ManifestDeletion> = {};
+    for (const [id, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!isSafeStorageSegment(id) || typeof value !== 'object' || value === null) continue;
+      const record = value as { at?: unknown; recordings?: unknown };
+      if (typeof record.at !== 'number' || !Number.isFinite(record.at)) continue;
+      deletions[id] = { id, at: record.at, recordings: record.recordings === 'deleted' ? 'deleted' : 'kept' };
+    }
+    return deletions;
+  } catch {
+    return {};
+  }
+}
+
+function savePendingDeletions(deletions: Readonly<Record<string, ManifestDeletion>>, required = false): void {
+  try {
+    if (Object.keys(deletions).length === 0) localStorage.removeItem(DELETIONS_KEY);
+    else localStorage.setItem(DELETIONS_KEY, JSON.stringify(deletions));
+  } catch (error) {
+    if (required) throw error;
+  }
+}
+
 /** 行内动作按钮的文字；提示文案与按钮共用，避免两处不一致。 */
 export const REAUTHORIZE_LABEL = '重新授权';
 /** 目录未授权时的统一提示；界面把“重新授权”渲染成可直接点击的按钮。 */
@@ -76,7 +169,7 @@ async function requestSavedDirectoryPermission(): Promise<boolean> {
 export async function retryFilesystemSync(): Promise<void> {
   // 按钮点击仍在用户手势内，静默检查失败时可以补一次授权请求。
   await requestSavedDirectoryPermission();
-  await syncToFileSystem(loadMyScores());
+  await scanScoresFromFileSystem();
 }
 
 /**
@@ -94,7 +187,7 @@ export async function reauthorizeFilesystemSync(): Promise<boolean> {
     });
     return false;
   }
-  await syncToFileSystem(loadMyScores());
+  await scanScoresFromFileSystem();
   return filesystemSyncState.status === 'saved';
 }
 
@@ -155,11 +248,6 @@ function generateId(): string {
   return `score-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** 统一换行符，避免 Windows/Unix 换行差异把同一首谱判成不同。 */
-export function normalizeScoreSource(source: string): string {
-  return source.replace(/\r\n?/g, '\n');
-}
-
 /**
  * 查找与给定源码逐字一致的另一首曲谱。
  *
@@ -181,7 +269,9 @@ export function serializeMyScoresBackup(scores: MyScore[] = loadMyScores()): str
       version: 1,
       exportedAt: Date.now(),
       scores,
-      practiceLog: loadPracticeLog(),
+      // 升级前的每日记录与新会话分开保存，导入时分别合并，避免重复计数。
+      practiceLog: loadLegacyPracticeLog(),
+      practiceSessions: serializePracticeSessionsSnapshot(),
     }, null, 2) + '\n';
 }
 
@@ -244,8 +334,9 @@ export function importScoreFile(text: string): { imported: number; skipped: numb
     incoming = [normalizeScoreFile(record)];
   }
 
-  const existing = loadMyScores();
+  const existing = readWritableScoreLibrary();
   const byId = new Map(existing.map((score) => [score.id, score]));
+  const importedIds: string[] = [];
   let imported = 0;
   let skipped = 0;
   for (const item of incoming) {
@@ -256,6 +347,7 @@ export function importScoreFile(text: string): { imported: number; skipped: numb
     const current = byId.get(item.id);
     if (!current) {
       byId.set(item.id, item);
+      importedIds.push(item.id);
       imported++;
     } else if (current.source === item.source && current.title === item.title) {
       skipped++;
@@ -268,15 +360,28 @@ export function importScoreFile(text: string): { imported: number; skipped: numb
         updatedAt: Date.now(),
       };
       byId.set(duplicate.id, duplicate);
+      importedIds.push(duplicate.id);
       imported++;
     }
   }
-  if (imported > 0) {
-    persistMyScores(Array.from(byId.values()).sort((a, b) => b.updatedAt - a.updatedAt));
+  // 会话先于曲谱恢复，基线才能正确扣除已计入的会话数。
+  if (record.practiceSessions !== undefined) {
+    mergePracticeSessionsIntoStorage(record.practiceSessions);
   }
   // 旧版备份没有 practiceLog 字段，保持兼容。
   if (record.practiceLog !== undefined) {
     mergePracticeLogIntoStorage(record.practiceLog);
+  }
+  if (imported > 0) {
+    const scores = Array.from(byId.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+    persistMyScores(scores);
+  }
+  for (const id of importedIds) {
+    // 重新导入同一 ID 时，旧合并别名与删除记录都失效。
+    removeScoreAlias(id);
+    clearPracticeDeletion(id);
+    const restored = byId.get(id);
+    if (restored) ensurePracticeBaseline(restored);
   }
   return { imported, skipped };
 }
@@ -294,12 +399,24 @@ function isBackupScore(value: unknown): value is MyScore {
 // CRUD 操作
 // ============================================================
 
+/** 写入与目录对账必须先确认谱库完整，避免覆盖可恢复的本地数据。 */
+function readWritableScoreLibrary(): MyScore[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw === null) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed) || !parsed.every(isBackupScore)) throw new Error();
+    return parsed.map(normalizeStoredScore).sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a));
+  } catch {
+    throw new Error('无法完整读取浏览器中的曲谱库，原始数据已保留，请先恢复谱库再重试。');
+  }
+}
+
 /** 加载所有已保存曲谱（最新在前） */
 export function loadMyScores(): MyScore[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
+    const parsed: unknown = raw === null ? [] : JSON.parse(raw);
     return Array.isArray(parsed)
       ? parsed.filter(isBackupScore).map(normalizeStoredScore).sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a))
       : [];
@@ -311,7 +428,7 @@ export function loadMyScores(): MyScore[] {
 function persistMyScores(scores: MyScore[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
   // 异步同步到文件系统（fire-and-forget）
-  void syncToFileSystem(scores);
+  void syncToFileSystem();
 }
 
 // ============================================================
@@ -329,11 +446,15 @@ async function getScoresDirectory(
   }
 }
 
-/** 读取目录（旧根目录或「曲谱」目录）中的所有 .jsonc 曲谱文件。 */
+/**
+ * 读取目录（旧根目录或「曲谱」目录）中的所有 .jsonc 曲谱文件。
+ * 只按墓碑与合并别名排除，不再要求 ID 必须已在本环境清单里，
+ * 避免另一环境写入的曲谱被隐藏。
+ */
 async function readScoreEntries(
   directory: FileSystemDirectoryHandle,
-  managedIds: Set<string> | null,
-  deletedIds: Set<string>
+  deletedIds: ReadonlySet<string>,
+  aliasIds: ReadonlySet<string>,
 ): Promise<MyScore[]> {
   const result: MyScore[] = [];
   // FileSystemDirectoryHandle 是 AsyncIterable<[string, FileSystemHandle]>
@@ -341,12 +462,11 @@ async function readScoreEntries(
   for await (const [, entry] of directory as any) {
     const fileEntry = entry as FileSystemHandle;
     if (fileEntry.kind !== 'file' || !fileEntry.name.endsWith('.jsonc')) continue;
-    const managedId = fileEntry.name.match(/^(score-[\w-]+)\.jsonc$/)?.[1];
-    if (managedId && managedIds && (!managedIds.has(managedId) || deletedIds.has(managedId))) continue;
     try {
       const file = await (fileEntry as FileSystemFileHandle).getFile();
       const score = parseScoreJsonc(await file.text());
-      if (isBackupScore(score) && !deletedIds.has(score.id)) result.push(score);
+      if (!isBackupScore(score) || deletedIds.has(score.id) || aliasIds.has(score.id)) continue;
+      result.push(score);
     } catch {
       // 跳过格式错误的文件
     }
@@ -372,14 +492,21 @@ async function removeLegacyRootCopy(
 }
 
 /**
- * 按稳定 ID 串行备份曲谱，只重写内容变化的文件，并维护删除墓碑。
+ * 按稳定 ID 串行备份曲谱，只重写内容变化的文件，并维护共享清单。
+ *
+ * 清单按“读—合并—写”处理：只执行清单或本地待同步记录中的明确删除，
+ * 另一个环境写入、但本环境还没扫描到的曲谱文件不会被删。
  */
-async function syncToFileSystem(scores: MyScore[]): Promise<void> {
-  scores = scores.map((score) => ({ ...score }));
+async function syncToFileSystem(): Promise<void> {
+  const queuedHandle = getActiveDirectoryHandle().then(handle => ({ handle }), error => ({ error }));
   filesystemSyncQueue = filesystemSyncQueue.then(async () => {
-   setFilesystemSyncState({ ...filesystemSyncState, status: 'saving', error: null, permissionDenied: false });
    try {
-    const handle = await getActiveDirectoryHandle();
+    const queued = await queuedHandle;
+    if ('error' in queued) throw queued.error;
+    const handle = queued.handle;
+    const activeHandle = await getActiveDirectoryHandle();
+    if (activeHandle !== handle && (!activeHandle || !handle || !await handle.isSameEntry?.(activeHandle))) return;
+    setFilesystemSyncState({ ...filesystemSyncState, status: 'saving', error: null, permissionDenied: false });
     if (!handle) {
       const location = await getStorageLocation();
       if (location.type === 'fileSystem') throw new DirectoryPermissionError();
@@ -387,23 +514,41 @@ async function syncToFileSystem(scores: MyScore[]): Promise<void> {
       setFilesystemSyncState({ status: 'idle', error: null, lastSavedAt: filesystemSyncState.lastSavedAt, permissionDenied: false });
       return;
     }
-    let previousIds: string[] = [];
-    let previousDeletedIds: string[] = [];
-    try {
-      const manifestFile = await (await handle.getFileHandle(MANIFEST_FILE)).getFile();
-      const manifest = JSON.parse(await manifestFile.text()) as { scoreIds?: unknown; deletedIds?: unknown };
-      if (Array.isArray(manifest.scoreIds)) {
-        previousIds = manifest.scoreIds.filter((id): id is string => typeof id === 'string');
-      }
-      if (Array.isArray(manifest.deletedIds)) {
-        previousDeletedIds = manifest.deletedIds.filter((id): id is string => typeof id === 'string');
-      }
-    } catch {
-      // First sync or a legacy directory without a manifest.
+
+    const scores = readWritableScoreLibrary();
+    const diskManifest = await readManifest(handle, true);
+    const aliases = mergeScoreAliases(diskManifest.mergedInto);
+    markScoreAliasesHydrated();
+
+    const deletions = new Map<string, ManifestDeletion>(
+      diskManifest.deleted.map(deletion => [deletion.id, deletion]),
+    );
+    const pending = loadPendingDeletions();
+    const currentIds = new Set(scores.map(score => score.id));
+    for (const deletion of Object.values(pending)) {
+      if (currentIds.has(deletion.id)) continue;
+      const previous = deletions.get(deletion.id);
+      if (!previous || deletion.at >= previous.at) deletions.set(deletion.id, deletion);
     }
 
+    // 同一 ID 被重新编辑或重新导入后，旧墓碑失效。
+    for (const [id, deletion] of deletions) {
+      if (!currentIds.has(id)) continue;
+      const score = scores.find(item => item.id === id);
+      if (score && scoreActivityAt(score) > deletion.at) {
+        deletions.delete(id);
+        delete pending[id];
+      }
+    }
+    savePendingDeletions(pending);
+
+    // 仍是本地当前曲谱、但已被另一环境墓碑删除的记录不再写回目录。
+    const tombstonedIds = new Set([...deletions.keys()].filter(id => currentIds.has(id)));
+    const activeScores = scores.filter(score => !tombstonedIds.has(score.id));
+    const activeIds = new Set(activeScores.map(score => score.id));
+
     const scoresDirectory = await handle.getDirectoryHandle(SCORES_DIRECTORY_NAME, { create: true });
-    for (const score of scores) {
+    for (const score of activeScores) {
       const fileName = safeFileName(score.id);
       const fileHandle = await scoresDirectory.getFileHandle(fileName, { create: true });
       const content = JSON.stringify(score, null, 2);
@@ -416,25 +561,40 @@ async function syncToFileSystem(scores: MyScore[]): Promise<void> {
       }
       await removeLegacyRootCopy(handle, fileName, score.id);
     }
-    const currentIds = new Set(scores.map((score) => score.id));
-    const failedDeletes: string[] = [];
-    for (const oldId of previousIds) {
-      if (!currentIds.has(oldId)) {
-        try {
-          await scoresDirectory.removeEntry(safeFileName(oldId));
-        } catch {
-          failedDeletes.push(oldId);
-        }
-        // 旧版根目录副本也一并清理；失败时由清单墓碑兜底。
-        await handle.removeEntry(safeFileName(oldId)).catch(() => undefined);
+
+    // 只执行明确记录的删除（deleteMyScore 写入的墓碑或另一环境已落盘的墓碑），
+    // 不从“ID 不在 localStorage”推断删除，避免读取失败时清空目录。
+    const known = loadKnownScoreIds();
+    const deletedIds = new Set<string>([...diskManifest.deletedIds, ...deletions.keys()]);
+    for (const id of activeIds) deletedIds.delete(id);
+    const scoreIds = new Set<string>([...diskManifest.scoreIds, ...activeIds, ...known]);
+    for (const id of deletedIds) scoreIds.delete(id);
+
+    const manifest = mergeManifests(diskManifest, {
+      version: 2,
+      scoreIds: [...scoreIds],
+      deletedIds: [...deletedIds],
+      deleted: [...deletions.values()],
+      mergedInto: aliases,
+    });
+    await writeManifest(handle, manifest);
+
+    for (const deletion of deletions.values()) {
+      if (activeIds.has(deletion.id)) continue;
+      await scoresDirectory.removeEntry(safeFileName(deletion.id)).catch(() => undefined);
+      // 旧版根目录副本也一并清理；失败时由清单墓碑兜底。
+      await handle.removeEntry(safeFileName(deletion.id)).catch(() => undefined);
+    }
+
+    saveKnownScoreIds(new Set([...known, ...currentIds, ...manifest.scoreIds]));
+    // 仅移除本次已处理的记录，保留写盘期间新增的删除。
+    const remaining = loadPendingDeletions();
+    for (const [id, deletion] of Object.entries(pending)) {
+      if (remaining[id]?.at === deletion.at && remaining[id]?.recordings === deletion.recordings) {
+        delete remaining[id];
       }
     }
-    const manifestHandle = await handle.getFileHandle(MANIFEST_FILE, { create: true });
-    const manifestWritable = await manifestHandle.createWritable();
-    const deletedIds = new Set([...previousDeletedIds, ...previousIds.filter((id) => !currentIds.has(id)), ...failedDeletes]);
-    for (const id of currentIds) deletedIds.delete(id);
-    await manifestWritable.write(JSON.stringify({ version: 1, scoreIds: [...currentIds], deletedIds: [...deletedIds] }, null, 2));
-    await manifestWritable.close();
+    savePendingDeletions(remaining);
     lastFilesystemSyncError = null;
     setFilesystemSyncState({ status: 'saved', error: null, lastSavedAt: Date.now(), permissionDenied: false });
    } catch (error) {
@@ -455,13 +615,12 @@ async function syncToFileSystem(scores: MyScore[]): Promise<void> {
  * 通常在用户完成目录选择后调用
  */
 export async function migrateScoresToFileSystem(): Promise<void> {
-  const scores = loadMyScores();
-  await syncToFileSystem(scores);
+  await scanScoresFromFileSystem();
 }
 
 /** 创建新曲谱，返回新建条目 */
 export function createMyScore(source: string, title: string): MyScore {
-  const scores = loadMyScores();
+  const scores = readWritableScoreLibrary();
   const now = Date.now();
   const score: MyScore = {
     id: generateId(),
@@ -475,13 +634,19 @@ export function createMyScore(source: string, title: string): MyScore {
   return score;
 }
 
+/** 把旧 ID（已合并）解析为当前 canonical ID。 */
+export function resolveScoreId(id: string): string {
+  return resolveScoreAlias(id);
+}
+
 /** 更新已有曲谱内容或标题，返回更新后条目；不存在则返回 null */
 export function updateMyScore(
   id: string,
   updates: Partial<Pick<MyScore, 'source' | 'title'>>
 ): MyScore | null {
-  const scores = loadMyScores();
-  const index = scores.findIndex((s) => s.id === id);
+  const resolved = resolveScoreId(id);
+  const scores = readWritableScoreLibrary();
+  const index = scores.findIndex((s) => s.id === resolved || s.id === id);
   if (index === -1) return null;
   scores[index] = { ...scores[index], ...updates, updatedAt: Date.now() };
   persistMyScores(scores);
@@ -490,48 +655,67 @@ export function updateMyScore(
 
 /** 记录一次练习；只更新练习信息，不改变曲谱“更新于”。 */
 export function recordScorePractice(id: string, practicedAt = Date.now()): MyScore | null {
-  const scores = loadMyScores();
-  const index = scores.findIndex((score) => score.id === id);
+  const resolved = resolveScoreId(id);
+  const scores = readWritableScoreLibrary();
+  const index = scores.findIndex((score) => score.id === resolved || score.id === id);
   if (index === -1) return null;
   const current = scores[index];
+  clearPracticeDeletion(current.id);
+  ensurePracticeBaseline(current);
+  recordPracticeSession(current.id, practicedAt);
+  const derived = getDerivedPractice(current.id);
   scores[index] = {
     ...current,
-    practiceCount: (current.practiceCount ?? 0) + 1,
-    lastPracticedAt: practicedAt,
+    practiceCount: derived.practiceCount,
+    lastPracticedAt: Math.max(derived.lastPracticedAt, practicedAt),
   };
   persistMyScores(scores);
-  recordPracticeDay(practicedAt);
   return scores[index];
 }
 
-/** 删除曲谱 */
-export function deleteMyScore(id: string): void {
-  const scores = loadMyScores().filter((s) => s.id !== id);
-  persistMyScores(scores);
+/**
+ * 删除曲谱：写入共享删除墓碑，并清除它的练习会话。
+ * 录音由调用方按 `deleteRecordings` 决定是否删除。
+ */
+export function deleteMyScore(id: string, options?: { readonly deleteRecordings?: boolean }): void {
+  const library = readWritableScoreLibrary();
+  const canonical = resolveScoreId(id);
+  const ids = collectScoreIds(canonical);
+  const previousDeletions = loadPendingDeletions();
+  const deletions = { ...previousDeletions };
+  const at = Date.now();
+  const recordings = options?.deleteRecordings === false ? 'kept' : 'deleted';
+  for (const target of ids) deletions[target] = { id: target, at, recordings };
+  savePendingDeletions(deletions, true);
+
+  try {
+    persistMyScores(library.filter(score => !ids.includes(score.id)));
+  } catch (error) {
+    savePendingDeletions(previousDeletions);
+    throw error;
+  }
+  deletePracticeForScore(canonical);
 }
 
-/** 根据 ID 查找曲谱 */
+/** 根据 ID 查找曲谱；旧 ID 会解析到合并后的 canonical。 */
 export function findMyScore(id: string): MyScore | null {
-  return loadMyScores().find((s) => s.id === id) ?? null;
+  const resolved = resolveScoreId(id);
+  const scores = loadMyScores();
+  return scores.find((s) => s.id === resolved) ?? scores.find((s) => s.id === id) ?? null;
 }
 
 async function readManagedDirectoryScores(handle: FileSystemDirectoryHandle): Promise<MyScore[]> {
-  let managedIds: Set<string> | null = null;
-  let deletedIds = new Set<string>();
-  try {
-    const manifestFile = await (await handle.getFileHandle(MANIFEST_FILE)).getFile();
-    const manifest = JSON.parse(await manifestFile.text()) as { scoreIds?: unknown; deletedIds?: unknown };
-    if (Array.isArray(manifest.scoreIds)) managedIds = new Set(manifest.scoreIds.filter((id): id is string => typeof id === 'string'));
-    if (Array.isArray(manifest.deletedIds)) deletedIds = new Set(manifest.deletedIds.filter((id): id is string => typeof id === 'string'));
-  } catch {
-    // Legacy folders without a manifest remain importable.
-  }
+  const manifest = await readManifest(handle);
+  const aliases = mergeScoreAliases(manifest.mergedInto);
+  markScoreAliasesHydrated();
+  const deletedIds = new Set(manifest.deletedIds);
+  const aliasIds = new Set(Object.keys(aliases));
 
   // 兼容旧版根目录曲谱，同时读取新版「曲谱」目录；同 ID 以最近编辑/练习时间较新者为准。
   const scoresDirectory = await getScoresDirectory(handle, false);
   const candidates = [
-    ...await readScoreEntries(handle, managedIds, deletedIds),
-    ...(scoresDirectory ? await readScoreEntries(scoresDirectory, managedIds, deletedIds) : []),
+    ...await readScoreEntries(handle, deletedIds, aliasIds),
+    ...(scoresDirectory ? await readScoreEntries(scoresDirectory, deletedIds, aliasIds) : []),
   ];
   const scannedById = new Map<string, MyScore>();
   for (const candidate of candidates) {
@@ -566,6 +750,153 @@ export async function loadMyScoresForPreview(): Promise<{ scores: MyScore[]; dir
   }
 }
 
+type PracticeSeed = Partial<Pick<MyScore, 'practiceCount' | 'lastPracticedAt'>>;
+
+/** 归并前按“曲名 + 谱文”收集各副本的练习次数，首次迁移取较大值。 */
+function collectPracticeSeeds(scores: readonly MyScore[]): Map<string, PracticeSeed> {
+  const seeds = new Map<string, PracticeSeed>();
+  for (const score of scores) {
+    const key = scoreIdentityKey(score);
+    const previous = seeds.get(key);
+    seeds.set(key, {
+      practiceCount: Math.max(previous?.practiceCount ?? 0, score.practiceCount ?? 0),
+      lastPracticedAt: Math.max(previous?.lastPracticedAt ?? 0, score.lastPracticedAt ?? 0),
+    });
+  }
+  return seeds;
+}
+
+/** 用共享练习会话刷新累计次数与最近练习时间。 */
+function applyPracticeCounts(score: MyScore, seed?: PracticeSeed): MyScore {
+  ensurePracticeBaseline(score, seed);
+  const derived = getDerivedPractice(score.id);
+  return {
+    ...score,
+    ...(derived.practiceCount > 0 ? { practiceCount: derived.practiceCount } : {}),
+    ...(derived.lastPracticedAt > 0 ? { lastPracticedAt: derived.lastPracticedAt } : {}),
+  };
+}
+
+/** 应用另一环境写入的删除墓碑：删除本地曲谱，按墓碑处理录音与练习记录。 */
+function applyManifestDeletions(
+  scores: readonly MyScore[],
+  manifest: StorageManifest,
+): MyScore[] {
+  let remaining = [...scores];
+  for (const deletion of manifest.deleted) {
+    const ids = new Set(collectScoreIds(deletion.id));
+    const victims = remaining.filter(score => ids.has(score.id) && scoreActivityAt(score) <= deletion.at);
+    if (victims.length === 0) continue;
+    for (const victim of victims) {
+      deletePracticeForScore(victim.id);
+      if (deletion.recordings === 'deleted') void deleteRecordingsForScore(victim.id).catch(() => undefined);
+    }
+    remaining = remaining.filter(score => !victims.includes(score));
+  }
+  return remaining;
+}
+
+/** 同 ID 合并：内容不同时保留较新版本，另一份另存冲突副本。 */
+function mergeScannedScores(
+  existing: readonly MyScore[],
+  scanned: readonly MyScore[],
+): { scores: MyScore[]; conflictCopies: number } {
+  const mergeMap = new Map<string, MyScore>(existing.map(score => [score.id, score]));
+  let conflictCopies = 0;
+  for (const s of scanned) {
+    const ex = mergeMap.get(s.id);
+    if (!ex) {
+      mergeMap.set(s.id, s);
+    } else if (ex.source !== s.source || ex.title !== s.title) {
+      // 两端内容冲突时保留较新的版本为原 ID，并把另一份作为独立曲谱保存，避免静默丢稿。
+      const stale = s.updatedAt > ex.updatedAt ? ex : s;
+      const current = s.updatedAt > ex.updatedAt ? s : ex;
+      if ([...mergeMap.values()].some((copy) => copy.id !== s.id && copy.source === stale.source && (copy.title === stale.title || copy.title === `${stale.title}（冲突副本）`))) {
+        mergeMap.set(s.id, current);
+        continue;
+      }
+      const now = Date.now();
+      const conflictCopy: MyScore = {
+        ...stale,
+        id: generateId(),
+        title: `${stale.title}（冲突副本）`,
+        createdAt: now,
+        updatedAt: now,
+      };
+      mergeMap.set(s.id, current);
+      mergeMap.set(conflictCopy.id, conflictCopy);
+      conflictCopies++;
+    } else if (scoreActivityAt(s) > scoreActivityAt(ex)) {
+      mergeMap.set(s.id, s);
+    }
+  }
+  return { scores: [...mergeMap.values()], conflictCopies };
+}
+
+/**
+ * 只在本地合并同名同谱文的曲谱（浏览器模式、导入后、启动对账使用）。
+ * 没有目录可写时只改 localStorage。
+ */
+export function reconcileLocalScores(): MyScore[] {
+  let scores: MyScore[];
+  try {
+    scores = readWritableScoreLibrary();
+  } catch {
+    return loadMyScores();
+  }
+  const cluster = clusterScores(scores, loadScoreAliases());
+  if (cluster.removedIds.length > 0) {
+    mergeScoreAliases(cluster.aliases);
+    consolidatePracticeBaselines(cluster.aliases);
+  }
+  const seeds = collectPracticeSeeds(scores);
+  const next = cluster.kept
+    .map(score => applyPracticeCounts(score, seeds.get(scoreIdentityKey(score))))
+    .sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a));
+  if (cluster.removedIds.length > 0 || JSON.stringify(next) !== JSON.stringify(scores)) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    void syncToFileSystem();
+  }
+  return next;
+}
+
+let reconcilePromise: Promise<void> | null = null;
+let startupReconciled = false;
+
+async function runScoresReconcile(): Promise<void> {
+  const location = await getStorageLocation().catch(() => ({ type: 'localStorage' as const }));
+  if (location.type === 'fileSystem') {
+    const handle = await getActiveDirectoryHandle().catch(() => null);
+    if (handle) {
+      await scanScoresFromFileSystem();
+      return;
+    }
+  }
+  reconcileLocalScores();
+}
+
+/**
+ * 曲谱与别名对齐：有可用目录时扫描目录，否则只做本地合并。
+ * 打开录音入口或启动对账时调用，保证不必先访问「我的谱子」。
+ * 同一会话只跑一次，并发调用共享同一个 Promise。
+ */
+export function ensureScoresReconciled(): Promise<void> {
+  if (!reconcilePromise) reconcilePromise = runScoresReconcile();
+  return reconcilePromise;
+}
+
+/** 启动后的静默对账：应用另一环境的删除、合并重复曲谱、同步共享练习会话。 */
+export async function reconcileStorageOnStartup(): Promise<void> {
+  if (startupReconciled) return;
+  startupReconciled = true;
+  await ensureScoresReconciled();
+  const location = await getStorageLocation().catch(() => null);
+  if (location?.type !== 'fileSystem') return;
+  const handle = await getActiveDirectoryHandle().catch(() => null);
+  if (!handle) return;
+  await scanPracticeLogFromFileSystem().catch(() => undefined);
+}
+
 /**
  * 从已选的文件系统目录扫描所有 .jsonc 文件，合并到 localStorage 并返回合并后的列表
  * 文件内容格式与 syncToFileSystem 写入的格式一致
@@ -580,48 +911,45 @@ export async function scanScoresFromFileSystem(): Promise<FilesystemScanResult> 
       return { scores: loadMyScores(), conflictCopies: 0 };
     }
 
+    const manifest = await readManifest(handle, true);
+    const aliases = mergeScoreAliases(manifest.mergedInto);
+    markScoreAliasesHydrated();
+
     const scanned = await readManagedDirectoryScores(handle);
-
-    if (scanned.length === 0) return { scores: loadMyScores(), conflictCopies: 0 };
-
-    // 合并规则：ID 相同时保留内容最近更新的版本，练习信息取较晚的一份。
-    const existing = loadMyScores();
-    const mergeMap = new Map<string, MyScore>(existing.map((s) => [s.id, s]));
-    let conflictCopies = 0;
-    for (const s of scanned) {
-      const ex = mergeMap.get(s.id);
-      if (!ex) {
-        mergeMap.set(s.id, s);
-      } else if (ex.source !== s.source || ex.title !== s.title) {
-        // 两端内容冲突时保留较新的版本为原 ID，并把另一份作为独立曲谱保存，避免静默丢稿。
-        const stale = s.updatedAt > ex.updatedAt ? ex : s;
-        const current = s.updatedAt > ex.updatedAt ? s : ex;
-        if ([...mergeMap.values()].some((copy) => copy.id !== s.id && copy.source === stale.source && (copy.title === stale.title || copy.title === `${stale.title}（冲突副本）`))) {
-          mergeMap.set(s.id, current);
-          continue;
-        }
-        const now = Date.now();
-        const conflictCopy: MyScore = {
-          ...stale,
-          id: generateId(),
-          title: `${stale.title}（冲突副本）`,
-          createdAt: now,
-          updatedAt: now,
-        };
-        mergeMap.set(s.id, current);
-        mergeMap.set(conflictCopy.id, conflictCopy);
-        conflictCopies++;
-      } else if (scoreActivityAt(s) > scoreActivityAt(ex)) {
-        mergeMap.set(s.id, s);
-      }
+    const activeHandle = await getActiveDirectoryHandle();
+    if (!activeHandle || (activeHandle !== handle && !await handle.isSameEntry?.(activeHandle))) {
+      throw new Error('存储目录已变更，请对当前目录重试。');
     }
-    const merged = Array.from(mergeMap.values()).sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a));
+    const localScores = readWritableScoreLibrary();
+    const localIds = new Set(localScores.map(score => score.id));
+    const pendingDeletions = loadPendingDeletions();
+    const survivingDirectoryScores = scanned.filter(score => {
+      const deletion = pendingDeletions[score.id];
+      return !deletion || localIds.has(score.id) || scoreActivityAt(score) > deletion.at;
+    });
 
+    // 先应用另一环境的删除墓碑，再按 ID 合并，最后把同名同谱文收敛成一条。
+    const surviving = applyManifestDeletions(localScores, manifest);
+    const mergedResult = mergeScannedScores(surviving, survivingDirectoryScores);
+    const cluster = clusterScores(mergedResult.scores, aliases);
+    mergeScoreAliases(cluster.aliases);
+    if (cluster.removedIds.length > 0) consolidatePracticeBaselines(cluster.aliases);
+
+    const seeds = collectPracticeSeeds(mergedResult.scores);
+    const merged = cluster.kept
+      .map(score => applyPracticeCounts(score, seeds.get(scoreIdentityKey(score))))
+      .sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a));
+
+    saveKnownScoreIds(new Set([
+      ...loadKnownScoreIds(),
+      ...merged.map(score => score.id),
+      ...scanned.map(score => score.id),
+    ]));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
     // 扫描到旧标题命名文件时，保留原文件作为恢复副本，并补写稳定 ID 文件与 manifest。
     // 后续扫描会按 ID 合并，不会重复创建曲谱。
-    await syncToFileSystem(merged);
-    return { scores: merged, conflictCopies };
+    await syncToFileSystem();
+    return { scores: merged, conflictCopies: mergedResult.conflictCopies };
   } catch (error) {
     lastFilesystemSyncError = error instanceof Error ? error.message : '目录恢复失败，请重试或下载备份';
     setFilesystemSyncState({
@@ -634,11 +962,14 @@ export async function scanScoresFromFileSystem(): Promise<FilesystemScanResult> 
   }
 }
 
-/** 清除所有已保存曲谱（不可恢复，供"放弃存储"功能使用） */
+/** 清除所有已保存曲谱与同步元数据（不可恢复，供"放弃存储"功能使用） */
 export function clearAllScores(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(KNOWN_IDS_KEY);
+    localStorage.removeItem(DELETIONS_KEY);
   } catch {
     // 忽略
   }
+  clearScoreAliases();
 }

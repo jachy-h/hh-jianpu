@@ -4,6 +4,7 @@ import MyScoresPage from './pages/MyScoresPage';
 import WebUpdatePrompt from './components/WebUpdate/WebUpdatePrompt';
 import { useStore } from './store/useStore';
 import { sweepTimbreCache } from './services/timbreCache';
+import { reconcileStorageOnStartup } from './services/myScores';
 import { scheduleIdleAfterPaint } from './utils/scheduleAfterPaint';
 
 const EditorPage = lazy(() => import('./pages/EditorPage'));
@@ -27,6 +28,10 @@ const editorRoute = (
 const App: React.FC = () => {
   useEffect(() => scheduleIdleAfterPaint(() => {
     void sweepTimbreCache(useStore.getState().instrumentId);
+    // 共享目录是真相：启动后静默应用另一环境的合并、删除与练习记录。
+    void reconcileStorageOnStartup()
+      .then(() => useStore.getState().refreshMyScores())
+      .catch(() => undefined);
   }), []);
 
   return (

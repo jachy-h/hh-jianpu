@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from '../../store/useStore';
-import { migrateScoresToFileSystem } from '../../services/myScores';
+import { migrateScoresToFileSystem, resolveScoreId } from '../../services/myScores';
 import {
   getActiveDirectoryHandle,
   getSavedDirectoryHandle,
@@ -26,7 +26,10 @@ import type { Score } from '@hh-jianpu/core';
 
 export interface RecordingClip {
   readonly id: string;
+  /** 归组用的 canonical 曲谱 ID。 */
   readonly scoreId: string;
+  /** 实际存放目录/浏览器索引使用的原始曲谱 ID，删除时用。 */
+  readonly storageScoreId: string;
   readonly url: string;
   readonly durationSec: number;
   readonly createdAt: number;
@@ -189,6 +192,7 @@ export function useRecording(): RecordingController {
     const loaded = records.map(record => ({
       id: record.id,
       scoreId: record.scoreId,
+      storageScoreId: record.storageScoreId,
       url: URL.createObjectURL(record.blob),
       durationSec: record.durationSec,
       createdAt: record.createdAt,
@@ -216,12 +220,14 @@ export function useRecording(): RecordingController {
 
     const id = createClipId();
     const createdAt = Date.now();
+    const canonicalScoreId = resolveScoreId(session.scoreId);
     // 一次录音的播放会话已在开始时计作练习，这里不再重复计数。
     // 若录制期间已切换到别的曲谱，只保存文件，不把片段塞进当前曲谱列表。
-    if (useStore.getState().currentScoreId === session.scoreId) {
+    if (useStore.getState().currentScoreId === canonicalScoreId) {
       replaceClips([{
         id,
-        scoreId: session.scoreId,
+        scoreId: canonicalScoreId,
+        storageScoreId: canonicalScoreId,
         url: URL.createObjectURL(blob),
         durationSec,
         createdAt,
@@ -233,13 +239,13 @@ export function useRecording(): RecordingController {
       }
       const result = scoreRecording(session.score, session.pitchTrack);
       if (result && session.score) {
-        setLastResult({ clipId: id, scoreId: session.scoreId, scoreSnapshot: session.score, score: result, createdAt });
+        setLastResult({ clipId: id, scoreId: canonicalScoreId, scoreSnapshot: session.score, score: result, createdAt });
       }
     }
 
     const saveTask = saveRecordingClip({
       id,
-      scoreId: session.scoreId,
+      scoreId: canonicalScoreId,
       mimeType: blob.type || session.recorder.mimeType || 'audio/webm',
       durationSec,
       createdAt,
@@ -501,15 +507,17 @@ export function useRecording(): RecordingController {
   const deleteClip = useCallback((id: string) => {
     const target = clipsRef.current.find(clip => clip.id === id);
     if (!target) return;
-    replaceClips(clipsRef.current.filter(clip => clip.id !== id));
-    if (activePitchClipIdRef.current === id) {
-      setActiveClip(null);
-      pitchOverlay.reset();
-    }
     const pendingSave = pendingSavesRef.current.get(id);
     void (pendingSave ? pendingSave.catch(() => undefined) : Promise.resolve())
-      .then(() => deleteRecordingClip(target.scoreId, id))
-      .catch(() => setError('删除录音失败，请重试'));
+      .then(() => deleteRecordingClip(target.storageScoreId, id))
+      .then(() => {
+        replaceClips(clipsRef.current.filter(clip => clip.id !== id));
+        if (activePitchClipIdRef.current === id) {
+          setActiveClip(null);
+          pitchOverlay.reset();
+        }
+      })
+      .catch(error => setError(error instanceof Error ? error.message : '删除录音失败，请重试'));
   }, [pitchOverlay, replaceClips, setActiveClip]);
 
   const showClipPitch = useCallback((clip: RecordingClip, playing: boolean, currentTime: number) => {
@@ -559,6 +567,7 @@ export function useRecording(): RecordingController {
       const loaded = records.map(record => ({
         id: record.id,
         scoreId: record.scoreId,
+        storageScoreId: record.storageScoreId,
         url: URL.createObjectURL(record.blob),
         durationSec: record.durationSec,
         createdAt: record.createdAt,

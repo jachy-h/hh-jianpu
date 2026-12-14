@@ -768,3 +768,29 @@ describe('保存前检测完全相同的曲谱', () => {
     expect(library.findMyScore(a.id)?.source).toBe(source('B'));
   });
 });
+
+it('暂停后修改源码会结束旧会话，再次播放只加载最新谱面', async () => {
+  const { useStore } = await setup();
+  const state = useStore.getState;
+  state().setPlayDelay(0);
+  state().setSourceImmediate(source('A'));
+  await state().play();
+  state().pause();
+  state().setSource(source('B', '4 3 2 1'));
+  await state().play();
+  expect(vi.mocked(state().player.loadScore).mock.calls.map(([score]) => score.metadata.title))
+    .toEqual(['A', 'B']);
+});
+
+it('倒计时内改谱会取消旧播放回调', async () => {
+  const { useStore } = await setup();
+  const state = useStore.getState;
+  state().setSourceImmediate(source('A'));
+  state().setPlayDelay(4);
+  await state().play();
+  const [, onComplete] = vi.mocked(state().player.startMetronomeWarmup).mock.calls[0];
+  state().setSource(source('B'));
+  onComplete();
+  expect(state().isLoading).toBe(false);
+  expect(state().player.play).not.toHaveBeenCalled();
+});

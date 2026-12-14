@@ -11,6 +11,15 @@
 
 import { getActiveDirectoryHandle } from './storageLocation';
 import { PRACTICE_LOG_FILE_NAME } from './storageLayout';
+import { toPracticeDateKey } from './practiceDate';
+import {
+  clearPracticeSessions,
+  practiceSessionDays,
+  scanPracticeSessionsFromFileSystem,
+  syncPracticeSessionsToFileSystem,
+} from './practiceSessions';
+
+export { toPracticeDateKey } from './practiceDate';
 
 const STORAGE_KEY = 'hh-jianpu-practice-log';
 const PRACTICE_LOG_FILE_FORMAT = 'hh-jianpu-practice-log';
@@ -49,15 +58,6 @@ export interface PracticeHeatmapData {
 }
 
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-function pad2(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-/** 用本地时区把日期格式化成热力图键，避免 UTC 偏移导致跨天。 */
-export function toPracticeDateKey(date: Date): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
-}
 
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -102,8 +102,8 @@ export function mergePracticeLogs(base: PracticeLog, incoming: PracticeLog): Pra
   return merged;
 }
 
-/** 读取本地每日练习记录；损坏或不可用时返回空记录。 */
-export function loadPracticeLog(): PracticeLog {
+/** 读取升级前的每日练习记录（只读历史，新练习不再写入这里）。 */
+export function loadLegacyPracticeLog(): PracticeLog {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
@@ -113,18 +113,33 @@ export function loadPracticeLog(): PracticeLog {
   }
 }
 
-/** 清除每日练习记录（供“放弃存储”等重置操作使用）。 */
+/** 叠加两份每日记录：旧历史 + 新会话按天统计，同一天相加。 */
+export function addPracticeLogs(base: PracticeLog, incoming: PracticeLog): PracticeLog {
+  const merged: Record<string, number> = { ...base };
+  for (const [dateKey, count] of Object.entries(incoming)) {
+    merged[dateKey] = (merged[dateKey] ?? 0) + count;
+  }
+  return merged;
+}
+
+/** 读取本地每日练习记录：升级前历史 + 共享会话。 */
+export function loadPracticeLog(): PracticeLog {
+  return addPracticeLogs(loadLegacyPracticeLog(), practiceSessionDays());
+}
+
+/** 清除每日练习记录与共享会话（供“放弃存储”等重置操作使用）。 */
 export function clearPracticeLog(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
   } catch {
     // 忽略
   }
+  clearPracticeSessions();
 }
 
-/** 记录一次完成的练习，返回更新后的记录，并异步镜像到已选目录。 */
+/** 记录一次升级前的每日练习（保留给导入/兼容路径，新练习走共享会话）。 */
 export function recordPracticeDay(timestamp = Date.now()): PracticeLog {
-  const log = loadPracticeLog();
+  const log = loadLegacyPracticeLog();
   const dateKey = toPracticeDateKey(new Date(timestamp));
   const next = { ...log, [dateKey]: (log[dateKey] ?? 0) + 1 };
   persistPracticeLog(next);
@@ -135,8 +150,8 @@ export function recordPracticeDay(timestamp = Date.now()): PracticeLog {
 /** 把导入的每日记录合并进本地，供备份恢复使用。 */
 export function mergePracticeLogIntoStorage(value: unknown): PracticeLog {
   const incoming = sanitizePracticeLog(value);
-  if (Object.keys(incoming).length === 0) return loadPracticeLog();
-  const merged = mergePracticeLogs(loadPracticeLog(), incoming);
+  if (Object.keys(incoming).length === 0) return loadLegacyPracticeLog();
+  const merged = mergePracticeLogs(loadLegacyPracticeLog(), incoming);
   persistPracticeLog(merged);
   void syncPracticeLogToFileSystem(merged);
   return merged;
@@ -206,8 +221,8 @@ async function writePracticeLogToDirectory(
   }
 }
 
-/** 把记录写入选中的目录；未选择目录或权限暂失时静默跳过。 */
-export async function syncPracticeLogToFileSystem(log = loadPracticeLog()): Promise<void> {
+/** 把升级前的每日记录写入选中的目录；未选择目录或权限暂失时静默跳过。 */
+export async function syncPracticeLogToFileSystem(log = loadLegacyPracticeLog()): Promise<void> {
   practiceSyncQueue = practiceSyncQueue.then(async () => {
     const handle = await getActiveDirectoryHandle();
     if (!handle) return;
@@ -222,20 +237,26 @@ export async function syncPracticeLogToFileSystem(log = loadPracticeLog()): Prom
  */
 export async function scanPracticeLogFromFileSystem(): Promise<PracticeLog> {
   const handle = await getActiveDirectoryHandle().catch(() => null);
-  if (!handle) return loadPracticeLog();
+  if (!handle) {
+    await scanPracticeSessionsFromFileSystem();
+    return loadPracticeLog();
+  }
   const fileLog = await readPracticeLogFromDirectory(handle);
-  const merged = mergePracticeLogs(loadPracticeLog(), fileLog);
-  persistPracticeLog(merged);
+  // 旧文件只承载升级前的历史，仍然取较大值合并并写回，供旧客户端读取。
+  const mergedLegacy = mergePracticeLogs(loadLegacyPracticeLog(), fileLog);
+  persistPracticeLog(mergedLegacy);
+  await scanPracticeSessionsFromFileSystem();
   practiceSyncQueue = practiceSyncQueue.then(async () => {
-    await writePracticeLogToDirectory(handle, merged);
+    await writePracticeLogToDirectory(handle, mergedLegacy);
   }).catch(() => undefined);
   await practiceSyncQueue;
-  return merged;
+  return loadPracticeLog();
 }
 
 /** 切换存储目录后，把本地记录迁移到新目录，同时吸收目录里已有的记录。 */
 export async function migratePracticeLogToFileSystem(): Promise<void> {
   await scanPracticeLogFromFileSystem();
+  await syncPracticeSessionsToFileSystem();
 }
 
 /**
