@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.16.7] - 2026-12-14
+
 ### Added
 - 「从图片识别简谱」支持直接粘贴图片：弹窗内按 ⌘V / Ctrl+V 载入预览，弹窗未打开时在编辑页粘贴会自动打开识图弹窗；粘贴后仍需手动点「开始识别」。
 - 「从图片识别简谱」弹窗左下角新增「复制 AI 提示词」按钮，悬停提示可把提示词和简谱图片一起发给在线 AI 生成简谱源码；提示词文本复用站内 AI 识谱 Prompt。
