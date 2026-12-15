@@ -1,0 +1,4 @@
+project_id = "hh-jianpu"
+
+[functions.community-register]
+verify_jwt = false

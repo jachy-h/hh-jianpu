@@ -1,3 +1,6 @@
+export { default as Tooltip } from './Tooltip';
+export type { TooltipProps, TooltipPlacement, TooltipTone, TooltipTrigger } from './Tooltip';
+
 export { default as TextTip } from './TextTip';
 export type { TextTipProps } from './TextTip';
 

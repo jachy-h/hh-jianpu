@@ -30,7 +30,7 @@ const MODES: ReadonlyArray<{ key: TransposeLabMode; label: string }> = [
   { key: 'transpose', label: '整体移调' },
   { key: 'rewrite-key', label: '调号转换（保持音高）' },
 ];
-const OPTION_CLASS = 'min-h-11 min-w-11 rounded-md border border-[#a6b4aa] px-2.5 font-sans text-sm hover:bg-[#e8ede3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#355745] aria-pressed:border-[#355745] aria-pressed:bg-[#355745] aria-pressed:text-white';
+const OPTION_CLASS = 'min-h-11 min-w-11 rounded-md border border-control-border px-2.5 font-sans text-sm hover:bg-selection focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-pressed:border-select-border aria-pressed:bg-brand aria-pressed:text-on-brand';
 
 function formatKey(key: KeyName) {
   return key.replace('#', '♯').replace('b', '♭');
@@ -81,11 +81,11 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({ id, label, original, pr
         <button type="button" className={`${OPTION_CLASS} disabled:opacity-50`} disabled={!isActive} onClick={onStop}>停止</button>
       </div>
       {current?.stage === 'error'
-        ? <p className="mb-2 text-sm text-red-700" role="alert">试听失败，请重试。</p>
-        : <div aria-live="polite" className="mb-2 text-sm text-[#4c6b58]">
+        ? <p className="mb-2 text-sm text-error" role="alert">试听失败，请重试。</p>
+        : <div aria-live="polite" className="mb-2 text-sm text-secondary">
             {current?.stage === 'preparing' ? `正在准备${currentLabel}…` : current?.stage === 'playing' ? `正在播放${currentLabel}` : ''}
           </div>}
-      <div className="rounded-lg border border-[#cdd6ca] bg-[#fffdf5]">
+      <div className="rounded-lg border border-divider bg-paper">
         <ScoreView score={preview} currentNoteIndex={-1} measuresPerLine={2} />
       </div>
     </section>
@@ -182,7 +182,7 @@ const TransposeLabPage: React.FC = () => {
               </button>
             ))}
           </div>
-          <p id="transpose-mode-hint" className="mt-3 text-sm leading-relaxed text-[#4c6b58]">
+          <p id="transpose-mode-hint" className="mt-3 text-sm leading-relaxed text-secondary">
             {mode === 'transpose'
               ? '让整段旋律一起升高或降低。适合把歌曲调到更好唱、更好弹的音域。'
               : '旋律听起来不变，只按新的「1」重算简谱数字、升降号和八度点。'}
@@ -228,7 +228,7 @@ const TransposeLabPage: React.FC = () => {
             id="transpose-score-select"
             value={selected?.id ?? ''}
             onChange={event => setSelectedId(event.target.value)}
-            className="min-h-11 w-full max-w-md rounded-md border border-[#a6b4aa] bg-[#fffdf5] px-3 font-sans text-sm"
+            className="min-h-11 w-full max-w-md rounded-md border border-control-border bg-paper px-3 font-sans text-sm"
           >
             <option value="">仅查看内置示例</option>
             {localScores.length > 0 && (
@@ -252,7 +252,7 @@ const TransposeLabPage: React.FC = () => {
           <PreviewSection id="transpose-chosen" label={`所选曲谱：${selected.title}`} original={selectedScore} preview={chosenPreview} mode={mode} direction={direction} audition={auditionState} onAudition={handleAudition} onStop={audition.stop} />
         )}
         {selected && parsed?.error && <p className="mt-4 text-sm" role="alert">{selected.title}：{parsed.error}</p>}
-        <p className="mt-3 text-sm text-[#4c6b58]">试听使用相同音色和速度，仅供对照，不修改已保存的曲谱。</p>
+        <p className="mt-3 text-sm text-secondary">试听使用相同音色和速度，仅供对照，不修改已保存的曲谱。</p>
       </section>
     </main>
   );

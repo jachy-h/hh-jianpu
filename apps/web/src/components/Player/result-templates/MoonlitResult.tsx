@@ -1,6 +1,7 @@
 import type { RecordingResultPoint } from '../recordingResultHistory';
 import type { RecordingResultTemplateProps } from './types';
 import type { ResultInstrument } from '../recordingResultPreference';
+import Tooltip from '../../ui/Tooltip';
 import './MoonlitResult.css';
 
 import { formatResultDate, getResultChart } from './resultChart';
@@ -45,7 +46,9 @@ export const MoonlitResult: React.FC<MoonlitResultProps> = ({ title, createdAt, 
       <img className="moonlit-result-artwork" src={artwork} alt="" width="960" height="1280" />
       <header className="moonlit-result-header">
         <time dateTime={date.toISOString()}>{formatResultDate(date).replace(/-/g, '.')}</time>
-        <h2 id="recording-result-title" title={title}>{title}</h2>
+        <Tooltip content={title} tone="light" placement="top">
+          <h2 id="recording-result-title">{title}</h2>
+        </Tooltip>
         <div className="moonlit-result-number recording-result-score">{score.total}<span>分</span></div>
         <p className="moonlit-result-grade"><span lang="en">{score.headline}</span> · {score.gradeLabel}</p>
       </header>

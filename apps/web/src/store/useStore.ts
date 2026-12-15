@@ -28,6 +28,7 @@ import {
   updateMyScore,
   deleteMyScore,
   findIdenticalScore,
+  markScoreOpened,
   recordScorePractice,
   resolveScoreId,
   type MyScore,
@@ -250,9 +251,12 @@ interface AppState {
   lastSavedAt: Date | null; // 最近一次自动保存完成的时间
 
   // 操作
-  play: () => Promise<void>;
+  /** scoreOverride 只用于本次播放（如录音临时调号），不写入 source 或曲库。 */
+  play: (scoreOverride?: Score) => Promise<void>;
   pause: () => void;
   stop: () => void;
+  /** 把任意源码作为临时草稿载入编辑页，不创建「我的谱子」。 */
+  loadSourceAsDraft: (source: string) => boolean;
   loadTemplate: (template: ScoreTemplate) => boolean;
   loadLibraryScore: (categoryId: string, scoreId: string) => boolean;
 
@@ -267,6 +271,8 @@ interface AppState {
   deleteScore: (id: string, options?: { readonly deleteRecordings?: boolean }) => void;
   renameScore: (id: string, title: string) => RenameScoreResult;
   recordPractice: (id: string) => void;
+  /** 确保当前编辑器内容已绑定到「我的谱子」；未保存的草稿或曲库曲谱会在此自动保存。 */
+  ensureCurrentScoreSaved: () => string | null;
   newScore: () => void;
   refreshMyScores: () => void;
   saveAsNewScore: (source: string, titleSuffix?: string) => void;
@@ -459,7 +465,7 @@ export const useStore = create<AppState>((set, get) => {
     } else if (status === 'playing' && !practiceRecordedForPlayback) {
       // 播放和录音都以播放为起点，一次播放会话只计一遍；暂停后继续不重复。
       practiceRecordedForPlayback = true;
-      const scoreId = get().currentScoreId;
+      const scoreId = get().currentScoreId ?? get().ensureCurrentScoreSaved();
       if (scoreId) get().recordPractice(scoreId);
     }
   });
@@ -693,7 +699,7 @@ export const useStore = create<AppState>((set, get) => {
     ocrProgress: null,
     ocrImagePixels: null,
 
-    play: async () => {
+    play: async (scoreOverride?: Score) => {
       if (get().isLoading) return;
       const request = ++playbackRequest;
       set({ playbackError: null });
@@ -706,7 +712,8 @@ export const useStore = create<AppState>((set, get) => {
         set({ score: parsed.score, parseErrors: parsed.parseErrors, ...(scoreTempo ? { tempo: scoreTempo } : {}) });
         current = get();
       }
-      const { score, player, playDelay, isMetronomeActive } = current;
+      const { player, playDelay, isMetronomeActive } = current;
+      const score = scoreOverride ?? current.score;
       if (!score) return;
       if (current.parseErrors.some(error => error.message.includes('反复'))) {
         set({ playbackError: '请先修正反复记号诊断，再播放曲谱。' });
@@ -728,10 +735,12 @@ export const useStore = create<AppState>((set, get) => {
         if (request !== playbackRequest) return;
         try {
           set({ isLoading: true });
-          const { score: latestScore, loopSelection: selection, tempo, practiceSpeed } = get();
+          const { score: stateScore, loopSelection: selection, tempo, practiceSpeed } = get();
+          const latestScore = scoreOverride ?? stateScore;
           if (!latestScore) return;
-          // 暂停状态下直接恢复，不能调用 loadScore（其内部会 stop，导致状态重置为 idle 从头播放）
-          if (player.status !== 'paused' && latestScore !== preparedScore) {
+          // 暂停状态下直接恢复，不能调用 loadScore（其内部会 stop，导致状态重置为 idle 从头播放）；
+          // 临时调号录音必须加载本次覆盖的曲谱。
+          if (latestScore !== preparedScore && (scoreOverride !== undefined || player.status !== 'paused')) {
             player.loadScore(latestScore);
           }
           player.setLoopRange(selection?.endMeasure !== null && selection
@@ -795,23 +804,23 @@ export const useStore = create<AppState>((set, get) => {
       set({ playbackError: null });
     },
 
-    loadTemplate: (template: ScoreTemplate) => {
+    loadSourceAsDraft: (source: string) => {
       if (!flushPendingEdit()) return false;
-      const { score, parseErrors } = parseSource(template.source);
+      const { score, parseErrors } = parseSource(source);
       const tempo = score?.metadata?.tempo ?? get().tempo;
       // 先确认恢复状态可写；失败时保持当前文档、绑定和播放状态。
-      if (!savePersistedState(buildPersistedState(template.source, tempo, get().playDelay, null))) {
-        set({ saveStatus: 'error', saveError: '模板未加载：本地草稿保存失败，请重试或下载备份。' });
+      if (!savePersistedState(buildPersistedState(source, tempo, get().playDelay, null))) {
+        set({ saveStatus: 'error', saveError: '曲谱未加载：本地草稿保存失败，请重试或下载备份。' });
         return false;
       }
       get().stop();
       player.setLoopRange(null);
       editRevision++;
-      parsedSource = template.source;
+      parsedSource = source;
       player.setTempo(Math.round(tempo * get().practiceSpeed));
       set({
         currentScoreId: null,
-        source: template.source,
+        source,
         score,
         parseErrors,
         tempo,
@@ -827,6 +836,8 @@ export const useStore = create<AppState>((set, get) => {
       });
       return true;
     },
+
+    loadTemplate: (template: ScoreTemplate) => get().loadSourceAsDraft(template.source),
 
     loadLibraryScore: (categoryId: string, scoreId: string) => {
       const template = getLibraryScore(categoryId, scoreId);
@@ -902,9 +913,10 @@ export const useStore = create<AppState>((set, get) => {
       get().stop();
       const found = findMyScore(id);
       if (!found) return;
+      markScoreOpened(found.id);
       get().player.setLoopRange(null);
       set({ loopSelection: null, loopModeActive: false });
-      set({ currentScoreId: found.id });
+      set({ currentScoreId: found.id, myScores: loadMyScores() });
       get().setSourceImmediate(found.source);
       savePersistedState(buildPersistedState(found.source, get().tempo, get().playDelay, found.id));
     },
@@ -971,6 +983,58 @@ export const useStore = create<AppState>((set, get) => {
         if (updated) set({ myScores: loadMyScores() });
       } catch {
         // 练习统计不影响录音本身，写入失败时静默保留录音。
+      }
+    },
+
+    ensureCurrentScoreSaved: () => {
+      const currentId = get().currentScoreId;
+      if (currentId) return currentId;
+      // 取消尚未落盘的防抖编辑，直接用当前源码建谱或绑定，避免稍后按旧 targetId 重复创建。
+      if (debounceTimer) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
+      if (parseDebounceTimer) {
+        clearTimeout(parseDebounceTimer);
+        parseDebounceTimer = null;
+      }
+      pendingEdit = null;
+      editRevision++;
+      const current = get();
+      try {
+        const { score, parseErrors } = parseSource(current.source);
+        parsedSource = current.source;
+        let saved = findIdenticalScore(current.source, null);
+        if (!saved) {
+          const title = extractTitle(score, current.source);
+          saved = createMyScore(current.source, title);
+        }
+        const scoreTempo = score?.metadata?.tempo;
+        set({
+          score,
+          parseErrors,
+          currentScoreId: saved.id,
+          myScores: loadMyScores(),
+          isAutoSaving: false,
+          saveStatus: 'saved',
+          saveError: null,
+          duplicateScore: null,
+          lastSavedAt: new Date(),
+          ...(scoreTempo ? { tempo: scoreTempo } : {}),
+        });
+        if (!savePersistedState(buildPersistedState(current.source, scoreTempo ?? current.tempo, current.playDelay, saved.id, saved.updatedAt))) {
+          set({ saveStatus: 'error', saveError: '曲谱已保存到我的谱子，恢复草稿写入失败，请重试。' });
+        }
+        return saved.id;
+      } catch (error) {
+        console.error('练习曲谱自动保存失败:', error);
+        set({
+          isAutoSaving: false,
+          saveStatus: 'error',
+          saveError: '练习曲谱自动保存失败，请重试或下载备份。',
+          duplicateScore: null,
+        });
+        return null;
       }
     },
 

@@ -111,7 +111,7 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
             onClick={handleClose}
             disabled={isSaving}
             aria-label="关闭存入曲谱库"
-            className="rounded px-2 py-1 text-played hover:bg-stone-100 hover:text-ink disabled:opacity-40"
+            className="rounded px-2 py-1 text-played hover:bg-canvas hover:text-ink disabled:opacity-40"
           >
             ✕
           </button>
@@ -127,7 +127,7 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
               maxLength={120}
               data-modal-autofocus
               disabled={isSaving}
-              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
+              className="w-full rounded-lg border border-divider bg-paper px-3 py-2 text-sm outline-none transition-colors focus:border-select-border focus:ring-2 focus:ring-focus disabled:opacity-60"
             />
           </label>
 
@@ -153,19 +153,19 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
                 maxLength={40}
                 placeholder="例如：我的收藏"
                 disabled={isSaving}
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-blue-400 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
+                className="w-full rounded-lg border border-divider bg-paper px-3 py-2 text-sm outline-none transition-colors focus:border-select-border focus:ring-2 focus:ring-focus disabled:opacity-60"
               />
-              <span className="block text-xs text-gray-400">新分类会自动启用并排在现有分类之后。</span>
+              <span className="block text-xs text-secondary">新分类会自动启用并排在现有分类之后。</span>
             </label>
           )}
 
-          <p className="rounded-lg bg-stone-50 px-3 py-2 text-xs leading-5 text-played">
+          <p className="rounded-lg bg-canvas px-3 py-2 text-xs leading-5 text-played">
             写入位置：<code className="text-[11px]">packages/score-library/resources/scores/</code>
             <br />
             仅在本机 <code className="text-[11px]">pnpm dev</code> 环境可用，保存后会自动刷新页面。
           </p>
 
-          {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-error">{error}</p>}
+          {error && <p role="alert" className="rounded-lg border border-divider bg-error-soft px-3 py-2 text-sm text-error">{error}</p>}
         </div>
 
         <div className="flex shrink-0 justify-end gap-2 border-t border-barline px-6 py-4">

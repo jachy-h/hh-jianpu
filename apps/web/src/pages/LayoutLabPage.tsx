@@ -5,6 +5,7 @@ import type { LayoutTuning } from '@hh-jianpu/core';
 import ScoreView from '../components/ScoreView/ScoreView';
 import Select from '../components/ui/Select';
 import type { SelectOption } from '../components/ui/Select';
+import Tooltip from '../components/ui/Tooltip';
 import './layout-lab.css';
 
 const SAMPLE = `标题：排版练习
@@ -221,7 +222,9 @@ const TuningField: React.FC<TuningFieldProps> = ({ def, value, defaultValue, onC
         <span>{def.label}</span>
         <output>{formatValue(value)}{def.unit ? ` ${def.unit}` : ''}</output>
         {value !== defaultValue && (
-          <button type="button" onClick={onReset} title={`恢复默认 ${formatValue(defaultValue)}`}>默认</button>
+          <Tooltip content={`恢复默认 ${formatValue(defaultValue)}`} placement="top">
+            <button type="button" onClick={onReset}>默认</button>
+          </Tooltip>
         )}
       </div>
       <div className="layout-lab-field-inputs">

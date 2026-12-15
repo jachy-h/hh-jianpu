@@ -23,6 +23,8 @@ export interface PracticeSession {
   readonly id: string;
   readonly scoreId: string;
   readonly at: number;
+  /** 本次练习的录音评分 0–100；没有录音时缺省。 */
+  readonly total?: number;
 }
 
 export interface PracticeBaseline {
@@ -52,11 +54,23 @@ let syncQueue: Promise<void> = Promise.resolve();
 
 function sanitizeSession(value: unknown): PracticeSession | null {
   if (typeof value !== 'object' || value === null) return null;
-  const record = value as { id?: unknown; scoreId?: unknown; at?: unknown };
+  const record = value as { id?: unknown; scoreId?: unknown; at?: unknown; total?: unknown };
   if (typeof record.id !== 'string' || !isSafeStorageSegment(record.id)) return null;
   if (typeof record.scoreId !== 'string' || !isSafeStorageSegment(record.scoreId)) return null;
   if (typeof record.at !== 'number' || !Number.isFinite(record.at) || record.at <= 0) return null;
-  return { id: record.id, scoreId: record.scoreId, at: record.at };
+  const total = sanitizeScore(record.total);
+  return {
+    id: record.id,
+    scoreId: record.scoreId,
+    at: record.at,
+    ...(total !== undefined ? { total } : {}),
+  };
+}
+
+/** 评分只接受 0–100 的有限数字，取整后写入。 */
+function sanitizeScore(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) return undefined;
+  return Math.round(value);
 }
 
 function sanitizeBaseline(value: unknown): PracticeBaseline | null {
@@ -164,6 +178,9 @@ export function mergePracticeSessions(
   const sessions = new Map<string, PracticeSession>();
   for (const session of [...base.sessions, ...incoming.sessions]) {
     if (isDeletedScore(session.scoreId, deleted)) continue;
+    const existing = sessions.get(session.id);
+    // 同一会话两端合并时保留已经算出的评分，避免另一环境写回时把分数冲掉。
+    if (existing?.total !== undefined) continue;
     sessions.set(session.id, session);
   }
 
@@ -296,6 +313,40 @@ export function recordPracticeSession(scoreId: string, at = Date.now()): Practic
   });
   void syncPracticeSessionsToFileSystem();
   return next;
+}
+
+/** 录音结束到起播之间允许的最大间隔；超过则视为对不上这次练习。 */
+const ATTACH_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * 把一次录音评分补写到对应的练习会话上。
+ *
+ * 练习在起播时已经计过数，这里只补分数：
+ * 找该曲谱 `at` 之前最近的一次会话（容差 60 分钟），已有分数则覆盖为最新一次录音的结果。
+ */
+export function attachPracticeScore(scoreId: string, total: number, at = Date.now()): boolean {
+  const score = sanitizeScore(total);
+  if (score === undefined || !Number.isFinite(at) || at <= 0) return false;
+  const canonical = resolveScoreAlias(scoreId);
+  const snapshot = loadPracticeSessions();
+  if (snapshot.deleted[canonical] !== undefined) return false;
+
+  let target: PracticeSession | null = null;
+  for (const session of snapshot.sessions) {
+    if (resolveScoreAlias(session.scoreId) !== canonical) continue;
+    if (session.at > at || at - session.at > ATTACH_WINDOW_MS) continue;
+    if (!target || session.at > target.at) target = session;
+  }
+  if (!target) return false;
+  const targetId = target.id;
+
+  persistPracticeSessions({
+    ...snapshot,
+    sessions: snapshot.sessions.map(session =>
+      session.id === targetId ? { ...session, total: score } : session),
+  });
+  void syncPracticeSessionsToFileSystem();
+  return true;
 }
 
 function countSessions(ids: ReadonlySet<string>): number {

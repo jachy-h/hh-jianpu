@@ -4,19 +4,18 @@ import { useRecording, type RecordingClip } from './useRecording';
 import RecordingResult from './RecordingResult';
 import ButtonTip from '../ui/ButtonTip';
 import Modal from '../ui/Modal';
+import Tooltip from '../ui/Tooltip';
 import { formatRecordingDuration, formatRecordingTime } from '../../services/recording';
 import { scoreRecording } from '../../services/recordingScore';
 import {
   KEY_OPTIONS,
-  buildPracticeTitle,
-  createPracticeVersion,
   forgetKeyPromptSkip,
   needsKeyChange,
   readLastInstrumentKey,
   readTodayKeyPromptSkip,
   rememberInstrumentKey,
   rememberKeyPromptSkip,
-  replaceSourceTitle,
+  withScoreKey,
 } from '../../services/recordingKeyPrompt';
 import { useStore } from '../../store/useStore';
 import { parse, type KeyName, type Score } from '@hh-jianpu/core';
@@ -36,7 +35,7 @@ const StopIcon: React.FC = () => (
 );
 
 /** 播放栏最多展示的录音条数，更早的录音仍保存在存储里。 */
-const VISIBLE_CLIP_LIMIT = 5;
+const VISIBLE_CLIP_LIMIT = 3;
 
 const PlayIcon: React.FC = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -73,7 +72,11 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
   const [deleteMenu, setDeleteMenu] = useState<{ left: number; top: number } | null>(null);
   const lastReportedTimeRef = useRef(-1);
   const hasPitch = clip.pitchTrack.length > 0;
-  const rating = useMemo(() => scoreRecording(score, clip.pitchTrack), [score, clip.pitchTrack]);
+  const ratedScore = useMemo(
+    () => (score ? withScoreKey(score, clip.scoreKey) : null),
+    [score, clip.scoreKey],
+  );
+  const rating = useMemo(() => scoreRecording(ratedScore, clip.pitchTrack), [ratedScore, clip.pitchTrack]);
 
   useEffect(() => () => { audioRef.current?.pause(); }, []);
 
@@ -174,10 +177,9 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
     <div
       className={`flex w-full items-center gap-2 rounded-xl border px-2 py-1.5 shadow-md transition-colors ${
         active
-          ? 'border-highlight bg-blue-50 ring-1 ring-highlight/35'
-          : 'border-barline bg-white/95'
+          ? 'border-select-border bg-selection'
+          : 'border-divider bg-score-paper/95'
       }`}
-      title={rating ? `总分 ${rating.total} 分 · 优秀 ${rating.excellentPercent}% · 良好 ${rating.goodPercent}% · 偏差 ${rating.wrongPercent}% · 覆盖 ${rating.practicedNoteCount}/${rating.totalNoteCount} 个音` : undefined}
     >
       <audio
         ref={audioRef}
@@ -206,60 +208,72 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
           if (!audio.paused) onPlaybackState(clip, true, audio.currentTime);
         }}
       />
-      <button
-        type="button"
-        onClick={handleToggle}
-        aria-label={playing ? '暂停试听录音' : `试听录音 ${formatRecordingDuration(clip.durationSec)}`}
-        title={playing ? '暂停试听' : '试听录音'}
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-highlight text-white transition-colors hover:bg-blue-700"
-      >
-        {playing ? <PauseIcon /> : <PlayIcon />}
-      </button>
-      <div
-        className={`min-w-0 flex-1 ${hasPitch ? 'cursor-pointer' : ''}`}
-        role={hasPitch ? 'button' : undefined}
-        tabIndex={hasPitch ? 0 : undefined}
-        aria-pressed={hasPitch ? active : undefined}
-        aria-label={hasPitch ? `${formatRecordingTime(clip.createdAt)}${rating ? ` · ${rating.gradeLabel}` : ''}，${active ? '当前显示蓝绿线' : '点击显示蓝绿线'}` : undefined}
-        title={hasPitch ? (active ? '当前显示的录音' : '点击切换蓝绿线') : '这条录音没有音高数据，无法显示蓝绿线'}
-        onClick={handleSelect}
-        onKeyDown={hasPitch ? handleSelectKeyDown : undefined}
-      >
-        <div className="flex items-center justify-between gap-2 text-[11px] leading-none text-ink">
-          <span className="truncate">
-            {formatRecordingTime(clip.createdAt)}
-            {rating ? ` · ${rating.gradeLabel}` : ''}
-          </span>
-          <span className="tabular-nums text-played">{formatRecordingDuration(clip.durationSec)}</span>
-        </div>
-        {rating && (
-          <div className="mt-1 flex items-center justify-between gap-2 text-[10px] leading-none">
-            <span className="font-semibold text-highlight">{rating.total} 分</span>
-            <span className="truncate text-played">优秀 {rating.excellentPercent}% · 良好 {rating.goodPercent}% · 偏差 {rating.wrongPercent}%</span>
-          </div>
+      <Tooltip content={playing ? '暂停试听' : '试听录音'} placement="top">
+        <button
+          type="button"
+          onClick={handleToggle}
+          aria-label={playing ? '暂停试听录音' : `试听录音 ${formatRecordingDuration(clip.durationSec)}`}
+          className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${playing ? 'playback-button-active' : 'playback-button'}`}
+        >
+          {playing ? <PauseIcon /> : <PlayIcon />}
+        </button>
+      </Tooltip>
+      <Tooltip
+        content={(
+          <>
+            <p>{hasPitch ? (active ? '当前显示的录音' : '点击切换音高对照') : '这条录音没有音高数据，无法显示音高对照'}</p>
+            {rating && (
+              <p>{`总分 ${rating.total} 分 · 优秀 ${rating.excellentPercent}% · 良好 ${rating.goodPercent}% · 偏差 ${rating.wrongPercent}% · 覆盖 ${rating.practicedNoteCount}/${rating.totalNoteCount} 个音`}</p>
+            )}
+          </>
         )}
-        <div className="mt-1 h-0.5 w-full overflow-hidden rounded-full bg-stone-200">
-          <div className="h-full rounded-full bg-highlight transition-[width] duration-150" style={{ width: `${progress * 100}%` }} />
-        </div>
-      </div>
-      <button
-        ref={deleteButtonRef}
-        type="button"
-        onClick={handleOpenDelete}
-        aria-label="删除录音"
-        aria-haspopup="dialog"
-        aria-expanded={deleteMenu !== null}
-        title="删除录音"
-        className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-played transition-colors hover:bg-red-50 hover:text-error"
+        placement="top"
       >
-        ✕
-      </button>
+        <div
+          className={`min-w-0 flex-1 ${hasPitch ? 'cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link' : ''}`}
+          role={hasPitch ? 'button' : undefined}
+          tabIndex={hasPitch ? 0 : undefined}
+          aria-pressed={hasPitch ? active : undefined}
+          aria-label={hasPitch ? `${formatRecordingTime(clip.createdAt)}${rating ? ` · ${rating.gradeLabel}` : ''}，${active ? '当前显示音高对照' : '点击显示音高对照'}` : undefined}
+          onClick={handleSelect}
+          onKeyDown={hasPitch ? handleSelectKeyDown : undefined}
+        >
+          <div className="flex items-center justify-between gap-2 text-[11px] leading-none text-ink">
+            <span className="truncate">
+              {formatRecordingTime(clip.createdAt)}
+              {rating ? ` · ${rating.gradeLabel}` : ''}
+            </span>
+            <span className="tabular-nums text-played">{formatRecordingDuration(clip.durationSec)}</span>
+          </div>
+          {rating && (
+            <div className="mt-1 flex items-center gap-2 text-[10px] leading-none">
+              <span className="whitespace-nowrap font-semibold text-link">{rating.total} 分</span>
+            </div>
+          )}
+          <div className="mt-1 h-0.5 w-full overflow-hidden rounded-full bg-divider">
+            <div className="h-full rounded-full bg-brand transition-[width] duration-150" style={{ width: `${progress * 100}%` }} />
+          </div>
+        </div>
+      </Tooltip>
+      <Tooltip content="删除录音" placement="top">
+        <button
+          ref={deleteButtonRef}
+          type="button"
+          onClick={handleOpenDelete}
+          aria-label="删除录音"
+          aria-haspopup="dialog"
+          aria-expanded={deleteMenu !== null}
+          className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-played transition-colors hover:bg-error-soft hover:text-error"
+        >
+          ✕
+        </button>
+      </Tooltip>
       {deleteMenu && typeof document !== 'undefined' && createPortal(
         <div
           ref={deleteMenuRef}
           role="dialog"
           aria-label="删除录音确认"
-          className="fixed z-[80] rounded-xl border border-barline bg-white p-2 shadow-xl"
+          className="fixed z-[80] rounded-xl border border-barline bg-paper p-2 shadow-xl"
           style={{ left: deleteMenu.left, top: deleteMenu.top, width: DELETE_MENU_WIDTH }}
         >
           <p className="px-1 pb-2 text-xs text-ink">删除这条录音？</p>
@@ -268,14 +282,14 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
               type="button"
               autoFocus
               onClick={() => setDeleteMenu(null)}
-              className="rounded-lg border border-barline px-2.5 py-1 text-xs text-played transition-colors hover:bg-stone-50"
+              className="rounded-lg border border-barline px-2.5 py-1 text-xs text-played transition-colors hover:bg-canvas"
             >
               取消
             </button>
             <button
               type="button"
               onClick={handleConfirmDelete}
-              className="rounded-lg bg-error px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-red-700"
+              className="rounded-lg danger-action px-2.5 py-1 text-xs font-medium"
             >
               删除
             </button>
@@ -299,8 +313,6 @@ interface RecordingControlProps {
 
 interface KeyPromptState {
   readonly currentKey: KeyName;
-  readonly score: Score;
-  readonly source: string;
   readonly scoreId: string | null;
 }
 
@@ -333,8 +345,26 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
     () => [...clips].sort((a, b) => b.createdAt - a.createdAt).slice(0, VISIBLE_CLIP_LIMIT),
     [clips],
   );
-  const saveAsNewScore = useStore(state => state.saveAsNewScore);
+  const rootRef = useRef<HTMLDivElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
+
+  // 点击录音条以外的空白区域时收起其焦点，避免残留焦点环或提示。
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      const root = rootRef.current;
+      const active = document.activeElement;
+      if (!root || !(active instanceof HTMLElement) || !root.contains(active)) return;
+      const target = event.target;
+      if (target instanceof Element) {
+        const interactive = target.closest('button, a, input, select, textarea, [role="button"], [tabindex]');
+        if (interactive && root.contains(interactive)) return;
+      }
+      active.blur();
+    };
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    return () => document.removeEventListener('pointerdown', handlePointerDown, true);
+  }, []);
+
   const handleSelectClip = (clip: RecordingClip) => {
     if (clip.pitchTrack.length === 0) return;
     // 切换线条时停掉别的录音试听，避免声音和谱面不同步。
@@ -348,40 +378,24 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
   const [keyPrompt, setKeyPrompt] = useState<KeyPromptState | null>(null);
   const [instrumentKey, setInstrumentKey] = useState<KeyName>('C');
   const [dontRemindToday, setDontRemindToday] = useState(false);
-  const [keyPromptError, setKeyPromptError] = useState<string | null>(null);
+  const [recordingKey, setRecordingKey] = useState<KeyName | null>(null);
+  const pendingRecordingKeyRef = useRef<KeyName | null>(null);
 
   // 时值排版的横轴严格按拍长，更适合对照录音音高。
-  const startRecordingFlow = () => {
+  const startRecordingFlow = (key?: KeyName) => {
+    pendingRecordingKeyRef.current = key ?? null;
+    setRecordingKey(key ?? null);
     if (layoutMode !== 'time') {
       setLayoutPromptOpen(true);
       return;
     }
-    toggleRecording();
+    toggleRecording(key);
   };
 
-  /** 复用当天已经生成过的同内容练习版，避免每次录音都新建一首。 */
-  const applyRememberedPractice = (currentScore: Score, targetKey: KeyName) => {
-    const store = useStore.getState();
-    const practice = createPracticeVersion(currentScore, store.source, targetKey);
-    if (!practice) {
-      startRecordingFlow();
-      return;
-    }
-    const existing = store.myScores.find(score => score.title === practice.title
-      && replaceSourceTitle(score.source, practice.title) === practice.source);
-    if (existing) {
-      store.loadMyScore(existing.id);
-      // 保存失败时 loadMyScore 会保留原文档，此时不要带着错误调号开始录音。
-      if (useStore.getState().currentScoreId !== existing.id) return;
-      rememberKeyPromptSkip(existing.id, targetKey, targetKey);
-    } else {
-      saveAsNewScore(practice.source);
-      const next = useStore.getState();
-      if (next.source !== practice.source) return;
-      rememberKeyPromptSkip(next.currentScoreId, targetKey, targetKey);
-    }
-    startRecordingFlow();
-  };
+  // 录音结束后恢复原曲谱调号提示。
+  useEffect(() => {
+    if (phase === 'idle') setRecordingKey(null);
+  }, [phase]);
 
   const handleRecordClick = () => {
     if (phase !== 'idle') {
@@ -399,20 +413,15 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
 
     const currentKey = currentScore.metadata.key;
     const skip = readTodayKeyPromptSkip(store.currentScoreId);
-    // 曲谱调号没变时沿用当天的选择；乐器调不同则自动复用或生成练习版。
+    // 曲谱调号没变时沿用当天的选择；只做临时改调，不写入曲库。
     if (skip && skip.scoreKey === currentKey) {
-      if (needsKeyChange(currentKey, skip.instrumentKey)) {
-        applyRememberedPractice(currentScore, skip.instrumentKey);
-      } else {
-        startRecordingFlow();
-      }
+      startRecordingFlow(skip.instrumentKey);
       return;
     }
 
-    setKeyPromptError(null);
     setInstrumentKey(readLastInstrumentKey() ?? currentKey);
     setDontRemindToday(false);
-    setKeyPrompt({ currentKey, score: currentScore, source: store.source, scoreId: store.currentScoreId });
+    setKeyPrompt({ currentKey, scoreId: store.currentScoreId });
   };
 
   useImperativeHandle(controlRef, () => ({
@@ -423,51 +432,30 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
 
   const confirmKeyPrompt = () => {
     if (!keyPrompt) return;
-    setKeyPromptError(null);
     rememberInstrumentKey(instrumentKey);
 
-    if (needsKeyChange(keyPrompt.currentKey, instrumentKey)) {
-      const practice = createPracticeVersion(keyPrompt.score, keyPrompt.source, instrumentKey);
-      if (!practice) {
-        setKeyPromptError('当前曲谱无法生成练习版，请检查源码后再试。');
-        return;
-      }
-      saveAsNewScore(practice.source);
-      const next = useStore.getState();
-      if (next.source !== practice.source) {
-        setKeyPromptError('练习版保存失败，请先处理保存错误后再录音。');
-        return;
-      }
-      if (dontRemindToday) {
-        rememberKeyPromptSkip(next.currentScoreId, instrumentKey, instrumentKey);
-        rememberKeyPromptSkip(keyPrompt.scoreId, instrumentKey, keyPrompt.currentKey);
-      } else {
-        forgetKeyPromptSkip(next.currentScoreId);
-        forgetKeyPromptSkip(keyPrompt.scoreId);
-      }
-    } else if (keyPrompt.scoreId) {
+    if (keyPrompt.scoreId) {
       if (dontRemindToday) rememberKeyPromptSkip(keyPrompt.scoreId, instrumentKey, keyPrompt.currentKey);
       else forgetKeyPromptSkip(keyPrompt.scoreId);
     }
 
     setKeyPrompt(null);
-    startRecordingFlow();
+    startRecordingFlow(instrumentKey);
   };
 
   const cancelKeyPrompt = () => {
     setKeyPrompt(null);
-    setKeyPromptError(null);
   };
 
   const confirmLayoutSwitch = () => {
     onLayoutModeChange('time');
     setLayoutPromptOpen(false);
-    toggleRecording();
+    toggleRecording(pendingRecordingKeyRef.current ?? undefined);
   };
 
   const keepLayoutAndRecord = () => {
     setLayoutPromptOpen(false);
-    toggleRecording();
+    toggleRecording(pendingRecordingKeyRef.current ?? undefined);
   };
 
   // 开始新录音时暂停之前的试听，避免麦克风录入扬声器声音。
@@ -484,9 +472,12 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
   }, [countdownValue, isLoading, playbackStatus, phase]);
 
   const statusText = phase === 'arming' ? '准备录音…' : phase === 'paused' ? '已暂停' : '录音中';
+  const temporaryKeyLabel = recordingKey && score && needsKeyChange(score.metadata.key, recordingKey)
+    ? ` · 按 ${recordingKey} 调`
+    : '';
 
   return (
-    <div className="relative">
+    <div ref={rootRef} className="relative">
       <div
         ref={stackRef}
         className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-3 z-10 flex max-h-[55vh] w-60 max-w-[calc(100vw-2rem)] flex-col-reverse gap-1.5 overflow-y-auto sm:absolute sm:bottom-full sm:left-0 sm:mb-16 lg:mb-2"
@@ -494,10 +485,10 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
         {isRecording && (
           <div
             role="status"
-            className="flex items-center gap-2 self-start rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-medium text-error shadow-md"
+            className="flex items-center gap-2 self-start rounded-full border border-divider bg-error-soft px-3 py-1 text-xs font-medium text-error shadow-md"
           >
-            <span className={`h-2 w-2 rounded-full bg-error ${phase === 'recording' ? 'animate-pulse' : ''}`} />
-            <span>{statusText}</span>
+            <span className={`h-2 w-2 rounded-full bg-danger ${phase === 'recording' ? 'animate-pulse' : ''}`} />
+            <span>{statusText}{temporaryKeyLabel}</span>
             <span className="tabular-nums">{formatRecordingDuration(elapsedSec)}</span>
           </div>
         )}
@@ -505,10 +496,16 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
           <button
             type="button"
             onClick={() => void authorizeDirectory()}
-            className="self-start rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 shadow-md hover:bg-amber-100"
+            className="self-start rounded-full border border-divider bg-warning-soft px-3 py-1 text-xs font-medium text-warning shadow-md hover:bg-warning-soft"
           >
             本地录音目录未授权 · 点击授权
           </button>
+        )}
+        {(isRecording || activeClipId) && (
+          <div className="flex flex-wrap gap-x-3 rounded-md border border-divider bg-paper px-2 py-1 text-xs text-secondary">
+            <span className="inline-flex items-center gap-1"><span aria-hidden="true" className="w-3 border-t-2 border-dashed border-success" />目标音高</span>
+            <span className="inline-flex items-center gap-1"><span aria-hidden="true" className="w-3 border-t-2 border-link" />实测音高</span>
+          </div>
         )}
         {visibleClips.map(clip => (
           <RecordingClipItem
@@ -522,9 +519,9 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
           />
         ))}
         {error && (
-          <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-error shadow-md">
+          <div role="alert" className="flex items-start gap-2 rounded-xl border border-divider bg-error-soft px-3 py-1.5 text-xs text-error shadow-md">
             <span className="flex-1">{error}</span>
-            <button type="button" onClick={dismissError} aria-label="关闭提示" className="rounded px-1 hover:bg-red-100">✕</button>
+            <button type="button" onClick={dismissError} aria-label="关闭提示" className="rounded px-1 hover:bg-error-soft">✕</button>
           </div>
         )}
       </div>
@@ -539,7 +536,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
         variant="nude"
         size="sm"
         className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg !p-0 transition-colors ${
-          isRecording ? 'bg-red-50 text-error hover:bg-red-100' : 'text-ink hover:bg-gray-100'
+          isRecording ? 'bg-recording text-dark-base hover:bg-error-soft' : 'secondary-control'
         }`}
       >
         {isRecording ? <StopIcon /> : <MicrophoneIcon />}
@@ -561,7 +558,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
           </p>
 
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <div className="rounded-xl border border-barline bg-stone-50 px-3 py-2">
+            <div className="rounded-xl border border-barline bg-canvas px-3 py-2">
               <div className="text-xs text-played">当前曲谱调号</div>
               <div className="mt-0.5 text-xl font-semibold tabular-nums">{keyPrompt?.currentKey ?? '—'} 调</div>
             </div>
@@ -579,11 +576,11 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
           </div>
 
           {keyPrompt && needsKeyChange(keyPrompt.currentKey, instrumentKey) ? (
-            <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-800">
-              {`修改调号为 ${instrumentKey}，另存为「${buildPracticeTitle(keyPrompt.score.metadata.title ?? '', instrumentKey)}」，原曲谱不变。`}
+            <p className="mt-3 rounded-lg border border-divider bg-warning-soft px-3 py-2 text-sm leading-relaxed text-warning">
+              {`仅本次按 ${instrumentKey} 调录音，原曲谱保持不变，不会另存。`}
             </p>
           ) : (
-            <p className="mt-3 rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm leading-relaxed text-played">
+            <p className="mt-3 rounded-lg border border-divider bg-canvas px-3 py-2 text-sm leading-relaxed text-played">
               调号一致，确认后直接开始录音。
             </p>
           )}
@@ -595,7 +592,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
               checked={dontRemindToday}
               onChange={event => setDontRemindToday(event.target.checked)}
               disabled={!keyPrompt?.scoreId}
-              className="h-4 w-4 accent-blue-600 disabled:cursor-not-allowed"
+              className="h-4 w-4 accent-focus disabled:cursor-not-allowed"
             />
             <label htmlFor="recording-key-dont-remind" className="cursor-pointer select-none">
               本曲谱今天不再提示
@@ -605,13 +602,11 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
             <p className="mt-1 text-xs text-played">曲谱保存后才能按曲谱记住今天的设置。</p>
           )}
 
-          {keyPromptError && <p role="alert" className="mt-3 text-sm text-error">{keyPromptError}</p>}
-
           <div className="mt-5 flex justify-end gap-2">
             <button
               type="button"
               onClick={cancelKeyPrompt}
-              className="rounded-lg px-3 py-2 text-sm text-played hover:bg-stone-100"
+              className="secondary-control rounded-lg px-3 py-2 text-sm"
             >
               取消
             </button>
@@ -619,9 +614,9 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
               type="button"
               data-modal-autofocus
               onClick={confirmKeyPrompt}
-              className="rounded-lg bg-highlight px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              className="primary-action rounded-lg px-4 py-2 text-sm font-semibold"
             >
-              {keyPrompt && needsKeyChange(keyPrompt.currentKey, instrumentKey) ? '改调并录音' : '开始录音'}
+              {keyPrompt && needsKeyChange(keyPrompt.currentKey, instrumentKey) ? `按 ${instrumentKey} 调录音` : '开始录音'}
             </button>
           </div>
         </div>
@@ -644,7 +639,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
             <button
               type="button"
               onClick={dismissStoragePrompt}
-              className="rounded-lg px-3 py-2 text-sm text-played hover:bg-stone-100"
+              className="secondary-control rounded-lg px-3 py-2 text-sm"
             >
               取消
             </button>
@@ -652,7 +647,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
               type="button"
               data-modal-autofocus
               onClick={() => void selectStorageDirectory()}
-              className="rounded-lg bg-highlight px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              className="primary-action rounded-lg px-4 py-2 text-sm font-semibold"
             >
               选择文件夹
             </button>
@@ -662,7 +657,11 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
 
       <Modal
         open={layoutPromptOpen}
-        onClose={() => setLayoutPromptOpen(false)}
+        onClose={() => {
+          setLayoutPromptOpen(false);
+          pendingRecordingKeyRef.current = null;
+          setRecordingKey(null);
+        }}
         onConfirm={confirmLayoutSwitch}
         labelledBy="recording-layout-title"
         className="max-w-sm"
@@ -677,7 +676,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
             <button
               type="button"
               onClick={keepLayoutAndRecord}
-              className="rounded-lg px-3 py-2 text-sm text-played hover:bg-stone-100"
+              className="secondary-control rounded-lg px-3 py-2 text-sm"
             >
               保持当前排版
             </button>
@@ -685,7 +684,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
               type="button"
               data-modal-autofocus
               onClick={confirmLayoutSwitch}
-              className="rounded-lg bg-highlight px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              className="primary-action rounded-lg px-4 py-2 text-sm font-semibold"
             >
               切换并录音
             </button>

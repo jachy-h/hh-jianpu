@@ -13,6 +13,11 @@ const WRONG_WEIGHT = 0.4;
 
 export type RecordingGrade = 'perfect' | 'great' | 'good' | 'keep-going';
 
+/** 评分到评级；练习趋势等其他入口复用同一分档。 */
+export function totalGrade(total: number): RecordingGrade {
+  return total >= 95 ? 'perfect' : total >= 85 ? 'great' : total >= 70 ? 'good' : 'keep-going';
+}
+
 export interface RecordingScore {
   /** 0–100 的总分。 */
   readonly total: number;
@@ -103,7 +108,7 @@ export function scoreRecording(score: Score | null, samples: readonly PitchSampl
     (excellentCount * EXCELLENT_WEIGHT + goodCount * GOOD_WEIGHT + wrongCount * WRONG_WEIGHT)
     / evaluatedCount
   ) * 100);
-  const grade: RecordingGrade = total >= 95 ? 'perfect' : total >= 85 ? 'great' : total >= 70 ? 'good' : 'keep-going';
+  const grade: RecordingGrade = totalGrade(total);
   return {
     total,
     excellentPercent,

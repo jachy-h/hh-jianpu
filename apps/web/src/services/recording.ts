@@ -1,5 +1,8 @@
 /** 录音功能共用的格式、错误提示与 MIME 选择。 */
 
+import type { Score } from '@hh-jianpu/core';
+import type { PitchSample } from '@hh-jianpu/score-view';
+
 /** MediaRecorder 支持的容器优先级：优先体积小的 Opus，Safari 回退到 mp4。 */
 const RECORDING_MIME_TYPES = [
   'audio/webm;codecs=opus',
@@ -36,6 +39,19 @@ export function formatRecordingTime(timestamp: number, now: Date = new Date()): 
   if (dayDiff === 1) return `昨天 ${time}`;
   if (date.getFullYear() === now.getFullYear()) return `${date.getMonth() + 1}月${date.getDate()}日 ${time}`;
   return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+}
+
+/**
+ * 是否应丢弃「没有音高数据」的录音。
+ *
+ * 双声部曲谱暂不采样音高，保持可保存；其余录音只要完全没有音高采样，
+ * 就视为无法评分和对照，收尾时提示并丢弃。
+ */
+export function shouldDiscardRecordingWithoutPitch(
+  score: Score | null,
+  pitchTrack: readonly PitchSample[],
+): boolean {
+  return !score?.secondaryVoice && pitchTrack.length === 0;
 }
 
 /** 把 getUserMedia / MediaRecorder 的异常翻译为可展示的提示。 */

@@ -19,6 +19,7 @@ export interface ScoreClusterInput extends ScoreIdentityInput {
   readonly id: string;
   readonly createdAt: number;
   readonly updatedAt: number;
+  readonly lastOpenedAt?: number;
 }
 
 /** 同名同谱文才视为同一首。 */
@@ -64,7 +65,8 @@ export function clusterScores<T extends ScoreClusterInput>(
       (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id),
     )[0];
     const updatedAt = group.reduce((latest, score) => Math.max(latest, score.updatedAt), canonical.updatedAt);
-    kept.push({ ...canonical, updatedAt });
+    const lastOpenedAt = group.reduce((latest, score) => Math.max(latest, score.lastOpenedAt ?? 0), canonical.lastOpenedAt ?? 0);
+    kept.push({ ...canonical, updatedAt, ...(lastOpenedAt > 0 ? { lastOpenedAt } : {}) });
     for (const score of group) {
       if (score.id === canonical.id) continue;
       aliases[score.id] = canonical.id;

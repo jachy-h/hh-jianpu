@@ -37,7 +37,7 @@ const PromptCopyButton: React.FC = () => {
       ariaLabel={`复制 AI 识谱 Prompt（Beta）：${BUTTON_LABELS[copyState]}`}
       className="max-sm:hidden"
       badge={(
-        <span className="rounded bg-amber-100 px-1 py-px text-[9px] font-semibold leading-none tracking-wide text-amber-700">
+        <span className="rounded bg-warning-soft px-1 py-px text-[9px] font-semibold leading-none tracking-wide text-warning">
           BETA
         </span>
       )}

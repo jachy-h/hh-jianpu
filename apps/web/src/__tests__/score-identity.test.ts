@@ -3,7 +3,7 @@ import { clusterScores, normalizeScoreSource, scoreIdentityKey } from '../servic
 
 const score = (
   id: string,
-  overrides: Partial<{ title: string; source: string; createdAt: number; updatedAt: number }> = {},
+  overrides: Partial<{ title: string; source: string; createdAt: number; updatedAt: number; lastOpenedAt: number }> = {},
 ) => ({
   id,
   title: '同名曲谱',
@@ -30,12 +30,12 @@ describe('曲谱身份', () => {
 
   it('canonical 取创建最早的一条，同时间取 ID 字典序最小，别名指向它', () => {
     const result = clusterScores([
-      score('score-b', { createdAt: 20, updatedAt: 30 }),
-      score('score-a', { createdAt: 10, updatedAt: 40 }),
+      score('score-b', { createdAt: 20, updatedAt: 30, lastOpenedAt: 90 }),
+      score('score-a', { createdAt: 10, updatedAt: 40, lastOpenedAt: 50 }),
       score('score-c', { createdAt: 10, updatedAt: 20 }),
     ]);
     expect(result.kept).toHaveLength(1);
-    expect(result.kept[0]).toMatchObject({ id: 'score-a', updatedAt: 40 });
+    expect(result.kept[0]).toMatchObject({ id: 'score-a', updatedAt: 40, lastOpenedAt: 90 });
     expect(result.aliases).toEqual({ 'score-b': 'score-a', 'score-c': 'score-a' });
     expect([...result.removedIds].sort()).toEqual(['score-b', 'score-c']);
   });

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import Tooltip from '../ui/Tooltip';
 import './FloatingScoreImage.css';
 
 /** 需要高亮的原图行范围，坐标按图片高度归一化。 */
@@ -80,17 +81,21 @@ export const FloatingScoreImage: React.FC<FloatingScoreImageProps> = ({
           }
           moved.current = false;
         }}>
-        <button type="button" className="floating-image-grip" title="拖动原图，可用方向键移动"
-          aria-label="移动原图"
-          onKeyDown={event => {
-            const steps: Record<string, [number, number]> = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] };
-            const step = steps[event.key];
-            const rect = panel.current?.getBoundingClientRect();
-            if (!step || !rect) return;
-            event.preventDefault();
-            setPosition(clamp(rect.left + step[0], rect.top + step[1]));
-          }}><span aria-hidden="true">⠿</span> 原图</button>
-        <span className="floating-image-filename" title={name}>{name}</span>
+        <Tooltip content="拖动原图，可用方向键移动" placement="bottom">
+          <button type="button" className="floating-image-grip"
+            aria-label="移动原图"
+            onKeyDown={event => {
+              const steps: Record<string, [number, number]> = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] };
+              const step = steps[event.key];
+              const rect = panel.current?.getBoundingClientRect();
+              if (!step || !rect) return;
+              event.preventDefault();
+              setPosition(clamp(rect.left + step[0], rect.top + step[1]));
+            }}><span aria-hidden="true">⠿</span> 原图</button>
+        </Tooltip>
+        <Tooltip content={name} placement="bottom">
+          <span className="floating-image-filename">{name}</span>
+        </Tooltip>
         <button type="button" className="floating-image-action" aria-expanded={!collapsed} onClick={onToggle}>
           {collapsed ? '展开' : '折叠'}
         </button>

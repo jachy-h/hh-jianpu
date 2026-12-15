@@ -109,4 +109,53 @@ describe('共享练习会话', () => {
     expect(merged.baselines['score-1'].count).toBe(5);
     expect(merged.deleted).toEqual({ 'score-2': 3 });
   });
+
+  it('录音评分补写到最近的练习会话，不重复计次', async () => {
+    const sessions = await import('../services/practiceSessions');
+    sessions.recordPracticeSession('score-1', 1000);
+    sessions.recordPracticeSession('score-1', 10_000);
+
+    expect(sessions.attachPracticeScore('score-1', 88, 20_000)).toBe(true);
+    expect(sessions.getDerivedPractice('score-1').practiceCount).toBe(2);
+
+    const stored = sessions.loadPracticeSessions().sessions;
+    expect(stored.find(session => session.at === 10_000)?.total).toBe(88);
+    expect(stored.find(session => session.at === 1000)?.total).toBeUndefined();
+  });
+
+  it('评分不会挂到超出一小时、别的曲谱或不合法分数上', async () => {
+    const sessions = await import('../services/practiceSessions');
+    sessions.recordPracticeSession('score-1', 1000);
+    sessions.recordPracticeSession('score-2', 10_000_000);
+
+    expect(sessions.attachPracticeScore('score-1', 90, 1000 + 60 * 60 * 1000 + 1)).toBe(false);
+    // 只有别的曲谱有够近的会话时也不能借用。
+    expect(sessions.attachPracticeScore('score-1', 90, 10_000_000)).toBe(false);
+    expect(sessions.attachPracticeScore('score-1', 400, 1500)).toBe(false);
+    expect(sessions.loadPracticeSessions().sessions.every(session => session.total === undefined)).toBe(true);
+  });
+
+  it('合并同一会话时保留已经算出的评分', async () => {
+    const sessions = await import('../services/practiceSessions');
+    const merged = sessions.mergePracticeSessions(
+      { sessions: [{ id: 'a', scoreId: 'score-1', at: 1, total: 90 }], baselines: {}, deleted: {} },
+      { sessions: [{ id: 'a', scoreId: 'score-1', at: 1 }], baselines: {}, deleted: {} },
+    );
+    expect(merged.sessions[0].total).toBe(90);
+  });
+
+  it('读取会话时把评分取整并丢弃越界值', async () => {
+    storage.setItem('hh-jianpu-practice-sessions', JSON.stringify({
+      sessions: [
+        { id: 'a', scoreId: 'score-1', at: 1000, total: 88.6 },
+        { id: 'b', scoreId: 'score-1', at: 2000, total: 200 },
+        { id: 'c', scoreId: 'score-1', at: 3000, total: '90' },
+      ],
+      baselines: {},
+      deleted: {},
+    }));
+
+    const sessions = await import('../services/practiceSessions');
+    expect(sessions.loadPracticeSessions().sessions.map(session => session.total)).toEqual([89, undefined, undefined]);
+  });
 });

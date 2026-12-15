@@ -205,6 +205,8 @@ export interface MyScore {
   source: string;
   createdAt: number;
   updatedAt: number;
+  /** 最近一次打开曲谱的时间；不改变 updatedAt。 */
+  lastOpenedAt?: number;
   /** 最近一次练习时间；与 updatedAt 分开，练习不改变“更新于”。 */
   lastPracticedAt?: number;
   /** 累计练习遍数（播放或录音，一次播放会话计一遍）。 */
@@ -219,6 +221,8 @@ export function scoreActivityAt(score: MyScore): number {
 }
 
 function normalizeStoredScore(score: MyScore): MyScore {
+  const lastOpenedAt = typeof score.lastOpenedAt === 'number'
+    && Number.isFinite(score.lastOpenedAt) && score.lastOpenedAt > 0 ? score.lastOpenedAt : undefined;
   const lastPracticedAt = typeof score.lastPracticedAt === 'number'
     && Number.isFinite(score.lastPracticedAt) && score.lastPracticedAt > 0 ? score.lastPracticedAt : undefined;
   const practiceCount = typeof score.practiceCount === 'number'
@@ -229,6 +233,7 @@ function normalizeStoredScore(score: MyScore): MyScore {
     source: score.source,
     createdAt: score.createdAt,
     updatedAt: score.updatedAt,
+    ...(lastOpenedAt !== undefined ? { lastOpenedAt } : {}),
     ...(lastPracticedAt !== undefined ? { lastPracticedAt } : {}),
     ...(practiceCount !== undefined ? { practiceCount } : {}),
   };
@@ -283,6 +288,7 @@ export function serializeScoreFile(score: MyScore): string {
     source: score.source.split('\n'),
     createdAt: score.createdAt,
     updatedAt: score.updatedAt,
+    ...(score.lastOpenedAt !== undefined ? { lastOpenedAt: score.lastOpenedAt } : {}),
     ...(score.lastPracticedAt !== undefined ? { lastPracticedAt: score.lastPracticedAt } : {}),
     ...(score.practiceCount !== undefined ? { practiceCount: score.practiceCount } : {}),
   }, null, 2) + '\n';
@@ -303,6 +309,8 @@ function normalizeScoreFile(value: Record<string, unknown>): MyScore {
   if (source === undefined || typeof title !== 'string' || !title.trim()) {
     throw new Error('曲谱文件需要非空的 name（或 title），以及 source（谱文字符串或逐行数组）');
   }
+  const lastOpenedAt = typeof value.lastOpenedAt === 'number' && Number.isFinite(value.lastOpenedAt) && value.lastOpenedAt > 0
+    ? value.lastOpenedAt : undefined;
   const lastPracticedAt = typeof value.lastPracticedAt === 'number' && Number.isFinite(value.lastPracticedAt) && value.lastPracticedAt > 0
     ? value.lastPracticedAt : undefined;
   const practiceCount = typeof value.practiceCount === 'number' && Number.isFinite(value.practiceCount) && value.practiceCount > 0
@@ -310,6 +318,7 @@ function normalizeScoreFile(value: Record<string, unknown>): MyScore {
   const score = {
     id: value.id ?? generateId(), title, source,
     createdAt: value.createdAt ?? Date.now(), updatedAt: value.updatedAt ?? Date.now(),
+    ...(lastOpenedAt !== undefined ? { lastOpenedAt } : {}),
     ...(lastPracticedAt !== undefined ? { lastPracticedAt } : {}),
     ...(practiceCount !== undefined ? { practiceCount } : {}),
   };
@@ -653,6 +662,20 @@ export function updateMyScore(
   return scores[index];
 }
 
+/** 记录一次打开；只更新 lastOpenedAt，不改变曲谱“更新于”。 */
+export function markScoreOpened(id: string, openedAt = Date.now()): MyScore | null {
+  const resolved = resolveScoreId(id);
+  const scores = readWritableScoreLibrary();
+  const index = scores.findIndex((score) => score.id === resolved || score.id === id);
+  if (index === -1) return null;
+  const current = scores[index];
+  const lastOpenedAt = Math.max(current.lastOpenedAt ?? 0, openedAt);
+  if (current.lastOpenedAt === lastOpenedAt) return current;
+  scores[index] = { ...current, lastOpenedAt };
+  persistMyScores(scores);
+  return scores[index];
+}
+
 /** 记录一次练习；只更新练习信息，不改变曲谱“更新于”。 */
 export function recordScorePractice(id: string, practicedAt = Date.now()): MyScore | null {
   const resolved = resolveScoreId(id);
@@ -720,9 +743,22 @@ async function readManagedDirectoryScores(handle: FileSystemDirectoryHandle): Pr
   const scannedById = new Map<string, MyScore>();
   for (const candidate of candidates) {
     const previous = scannedById.get(candidate.id);
-    if (!previous || scoreActivityAt(candidate) > scoreActivityAt(previous)) scannedById.set(candidate.id, candidate);
+    if (!previous) {
+      scannedById.set(candidate.id, candidate);
+    } else if (candidate.source === previous.source && candidate.title === previous.title) {
+      scannedById.set(candidate.id, mergeSameScore(previous, candidate));
+    } else if (scoreActivityAt(candidate) > scoreActivityAt(previous)) {
+      scannedById.set(candidate.id, candidate);
+    }
   }
   return [...scannedById.values()];
+}
+
+/** 内容一致的同一首曲谱合并时，保留较新的活动信息与最大的最近打开时间。 */
+function mergeSameScore(base: MyScore, incoming: MyScore): MyScore {
+  const chosen = scoreActivityAt(incoming) > scoreActivityAt(base) ? incoming : base;
+  const lastOpenedAt = Math.max(base.lastOpenedAt ?? 0, incoming.lastOpenedAt ?? 0);
+  return lastOpenedAt > 0 ? { ...chosen, lastOpenedAt } : chosen;
 }
 
 /** 给实验预览读取已有曲谱，不改本地缓存、目录内容或存储设置。 */
@@ -736,8 +772,11 @@ export async function loadMyScoresForPreview(): Promise<{ scores: MyScore[]; dir
     const byId = new Map(loadMyScores().map(score => [score.id, score]));
     for (const entry of entries) {
       const local = byId.get(entry.id);
-      if (!local || entry.updatedAt > local.updatedAt ||
-        (entry.source === local.source && entry.title === local.title && scoreActivityAt(entry) > scoreActivityAt(local))) {
+      if (!local) {
+        byId.set(entry.id, entry);
+      } else if (entry.source === local.source && entry.title === local.title) {
+        byId.set(entry.id, mergeSameScore(local, entry));
+      } else if (entry.updatedAt > local.updatedAt) {
         byId.set(entry.id, entry);
       }
     }
@@ -826,8 +865,8 @@ function mergeScannedScores(
       mergeMap.set(s.id, current);
       mergeMap.set(conflictCopy.id, conflictCopy);
       conflictCopies++;
-    } else if (scoreActivityAt(s) > scoreActivityAt(ex)) {
-      mergeMap.set(s.id, s);
+    } else {
+      mergeMap.set(s.id, mergeSameScore(ex, s));
     }
   }
   return { scores: [...mergeMap.values()], conflictCopies };

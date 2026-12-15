@@ -88,8 +88,8 @@ interface ExampleProps {
 }
 
 const Example: React.FC<ExampleProps> = ({ children, label = '输入示例' }) => (
-  <div className="my-4 min-w-0 overflow-hidden rounded-xl border border-barline bg-paper">
-    <p className="border-b border-barline px-4 py-2 text-xs text-stone-500">{label}</p>
+  <div className="my-4 min-w-0 overflow-hidden rounded-xl border border-divider bg-score-paper">
+    <p className="border-b border-divider px-4 py-2 text-xs text-secondary">{label}</p>
     <pre className="whitespace-pre-wrap break-words p-4 font-mono text-sm leading-7 text-ink"><code>{children}</code></pre>
   </div>
 );
@@ -100,12 +100,12 @@ interface FoldProps {
 }
 
 const Fold: React.FC<FoldProps> = ({ title, children }) => (
-  <details className="group border-b border-barline last:border-b-0">
+  <details className="group border-b border-divider last:border-b-0">
     <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium text-ink [&::-webkit-details-marker]:hidden">
       {title}
-      <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-stone-400 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m5 7 5 5 5-5" /></svg>
+      <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-secondary transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m5 7 5 5 5-5" /></svg>
     </summary>
-    <div className="space-y-3 pb-5 text-sm leading-7 text-stone-600">{children}</div>
+    <div className="space-y-3 pb-5 text-sm leading-7 text-secondary">{children}</div>
   </details>
 );
 
@@ -161,20 +161,20 @@ const HelpPage: React.FC = () => {
   });
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-paper text-ink">
-      <TopBar backTo="/" backLabel="首页" subtitle={<span className="hidden text-sm text-stone-500 sm:inline">/ 使用帮助</span>} />
+    <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
+      <TopBar warm backTo="/" backLabel="首页" subtitle={<span className="hidden text-sm text-secondary sm:inline">/ 使用帮助</span>} />
       <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col md:flex-row">
-        <aside className="shrink-0 border-b border-barline md:w-56 md:overflow-y-auto md:border-b-0 md:border-r">
+        <aside className="shrink-0 border-b border-divider md:w-56 md:overflow-y-auto md:border-b-0 md:border-r">
           <div className="px-6 pb-5 pt-10 hidden md:block">
             <p className="font-serif text-xl font-semibold">简谱小手册</p>
-            <p className="mt-2 text-xs text-stone-500">从写下第一个音开始</p>
+            <p className="mt-2 text-xs text-secondary">从写下第一个音开始</p>
           </div>
           <nav aria-label="帮助目录" className="grid grid-cols-3 gap-1 p-2 md:flex md:flex-col md:px-3">
             {SECTIONS.map((section, index) => (
               <button key={section.id} type="button" onClick={() => handleNavigate(section.id)} aria-current={activeSection === section.id ? 'location' : undefined}
-                className={`shrink-0 rounded-lg px-3 py-3 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-highlight ${activeSection === section.id ? 'bg-blue-50 font-semibold text-blue-700' : 'text-stone-600 hover:bg-stone-100 hover:text-ink'}`}>
+                className={`shrink-0 rounded-lg px-3 py-3 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-link ${activeSection === section.id ? 'bg-link-soft font-semibold text-link' : 'text-secondary hover:bg-control hover:text-ink'}`}>
                 <span className="mr-2 hidden font-mono text-xs opacity-60 md:inline">0{index + 1}</span>{section.title}
-                <span className="ml-6 mt-1 hidden text-xs font-normal text-stone-500 md:block">{section.hint}</span>
+                <span className="ml-6 mt-1 hidden text-xs font-normal text-secondary md:block">{section.hint}</span>
               </button>
             ))}
           </nav>
@@ -183,9 +183,9 @@ const HelpPage: React.FC = () => {
         <main ref={mainRef} onScroll={handleScroll} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
           <div className="mx-auto max-w-3xl px-5 py-8 sm:px-10 sm:py-12">
             <header className="mb-7 sm:mb-10">
-              <p className="mb-3 text-xs font-medium tracking-widest text-blue-700">写谱 · 听谱 · 练习</p>
+              <p className="mb-3 text-xs font-medium tracking-widest text-link">写谱 · 听谱 · 练习</p>
               <h1 className="font-serif text-3xl font-semibold leading-tight sm:text-4xl">把数字，变成旋律。</h1>
-              <p className="mt-4 text-sm leading-7 text-stone-600">不用先学会所有符号。跟着下面三步，就能听到第一段旋律。</p>
+              <p className="mt-4 text-sm leading-7 text-secondary">不用先学会所有符号。跟着下面三步，就能听到第一段旋律。</p>
             </header>
 
             <div className="space-y-12 sm:space-y-16">
@@ -197,36 +197,36 @@ const HelpPage: React.FC = () => {
                     ['改改数字', '在下方试写区直接改数字，谱面会立刻更新；写错了会标红。'],
                     ['点击播放', '回到曲谱页面，点击底部的播放按钮，听听旋律。'],
                   ].map(([title, description], index) => (
-                    <li key={title} className="relative pl-7 sm:border-t-2 sm:border-barline sm:pl-0 sm:pt-3">
-                      <span className="absolute left-0 top-0 font-mono text-sm text-stone-400 sm:static sm:text-xs">0{index + 1}</span>
+                    <li key={title} className="relative pl-7 sm:border-t-2 sm:border-divider sm:pl-0 sm:pt-3">
+                      <span className="absolute left-0 top-0 font-mono text-sm text-secondary sm:static sm:text-xs">0{index + 1}</span>
                       <h3 className="mb-1 text-sm font-semibold sm:mt-1">{title}</h3>
-                      <p className="text-sm leading-6 text-stone-600">{description}</p>
+                      <p className="text-sm leading-6 text-secondary">{description}</p>
                     </li>
                   ))}
                 </ol>
                 <h3 className="mt-8 text-sm font-semibold">先在这里改改看</h3>
-                <p className="mt-1 text-xs leading-6 text-stone-500">改源码，谱面会立刻更新；修改只留在当前页面，不会保存到你的曲谱。</p>
+                <p className="mt-1 text-xs leading-6 text-secondary">改源码，谱面会立刻更新；修改只留在当前页面，不会保存到你的曲谱。</p>
                 <ScorePlayground presets={PLAYGROUND_PRESETS} defaultPresetId="twinkle" />
-                <p className="mt-1 text-sm leading-7 text-stone-600">数字是音符，<code>|</code> 是小节线，<code>-</code> 让前一个音多唱一拍。<br />以 <code>C</code> 开头的行是歌词，不想写歌词时可以省略。</p>
-                <Link to="/" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline">去首页试试 <span aria-hidden="true">→</span></Link>
+                <p className="mt-1 text-sm leading-7 text-secondary">数字是音符，<code>|</code> 是小节线，<code>-</code> 让前一个音多唱一拍。<br />以 <code>C</code> 开头的行是歌词，不想写歌词时可以省略。</p>
+                <Link to="/" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-link hover:underline">去首页试试 <span aria-hidden="true">→</span></Link>
               </section>
 
               <section {...sectionProps('write')} aria-labelledby="write-title">
                 <h2 id="write-title" className="text-xl font-semibold">02 <span className="ml-2">怎么写谱</span></h2>
-                <p className="mb-5 mt-3 text-sm leading-7 text-stone-600">先记住这些常用写法。符号用英文输入，音符之间留空格；想边看边改，可以回到上面的试写区切换示例。</p>
-                <div className="overflow-hidden rounded-xl border border-barline bg-white">
-                  <div className="hidden grid-cols-[7rem_10rem_1fr] gap-3 border-b border-barline bg-stone-50 px-4 py-3 text-xs text-stone-500 lg:grid"><span>想要</span><span>这样写</span><span>含义</span></div>
-                  <dl className="divide-y divide-stone-100">
+                <p className="mb-5 mt-3 text-sm leading-7 text-secondary">先记住这些常用写法。符号用英文输入，音符之间留空格；想边看边改，可以回到上面的试写区切换示例。</p>
+                <div className="overflow-hidden rounded-xl border border-divider bg-score-paper">
+                  <div className="hidden grid-cols-[7rem_10rem_1fr] gap-3 border-b border-divider bg-control px-4 py-3 text-xs text-secondary lg:grid"><span>想要</span><span>这样写</span><span>含义</span></div>
+                  <dl className="divide-y divide-divider/70">
                     {BASIC_WRITING.map(row => (
                       <div key={row.title} className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1 px-4 py-3 lg:grid-cols-[7rem_10rem_1fr]">
                         <dt className="text-sm font-medium">{row.title}</dt>
-                        <dd className="font-mono text-sm text-blue-700">{row.code}</dd>
-                        <dd className="col-span-2 text-xs leading-6 text-stone-600 lg:col-span-1">{row.meaning}</dd>
+                        <dd className="font-mono text-sm text-link">{row.code}</dd>
+                        <dd className="col-span-2 text-xs leading-6 text-secondary lg:col-span-1">{row.meaning}</dd>
                       </div>
                     ))}
                   </dl>
                 </div>
-                <p className="mt-3 text-xs leading-6 text-stone-500">上面的拍数以 4/4 拍为例。不写调号、拍号和速度时，默认 C 调、4/4 拍、速度 120。</p>
+                <p className="mt-3 text-xs leading-6 text-secondary">上面的拍数以 4/4 拍为例。不写调号、拍号和速度时，默认 C 调、4/4 拍、速度 120。</p>
                 <h3 className="mb-1 mt-8 text-sm font-semibold">需要时，再学这些</h3>
                 <div>
                   <Fold title="写歌词">
@@ -281,8 +281,8 @@ const HelpPage: React.FC = () => {
 
               <section {...sectionProps('practice')} aria-labelledby="practice-title">
                 <h2 id="practice-title" className="text-xl font-semibold">03 <span className="ml-2">怎么练习</span></h2>
-                <p className="mb-5 mt-3 text-sm leading-7 text-stone-600">打开一首曲谱，在底部播放条调整。移动端点播放条右侧的上箭头展开完整设置。竹笛新手可以从首页“竹笛入门”的练习曲开始。</p>
-                <dl className="divide-y divide-barline text-sm">
+                <p className="mb-5 mt-3 text-sm leading-7 text-secondary">打开一首曲谱，在底部播放条调整。移动端点播放条右侧的上箭头展开完整设置。竹笛新手可以从首页“竹笛入门”的练习曲开始。</p>
+                <dl className="divide-y divide-divider text-sm">
                   {[
                     ['慢一点练', '把练习速度调到 0.5×，熟悉后再加速。可选 0.5×～1.5×，不改变原谱速度。'],
                     ['留时间准备', '播放前选择 4、8 或 16 拍预备拍；选 0 拍则直接开始。'],
@@ -292,7 +292,7 @@ const HelpPage: React.FC = () => {
                     ['看得更清楚', '在播放条调整字号（移动端在展开面板中）。手动滚动后，点击“恢复播放跟随”继续自动跟谱。'],
                     ['按时值排版', '在排版设置（移动端在展开面板中）选择“时值排版”，音符起点的间距会反映时值；播放时竖线连续跟随拍点，曲谱较宽时可横向滚动。'],
                   ].map(([title, text]) => (
-                    <div key={title} className="grid gap-1 py-4 sm:grid-cols-[7rem_1fr] sm:gap-4"><dt className="font-medium">{title}</dt><dd className="leading-7 text-stone-600">{text}</dd></div>
+                    <div key={title} className="grid gap-1 py-4 sm:grid-cols-[7rem_1fr] sm:gap-4"><dt className="font-medium">{title}</dt><dd className="leading-7 text-secondary">{text}</dd></div>
                   ))}
                 </dl>
                 <Fold title="播放区快捷键">
@@ -311,17 +311,17 @@ const HelpPage: React.FC = () => {
 
               <section {...sectionProps('save')} aria-labelledby="save-title">
                 <h2 id="save-title" className="text-xl font-semibold">04 <span className="ml-2">保存与备份</span></h2>
-                <div className="mb-5 mt-5 rounded-xl border border-blue-100 bg-blue-50 px-5 py-4 text-sm leading-7">
+                <div className="mb-5 mt-5 rounded-xl border border-link/20 bg-link-soft px-5 py-4 text-sm leading-7">
                   <p className="font-medium">建议选择本地文件夹保存：目录备份正常时，误删浏览器数据也不会丢谱。</p>
-                  <p className="mt-1 text-stone-600">在支持文件夹选择的浏览器（如 Chrome / Edge 86+）中，打开首页「我的谱子 → 更改存储位置」，选择本地文件夹。曲谱会同步到文件夹的“曲谱”子目录，录音同步到“录音”子目录；清理浏览器网站数据后，磁盘上的文件仍在，重新授权原目录即可继续使用。</p>
-                  <p className="mt-1 text-stone-600">没有选择文件夹时，曲谱仍会自动保存到当前浏览器。清理网站数据前，先点“下载全部曲谱”留一份备份。</p>
+                  <p className="mt-1 text-secondary">在支持文件夹选择的浏览器（如 Chrome / Edge 86+）中，打开首页「我的谱子 → 更改存储位置」，选择本地文件夹。曲谱会同步到文件夹的“曲谱”子目录，录音同步到“录音”子目录；清理浏览器网站数据后，磁盘上的文件仍在，重新授权原目录即可继续使用。</p>
+                  <p className="mt-1 text-secondary">没有选择文件夹时，曲谱仍会自动保存到当前浏览器。清理网站数据前，先点“下载全部曲谱”留一份备份。</p>
                 </div>
-                <ol className="list-decimal space-y-3 pl-5 text-sm leading-7 text-stone-600">
+                <ol className="list-decimal space-y-3 pl-5 text-sm leading-7 text-secondary">
                   <li><strong className="font-medium text-ink">留一首：</strong>在首页个人曲谱中点击“下载”。</li>
                   <li><strong className="font-medium text-ink">备份全部：</strong>点击“下载全部曲谱”，保存好下载的文件。</li>
                   <li><strong className="font-medium text-ink">换设备：</strong>把备份文件传到新设备，在首页点击“导入曲谱”，在弹窗中选择文件或直接拖入文件。</li>
                 </ol>
-                <p className="my-4 text-xs leading-6 text-stone-500">下载的是可再次编辑的 JSONC 曲谱文件；导入支持 JSON、JSONC 和曲谱备份包。</p>
+                <p className="my-4 text-xs leading-6 text-secondary">下载的是可再次编辑的 JSONC 曲谱文件；导入支持 JSON、JSONC 和曲谱备份包。</p>
                 <Fold title="本地文件夹备份与保存失败">
                   <p>选择文件夹后，曲谱保存在“曲谱”子目录，录音保存在“录音”子目录；旧版直接放在根目录的曲谱仍会正常读取。首次录音时也可以按提示选择文件夹。</p>
                   <p>浏览器自动保存和文件夹备份各有状态：“浏览器已保存”不代表“目录备份已同步”。浏览器保存失败，点击“重试保存”；目录备份失败，点击“重试”。浏览器重启、清理网站数据或清除权限后，需要重新授权：点击提示中的“重新授权”，或到首页「我的谱子 → 更改存储位置」重新选择原目录，并在浏览器弹窗中允许编辑。不支持目录选择时，可以下载文件备份。</p>
@@ -339,9 +339,9 @@ const HelpPage: React.FC = () => {
                 </Fold>
                 <Fold title="录音时谱面上的绿线和蓝线是什么？">
                   <p>蓝线是录音时检测到的你的演唱或演奏音高，绿线是曲谱每个音符的正确音高。纵向以全谱最低音对齐歌词底部（只取第一行歌词），最高音对齐该行谱面顶部，中间按音高平分。</p>
-                  <p>录制过程中不显示音高线；录制结束会立即显示完整的绿线和蓝线，并高亮对应的录音条。点击另一条有音高数据的录音，可以切换查看它的蓝绿线；点击底部常规播放会退出录音选中。试听录音时绿线始终显示，蓝线根据播放进度逐步描出。把鼠标移到音符所在的整行区域，会显示该处的音高偏差、绿色准确区，并用音分和音程给出专业提示，例如“偏高 20 音分（音准尚可）”或“高了一个八度”。双声部曲谱暂不显示音高线；麦克风或音高检测不可用时，录音本身仍会正常保存。</p>
+                  <p>录制过程中不显示音高线；录制结束会立即显示完整的绿线和蓝线，并高亮对应的录音条。点击另一条有音高数据的录音，可以切换查看它的蓝绿线；点击底部常规播放会退出录音选中。试听录音时绿线始终显示，蓝线根据播放进度逐步描出。把鼠标移到音符所在的整行区域，会显示该处的音高偏差、绿色准确区，并用音分和音程给出专业提示，例如“偏高 20 音分（音准尚可）”或“高了一个八度”。双声部曲谱暂不显示音高线，录音仍会正常保存；单声部录音如果完全没有检测到音高，结束后会提示「本次录音未保存」并丢弃该录音，避免留下一段无法评分、无法对照的音频。</p>
                   <p>每次录音结束后会按音准给出评分：偏差半个音以内计为优秀，半个音到 1.5 个半音计为良好，超过 1.5 个半音计为偏差，并显示三档比例和总分。总分按优秀 100 分、良好 70 分、偏差 40 分加权，以鼓励为主。成绩出现时会播放一声简短的收尾音效，并撒出彩带。</p>
-                  <p>录音文件和曲谱分开保存，不会把音频写进曲谱文件。每次完成录音会增加一遍练习次数和最近练习时间，但不会改变曲谱的“更新于”；“我的谱子”会显示练习次数（悬停可看随机鼓励语），以及最近一次“更新于”或“练习于”的时间。右上角「我的录音」可以集中查看所有曲谱的录音，按曲谱分组、标注同一曲谱内的第几条并显示评分，试听、删除，或一键回到对应曲谱继续练习；删除录音不会影响练习次数，播放栏中的录音删除前会再次确认。</p>
+                  <p>录音文件和曲谱分开保存，不会把音频写进曲谱文件。示例、公共曲库、社区曲谱和未保存草稿只要开始播放或录音，就会自动保存到「我的谱子」并绑定当前编辑；单纯打开看谱不会保存。每次起播计一遍练习并更新最近练习时间，但不会改变曲谱的编辑时间。“我的谱子”会在每条曲谱下用半透明的柱状图显示每次录音的评分变化（横轴是练习次数，纵轴是评分，没有录音的练习留空），并显示“练习于”或“更新于”的时间；曲谱名称后最多有一个提醒标记，编辑和练习取较晚发生的一项，两者都没有时显示“上次打开”；整个列表中每种标记最多出现一次。右上角「我的录音」可以集中查看所有曲谱的录音，按曲谱分组、标注同一曲谱内的第几条并显示评分，试听、删除，或一键回到对应曲谱继续练习；删除录音不会影响练习次数，播放栏中的录音删除前会再次确认。</p>
                   <p>录音前如果设置了预备拍，倒计时期间节拍器会正常发声；正式播放和录制开始时自动静音。</p>
                   <p>点击录音时会建议切换到「时值排版」：它的横向间距严格按时值比例，音高线与节奏更容易对齐。也可以在底部「排版」按钮中随时切换。</p>
                 </Fold>
@@ -370,11 +370,11 @@ const HelpPage: React.FC = () => {
                 <SymbolReference scrollContainerRef={mainRef} />
               </section>
             </div>
-            <a href="#/lab/beat-visualizer" className="mt-8 inline-block underline">节拍可视化实验室 →</a>
-            <footer className="mt-12 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-barline pt-5 text-xs leading-6 text-stone-500">
+            <a href="#/lab/beat-visualizer" className="mt-8 inline-block text-link underline">节拍可视化实验室 →</a>
+            <footer className="mt-12 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-divider pt-5 text-xs leading-6 text-secondary">
               <span>使用帮助 {HELP_PAGE_VERSION} · 更新于 {HELP_PAGE_UPDATED_DATE}</span>
               <span aria-hidden="true">·</span>
-              <Link to="/changelog" className="font-medium text-blue-700 hover:underline">查看更新日志 →</Link>
+              <Link to="/changelog" className="font-medium text-link hover:underline">查看更新日志 →</Link>
             </footer>
           </div>
         </main>

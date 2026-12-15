@@ -17,7 +17,9 @@ export function buildShared({ clean = false } = {}) {
     if (name === 'score-library') run(['--import', 'tsx', 'scripts/generate.mjs'], directory);
     run(name === 'core' ? [tsc, '--build', '--force'] : [tsc, '-p', 'tsconfig.json'], directory);
     if (name === 'score-view') {
-      copyFileSync(resolve(directory, 'src/style.css'), resolve(directory, 'dist/style.css'));
+      for (const file of ['style.css', 'colors.css']) {
+        copyFileSync(resolve(directory, 'src', file), resolve(directory, 'dist', file));
+      }
       cpSync(resolve(directory, 'src/assets'), resolve(directory, 'dist/assets'), { recursive: true });
     }
   }

@@ -9,6 +9,7 @@ import MeasureView from './MeasureView.js';
 import { isPlaybackJump, playbackScrollTop, shouldRepositionCursor, smoothScrollStep } from './playback-scroll.js';
 import { createFollowResumeTimer } from './follow-resume.js';
 import { PitchOverlay, type PitchOverlaySource } from './pitch-overlay.js';
+import { SCORE_COLORS } from './score-colors.js';
 
 interface ScoreViewProps {
   /** 编辑器选区（UTF-16），与播放高亮独立。 */
@@ -56,7 +57,8 @@ interface ScoreViewProps {
   layoutConfig?: Partial<LayoutConfig>;
   /** 供宿主页接入曲谱滚动区自身的焦点与键盘操作。 */
   viewportProps?: Pick<React.HTMLAttributes<HTMLDivElement>,
-    'className' | 'role' | 'aria-label' | 'aria-keyshortcuts' | 'onClick' | 'onFocus' | 'onBlur' | 'onKeyDown'>;
+    'className' | 'role' | 'aria-label' | 'aria-keyshortcuts' | 'onClick' | 'onFocus' | 'onBlur' | 'onKeyDown'>
+    & { 'data-playback-area'?: string };
 }
 
 const ScoreView: React.FC<ScoreViewProps> = ({
@@ -389,7 +391,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
             textAnchor="middle"
             fontSize={22}
             fontWeight={600}
-            fill="#1C1917"
+            fill={SCORE_COLORS.ink}
           >
             {score.metadata.title}
           </text>
@@ -401,7 +403,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           y={compactHeader ? 20 : 65}
           textAnchor="middle"
           fontSize={13}
-          fill="#94A3B8"
+          fill={SCORE_COLORS.muted}
           fontFamily="'JetBrains Mono', monospace"
         >
           1={score.metadata.key}  {score.metadata.timeSignature.beats}/{score.metadata.timeSignature.beatValue}{!compactHeader && `  ♩=${score.metadata.tempo}`}
@@ -416,21 +418,13 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           <g
             key={lineIdx}
           >
-            {currentNoteIndex >= 0 && playbackMeasure !== undefined && line.measures.some(item => item.measure.number === playbackMeasure) && (
+            {focusCurrentLine && currentNoteIndex >= 0 && line.measures.some(item => item.measure.number === playbackMeasure) && (
               <>
-                <rect x={Math.max(0, (line.measures[0]?.x ?? 0) - 12)} y={line.y - 6}
-                  width={Math.max(0, layout.width - scoreOffset - Math.max(0, (line.measures[0]?.x ?? 0) - 12) - 12)}
-                  height={Math.max(line.height, ...[...line.measures, ...(line.secondaryMeasures ?? [])].flatMap(measure =>
-                    (measure.lyrics ?? []).filter(lyric => !lyric.isPlaceholder).map(lyric => lyric.y - line.y + noteFontSize * 0.5))) + 12} rx={8} fill="#2563EB" opacity={focusCurrentLine ? 0.1 : 0.07} pointerEvents="none" />
-                {focusCurrentLine && (
-                  <rect x={Math.max(0, (line.measures[0]?.x ?? 0) - 15)} y={line.y - 6}
-                    width={3}
-                    height={Math.max(line.height, ...[...line.measures, ...(line.secondaryMeasures ?? [])].flatMap(measure =>
-                      (measure.lyrics ?? []).filter(lyric => !lyric.isPlaceholder).map(lyric => lyric.y - line.y + noteFontSize * 0.5))) + 12} rx={1.5} fill="#2563EB" opacity={0.8} pointerEvents="none" />
-                )}
-                {focusCurrentLine && latestActive && !(layoutMode === 'time' && readPlaybackPosition) && (
+                <rect x={Math.max(0, (line.measures[0]?.x ?? 0) - 15)} y={line.y - 6}
+                  width={3} height={line.height + 12} rx={1.5} fill={SCORE_COLORS.beat} pointerEvents="none" />
+                {latestActive && !(layoutMode === 'time' && readPlaybackPosition) && (
                   <line x1={latestActive.x} x2={latestActive.x} y1={line.y + 2} y2={line.y + line.height - 2}
-                    stroke="#2563EB" strokeWidth={1.5} opacity={0.4} pointerEvents="none" />
+                    stroke={SCORE_COLORS.outline} strokeWidth={1.5} pointerEvents="none" />
                 )}
               </>
             )}
@@ -440,7 +434,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
               y1={line.y + 8}
               x2={line.measures[0]?.x ?? 0}
               y2={line.y + line.height - 8}
-              stroke="#D6D3D1"
+              stroke={SCORE_COLORS.barline}
               strokeWidth={1}
             />
             {line.secondaryMeasures && (() => {
@@ -449,9 +443,9 @@ const ScoreView: React.FC<ScoreViewProps> = ({
               const bottom = line.y + line.height - 8;
               const mid = (top + bottom) / 2;
               return <g aria-label="双声部联谱">
-                <path d={`M ${x},${top} C ${x - 12},${top} ${x},${mid - 12} ${x - 12},${mid} C ${x},${mid + 12} ${x - 12},${bottom} ${x},${bottom}`} fill="none" stroke="#57534E" strokeWidth={1.5} />
-                {[line.measures, line.secondaryMeasures].map((row, index) => <text key={index} x={row[0]?.x} y={(row[0]?.y ?? top) + noteFontSize * 0.65} fontSize={noteFontSize * 0.55} fill="#78716C">{voices[index].name}</text>)}
-                {(layoutMode !== 'time' || !readPlaybackPosition) && latestActive && line.measures.some(item => item.measure.number === latestActive.measureNumber) && <rect x={latestActive.x - 3} y={top} width={6} height={bottom - top} fill="#2563EB" opacity={0.16} pointerEvents="none" />}
+                <path d={`M ${x},${top} C ${x - 12},${top} ${x},${mid - 12} ${x - 12},${mid} C ${x},${mid + 12} ${x - 12},${bottom} ${x},${bottom}`} fill="none" stroke={SCORE_COLORS.ink} strokeWidth={1.5} />
+                {[line.measures, line.secondaryMeasures].map((row, index) => <text key={index} x={row[0]?.x} y={(row[0]?.y ?? top) + noteFontSize * 0.65} fontSize={noteFontSize * 0.55} fill={SCORE_COLORS.muted}>{voices[index].name}</text>)}
+                {(layoutMode !== 'time' || !readPlaybackPosition) && latestActive && line.measures.some(item => item.measure.number === latestActive.measureNumber) && <rect x={latestActive.x - 3} y={top} width={6} height={bottom - top} fill={SCORE_COLORS.beat} opacity={0.28} pointerEvents="none" />}
               </g>;
             })()}
             {[...line.measures, ...(line.secondaryMeasures ?? [])].map((measureLayout) => {
@@ -466,6 +460,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
                 <MeasureView
                   key={`${measureLayout.voiceId ?? 'upper'}-${measureLayout.measure.number}`}
                   layout={measureLayout}
+                  isCurrentMeasure={currentNoteIndex >= 0 && measureLayout.measure.number === playbackMeasure}
                   timeSignature={signature}
                   showTimeSignature={showTimeSignature}
                   joinedRepeatStart={Boolean([...line.measures, ...(line.secondaryMeasures ?? [])].some(previous =>
@@ -501,7 +496,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           const current = voiceIndex(segment.voiceId);
           const hasActive = segment.notes.some((note) => note.index === current);
           const hasPlayed = segment.notes.some((note) => current >= 0 && note.index < current);
-          const stroke = hasActive ? '#2563EB' : hasPlayed ? '#94A3B8' : '#1C1917';
+          const stroke = hasActive ? SCORE_COLORS.active : hasPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink;
           const key = `intro-${segment.voiceId ?? 'upper'}-${segment.group}-${segment.line}`;
           return [
             <path key={`${key}-open`} d={segment.openPath} fill="none" stroke={stroke} strokeWidth={1.5} strokeLinecap="round" opacity={0.8} />,
@@ -513,7 +508,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           const current = voiceIndex(segment.voiceId);
           const hasActive = segment.notes.some((note) => note.index === current);
           const hasPlayed = segment.notes.some((note) => current >= 0 && note.index < current);
-          return <path key={`slur-${segment.voiceId}-${segment.group}-${segment.line}`} d={segment.path} fill="none" stroke={hasActive ? '#2563EB' : hasPlayed ? '#94A3B8' : '#1C1917'} strokeWidth={noteMetrics.slur.strokeWidth} opacity={0.8} />;
+          return <path key={`slur-${segment.voiceId}-${segment.group}-${segment.line}`} d={segment.path} fill="none" stroke={hasActive ? SCORE_COLORS.active : hasPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink} strokeWidth={noteMetrics.slur.strokeWidth} opacity={0.8} />;
         })}
         {pitchOverlay && !score.secondaryVoice && (
           <PitchOverlay layout={layout} score={score} noteFontSize={noteFontSize} source={pitchOverlay} />
@@ -547,7 +542,7 @@ function renderExtendedMetadata(score: Score, width: number) {
       y={85}
       textAnchor="middle"
       fontSize={12}
-      fill="#78716C"
+      fill={SCORE_COLORS.muted}
       fontFamily="'JetBrains Mono', monospace"
     >
       {parts.join('  ')}

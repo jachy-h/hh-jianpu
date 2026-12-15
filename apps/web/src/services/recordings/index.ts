@@ -25,6 +25,7 @@ import {
   RECORDING_METADATA_FORMAT,
 } from '../storageLayout';
 import { collectScoreIds, ensureScoreAliases, resolveScoreAlias } from '../scoreAliases';
+import { KEY_SEMITONE_OFFSET, type KeyName } from '@hh-jianpu/core';
 import type { PitchSample } from '@hh-jianpu/score-view';
 
 const DB_NAME = 'hh-jianpu-recordings';
@@ -58,6 +59,8 @@ export interface StoredRecording {
   readonly blob: Blob;
   /** 录制时检测的音高轨迹；旧录音没有此字段。 */
   readonly pitchTrack: readonly PitchSample[];
+  /** 录制时实际使用的调号；旧录音没有此字段。 */
+  readonly scoreKey?: KeyName;
 }
 
 export interface SaveRecordingInput {
@@ -68,6 +71,7 @@ export interface SaveRecordingInput {
   readonly createdAt: number;
   readonly blob: Blob;
   readonly pitchTrack?: readonly PitchSample[];
+  readonly scoreKey?: KeyName;
 }
 
 export interface SaveRecordingResult {
@@ -86,6 +90,11 @@ interface RecordingMetadata {
   readonly createdAt: number;
   readonly fileName: string;
   readonly pitchTrack?: readonly PitchSample[];
+  readonly scoreKey?: KeyName;
+}
+
+function isKeyName(value: unknown): value is KeyName {
+  return typeof value === 'string' && value in KEY_SEMITONE_OFFSET;
 }
 
 function normalizePitchTrack(value: unknown): PitchSample[] {
@@ -135,6 +144,7 @@ interface RecordingRecord {
   readonly createdAt: number;
   readonly blob: Blob;
   readonly pitchTrack?: unknown;
+  readonly scoreKey?: unknown;
 }
 
 function isRecordingRecord(value: unknown): value is RecordingRecord {
@@ -159,6 +169,7 @@ function toStoredRecording(record: RecordingRecord): StoredRecording {
     createdAt: record.createdAt,
     blob: record.blob,
     pitchTrack: normalizePitchTrack(record.pitchTrack),
+    ...(isKeyName(record.scoreKey) ? { scoreKey: record.scoreKey } : {}),
   };
 }
 
@@ -409,6 +420,7 @@ async function writeRecordingToDirectory(recording: StoredRecording): Promise<vo
     createdAt: recording.createdAt,
     fileName,
     ...(recording.pitchTrack.length ? { pitchTrack: recording.pitchTrack } : {}),
+    ...(recording.scoreKey ? { scoreKey: recording.scoreKey } : {}),
   };
   const metaHandle = await scoreDirectory.getFileHandle(`${recording.id}.json`, { create: true });
   const metaWritable = await metaHandle.createWritable();
@@ -441,6 +453,7 @@ async function readDirectoryRecordings(scoreId: string): Promise<StoredRecording
         createdAt: metadata.createdAt,
         blob: audioFile.slice(0, audioFile.size, metadata.mimeType),
         pitchTrack: normalizePitchTrack(metadata.pitchTrack),
+        ...(isKeyName(metadata.scoreKey) ? { scoreKey: metadata.scoreKey } : {}),
       });
     } catch {
       // 跳过损坏或不完整的录音
@@ -598,6 +611,7 @@ export async function saveRecordingClip(input: SaveRecordingInput): Promise<Save
     createdAt: input.createdAt,
     blob: input.blob,
     pitchTrack: input.pitchTrack ?? [],
+    ...(input.scoreKey ? { scoreKey: input.scoreKey } : {}),
   };
 
   let browserSaved = false;

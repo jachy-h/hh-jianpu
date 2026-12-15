@@ -417,7 +417,21 @@ pnpm release [patch|minor|major|X.Y.Z] [--yes] [--issue=N]
 
 ## 通用 UI 组件
 
-### ButtonTip（带悬浮提示的按钮）
+### Tooltip（全局统一悬浮提示）
+
+```tsx
+<Tooltip content="保存到分类" placement="top">
+  <button type="button">保存</button>
+</Tooltip>
+```
+
+**主要 props**: `content`(必填), `placement`(top/bottom/left/right，默认 top), `tone`(default/light，默认 default), `trigger`(hover/click，默认 hover), `disabled`
+
+- 气泡通过 Portal 挂到最近的弹窗根节点或 `document.body`，不会被列表行等 `overflow-hidden` 容器裁切；定位、翻转、避让与箭头统一由 `@floating-ui/react-dom` 处理。
+- 直接用 `Tooltip` 包裹交互按钮、图标或截断文本；不要再写原生 `title` 提示（表单原生校验输入除外）。
+- `ButtonTip`、`TextTip` 保留为兼容适配层，内部同样走 `Tooltip`；新代码优先使用 `Tooltip`。
+
+### ButtonTip（带悬浮提示的按钮，兼容保留）
 
 ```tsx
 <ButtonTip tipContent="播放音乐" onClick={handlePlay} variant="primary">播放</ButtonTip>
@@ -425,10 +439,10 @@ pnpm release [patch|minor|major|X.Y.Z] [--yes] [--issue=N]
 
 **主要 props**: `tipContent`(必填), `position`(默认 bottom), `variant`(primary/secondary/ghost/danger/nude), `size`(sm/md/lg)
 
-### TextTip（悬浮提示文本）
+### TextTip（悬浮提示文本，兼容保留）
 
 ```tsx
-<TextTip tipContent="每 30 秒自动保存" color="text-green-600">已自动保存</TextTip>
+<TextTip tipContent="每 30 秒自动保存" color="text-success">已自动保存</TextTip>
 ```
 
 ---

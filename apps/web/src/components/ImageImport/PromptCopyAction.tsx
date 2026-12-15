@@ -50,7 +50,7 @@ export const PromptCopyAction: React.FC = () => {
         <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
       </svg>
       <span className="max-sm:hidden">{LABELS[copyState]}</span>
-      <span className="rounded bg-amber-100 px-1 py-px text-[9px] font-semibold leading-none tracking-wide text-amber-700 max-sm:hidden">
+      <span className="rounded bg-warning-soft px-1 py-px text-[9px] font-semibold leading-none tracking-wide text-warning max-sm:hidden">
         BETA
       </span>
     </ButtonTip>

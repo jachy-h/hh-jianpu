@@ -17,12 +17,18 @@ import {
   prepareRecordingDirectory,
   saveRecordingClip,
 } from '../../services/recordings';
-import { describeMicrophoneError, selectRecordingMimeType } from '../../services/recording';
+import {
+  describeMicrophoneError,
+  selectRecordingMimeType,
+  shouldDiscardRecordingWithoutPitch,
+} from '../../services/recording';
 import { createPitchSampler, type PitchSampler } from '../../services/pitch';
 import { getPitchOverlayStore } from '../../services/pitchOverlay';
 import { scoreRecording, type RecordingScore } from '../../services/recordingScore';
+import { withScoreKey } from '../../services/recordingKeyPrompt';
+import { attachPracticeScore } from '../../services/practiceSessions';
 import type { PitchOverlaySource, PitchSample } from '@hh-jianpu/score-view';
-import type { Score } from '@hh-jianpu/core';
+import type { KeyName, Score } from '@hh-jianpu/core';
 
 export interface RecordingClip {
   readonly id: string;
@@ -34,6 +40,8 @@ export interface RecordingClip {
   readonly durationSec: number;
   readonly createdAt: number;
   readonly pitchTrack: readonly PitchSample[];
+  /** 录制时实际使用的调号；旧录音没有此字段时按当前曲谱调号解释。 */
+  readonly scoreKey?: KeyName;
 }
 
 export type RecordingPhase = 'idle' | 'arming' | 'recording' | 'paused';
@@ -44,6 +52,8 @@ interface RecordingSession {
   readonly scoreId: string;
   /** 录制开始时的曲谱快照，用于把音高采样对应回正确音符。 */
   readonly score: Score | null;
+  /** 本次录音实际使用的调号，随录音保存以便回看时还原评分。 */
+  readonly scoreKey: KeyName | null;
   readonly chunks: Blob[];
   /** 录制过程中的音高轨迹。 */
   readonly pitchTrack: PitchSample[];
@@ -81,7 +91,8 @@ export interface RecordingController {
   readonly needsDirectoryPermission: boolean;
   /** 谱面音高叠加层数据源。 */
   readonly pitchOverlay: PitchOverlaySource;
-  toggleRecording: () => void;
+  /** 开始录音时可指定本次临时调号；结束录音时忽略该参数。 */
+  toggleRecording: (recordingKey?: KeyName) => void;
   selectStorageDirectory: () => void;
   authorizeDirectory: () => void;
   dismissStoragePrompt: () => void;
@@ -197,6 +208,7 @@ export function useRecording(): RecordingController {
       durationSec: record.durationSec,
       createdAt: record.createdAt,
       pitchTrack: record.pitchTrack,
+      ...(record.scoreKey ? { scoreKey: record.scoreKey } : {}),
     }));
     replaceClips([
       ...loaded,
@@ -217,10 +229,15 @@ export function useRecording(): RecordingController {
       setError('没有录到声音，请检查麦克风后重试');
       return;
     }
+    if (shouldDiscardRecordingWithoutPitch(session.score, session.pitchTrack)) {
+      setError('没有检测到音高，本次录音未保存。请检查麦克风或环境噪音后重试');
+      return;
+    }
 
     const id = createClipId();
     const createdAt = Date.now();
     const canonicalScoreId = resolveScoreId(session.scoreId);
+    const result = scoreRecording(session.score, session.pitchTrack);
     // 一次录音的播放会话已在开始时计作练习，这里不再重复计数。
     // 若录制期间已切换到别的曲谱，只保存文件，不把片段塞进当前曲谱列表。
     if (useStore.getState().currentScoreId === canonicalScoreId) {
@@ -232,16 +249,23 @@ export function useRecording(): RecordingController {
         durationSec,
         createdAt,
         pitchTrack: session.pitchTrack,
+        ...(session.scoreKey ? { scoreKey: session.scoreKey } : {}),
       }, ...clipsRef.current]);
       if (session.pitchTrack.length > 0) {
         setActiveClip(id);
-        pitchOverlay.set({ active: true, samples: session.pitchTrack, revealTime: null });
+        pitchOverlay.set({
+          active: true,
+          samples: session.pitchTrack,
+          revealTime: null,
+          ...(session.scoreKey ? { key: session.scoreKey } : {}),
+        });
       }
-      const result = scoreRecording(session.score, session.pitchTrack);
       if (result && session.score) {
         setLastResult({ clipId: id, scoreId: canonicalScoreId, scoreSnapshot: session.score, score: result, createdAt });
       }
     }
+    // 起播时已经记过一次练习，这里只把本次录音的评分补到那次会话上。
+    if (result) attachPracticeScore(canonicalScoreId, result.total, createdAt);
 
     const saveTask = saveRecordingClip({
       id,
@@ -251,6 +275,7 @@ export function useRecording(): RecordingController {
       createdAt,
       blob,
       pitchTrack: session.pitchTrack,
+      ...(session.scoreKey ? { scoreKey: session.scoreKey } : {}),
     }).then(result => {
       if (result.warning) setError(result.warning);
     }).catch(saveError => {
@@ -358,7 +383,7 @@ export function useRecording(): RecordingController {
     await reloadClips();
   }, [openStoragePrompt, reloadClips, savedDirectory]);
 
-  const beginRecording = useCallback(async () => {
+  const beginRecording = useCallback(async (recordingKey?: KeyName) => {
     if (phaseRef.current !== 'idle') return;
     const existing = sessionRef.current;
     if (existing && !existing.stopping) return;
@@ -386,17 +411,14 @@ export function useRecording(): RecordingController {
     if (readPhase() !== 'arming') return;
 
     let state = useStore.getState();
-    if (!state.currentScoreId) {
-      state.retrySave();
-      state = useStore.getState();
-    }
-    if (!state.currentScoreId) {
+    const recordingScoreId = state.currentScoreId ?? state.ensureCurrentScoreSaved();
+    if (!recordingScoreId) {
       setPhase('idle');
       setError('曲谱尚未保存，无法关联录音');
       return;
     }
+    state = useStore.getState();
     if (readPhase() !== 'arming') return;
-    const recordingScoreId = state.currentScoreId;
 
     if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices
       || typeof navigator.mediaDevices.getUserMedia !== 'function') {
@@ -431,11 +453,13 @@ export function useRecording(): RecordingController {
         recorder = new MediaRecorder(stream);
       }
 
+      const sessionScore = state.score ? withScoreKey(state.score, recordingKey) : null;
       const session: RecordingSession = {
         recorder,
         stream,
         scoreId: recordingScoreId,
-        score: state.score,
+        score: sessionScore,
+        scoreKey: sessionScore?.metadata.key ?? null,
         chunks: [],
         pitchTrack: [],
         sampler: null,
@@ -457,7 +481,7 @@ export function useRecording(): RecordingController {
       // 有预备拍时先让节拍器出声；倒计时结束、真正开始播放时再静音。
       if (useStore.getState().playDelay === 0) useStore.getState().player.setOutputMuted(true);
       // 录音器在 status 变为 playing 时才真正开始，避免录入倒计时空白。
-      void useStore.getState().play();
+      void useStore.getState().play(sessionScore ?? undefined);
     } catch (err) {
       stream?.getTracks().forEach(track => track.stop());
       useStore.getState().player.setOutputMuted(false);
@@ -487,9 +511,9 @@ export function useRecording(): RecordingController {
 
   const dismissStoragePrompt = useCallback(() => setStoragePromptOpen(false), []);
 
-  const toggleRecording = useCallback(() => {
+  const toggleRecording = useCallback((recordingKey?: KeyName) => {
     if (phaseRef.current === 'idle') {
-      void beginRecording();
+      void beginRecording(recordingKey);
       return;
     }
     const captured = phaseRef.current === 'recording' || phaseRef.current === 'paused';
@@ -537,19 +561,30 @@ export function useRecording(): RecordingController {
         active: true,
         samples: clip.pitchTrack,
         revealTime: Math.max(0, currentTime),
+        ...(clip.scoreKey ? { key: clip.scoreKey } : {}),
       });
       return;
     }
     // 暂停或播完只更新当前录音；切换选中后，旧音频的事件不应把线条切回去。
     if (activePitchClipIdRef.current !== clip.id || clip.pitchTrack.length === 0) return;
-    pitchOverlay.set({ active: true, samples: clip.pitchTrack, revealTime: null });
+    pitchOverlay.set({
+      active: true,
+      samples: clip.pitchTrack,
+      revealTime: null,
+      ...(clip.scoreKey ? { key: clip.scoreKey } : {}),
+    });
   }, [pitchOverlay, setActiveClip]);
 
   /** 不试听，只切换谱面上的蓝绿线；没有音高轨迹的旧录音无法显示。 */
   const selectClip = useCallback((clip: RecordingClip) => {
     if (phaseRef.current !== 'idle' || clip.pitchTrack.length === 0) return;
     setActiveClip(clip.id);
-    pitchOverlay.set({ active: true, samples: clip.pitchTrack, revealTime: null });
+    pitchOverlay.set({
+      active: true,
+      samples: clip.pitchTrack,
+      revealTime: null,
+      ...(clip.scoreKey ? { key: clip.scoreKey } : {}),
+    });
   }, [pitchOverlay, setActiveClip]);
 
   const dismissError = useCallback(() => setError(null), []);
@@ -572,6 +607,7 @@ export function useRecording(): RecordingController {
         durationSec: record.durationSec,
         createdAt: record.createdAt,
         pitchTrack: record.pitchTrack,
+        ...(record.scoreKey ? { scoreKey: record.scoreKey } : {}),
       }));
       replaceClips([...loaded, ...clipsRef.current.filter(clip => !loaded.some(item => item.id === clip.id))]);
     }).catch(() => undefined);

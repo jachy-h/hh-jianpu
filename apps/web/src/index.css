@@ -2,6 +2,69 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .primary-action,
+  .playback-button,
+  .playback-button-active,
+  .playback-button-countdown,
+  .secondary-control,
+  .selected-control,
+  .danger-action,
+  .ghost-control {
+    @apply transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link;
+  }
+
+  .primary-action,
+  .playback-button {
+    @apply bg-brand text-on-brand enabled:hover:bg-brand-hover enabled:active:bg-brand-pressed;
+  }
+
+  .playback-button-active {
+    @apply bg-brand-pressed text-on-brand enabled:hover:bg-brand-hover enabled:active:bg-brand-pressed;
+  }
+
+  .playback-button-countdown {
+    @apply border border-countdown-ink bg-countdown-mark text-countdown-ink enabled:hover:bg-countdown-hover enabled:active:bg-countdown-hover;
+  }
+
+  .secondary-control {
+    @apply border border-control-border bg-control text-ink enabled:hover:bg-selection enabled:hover:text-link enabled:active:bg-selection-hover;
+  }
+
+  .selected-control {
+    @apply border border-select-border bg-selection text-link enabled:hover:bg-selection-hover enabled:hover:text-link-hover enabled:active:bg-selection-hover;
+  }
+
+
+  .field-control {
+    @apply rounded-md border border-control-border bg-paper text-ink transition-colors hover:border-focus focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:border-divider disabled:bg-disabled disabled:text-muted;
+  }
+
+  .danger-action {
+    @apply bg-danger-strong text-paper enabled:hover:bg-danger-hover enabled:active:bg-danger-strong;
+  }
+
+  .ghost-control {
+    @apply bg-transparent text-ink enabled:hover:bg-selection enabled:active:bg-selection-hover;
+  }
+
+  :is(.primary-action, .playback-button, .playback-button-active, .playback-button-countdown, .secondary-control, .selected-control, .danger-action, .ghost-control):disabled {
+    @apply cursor-not-allowed border-divider bg-disabled text-muted opacity-100;
+  }
+
+  .editor-page .topbar-action:not(:disabled) {
+    @apply bg-control text-ink hover:bg-selection hover:text-link;
+  }
+
+  .editor-page .topbar-action[data-active] {
+    @apply bg-selection text-link hover:bg-selection-hover;
+  }
+
+  .editor-page .topbar-action:focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-link ring-0;
+  }
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -22,6 +85,8 @@ body {
 }
 
 body {
+  background: var(--hh-background);
+  color: var(--hh-text-primary);
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
@@ -40,6 +105,86 @@ a {
 button {
   touch-action: manipulation;
 }
+
+:where(button, a, select, input, textarea, [role='button'], [tabindex]):focus-visible {
+  outline: 2px solid var(--hh-focus);
+  outline-offset: 2px;
+}
+
+/* ── 全局 Tooltip ────────────────────────────────────────── */
+.hh-tooltip {
+  position: fixed;
+  z-index: 1000;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 16px));
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.16);
+  animation: hh-tooltip-fade 120ms ease-out;
+}
+
+.hh-tooltip[data-tone='default'] {
+  background-color: var(--hh-tooltip-background);
+  color: var(--hh-tooltip-foreground);
+}
+
+.hh-tooltip[data-tone='light'] {
+  background-color: var(--hh-surface);
+  color: var(--hh-text-primary);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+}
+
+.hh-tooltip-arrow {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background-color: inherit;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.hh-tooltip p + p {
+  margin-top: 0.35rem;
+}
+
+@keyframes hh-tooltip-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hh-tooltip {
+    animation: none;
+  }
+}
+
+:where(input:not([type]), input[type='text'], input[type='password'], input[type='search'], input[type='number'], select, textarea) {
+  background-color: var(--hh-surface);
+  color: var(--hh-text-primary);
+  border-color: var(--hh-control-border);
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--hh-text-secondary);
+  opacity: 1;
+}
+
+:where(input, select, textarea):disabled {
+  background-color: var(--hh-disabled-background);
+  color: var(--hh-disabled-foreground);
+}
+
+input { accent-color: var(--hh-focus); }
 
 img,
 video {
@@ -61,6 +206,39 @@ video {
   outline: none;
 }
 
+/* 主编辑页谱纸：与共享 score-view 的边缘渐隐、跟谱按钮共用同一底色。 */
+.editor-score-paper {
+  background-color: var(--hh-surface);
+  --score-frame-fade-color: var(--hh-surface);
+  --score-follow-bg: var(--hh-surface);
+  --score-follow-border: var(--hh-border);
+}
+
+/* 编辑页左右白底对齐：左编辑区铺满面板，右侧预览去掉外边距与圆角。 */
+.editor-page #panel-editor {
+  background-color: var(--hh-surface);
+  padding-top: 0;
+}
+
+.editor-page #panel-preview {
+  padding: 0;
+}
+
+/* 编辑工具栏与「折叠」按钮同一行，左侧留出按钮宽度。 */
+@media (min-width: 768px) {
+  .editor-page #panel-editor .editor-toolbar {
+    padding-left: 4.5rem;
+  }
+
+  /* 折叠按钮在 toolbar 行内垂直居中：24px 内容 + 上下 py-2 + 1px 下边框。 */
+  .editor-page .editor-collapse-toggle {
+    top: 0;
+    display: flex;
+    align-items: center;
+    height: calc(1.5rem + 1rem + 1px);
+  }
+}
+
 /* 简谱 SVG */
 .score-note {
   cursor: pointer;
@@ -68,16 +246,16 @@ video {
 }
 
 .score-note:hover {
-  fill: theme("colors.highlight");
+  fill: var(--hh-link);
 }
 
 .score-note--active {
-  fill: theme("colors.highlight");
+  fill: var(--hh-link);
   font-weight: 600;
 }
 
 .score-note--played {
-  fill: theme("colors.played");
+  fill: var(--hh-played);
 }
 
 /* ── 磁带 loading 动画 ──────────────────────────────────── */
@@ -109,14 +287,14 @@ video {
 
 .loader {
   height: 56px;
-  border: 3px solid theme("colors.barline");
+  border: 3px solid var(--hh-border);
   padding: 0 6px;
   box-sizing: border-box;
   background:
-    linear-gradient(#fff 0 0) 0 0/6px 14px,
-    linear-gradient(#fff 0 0) 100% 0/6px 14px,
-    radial-gradient(farthest-side, #fff 90%, #0000) 0 3px/6px 6px content-box,
-    theme("colors.barline");
+    linear-gradient(var(--hh-surface) 0 0) 0 0/6px 14px,
+    linear-gradient(var(--hh-surface) 0 0) 100% 0/6px 14px,
+    radial-gradient(farthest-side, var(--hh-surface) 90%, transparent) 0 3px/6px 6px content-box,
+    var(--hh-border);
   background-repeat: no-repeat;
   animation: l3 5s infinite linear;
   opacity: 0.9;
@@ -164,44 +342,6 @@ video {
   }
 }
 
-/* 练习次数：Orbitron 游戏 HUD 数字 */
-.practice-count,
-.practice-count-sizer {
-  display: inline-block;
-  font-family: 'Orbitron', 'JetBrains Mono', monospace;
-  font-size: 0.95rem;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-}
-
-.practice-count-sizer {
-  visibility: hidden;
-}
-
-.practice-count {
-  background: linear-gradient(180deg, #2563eb 0%, #06b6d4 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 5px rgba(37, 99, 235, 0.35));
-  transform-origin: center;
-  animation: practice-count-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
-}
-
-@keyframes practice-count-pop {
-  0% { transform: scale(0.5); opacity: 0.25; }
-  60% { transform: scale(1.16); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .practice-count {
-    animation: none;
-  }
-}
-
 /* 练习热力图：按周错峰淡入，悬停时只做轻微描边 */
 .practice-heatmap-cell {
   animation: practice-heatmap-cell-in 0.4s ease-out both;
@@ -215,5 +355,30 @@ video {
 @media (prefers-reduced-motion: reduce) {
   .practice-heatmap-cell {
     animation: none;
+  }
+}
+
+/* 社区曲谱列表骨架：灰色占位条上的淡蓝流光。 */
+.community-skeleton-bar {
+  background-image: linear-gradient(
+    90deg,
+    rgb(var(--hh-rgb-border)) 25%,
+    rgb(var(--hh-rgb-primary-soft)) 50%,
+    rgb(var(--hh-rgb-border)) 75%
+  );
+  background-size: 200% 100%;
+  animation: community-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes community-skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .community-skeleton-bar {
+    animation: none;
+    background-image: none;
+    background-color: rgb(var(--hh-rgb-border));
   }
 }

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { parse } from '@hh-jianpu/core';
 import {
   describeMicrophoneError,
   formatRecordingDuration,
   formatRecordingTime,
   selectRecordingMimeType,
+  shouldDiscardRecordingWithoutPitch,
 } from '../services/recording';
 
 describe('recording', () => {
@@ -37,5 +39,15 @@ describe('recording', () => {
     expect(describeMicrophoneError({ name: 'NotFoundError' })).toBe('没有找到可用的麦克风');
     expect(describeMicrophoneError({ name: 'NotReadableError' })).toBe('麦克风被其他应用占用');
     expect(describeMicrophoneError(null)).toBe('录音启动失败，请重试');
+  });
+
+  it('单声部没有音高采样时丢弃录音，双声部与有采样的录音保持保存', () => {
+    const single = parse('Q 1 2 3 4 |').score!;
+    const duet = parse('Q[upper] 1 2 3 4 |\nQ[lower] 1 0 0 1 |').score!;
+
+    expect(shouldDiscardRecordingWithoutPitch(single, [])).toBe(true);
+    expect(shouldDiscardRecordingWithoutPitch(single, [{ t: 0.2, m: 60, b: 0 }])).toBe(false);
+    expect(shouldDiscardRecordingWithoutPitch(duet, [])).toBe(false);
+    expect(shouldDiscardRecordingWithoutPitch(null, [])).toBe(true);
   });
 });

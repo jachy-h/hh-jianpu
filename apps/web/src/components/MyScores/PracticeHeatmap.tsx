@@ -1,32 +1,24 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import ButtonTip from '../ui/ButtonTip';
+import Tooltip from '../ui/Tooltip';
 import {
   createPracticeLogDownloadFileName,
   loadPracticeLog,
   serializePracticeLogFile,
   type PracticeHeatmapData,
-  type PracticeHeatmapDay,
 } from '../../services/practiceLog';
 
 interface PracticeHeatmapProps {
   readonly data: PracticeHeatmapData;
 }
 
-interface TooltipState {
-  readonly text: string;
-  readonly x: number;
-  readonly y: number;
-  readonly below: boolean;
-}
-
-/** GitHub 贡献图的五档绿色。 */
+/** 练习次数由浅到深，使用猫眼绿（Lime Soap）的透明度阶梯。 */
 const LEVEL_CLASSES = [
-  'bg-[#ebedf0]',
-  'bg-[#9be9a8]',
-  'bg-[#40c463]',
-  'bg-[#30a14e]',
-  'bg-[#216e39]',
+  'bg-divider',
+  'bg-success-fill/20',
+  'bg-success-fill/40',
+  'bg-success-fill/60',
+  'bg-success-fill/85',
 ] as const;
 
 const WEEKDAY_LABELS = ['一', '', '三', '', '五', '', ''] as const;
@@ -53,7 +45,6 @@ function formatDayLabel(date: Date, now: Date): string {
  * 宽度始终由容器决定，不会出现横向滚动条。
  */
 const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
-  const [tooltip, setTooltip] = useState<TooltipState | null>(null);
   const now = useMemo(() => new Date(), []);
   const containerRef = useRef<HTMLDivElement>(null);
   const [visibleWeekCount, setVisibleWeekCount] = useState(() => data.weeks.length);
@@ -109,25 +100,6 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
     ? `${rangeLabel}练习热力图：共练习 ${totalCount} 遍，坚持 ${activeDays} 天`
     : `${rangeLabel}暂无练习记录`;
 
-  const handleEnter = useCallback((event: React.MouseEvent<HTMLElement>, day: PracticeHeatmapDay) => {
-    if (day.isFuture) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const below = rect.top < 44;
-    const x = typeof window === 'undefined'
-      ? rect.left
-      : Math.min(Math.max(rect.left + rect.width / 2, 64), window.innerWidth - 64);
-    setTooltip({
-      text: day.count > 0
-        ? `${formatDayLabel(day.date, now)} · 练习 ${day.count} 遍`
-        : `${formatDayLabel(day.date, now)} · 没有练习`,
-      x,
-      y: below ? rect.bottom + 6 : rect.top - 6,
-      below,
-    });
-  }, [now]);
-
-  const handleLeave = useCallback(() => setTooltip(null), []);
-
   // 下载的是每日记录本身，而不是曲谱或录音；格式与所选目录中的镜像文件一致。
   const handleDownload = useCallback(() => {
     const text = serializePracticeLogFile(loadPracticeLog());
@@ -143,20 +115,20 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
   return (
     <section
       aria-labelledby="practice-heatmap-heading"
-      className="rounded-xl border border-gray-200 bg-white px-4 py-4 sm:px-5"
+      className="rounded-xl border border-divider bg-score-paper px-4 py-4 sm:px-5"
     >
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <div className="flex items-center gap-2">
-          <h2 id="practice-heatmap-heading" className="text-sm font-semibold uppercase tracking-wider text-gray-500">
+          <h2 id="practice-heatmap-heading" className="text-sm font-semibold uppercase tracking-wider text-secondary">
             练习记录
           </h2>
           {data.currentStreak >= 2 && (
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+            <span className="rounded-full bg-success-fill/70 px-2 py-0.5 text-[10px] font-medium text-ink">
               连续 {data.currentStreak} 天
             </span>
           )}
         </div>
-        <p className="text-xs text-gray-400">{summary}</p>
+        <p className="text-xs text-secondary">{summary}</p>
       </div>
 
       <div ref={containerRef} className="w-full min-w-0 overflow-hidden pb-1">
@@ -168,7 +140,7 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
               const year = week.days[0].date.getFullYear();
               const previousYear = weekIndex > 0 ? weeks[weekIndex - 1].days[0].date.getFullYear() : null;
               return (
-                <div key={week.days[0].dateKey} className="relative h-3.5 text-[9px] leading-none text-gray-400" style={{ width: CELL_SIZE }}>
+                <div key={week.days[0].dateKey} className="relative h-3.5 text-[9px] leading-none text-secondary" style={{ width: CELL_SIZE }}>
                   {year !== previousYear && (
                     <span className="absolute left-0 top-0 whitespace-nowrap">{year}</span>
                   )}
@@ -184,7 +156,7 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
               const monthLabel = week.monthLabel
                 ?? (weekIndex === 0 ? `${week.days[0].date.getMonth() + 1}月` : null);
               return (
-                <div key={week.days[0].dateKey} className="relative h-3.5 text-[10px] leading-none text-gray-400" style={{ width: CELL_SIZE }}>
+                <div key={week.days[0].dateKey} className="relative h-3.5 text-[10px] leading-none text-secondary" style={{ width: CELL_SIZE }}>
                   {monthLabel && (
                     <span className="absolute left-0 top-0 whitespace-nowrap">{monthLabel}</span>
                   )}
@@ -198,7 +170,7 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
               {WEEKDAY_LABELS.map((label, index) => (
                 <span
                   key={index}
-                  className="text-right text-[9px] leading-[10px] text-gray-400"
+                  className="text-right text-[9px] leading-[10px] text-secondary"
                   style={{ width: WEEKDAY_LABEL_WIDTH, height: CELL_SIZE }}
                 >
                   {label}
@@ -209,18 +181,24 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
             {weeks.map((week) => (
               <div key={week.days[0].dateKey} className="flex flex-col gap-[2px]">
                 {week.days.map((day) => (
-                  <div
+                  <Tooltip
                     key={day.dateKey}
-                    className={[
-                      'practice-heatmap-cell rounded-[2px] transition-shadow duration-150',
-                      day.isFuture ? 'invisible' : LEVEL_CLASSES[day.level],
-                      day.isToday ? 'ring-1 ring-stone-500' : 'hover:ring-1 hover:ring-stone-400',
-                    ].join(' ')}
-                    style={{ width: CELL_SIZE, height: CELL_SIZE }}
-                    onMouseEnter={(event) => handleEnter(event, day)}
-                    onMouseLeave={handleLeave}
-                    aria-hidden="true"
-                  />
+                    content={day.count > 0
+                      ? `${formatDayLabel(day.date, now)} · 练习 ${day.count} 遍`
+                      : `${formatDayLabel(day.date, now)} · 没有练习`}
+                    placement="top"
+                    disabled={day.isFuture}
+                  >
+                    <div
+                      className={[
+                        'practice-heatmap-cell rounded-[2px] transition-shadow duration-150',
+                        day.isFuture ? 'invisible' : LEVEL_CLASSES[day.level],
+                        day.isToday ? 'ring-1 ring-focus' : 'hover:ring-1 hover:ring-focus',
+                      ].join(' ')}
+                      style={{ width: CELL_SIZE, height: CELL_SIZE }}
+                      aria-hidden="true"
+                    />
+                  </Tooltip>
                 ))}
               </div>
             ))}
@@ -228,8 +206,8 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
         </div>
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-1 text-[10px] text-gray-400" aria-hidden="true">
+      <div className="mt-2 flex items-center justify-between gap-3 sm:pr-36 xl:pr-0">
+        <div className="flex items-center gap-1 text-[10px] text-secondary" aria-hidden="true">
           <span>少</span>
           {LEVEL_CLASSES.map((className, level) => (
             <span key={level} className={`rounded-[2px] ${className}`} style={{ width: CELL_SIZE, height: CELL_SIZE }} />
@@ -249,26 +227,12 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
           onClick={handleDownload}
           variant="nude"
           size="sm"
-          className="text-gray-400 transition-colors hover:text-blue-500"
+          className="text-secondary transition-colors hover:text-link"
           aria-label="下载练习记录 JSON，仅含每个练习日期和当天练习遍数，不含曲谱、录音和练习曲目"
         >
           下载练习记录
         </ButtonTip>
       </div>
-
-      {tooltip && typeof document !== 'undefined' && createPortal(
-        <div
-          role="tooltip"
-          className={[
-            'pointer-events-none fixed z-[60] -translate-x-1/2 rounded-md bg-stone-800 px-2 py-1 text-[11px] leading-none text-white shadow-lg',
-            tooltip.below ? '' : '-translate-y-full',
-          ].join(' ')}
-          style={{ left: tooltip.x, top: tooltip.y }}
-        >
-          {tooltip.text}
-        </div>,
-        document.body,
-      )}
     </section>
   );
 };

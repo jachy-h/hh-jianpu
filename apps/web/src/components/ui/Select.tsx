@@ -28,20 +28,22 @@ export interface SelectProps<T extends string> {
 
 const TONE_CLASSES = {
   light: {
-    trigger: 'border-barline bg-white text-ink hover:border-stone-300 focus-visible:border-blue-400 focus-visible:ring-blue-100',
-    menu: 'border-stone-200 bg-white',
-    option: 'text-stone-600 hover:bg-stone-50',
-    optionHighlighted: 'bg-stone-50',
-    optionSelected: 'bg-blue-50 text-highlight hover:bg-blue-50',
-    check: 'text-highlight',
+    trigger: 'border-control-border bg-paper text-ink enabled:hover:bg-selection enabled:active:bg-selection-hover focus-visible:outline-focus disabled:bg-disabled disabled:text-muted',
+    menu: 'border-divider bg-paper text-ink',
+    option: 'text-ink',
+    optionHighlighted: 'bg-canvas',
+    optionSelected: 'bg-selection text-ink',
+    check: 'text-link',
+    hint: 'text-secondary',
   },
   dark: {
-    trigger: 'border-[#8291a2] bg-[#263a52] text-[#f1f5fa] hover:border-[#a9b7c6] focus-visible:ring-[#e6edf4]/25',
-    menu: 'border-[#8291a2]/70 bg-[#1b2c3e]',
-    option: 'text-[#dbe5ef] hover:bg-white/10',
-    optionHighlighted: 'bg-white/10',
-    optionSelected: 'bg-white/15 text-white hover:bg-white/15',
-    check: 'text-[#93c5fd]',
+    trigger: 'border-dark-border bg-dark-panel text-on-dark enabled:hover:bg-dark-hover enabled:active:bg-dark-base focus-visible:outline-dark-focus disabled:bg-dark-base disabled:text-dark-muted',
+    menu: 'border-dark-border bg-dark-panel text-on-dark',
+    option: 'text-on-dark',
+    optionHighlighted: 'bg-dark-hover',
+    optionSelected: 'bg-dark-hover text-on-dark',
+    check: 'text-dark-focus',
+    hint: 'text-dark-muted',
   },
 } as const;
 
@@ -247,7 +249,7 @@ export const Select = <T extends string>({
       role="listbox"
       aria-label={ariaLabel}
       style={{ position: strategy, top: y ?? 0, left: x ?? 0, minWidth: triggerWidth }}
-      className={`z-50 max-h-[min(18rem,50vh)] w-max max-w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border p-1 shadow-xl backdrop-blur ${toneClasses.menu}`}
+      className={`z-50 max-h-[min(18rem,50vh)] w-max max-w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-md border p-1 shadow-sm ${toneClasses.menu}`}
     >
       {options.map((option, index) => {
         const active = option.value === value;
@@ -273,7 +275,7 @@ export const Select = <T extends string>({
           >
             <span className="min-w-0">
               <span className="block truncate">{option.label}</span>
-              {option.hint && <span className="mt-0.5 block text-[11px] font-normal opacity-60">{option.hint}</span>}
+              {option.hint && <span className={`mt-0.5 block text-[11px] font-normal ${toneClasses.hint}`}>{option.hint}</span>}
             </span>
             {active && (
               <svg
@@ -290,7 +292,7 @@ export const Select = <T extends string>({
           </div>
         );
       })}
-      {options.length === 0 && <div className="px-2.5 py-2 text-xs opacity-60">无可选项</div>}
+      {options.length === 0 && <div className={`px-2.5 py-2 text-xs ${toneClasses.hint}`}>无可选项</div>}
     </div>
   ) : null;
 
@@ -312,7 +314,7 @@ export const Select = <T extends string>({
         aria-activedescendant={open && options.length > 0 ? optionId(highlighted) : undefined}
         disabled={disabled}
         onClick={() => (open ? closeMenu() : openMenu())}
-        className={`inline-flex w-full cursor-pointer items-center justify-between rounded-lg border text-left outline-none transition-colors focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${SIZE_CLASSES[size]} ${toneClasses.trigger}`}
+        className={`inline-flex w-full cursor-pointer items-center justify-between rounded-md border text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed ${SIZE_CLASSES[size]} ${toneClasses.trigger}`}
       >
         <span className="truncate">{selected?.label ?? placeholder}</span>
         <svg

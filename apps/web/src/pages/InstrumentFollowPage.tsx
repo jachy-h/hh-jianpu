@@ -1,13 +1,18 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Player } from '../adapters/audio/synth';
 import ScoreView from '../components/ScoreView/ScoreView';
+import Select from '../components/ui/Select';
+import type { SelectOption } from '../components/ui/Select';
 import { loadMyScores, loadMyScoresForPreview } from '../services/myScores';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { PLAYBACK_INSTRUMENTS } from '../services/timbres';
 import { HarmonicaDiagram } from '../components/InstrumentFollow/HarmonicaDiagram';
 import { XiaoDiagram } from '../components/InstrumentFollow/XiaoDiagram';
+import { InstrumentPractice } from '../components/InstrumentFollow/InstrumentPractice';
+import { PracticeNoteGrid } from '../components/InstrumentFollow/PracticeNoteGrid';
 import { findFollowNote, prepareFollowScore, type FollowNote } from '../utils/instrumentFollow';
+import { INSTRUMENT_PRACTICE, type PracticeResult, type PracticeResults } from '../utils/instrumentPractice';
 import { HARMONICA_EXAMPLE } from '../utils/harmonicaFingering';
 import { XIAO_EXAMPLE } from '../utils/xiaoFingering';
 import './labs.css';
@@ -26,7 +31,20 @@ const EXAMPLES = {
 };
 type InstrumentId = keyof typeof EXAMPLES;
 
+const INSTRUMENT_OPTIONS: readonly SelectOption<InstrumentId>[] = [
+  { value: 'harmonica', label: 'C 调 · 12 孔半音阶口琴' },
+  { value: 'xiao', label: '八孔 G 调洞箫' },
+];
+
 type AuditionState = 'idle' | 'preparing' | 'playing' | 'error';
+
+interface PracticeProgress {
+  readonly selected: Partial<Record<InstrumentId, number>>;
+  readonly results: Record<InstrumentId, PracticeResults>;
+}
+
+// 保留同一页面会话内的成绩，浏览器刷新时重新初始化。
+let practiceMemory: PracticeProgress = { selected: {}, results: { harmonica: {}, xiao: {} } };
 
 const InstrumentFollowPage: React.FC = () => {
   const [myScores, setMyScores] = useState(loadMyScores);
@@ -38,11 +56,39 @@ const InstrumentFollowPage: React.FC = () => {
   const localScores = useMemo(() => myScores.map(score => ({
     id: `local:${score.id}`, title: score.title || '未命名曲谱', source: score.source,
   })), [myScores]);
+  const scoreOptions = useMemo<readonly SelectOption<string>[]>(() => [
+    { value: '', label: `内置练习：${example.title}` },
+    ...localScores.map(item => ({ value: item.id, label: item.title, hint: '我的谱子' })),
+    ...LIBRARY_GROUPS.flatMap(group => group.scores.map(item => ({
+      value: item.id, label: item.title, hint: group.name,
+    }))),
+  ], [example.title, localScores]);
   const selected = localScores.find(score => score.id === selectedId)
     ?? LIBRARY_SCORES.find(score => score.id === selectedId);
   const source = selected?.source;
   const chosen = useMemo(() => source === undefined ? null : prepareFollowScore(source), [source]);
   const { score, frames } = chosen?.score ? chosen : example.data;
+  const [mode, setMode] = useState<'audition' | 'practice'>('audition');
+  const [practiceProgress, setPracticeProgress] = useState(practiceMemory);
+  const practice = INSTRUMENT_PRACTICE[instrument];
+  const practiceTarget = practice.notes.find(item => item.midi === practiceProgress.selected[instrument]) ?? practice.notes[0];
+  const practicing = mode === 'practice';
+
+  useLayoutEffect(() => {
+    practiceMemory = practiceProgress;
+  }, [practiceProgress]);
+
+  const handlePracticeResult = useCallback((midi: number, result: PracticeResult) => {
+    setPracticeProgress(previous => {
+      const instrumentResults = previous.results[instrument];
+      const saved = instrumentResults[midi];
+      if (saved?.grade === result.grade && saved.cents === result.cents) return previous;
+      return {
+        ...previous,
+        results: { ...previous.results, [instrument]: { ...instrumentResults, [midi]: result } },
+      };
+    });
+  }, [instrument]);
   const [state, setState] = useState<AuditionState>('idle');
   const [note, setNote] = useState<FollowNote | null>(null);
   const playerRef = useRef<Player>();
@@ -151,6 +197,12 @@ const InstrumentFollowPage: React.FC = () => {
   };
 
   const busy = state === 'preparing' || state === 'playing';
+  const activeNote = practicing ? practiceTarget : note;
+  const handleMode = (next: typeof mode) => {
+    if (mode === next) return;
+    handleStop();
+    setMode(next);
+  };
   return (
     <main className="labs-page instrument-follow-page">
       <header className="labs-header"><Link to="/labs">← 返回实验室</Link><span>HH JIANPU / LABS</span></header>
@@ -158,7 +210,11 @@ const InstrumentFollowPage: React.FC = () => {
         <div className="instrument-follow-intro">
           <div>
             <h1>乐器跟谱</h1>
-            <p>边听简谱，边看每个音的指法。</p>
+            <p>跟着简谱看指法，用麦克风练音准。</p>
+          </div>
+          <div className="instrument-mode-controls" role="group" aria-label="跟谱模式">
+            <button type="button" aria-pressed={!practicing} onClick={() => handleMode('audition')}>试听</button>
+            <button type="button" aria-pressed={practicing} onClick={() => handleMode('practice')}>练习</button>
           </div>
           <div className="instrument-layout-controls" role="group" aria-label="练习布局">
             <button type="button" aria-pressed={!sideBySide} onClick={() => setSideBySide(false)}>上下布局</button>
@@ -166,58 +222,67 @@ const InstrumentFollowPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="instrument-follow-controls">
+        <div className="instrument-follow-controls" data-practice={practicing}>
           <div className="instrument-field">
             <label htmlFor="instrument-select">选择乐器</label>
-            <select id="instrument-select" value={instrument} onChange={event => {
-              handleInstrument(event.target.value === 'xiao' ? 'xiao' : 'harmonica');
-            }}>
-              <option value="harmonica">C 调 · 12 孔半音阶口琴</option>
-              <option value="xiao">八孔 G 调洞箫</option>
-            </select>
+            <Select
+              id="instrument-select"
+              ariaLabel="选择乐器"
+              className="w-full min-w-0"
+              value={instrument}
+              options={INSTRUMENT_OPTIONS}
+              onChange={handleInstrument}
+            />
           </div>
-          <div className="instrument-field">
+          {!practicing && <div className="instrument-field">
             <label htmlFor="instrument-score-select">选择曲谱</label>
-            <select id="instrument-score-select" value={selected?.id ?? ''} onChange={event => {
-              handleStop();
-              setSelectedId(event.target.value);
-            }}>
-              <option value="">内置练习：{example.title}</option>
-              {localScores.length > 0 && <optgroup label="我的谱子">
-                {localScores.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-              </optgroup>}
-              {LIBRARY_GROUPS.map(group => <optgroup key={group.id} label={group.name}>
-                {group.scores.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-              </optgroup>)}
-            </select>
-          </div>
-          <div className="instrument-follow-buttons" role="group" aria-label="曲谱试听">
+            <Select
+              id="instrument-score-select"
+              ariaLabel="选择曲谱"
+              className="w-full min-w-0"
+              value={selected?.id ?? ''}
+              options={scoreOptions}
+              onChange={value => {
+                handleStop();
+                setSelectedId(value);
+              }}
+            />
+          </div>}
+          {!practicing && <div className="instrument-follow-buttons" role="group" aria-label="曲谱试听">
             <button type="button" disabled={busy || !score} onClick={() => void handlePlay()}>播放试听</button>
             <button type="button" disabled={!busy} onClick={handleStop}>停止</button>
             <span role="status">{state === 'preparing' ? '正在准备试听…' : state === 'playing' ? '正在播放' : ''}</span>
-          </div>
+          </div>}
         </div>
-        <div className="instrument-follow-notices">
+        {!practicing && <div className="instrument-follow-notices">
           {directoryError && <p role="status">{directoryError} <Link to="/">我的谱子</Link></p>}
           {selectedId && !chosen?.score && <p role="alert">{chosen?.error ?? '所选曲谱已不可用。'} 已显示内置练习。</p>}
           {state === 'error' && <p role="alert">试听未开始，请检查音频或网络后重试。</p>}
-        </div>
+        </div>}
 
-        <div className="instrument-follow-practice" data-layout={sideBySide ? 'side-by-side' : 'stacked'}>
-          <section className="instrument-follow-sheet" aria-labelledby="instrument-follow-title">
+        <div className="instrument-follow-practice" data-practice={practicing} data-layout={sideBySide ? 'side-by-side' : 'stacked'}>
+          {practicing && <>
+            <InstrumentPractice key={instrument} instrument={instrument} target={practiceTarget}
+              instrumentKey={practice.key} onResult={handlePracticeResult} />
+            <PracticeNoteGrid groups={practice.groups} activeMidi={practiceTarget.midi} results={practiceProgress.results[instrument]}
+              onSelect={midi => setPracticeProgress(previous => ({
+                ...previous, selected: { ...previous.selected, [instrument]: midi },
+              }))} />
+          </>}
+          {!practicing && <section className="instrument-follow-sheet" aria-labelledby="instrument-follow-title">
             <h2 id="instrument-follow-title">{chosen?.score ? selected?.title : example.title}</h2>
-            {score?.secondaryVoice && <p className="instrument-follow-note">这份曲谱有双声部，试听和指法只跟随上声部。</p>}
+            {score?.secondaryVoice && <p className="instrument-follow-note">这份曲谱有双声部，试听和指法跟随上声部。</p>}
             {score && <div className="instrument-follow-score">
               <ScoreView key={selectedId || instrument} score={score} currentNoteIndex={note?.index ?? -1} measuresPerLine={2} compactHeader isPlaying={state === 'playing'} followResumeDelayMs={1800} />
             </div>}
-          </section>
+          </section>}
 
           <section className="instrument-follow-card" aria-labelledby="instrument-diagram-title">
             <h2 id="instrument-diagram-title">{instrument === 'harmonica' ? '口琴吹吸' : '洞箫指法'}</h2>
             {instrument === 'harmonica' ? (
-              <HarmonicaDiagram note={note} playing={state === 'playing'} />
+              <HarmonicaDiagram note={activeNote} playing={state === 'playing'} />
             ) : (
-              <XiaoDiagram key={selectedId} note={note} playing={state === 'playing'} busy={busy} />
+              <XiaoDiagram key={selectedId} note={activeNote} playing={state === 'playing'} busy={busy || practicing} practicing={practicing} />
             )}
           </section>
         </div>

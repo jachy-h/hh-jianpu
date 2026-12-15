@@ -17,6 +17,7 @@ import TopBar from '../components/Layout/TopBar';
 import TopBarActionButton from '../components/Layout/TopBarActionButton';
 import DirectoryPermissionHint from '../components/ui/DirectoryPermissionHint';
 import LoadingDialog from '../components/ui/LoadingDialog';
+import LoadingState from '../components/ui/LoadingState';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { loadFollowMode, saveFollowMode, type FollowMode } from '../services/playbackPreferences';
@@ -259,7 +260,7 @@ const EditorPage: React.FC = () => {
   };
 
   const editorContent = (
-    <Suspense fallback={<div className="p-4 text-sm text-played" role="status">正在加载编辑器…</div>}>
+    <Suspense fallback={<LoadingState label="正在加载编辑器…" />}>
       <Editor
         value={source}
         onChange={setSource}
@@ -281,70 +282,78 @@ const EditorPage: React.FC = () => {
     </Suspense>
   );
 
-  const scoreContent = score ? (
-    <div ref={handlePlaybackAreaRef} className="flex h-full flex-col">
-      {/* 错误提示条 */}
-      {parseErrors.length > 0 && (
-        <div className="space-y-1 border-l-4 border-error bg-error/10 px-4 py-3">
-          {parseErrors.map((err, i) => (
-            <div key={i} className="text-sm text-error">
-              ⚠️ 行 {err.position.line}: {err.message}
+  const scoreContent = (
+    <div
+      ref={handlePlaybackAreaRef}
+      className="editor-score-paper relative flex h-full flex-col overflow-hidden"
+    >
+      {score ? (
+        <>
+          {/* 错误提示条 */}
+          {parseErrors.length > 0 && (
+            <div className="space-y-1 border-l-4 border-error bg-error/10 px-4 py-3">
+              {parseErrors.map((err, i) => (
+                <div key={i} className="text-sm text-error">
+                  ⚠️ 行 {err.position.line}: {err.message}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
-      {/* 曲谱预览 */}
-      <div className="min-h-0 flex-1 overflow-hidden">
-        <ScoreView
-          score={score}
-          currentNoteIndex={currentNoteIndex}
-          activeNoteIndices={activeNoteIndices}
-          noteFontSize={noteFontSize}
-          scrollToMeasure={sync.scrollToMeasure}
-          selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
-          onSourceRangeSelect={isMobile ? undefined : sync.handleSourceRangeSelect}
-          onClearSourceRange={isMobile ? undefined : sync.clearSourceRange}
-          onScrollMeasure={sync.handlePreviewScroll}
-          onPlaybackMeasureChange={isMobile ? setCurrentMeasure : undefined}
-          loopSelection={loopSelection}
-          onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined}
-          onMeasureLongPress={isMobile ? handleMeasureLongPress : undefined}
-          isPlaying={playbackStatus === 'playing'}
-          playbackStatus={playbackStatus}
-          readPlaybackPosition={readPlaybackPosition}
-          followResumeDelayMs={2000}
-          followMode={isMobile ? followMode : 'smooth'}
-          edgeFade={isMobile && playbackStatus === 'playing'}
-          focusCurrentLine={isMobile}
-          respectSourceLineBreaks={respectSourceLineBreaks}
-          layoutMode={layoutMode}
-          compactHeader={isMobile}
-          pitchOverlay={pitchOverlay}
-          viewportProps={{
-            className: 'focus:outline-none',
-            role: 'region',
-            'aria-label': '播放区',
-            'aria-keyshortcuts': 'Space Enter',
-            onClick: handlePlaybackAreaClick,
-            onFocus: event => setIsPlaybackFocused(event.target === event.currentTarget),
-            onBlur: () => setIsPlaybackFocused(false),
-            onKeyDown: handlePlaybackAreaKeyDown,
-          }}
-        />
-      </div>
-    </div>
-  ) : (
-    <div className="flex h-full items-center justify-center text-played">
-      {parseErrors.length > 0 ? (
-        <div className="space-y-2">
-          {parseErrors.map((err, i) => (
-            <div key={i} className="text-sm text-error">
-              行 {err.position.line}: {err.message}
-            </div>
-          ))}
-        </div>
+          )}
+          {/* 曲谱预览 */}
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <ScoreView
+              score={score}
+              currentNoteIndex={currentNoteIndex}
+              activeNoteIndices={activeNoteIndices}
+              noteFontSize={noteFontSize}
+              scrollToMeasure={sync.scrollToMeasure}
+              selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
+              onSourceRangeSelect={isMobile ? undefined : sync.handleSourceRangeSelect}
+              onClearSourceRange={isMobile ? undefined : sync.clearSourceRange}
+              onScrollMeasure={sync.handlePreviewScroll}
+              onPlaybackMeasureChange={isMobile ? setCurrentMeasure : undefined}
+              loopSelection={loopSelection}
+              onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined}
+              onMeasureLongPress={isMobile ? handleMeasureLongPress : undefined}
+              isPlaying={playbackStatus === 'playing'}
+              playbackStatus={playbackStatus}
+              readPlaybackPosition={readPlaybackPosition}
+              followResumeDelayMs={2000}
+              followMode={isMobile ? followMode : 'smooth'}
+              edgeFade={isMobile && playbackStatus === 'playing'}
+              focusCurrentLine={isMobile}
+              respectSourceLineBreaks={respectSourceLineBreaks}
+              layoutMode={layoutMode}
+              compactHeader={isMobile}
+              pitchOverlay={pitchOverlay}
+              viewportProps={{
+                className: 'focus:outline-none',
+                role: 'region',
+                'aria-label': '播放区',
+                'aria-keyshortcuts': 'Space Enter',
+                'data-playback-area': 'true',
+                onClick: handlePlaybackAreaClick,
+                onFocus: event => setIsPlaybackFocused(event.target === event.currentTarget),
+                onBlur: () => setIsPlaybackFocused(false),
+                onKeyDown: handlePlaybackAreaKeyDown,
+              }}
+            />
+          </div>
+        </>
       ) : (
-        <p>输入简谱文本以预览</p>
+        <div className="flex h-full items-center justify-center text-played">
+          {parseErrors.length > 0 ? (
+            <div className="space-y-2">
+              {parseErrors.map((err, i) => (
+                <div key={i} className="text-sm text-error">
+                  行 {err.position.line}: {err.message}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p>输入简谱文本以预览</p>
+          )}
+        </div>
       )}
     </div>
   );
@@ -354,9 +363,10 @@ const EditorPage: React.FC = () => {
     : null;
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
+    <div className="editor-page flex h-dvh flex-col overflow-hidden bg-canvas">
       {/* 顶部栏 */}
       <TopBar
+        warm
         backTo={isMobile && mobileView === 'edit' ? undefined : '/'}
         onBack={isMobile && mobileView === 'edit' ? () => setMobileView('read') : undefined}
         backLabel={isMobile && mobileView === 'edit' ? '返回读谱' : '我的谱子'}
@@ -375,16 +385,16 @@ const EditorPage: React.FC = () => {
               </span>
             )}
             {saveStatus === 'duplicate' && duplicateScore && (
-              <span className="flex items-center gap-2 text-xs text-amber-600" role="status">
+              <span className="flex items-center gap-2 text-xs text-warning" role="status">
                 检测到与「{duplicateScore.title}」完全相同的谱，本次修改没有保存
                 <button onClick={forceSave} className="underline hover:no-underline">保存</button>
               </span>
             )}
             {isAutoSaving && (
-              <span className="text-xs text-gray-400 animate-pulse">保存中…</span>
+              <span className="text-xs text-secondary animate-pulse">保存中…</span>
             )}
             {saveStatus === 'saved' && !isAutoSaving && (
-              <span className="text-xs text-green-600">浏览器已保存</span>
+              <span className="text-xs text-success">浏览器已保存</span>
             )}
             {saveStatus === 'error' && saveError && (
               <span className="flex items-center gap-2 text-xs text-error" role="status">
@@ -393,7 +403,7 @@ const EditorPage: React.FC = () => {
               </span>
             )}
             {filesystemSync.status === 'saving' && (
-              <span className="text-xs text-gray-400">目录备份中…</span>
+              <span className="text-xs text-secondary">目录备份中…</span>
             )}
             {filesystemSync.status === 'error' && filesystemSync.error && (
               <span className="text-xs text-error" role="status">
@@ -413,7 +423,7 @@ const EditorPage: React.FC = () => {
               </span>
             )}
             {filesystemSync.status === 'saved' && (
-              <span className="text-xs text-green-600">目录备份已同步</span>
+              <span className="text-xs text-success">目录备份已同步</span>
             )}
           </span>
         )}
@@ -465,7 +475,7 @@ const EditorPage: React.FC = () => {
             <div className="min-h-0 flex-1 overflow-hidden">{editorContent}</div>
           ) : (
             <div
-              className="min-h-0 flex-1 overflow-hidden px-2"
+              className="min-h-0 flex-1 overflow-hidden px-2 py-1"
               onClick={(event) => {
                 const target = event.target;
                 // 小节/音符在循环模式下是按钮，点它们只设置循环，不切换顶栏。
@@ -483,6 +493,7 @@ const EditorPage: React.FC = () => {
               left={editorContent}
               right={scoreContent}
               focusedPanel={focusedPanel}
+              warm
               minLeftWidth={300}
               minRightWidth={300}
               defaultLeftWidth={35}

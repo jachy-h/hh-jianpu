@@ -3,6 +3,7 @@ import { resolveTimeCursor } from '@hh-jianpu/core';
 import type { PlaybackPosition, ScoreLayout, TimeCursor } from '@hh-jianpu/core';
 import { startCursorAnimation } from './cursor-animation.js';
 import { RunningCat, RUNNING_CAT_DEFAULT_SCALE, RUNNING_CAT_GEOMETRY } from './RunningCat.js';
+import { SCORE_COLORS } from './score-colors.js';
 
 /** 播放线末端到小猫爪子的距离。 */
 export const RUNNING_CAT_ANCHOR_GAP = 15;
@@ -42,7 +43,7 @@ export const PlaybackCursor: React.FC<PlaybackCursorProps> = ({ layout, status, 
   }, [layout, status, readPosition, onPosition]);
   return cursor ? <>
     <line x1={cursor.x} x2={cursor.x} y1={cursor.top} y2={cursor.bottom + RUNNING_CAT_ANCHOR_GAP}
-      stroke="#2563EB" strokeWidth={2} opacity={0.75} pointerEvents="none" aria-hidden="true" />
+      stroke={SCORE_COLORS.outline} strokeWidth={2} pointerEvents="none" aria-hidden="true" />
     <RunningCat x={cursor.x} y={cursor.bottom + RUNNING_CAT_ANCHOR_GAP} isPlaying={status === 'playing'} />
   </> : null;
 };

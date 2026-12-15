@@ -25,6 +25,7 @@
     "@hh-jianpu/score-view": "workspace:*",
     "@jachy/black-cat": "0.4.1",
     "@lezer/highlight": "^1.2.3",
+    "@supabase/supabase-js": "~2.95.3",
     "canvas-confetti": "^1.9.4",
     "jsonc-parser": "^3.3.1",
     "motion": "^14.8.0",

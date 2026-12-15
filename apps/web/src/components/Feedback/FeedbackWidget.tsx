@@ -55,15 +55,15 @@ const FeedbackWidget: React.FC = () => {
         onClose={() => setShowFeedbackModal(false)}
         onConfirm={() => setShowFeedbackModal(false)}
         labelledBy="feedback-title"
-        className="z-50 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200"
+        className="z-50 bg-scrim/50 animate-in fade-in duration-200"
       >
-          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl animate-in zoom-in-95 duration-200">
+          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-paper shadow-2xl animate-in zoom-in-95 duration-200">
             {/* 标题栏 */}
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-              <h3 id="feedback-title" className="text-lg font-semibold text-gray-800">💬 建议和反馈</h3>
+            <div className="px-6 py-4 border-b border-divider flex items-center justify-between">
+              <h3 id="feedback-title" className="text-lg font-semibold text-ink">💬 建议和反馈</h3>
               <button
                 onClick={() => setShowFeedbackModal(false)}
-                className="text-gray-400 hover:text-gray-600 transition-colors"
+                className="text-secondary hover:text-secondary transition-colors"
                 aria-label="关闭"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -79,11 +79,11 @@ const FeedbackWidget: React.FC = () => {
 
                 {/* 左侧：开发者寄语 */}
                 <div className="flex flex-1 flex-col justify-center">
-                  <div className="mb-0 rounded-lg bg-blue-50 p-4 sm:mb-4">
-                    <p className="text-sm text-gray-700 leading-relaxed">
-                      <span className="font-medium text-blue-600">👋 哈喽！请用小红书扫码反馈 🍠</span>
+                  <div className="mb-0 rounded-lg bg-selection p-4 sm:mb-4">
+                    <p className="text-sm text-ink leading-relaxed">
+                      <span className="font-medium text-link">👋 哈喽！请用小红书扫码反馈 🍠</span>
                       <br />
-                        <span className="text-gray-500 text-xs mt-1 block">
+                        <span className="text-secondary text-xs mt-1 block">
                         <br /><br />
                         我是一名音乐初学者，欢迎提出任何建议和意见！无论是功能需求、使用体验，还是任何想说的话。
                         <br /><br />
@@ -100,9 +100,9 @@ const FeedbackWidget: React.FC = () => {
                   <img
                     src="/xhs.jpg"
                     alt="小红书二维码"
-                    className="w-32 rounded-lg border border-gray-200 shadow-md sm:w-40"
+                    className="w-32 rounded-lg border border-divider shadow-md sm:w-40"
                   />
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-secondary">
                     Jachy出发了&nbsp;2729682925
                   </p>
                 </div>
@@ -112,10 +112,10 @@ const FeedbackWidget: React.FC = () => {
             </div>
 
             {/* 底部按钮 */}
-            <div className="px-6 py-4 bg-gray-50 border-t border-gray-100">
+            <div className="px-6 py-4 bg-canvas border-t border-divider">
               <button
                 onClick={() => setShowFeedbackModal(false)}
-                className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-colors"
+                className="w-full py-2.5 primary-action rounded-md font-medium"
               >
                 知道了
               </button>

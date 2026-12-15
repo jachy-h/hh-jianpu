@@ -31,8 +31,8 @@ describe('顶栏实验室入口', () => {
   });
 
   it('在实验室页面及其子页面保持高亮', () => {
-    expect(renderAt('/labs')).toContain('text-highlight');
-    expect(renderAt('/labs/transpose')).toContain('text-highlight');
-    expect(renderAt('/')).not.toContain('text-highlight');
+    expect(renderAt('/labs')).toContain('bg-selection text-link');
+    expect(renderAt('/labs/transpose')).toContain('bg-selection text-link');
+    expect(renderAt('/')).not.toContain('bg-selection text-link');
   });
 });

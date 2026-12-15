@@ -1,11 +1,12 @@
 import type React from 'react';
 import { getHarmonicaFingering } from '../../utils/harmonicaFingering';
-import type { FollowNote } from '../../utils/instrumentFollow';
+import type { FollowPitch } from '../../utils/instrumentFollow';
+import { JianpuNote } from './JianpuNote';
 
 const HOLES = Array.from({ length: 12 }, (_, index) => index + 1);
 
 interface HarmonicaDiagramProps {
-  readonly note: FollowNote | null;
+  readonly note: FollowPitch | null;
   readonly playing: boolean;
 }
 
@@ -32,8 +33,8 @@ export const HarmonicaDiagram: React.FC<HarmonicaDiagramProps> = ({ note, playin
       </svg>
       <figcaption className="harmonica-cue">
         {note && fingering ? <><strong>{fingering.hole} 孔 {fingering.breath === 'blow' ? '吹' : '吸'}</strong>
-          {' · '}{note.pitch}{fingering.slide ? ' · 按推键' : ' · 不按推键'}</>
-          : note ? `${note.pitch} 超出这把口琴的音域` : playing ? '休止或无发声音符' : '播放后，跟着亮起的孔位练习。'}
+          {' · '}<JianpuNote note={note.notation} />{fingering.slide ? ' · 按推键' : ' · 不按推键'}</>
+          : note ? <><JianpuNote note={note.notation} /> 超出这把口琴的音域</> : playing ? '休止或无发声音符' : '播放后，跟着亮起的孔位练习。'}
       </figcaption>
     </figure>
   );

@@ -13,7 +13,7 @@
 .practice-result-actions {
   display: grid;
   margin-top: 0.75rem;
-  color: #f1f5fa;
+  color: var(--hh-on-dark);
 }
 
 .practice-result-continue {
@@ -24,8 +24,8 @@
   padding-inline: 4.75rem;
   min-height: 2.9rem;
   border-radius: 0.65rem;
-  background: #e6edf4;
-  color: #193246;
+  background: var(--hh-primary);
+  color: var(--hh-primary-foreground);
   font-size: 0.95rem;
   font-weight: 650;
 }
@@ -33,18 +33,22 @@
 .practice-result-continue-keys {
   position: absolute;
   inset-inline-end: 0.9rem;
-  color: #7a8fa0;
+  color: var(--hh-primary-foreground);
   font-size: 0.72rem;
   font-weight: 500;
   letter-spacing: 0.01em;
 }
 
 .practice-result-continue:hover .practice-result-continue-keys {
-  color: #5a7183;
+  color: var(--hh-primary-foreground);
 }
 
 .practice-result-continue:hover {
-  background: #f7faff;
+  background: var(--hh-primary-hover);
+}
+
+.practice-result-continue:active {
+  background: var(--hh-primary-pressed);
 }
 
 .practice-result-links {
@@ -62,30 +66,9 @@
 }
 
 .practice-result-links button:hover:not(:disabled) {
-  color: #fff;
+  color: var(--hh-on-dark);
   text-decoration: underline;
   text-underline-offset: 0.22em;
-}
-
-.practice-result-tooltip {
-  position: absolute;
-  z-index: 1;
-  inset-inline: 0;
-  bottom: 100%;
-  max-width: 23rem;
-  margin-inline: auto;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid #d3dbe3;
-  border-radius: 0.55rem;
-  background: #f8fafc;
-  color: #193246;
-  font-size: 0.8rem;
-  line-height: 1.55;
-  box-shadow: 0 0.6rem 1.75rem #0004;
-}
-
-.practice-result-tooltip p + p {
-  margin-top: 0.35rem;
 }
 
 .practice-result-download:disabled {
@@ -94,13 +77,13 @@
 }
 
 .practice-result-error {
-  color: #ffdad3;
+  color: var(--hh-dark-error);
   text-align: center;
   font-size: 0.8rem;
 }
 
 .practice-result-actions :focus-visible {
-  outline: 2px solid #e6edf4;
+  outline: 2px solid var(--hh-dark-focus);
   outline-offset: 2px;
 }
 
@@ -112,6 +95,6 @@
   margin-bottom: 0.6rem;
   padding: 0.2rem 0.65rem;
   border-radius: 0.65rem;
-  background: #182738;
+  background: var(--hh-dark-surface);
   font-size: 0.85rem;
 }

@@ -104,10 +104,12 @@ describe('公共曲谱资源库', () => {
     expect(score.measures[4].timeSignatureChange).toEqual({ beats: 4, beatValue: 4 });
   });
 
-  it('首页示例曲谱包含望春风，且不再包含东北民谣移调版', () => {
-    const example = getLibraryScore('examples', 'wangchunfeng')!;
-    expect(example.name).toBe('望春风');
-    expect(parse(example.source).score!.metadata).toMatchObject({ title: '望春风', key: 'G', tempo: 80 });
+  it('首页示例曲谱不再包含已迁入社区的六首曲目和东北民谣移调版', () => {
+    const exampleNames = SCORE_CATEGORIES.find(item => item.id === 'examples')!.scores.map(score => score.name);
+    for (const name of ['望春风', '千年', '因为爱情', '当你老了', '萱草花', '送别']) {
+      expect(exampleNames).not.toContain(name);
+    }
+    expect(getLibraryScore('examples', 'wangchunfeng')).toBeUndefined();
     expect(getLibraryScore('examples', 'dongbei-original')).toBeUndefined();
   });
 

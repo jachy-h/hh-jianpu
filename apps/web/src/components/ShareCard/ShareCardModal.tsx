@@ -3,6 +3,7 @@ import type { Score } from '@hh-jianpu/core';
 import { createShareCardBlob } from '@hh-jianpu/score-view';
 import type { ShareCardFormat } from '@hh-jianpu/score-view';
 import Modal from '../ui/Modal';
+import Tooltip from '../ui/Tooltip';
 import { SHARE_CARD_BRAND, SHARE_CARD_FORMATS, SHARE_CARD_SITE_URL, SHARE_CARD_TAGLINE, shareCardFileName } from './share-card-utils';
 
 type ShareCardStatus = 'generating' | 'ready' | 'error';
@@ -145,7 +146,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
           type="button"
           onClick={onClose}
           aria-label="关闭分享卡"
-          className="rounded-md p-1 text-played transition-colors hover:bg-stone-100 hover:text-ink"
+          className="rounded-md p-1 text-played transition-colors hover:bg-canvas hover:text-ink"
         >
           <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
@@ -156,21 +157,21 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
       <div className="min-h-[240px] flex-1 overflow-y-auto px-5 py-5 sm:px-6">
         <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="分享卡尺寸">
           {SHARE_CARD_FORMATS.map(item => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setFormat(item.id)}
-              aria-pressed={format === item.id}
-              title={`${item.label} · ${item.hint}`}
-              className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
-                format === item.id
-                  ? 'border-blue-300 bg-blue-50 font-medium text-blue-700'
-                  : 'border-gray-200 bg-white text-gray-500 hover:border-blue-200 hover:text-blue-600'
-              }`}
-            >
-              {item.label}
-              <span className="ml-1 hidden text-[11px] font-normal opacity-70 sm:inline">{item.hint}</span>
-            </button>
+            <Tooltip key={item.id} content={`${item.label} · ${item.hint}`} placement="top">
+              <button
+                type="button"
+                onClick={() => setFormat(item.id)}
+                aria-pressed={format === item.id}
+                className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
+                  format === item.id
+                    ? 'border-select-border bg-selection font-medium text-link'
+                    : 'border-divider bg-paper text-secondary hover:border-divider hover:text-link'
+                }`}
+              >
+                {item.label}
+                <span className="ml-1 hidden text-[11px] font-normal opacity-70 sm:inline">{item.hint}</span>
+              </button>
+            </Tooltip>
           ))}
         </div>
 
@@ -187,7 +188,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
             <button
               type="button"
               onClick={handleRetry}
-              className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-100"
+              className="rounded-lg border border-divider bg-selection px-3 py-2 text-xs font-medium text-link transition-colors hover:bg-selection"
             >
               重试
             </button>
@@ -198,18 +199,18 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
           <img
             src={preview}
             alt={`《${score.metadata.title || '未命名曲谱'}》的曲谱分享卡预览`}
-            className="mx-auto max-h-[58vh] w-auto max-w-full rounded-lg border border-barline bg-white shadow-sm"
+            className="mx-auto max-h-[58vh] w-auto max-w-full rounded-lg border border-barline bg-paper shadow-sm"
           />
         )}
       </div>
 
       <div className="shrink-0 border-t border-barline px-5 py-4 sm:px-6">
-        {notice && <p role="status" className="mb-2 text-xs text-blue-700">{notice}</p>}
+        {notice && <p role="status" className="mb-2 text-xs text-link">{notice}</p>}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50"
+            className="rounded-lg border border-divider bg-paper px-3 py-2 text-xs font-medium text-secondary transition-colors hover:bg-canvas"
           >
             关闭
           </button>
@@ -218,7 +219,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
               type="button"
               onClick={() => { void handleCopy(); }}
               disabled={status !== 'ready'}
-              className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition-colors hover:border-blue-300 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg border border-divider bg-paper px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-select-border hover:text-link disabled:cursor-not-allowed disabled:opacity-40"
             >
               复制图片
             </button>
@@ -228,7 +229,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
               type="button"
               onClick={() => { void handleNativeShare(); }}
               disabled={status !== 'ready'}
-              className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition-colors hover:border-blue-300 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg border border-divider bg-paper px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-select-border hover:text-link disabled:cursor-not-allowed disabled:opacity-40"
             >
               系统分享
             </button>
@@ -237,7 +238,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
             type="button"
             onClick={handleDownload}
             disabled={status !== 'ready'}
-            className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-lg primary-action px-3 py-2 text-xs font-medium"
           >
             下载原图
           </button>

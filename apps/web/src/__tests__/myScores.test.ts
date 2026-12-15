@@ -144,6 +144,27 @@ describe('练习统计', () => {
     expect(loadPracticeLog()['2026-12-08']).toBe(1);
   });
 
+  it('打开曲谱只更新 lastOpenedAt，不改变更新时间，并可随单首文件和备份恢复', async () => {
+    const service = await import('../services/myScores');
+    const original = service.createMyScore('1 2 3 4', '打开测试');
+    const openedAt = original.updatedAt + 5_000;
+    const opened = service.markScoreOpened(original.id, openedAt)!;
+    expect(opened.updatedAt).toBe(original.updatedAt);
+    expect(opened.lastOpenedAt).toBe(openedAt);
+    expect(service.findMyScore(original.id)?.lastOpenedAt).toBe(openedAt);
+
+    const text = service.serializeScoreFile(opened);
+    expect(parseJsonc(text)).toMatchObject({ lastOpenedAt: openedAt });
+    storage.clear();
+    expect(service.importScoreFile(text)).toEqual({ imported: 1, skipped: 0 });
+    expect(service.findMyScore(original.id)?.lastOpenedAt).toBe(openedAt);
+
+    const backup = service.serializeMyScoresBackup([opened]);
+    storage.clear();
+    expect(service.importScoreFile(backup)).toEqual({ imported: 1, skipped: 0 });
+    expect(service.findMyScore(original.id)?.lastOpenedAt).toBe(openedAt);
+  });
+
   it('列表按最近编辑或练习排序，并保留练习字段的导出导入', async () => {
     const service = await import('../services/myScores');
     const a = service.createMyScore('1 2 3 4', 'A');

@@ -4,6 +4,8 @@ const HOLE_TUNING = [
   [72, 74, 73, 75], [76, 77, 77, 78], [79, 81, 80, 82], [84, 83, 85, 84],
   [84, 86, 85, 87], [88, 89, 89, 90], [91, 93, 92, 94], [96, 95, 97, 98],
 ] as const;
+export const HARMONICA_PRACTICE_NOTES = [...new Set<number>(HOLE_TUNING.flat())].sort((a, b) => a - b);
+
 interface HarmonicaFingering {
   readonly hole: number;
   readonly breath: 'blow' | 'draw';

@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import MyScoresPage from './pages/MyScoresPage';
 import WebUpdatePrompt from './components/WebUpdate/WebUpdatePrompt';
+import LoadingState from './components/ui/LoadingState';
 import { useStore } from './store/useStore';
 import { sweepTimbreCache } from './services/timbreCache';
 import { reconcileStorageOnStartup } from './services/myScores';
@@ -20,7 +21,7 @@ const BeatVisualizerLabPage = lazy(() => import('./pages/BeatVisualizerLabPage')
 const TimbreLabPage = lazy(() => import('./pages/TimbreLabPage'));
 const MusicSymbolLabPage = lazy(() => import('./pages/MusicSymbolLabPage'));
 const editorRoute = (
-  <Suspense fallback={<div className="p-4 text-sm text-played" role="status">正在打开曲谱…</div>}>
+  <Suspense fallback={<LoadingState label="正在打开曲谱…" overlay />}>
     <EditorPage />
   </Suspense>
 );

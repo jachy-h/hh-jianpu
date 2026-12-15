@@ -33,6 +33,8 @@ interface ResizablePanelsProps {
   defaultLeftWidth?: number;
   defaultExpanded?: boolean;
   focusedPanel?: 'editor' | 'preview' | null;
+  /** 暖纸主题：主编辑页的双栏分隔使用暖灰。 */
+  warm?: boolean;
 }
 
 const PanelFocusLight: React.FC<{ active: boolean; className: string }> = ({
@@ -42,7 +44,7 @@ const PanelFocusLight: React.FC<{ active: boolean; className: string }> = ({
     aria-hidden="true"
     className={`pointer-events-none h-2 w-2 rounded-full transition-colors ${active
       ? 'bg-highlight shadow-[0_0_7px_currentColor] text-highlight'
-      : 'border border-stone-400 bg-stone-200'} ${className}`}
+      : 'border border-control-border bg-divider'} ${className}`}
   />
 );
 
@@ -54,6 +56,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   defaultLeftWidth = 50, // 默认 50%
   defaultExpanded = false,
   focusedPanel,
+  warm = false,
 }) => {
   const [panelState, setPanelState] = useState<PanelState>(() => defaultExpanded ? 'expanded' : getInitialPanelState());
   const isCollapsed = panelState === 'collapsed';
@@ -64,6 +67,8 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
     defaultExpanded || getInitialPanelState() === 'expanded' ? 'editor' : 'preview'
   );
   const containerRef = useRef<HTMLDivElement>(null);
+  const edgeBorder = warm ? 'border-divider' : 'border-barline';
+  const dragTone = warm ? 'bg-divider hover:bg-selection-hover' : 'bg-barline hover:bg-selection-hover';
 
   const handleToggleEditor = useCallback(() => {
     setIsDragging(false);
@@ -151,13 +156,13 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
             aria-selected={mobilePanel === panel}
             aria-controls={`panel-${panel}`}
             onClick={() => handleMobilePanelChange(panel)}
-            className={`min-w-0 flex-1 truncate rounded-md px-4 py-2.5 text-sm transition-colors ${mobilePanel === panel ? 'bg-ink text-paper shadow-sm' : 'text-played hover:bg-stone-100'}`}
+            className={`min-w-0 flex-1 truncate rounded-md px-4 py-2.5 text-sm transition-colors ${mobilePanel === panel ? 'bg-ink text-paper shadow-sm' : 'text-played hover:bg-canvas'}`}
           >
             {panel === 'editor' ? '编辑简谱' : '曲谱预览'}
           </button>
         ))}
       </div>
-      <div className="absolute left-2 top-2 z-20 hidden md:block">
+      <div className="editor-collapse-toggle absolute left-2 top-2 z-20 hidden md:block">
         <ButtonTip type="button" variant="secondary" size="sm"
           tipContent={isCollapsed ? '展开编辑区' : '折叠编辑区'}
           aria-label={isCollapsed ? '展开编辑区' : '折叠编辑区'}
@@ -173,7 +178,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
       <div
         id="panel-editor"
         aria-labelledby="panel-tab-editor"
-        className={`${mobilePanel === 'editor' ? 'block' : 'hidden'} w-full min-w-0 flex-1 md:flex-none ${isCollapsed ? 'md:hidden' : 'md:block'} md:w-[var(--panel-width)] border-r border-barline min-h-0 md:pt-11`}
+        className={`${mobilePanel === 'editor' ? 'block' : 'hidden'} w-full min-w-0 flex-1 md:flex-none ${isCollapsed ? 'md:hidden' : 'md:block'} md:w-[var(--panel-width)] border-r ${edgeBorder} min-h-0 md:pt-11`}
         style={{ '--panel-width': `${leftWidth}%` } as React.CSSProperties}
       >
         {hasOpenedEditor && left}
@@ -182,9 +187,9 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
       {/* 分隔线（可拖动） */}
       <div
         className={`
-          hidden ${isCollapsed ? '' : 'md:flex'} shrink-0 w-1 bg-barline hover:bg-blue-400 cursor-col-resize
+          hidden ${isCollapsed ? '' : 'md:flex'} shrink-0 w-1 ${dragTone} cursor-col-resize
           transition-colors duration-150 relative group
-          ${isDragging ? 'bg-blue-500' : ''}
+          ${isDragging ? 'bg-brand' : ''}
         `}
         onMouseDown={handleMouseDown}
       >
@@ -196,7 +201,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
         )}
         {/* 拖动提示（悬停时显示） */}
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="w-1 h-12 bg-blue-500 rounded opacity-0 group-hover:opacity-100 transition-opacity" />
+          <div className="w-1 h-12 bg-brand rounded opacity-0 group-hover:opacity-100 transition-opacity" />
         </div>
       </div>
 

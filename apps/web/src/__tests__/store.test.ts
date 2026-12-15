@@ -290,6 +290,21 @@ describe('文档保存与切换', () => {
     expect(player.play).toHaveBeenCalledTimes(2);
   });
 
+  it('临时调号只用于本次播放，不修改源码、当前曲谱或持久化草稿', async () => {
+    const { useStore } = await setup();
+    useStore.getState().setPlayDelay(0);
+    const originalSource = useStore.getState().source;
+    const originalScore = useStore.getState().score!;
+    const override = { ...originalScore, metadata: { ...originalScore.metadata, key: 'G' as const } };
+
+    await useStore.getState().play(override);
+
+    expect(useStore.getState().player.loadScore).toHaveBeenCalledWith(override);
+    expect(useStore.getState().source).toBe(originalSource);
+    expect(useStore.getState().score).toBe(originalScore);
+    expect(useStore.getState().currentScoreId).toBeNull();
+  });
+
   it('保存失败时阻止切换，修复存储后仍能保存原稿并进入目标文档', async () => {
     const { useStore, library } = await setup();
     const a = library.createMyScore(source('A'), 'A');
@@ -406,14 +421,89 @@ describe('播放与练习统计', () => {
     expect(loadPracticeLog()[toPracticeDateKey(new Date())]).toBe(2);
   });
 
-  it('未保存到曲谱库的草稿播放不写入每日练习记录', async () => {
-    const { useStore } = await setup();
-    const { loadPracticeLog } = await import('../services/practiceLog');
+  it('未保存草稿起播自动进入我的谱子、记录练习，后续编辑不重复建谱', async () => {
+    const { useStore, library } = await setup();
+    const { loadPracticeLog, toPracticeDateKey } = await import('../services/practiceLog');
+    expect(useStore.getState().currentScoreId).toBeNull();
+    const draftSource = source('草稿练习');
+    useStore.getState().setSource(draftSource);
+
+    const callback = vi.mocked(useStore.getState().player.setStatusChangeCallback).mock.calls[0][0];
+    callback('playing');
+    const id = useStore.getState().currentScoreId;
+    expect(id).not.toBeNull();
+    expect(library.findMyScore(id!)).toMatchObject({
+      title: '草稿练习',
+      source: draftSource,
+      practiceCount: 1,
+    });
+    expect(library.findMyScore(id!)?.lastPracticedAt).toBeGreaterThan(0);
+    expect(library.loadMyScores()).toHaveLength(1);
+    expect(loadPracticeLog()).toEqual({ [toPracticeDateKey(new Date())]: 1 });
+    expect(JSON.parse(storage.getItem(DRAFT_KEY)!).currentScoreId).toBe(id);
+
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(library.loadMyScores()).toHaveLength(1);
+
+    callback('paused');
+    callback('playing');
+    expect(library.findMyScore(id!)?.practiceCount).toBe(1);
+    callback('idle');
+    callback('playing');
+    expect(library.findMyScore(id!)?.practiceCount).toBe(2);
+    expect(library.loadMyScores()).toHaveLength(1);
+    expect(useStore.getState().currentScoreId).toBe(id);
+  });
+
+  it('公共曲谱起播自动创建我的谱子副本并绑定，之后编辑同一首', async () => {
+    const { useStore, library } = await setup();
+    const lesson = { id: 'bamboo-test', name: '竹笛测试曲目', source: source('竹笛测试曲目') };
+    expect(useStore.getState().loadTemplate(lesson)).toBe(true);
+    expect(useStore.getState().currentScoreId).toBeNull();
+    expect(library.loadMyScores()).toHaveLength(0);
+
+    const callback = vi.mocked(useStore.getState().player.setStatusChangeCallback).mock.calls[0][0];
+    callback('playing');
+    const id = useStore.getState().currentScoreId!;
+    expect(id).not.toBeNull();
+    expect(library.findMyScore(id)).toMatchObject({
+      title: '竹笛测试曲目',
+      source: lesson.source,
+      practiceCount: 1,
+    });
+
+    useStore.getState().setSource(source('我的竹笛副本', '5 6 7 1'));
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(library.loadMyScores()).toHaveLength(1);
+    expect(useStore.getState().currentScoreId).toBe(id);
+    expect(library.findMyScore(id)?.source).toBe(source('我的竹笛副本', '5 6 7 1'));
+  });
+
+  it('草稿与已有个人曲谱逐字相同时绑到已有曲谱，不重复创建', async () => {
+    const { useStore, library } = await setup();
+    const sameSource = source('已有曲谱');
+    const existing = library.createMyScore(sameSource, '已有曲谱');
+    expect(useStore.getState().loadTemplate({ id: 'same', name: '已有曲谱', source: sameSource })).toBe(true);
     expect(useStore.getState().currentScoreId).toBeNull();
 
     const callback = vi.mocked(useStore.getState().player.setStatusChangeCallback).mock.calls[0][0];
     callback('playing');
-    expect(loadPracticeLog()).toEqual({});
+    expect(useStore.getState().currentScoreId).toBe(existing.id);
+    expect(library.loadMyScores()).toHaveLength(1);
+    expect(library.findMyScore(existing.id)?.practiceCount).toBe(1);
+  });
+
+  it('打开曲谱记录上次打开时间，不改变上次编辑时间', async () => {
+    const { useStore, library } = await setup();
+    const score = library.createMyScore(source('打开记录'), '打开记录');
+    const originalUpdatedAt = score.updatedAt;
+    vi.setSystemTime(new Date(originalUpdatedAt + 60_000));
+    useStore.getState().loadMyScore(score.id);
+    const opened = library.findMyScore(score.id)!;
+    expect(opened.updatedAt).toBe(originalUpdatedAt);
+    expect(opened.lastOpenedAt).toBe(originalUpdatedAt + 60_000);
+    expect(useStore.getState().myScores.find(item => item.id === score.id)?.lastOpenedAt)
+      .toBe(originalUpdatedAt + 60_000);
   });
 });
 
@@ -577,6 +667,22 @@ describe('公共曲谱模板加载', () => {
     expect(useStore.getState().loadLibraryScore('examples', 'twinkle')).toBe(true);
     expect(useStore.getState().currentScoreId).toBeNull();
     expect(library.loadMyScores()).toHaveLength(0);
+  });
+
+  it('社区曲谱按临时草稿载入编辑页，编辑后才生成我的谱子副本', async () => {
+    const { useStore, library } = await setup();
+    const a = library.createMyScore(source('A'), 'A');
+    useStore.getState().loadMyScore(a.id);
+    const community = source('社区曲谱', '3 3 4 5');
+    expect(useStore.getState().loadSourceAsDraft(community)).toBe(true);
+    expect(useStore.getState()).toMatchObject({ source: community, currentScoreId: null, saveStatus: 'idle' });
+    expect(library.loadMyScores()).toHaveLength(1);
+    expect(JSON.parse(storage.getItem(DRAFT_KEY)!)).toMatchObject({ source: community, currentScoreId: null });
+    useStore.getState().setSource(source('社区曲谱副本', '5 6 7 1'));
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(library.loadMyScores()).toHaveLength(2);
+    expect(useStore.getState().currentScoreId).not.toBe(a.id);
+    expect(library.findMyScore(a.id)?.source).toBe(source('A'));
   });
 });
 

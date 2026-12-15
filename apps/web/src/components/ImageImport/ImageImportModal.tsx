@@ -186,8 +186,8 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
                     onClick={() => fileInputRef.current?.click()}
                     className={`border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-colors ${
                       dragActive
-                        ? 'border-highlight bg-blue-50'
-                        : 'border-barline hover:border-highlight hover:bg-gray-50'
+                        ? 'border-highlight bg-selection'
+                        : 'border-barline hover:border-highlight hover:bg-canvas'
                     }`}
                   >
                     <div className="space-y-3">
@@ -224,8 +224,8 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
 
                 {/* 错误提示 */}
                 {(selectionError || ocrError) && (
-                  <div className="bg-red-50 border border-red-200 rounded-md p-4">
-                    <p className="text-sm font-medium text-red-800">❌ {selectionError ?? ocrError?.message}</p>
+                  <div className="bg-error-soft border border-error-mark rounded-md p-4">
+                    <p className="text-sm font-medium text-error">❌ {selectionError ?? ocrError?.message}</p>
                   </div>
                 )}
               </div>
@@ -249,7 +249,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
             <div className="flex items-center gap-3">
               <button
                 onClick={handleClose}
-                className="px-4 py-2 border border-barline text-ink rounded-md hover:bg-gray-50 transition-colors"
+                className="px-4 py-2 border border-barline text-ink rounded-md hover:bg-canvas transition-colors"
               >
                 取消
               </button>
@@ -261,7 +261,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
                   ocrStatus === 'recognizing' ||
                   ocrStatus === 'postprocessing'
                 }
-                className="px-4 py-2 bg-highlight text-white rounded-md hover:bg-opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="px-4 py-2 primary-action rounded-md"
               >
                 开始识别
               </button>

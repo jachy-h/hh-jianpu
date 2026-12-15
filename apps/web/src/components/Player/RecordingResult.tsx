@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import confetti from 'canvas-confetti';
+import { readDesignColor } from '@hh-jianpu/score-view';
 import { playRecordingResultSound } from '../../adapters/audio/recording-result-sound';
 import { getPracticeQuote } from '../../practiceQuotes';
 import Modal from '../ui/Modal';
@@ -20,32 +21,22 @@ interface RecordingResultProps {
   readonly onClose: () => void;
 }
 
-const CONFETTI_COLORS = ['#2563EB', '#16A34A', '#F59E0B', '#EC4899', '#8B5CF6', '#06B6D4', '#EF4444'];
-
-const randomBetween = (min: number, max: number) => min + Math.random() * (max - min);
-
 function fireConfetti() {
-  const colors = [...CONFETTI_COLORS].sort(() => Math.random() - 0.5).slice(0, 4 + Math.floor(Math.random() * 3));
-  const common = { colors, disableForReducedMotion: true, zIndex: 80 };
-  const burst = (originX: number, angle: number, spread: number, count: number, scalar: number) => {
-    confetti({
-      ...common,
-      particleCount: count,
-      angle,
-      spread,
-      startVelocity: randomBetween(32, 52),
-      decay: randomBetween(0.88, 0.94),
-      scalar,
-      drift: randomBetween(-0.45, 0.45),
-      origin: { x: originX + randomBetween(-0.04, 0.04), y: 0.58 },
-    });
-  };
-  burst(0, 62, randomBetween(48, 68), 70 + Math.floor(Math.random() * 50), randomBetween(0.8, 1.15));
-  burst(1, 118, randomBetween(48, 68), 70 + Math.floor(Math.random() * 50), randomBetween(0.8, 1.15));
-  const timer = window.setTimeout(() => {
-    burst(0.5, 90, randomBetween(95, 140), 80 + Math.floor(Math.random() * 70), randomBetween(0.9, 1.25));
-  }, 220);
-  return () => window.clearTimeout(timer);
+  const colors = getComputedStyle(document.documentElement);
+  void confetti({
+    colors: ['primary', 'accent', 'accent-warm'].map(name => {
+      const color = readDesignColor(name, colors);
+      // canvas-confetti 通过十六进制读取粒子颜色。
+      return '#' + color.slice(4, -1).split(',').map(channel => Number(channel).toString(16).padStart(2, '0')).join('');
+    }),
+    particleCount: 30,
+    ticks: 115,
+    startVelocity: 23,
+    spread: 58,
+    origin: { x: 0.5, y: 0.42 },
+    disableForReducedMotion: true,
+    zIndex: 80,
+  });
 }
 
 export const RecordingResult: React.FC<RecordingResultProps> = ({ result, clips, onClose }) => {
@@ -56,7 +47,7 @@ export const RecordingResult: React.FC<RecordingResultProps> = ({ result, clips,
 
   useEffect(() => {
     if (!result) return;
-    return fireConfetti();
+    fireConfetti();
   }, [result]);
 
   useEffect(() => {
@@ -119,7 +110,7 @@ export const RecordingResult: React.FC<RecordingResultProps> = ({ result, clips,
       onConfirm={onClose}
       labelledBy="recording-result-title"
       closeOnBackdrop={false}
-      className="z-[70] bg-stone-950/65 backdrop-blur-sm"
+      className="z-[70] bg-dark-base/95"
     >
       <div className="practice-result">
         <View {...templateProps} />

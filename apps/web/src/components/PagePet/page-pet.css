@@ -50,6 +50,72 @@
   pointer-events: none;
 }
 
+/* 点击小猫后弹出的漫画对话气泡，锚定在小猫上方。 */
+.page-pet__bubble {
+  position: absolute;
+  right: 4px;
+  bottom: calc(100% - 14px);
+  z-index: 2;
+  min-width: 96px;
+  max-width: min(240px, calc(100vw - 40px));
+  padding: 10px 14px;
+  border: 2px solid var(--hh-text-primary);
+  border-radius: 14px 14px 14px 6px;
+  background: var(--hh-surface);
+  color: var(--hh-text-primary);
+  box-shadow: 3px 4px 0 rgb(var(--hh-rgb-border));
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  transform-origin: 82% 100%;
+  animation: page-pet-bubble-in 160ms ease-out;
+}
+
+.page-pet__bubble::before,
+.page-pet__bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  width: 0;
+  height: 0;
+  border-style: solid;
+}
+
+.page-pet__bubble::before {
+  right: 28px;
+  border-width: 11px 9px 0 9px;
+  border-color: var(--hh-text-primary) transparent transparent transparent;
+}
+
+.page-pet__bubble::after {
+  right: 30px;
+  border-width: 9px 7px 0 7px;
+  border-color: var(--hh-surface) transparent transparent transparent;
+}
+
+.page-pet__bubble--code {
+  padding: 11px 16px;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+@keyframes page-pet-bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 /* 命中区只覆盖猫身，透明留白不拦截卡片点击。 */
 .page-pet__hit {
   position: absolute;
@@ -112,6 +178,10 @@
 @media (prefers-reduced-motion: reduce) {
   .page-pet {
     transition: none;
+  }
+
+  .page-pet__bubble {
+    animation: none;
   }
 
   .page-pet-den__tail {

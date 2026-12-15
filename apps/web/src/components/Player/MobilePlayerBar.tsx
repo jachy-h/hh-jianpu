@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import type { PlaybackStatus } from '@hh-jianpu/core';
 import { PLAYBACK_INSTRUMENTS } from '../../services/timbres';
 import Modal from '../ui/Modal';
+import Tooltip from '../ui/Tooltip';
 import RecordingControl, { type RecordingControlHandle } from './RecordingControl';
 import type { FollowMode } from '../../services/playbackPreferences';
 import { useOrientationLock } from '../../hooks/useOrientationLock';
+import { getPlaybackArea } from '../../services/playbackFocus';
 
 const DELAY_BEATS = [0, 4, 8, 16] as const;
 const PRACTICE_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5] as const;
@@ -76,10 +78,10 @@ interface MobilePlayerBarProps {
 }
 
 const optionButtonClass = (active: boolean) =>
-  `rounded-xl border px-3 py-2 text-sm transition-colors ${
+  `rounded-xl border px-3 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${
     active
-      ? 'border-blue-300 bg-blue-50 font-medium text-highlight'
-      : 'border-barline bg-white text-ink hover:border-blue-200 hover:bg-stone-50'
+      ? 'selected-control font-medium'
+      : 'secondary-control'
   }`;
 
 const PlayIcon: React.FC = () => (
@@ -184,11 +186,11 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
   return (
     <div
       data-page-pet-floor
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-barline bg-white/95 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-8px_24px_rgba(28,25,23,0.06)]"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-divider bg-control pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-8px_24px_rgba(28,25,23,0.06)]"
     >
       {loopModeActive && (
         <div className="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex justify-center px-3">
-          <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-blue-200 bg-blue-50/95 px-3 py-1.5 text-[11px] font-semibold text-highlight shadow-lg" role="status">
+          <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-select-border bg-selection px-3 py-1.5 text-[11px] font-semibold text-link shadow-sm" role="status">
             <span className="min-w-0 text-center">
               {loopSelection
                 ? loopSelection.endMeasure === null
@@ -197,14 +199,15 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                 : '点击小节设置循环段'}
             </span>
             {loopSelection && (
-              <button
-                type="button"
-                onClick={onClearLoopSelection}
-                className="rounded border border-red-200 bg-red-50 px-2 py-1 font-semibold text-error hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-500"
-                title="清除循环"
-              >
-                清除循环
-              </button>
+              <Tooltip content="清除循环" placement="top">
+                <button
+                  type="button"
+                  onClick={onClearLoopSelection}
+                  className="rounded border border-divider bg-error-soft px-2 py-1 font-semibold text-error hover:bg-error-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-error"
+                >
+                  清除循环
+                </button>
+              </Tooltip>
             )}
           </div>
         </div>
@@ -212,7 +215,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
 
       <div className="px-3">
         <div
-          className="h-1 overflow-hidden rounded-full bg-stone-200"
+          className="h-1.5 overflow-hidden rounded-full border border-divider bg-paper"
           role="progressbar"
           aria-label="播放进度"
           aria-valuemin={0}
@@ -220,7 +223,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
           aria-valuenow={Math.max(0, currentMeasure)}
         >
           <div
-            className="h-full rounded-full bg-highlight transition-[width] duration-300"
+            className="h-full rounded-full bg-beat-active transition-[width] duration-300"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -240,87 +243,99 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
 
           <div className="flex items-center gap-1">
             <RecordingControl layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} controlRef={recordingControlRef} />
-            <button
-              ref={playButtonRef}
-              type="button"
+            <Tooltip
+              content={instrumentProgress !== null ? `音色准备中 ${instrumentProgress}%` : playLabel}
+              placement="top"
               disabled={isLoading}
-              aria-busy={isLoading}
-              onClick={handlePlayClick}
-              className={`relative grid h-14 w-14 shrink-0 place-items-center rounded-full text-white shadow-md ${
-                isMetronomeActive ? 'bg-amber-500 hover:bg-amber-600' : 'bg-highlight hover:bg-blue-700'
-              }`}
-              title={instrumentProgress !== null ? `音色准备中 ${instrumentProgress}%` : playLabel}
-              aria-label={playLabel}
             >
-              <span role="status" className="sr-only">{isLoading ? '音色准备中' : ''}</span>
-              {instrumentProgress !== null && (
-                <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 56 56">
-                  <circle cx="28" cy="28" r="25" fill="none" stroke="currentColor" strokeWidth="2" opacity="0.25" />
-                  <circle
-                    cx="28"
-                    cy="28"
-                    r="25"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    pathLength="100"
-                    strokeDasharray={`${instrumentProgress} 100`}
-                  />
-                </svg>
-              )}
-              {isLoading && instrumentProgress !== null ? (
-                <span className="text-xs tabular-nums">{instrumentProgress}%</span>
-              ) : isLoading ? (
-                <svg className="animate-spin" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
-                  <path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-                </svg>
-              ) : isMetronomeActive && countdownValue > 0 ? (
-                <span className="text-lg font-bold tabular-nums">{countdownValue}</span>
-              ) : isPlaying ? (
-                <PauseIcon />
-              ) : (
-                <PlayIcon />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={onStop}
-              disabled={status === 'idle' && !isLoading && !isMetronomeActive}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-ink hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
-              title="停止"
-              aria-label="停止"
-            >
-              <StopIcon />
-            </button>
+              <button
+                ref={playButtonRef}
+                type="button"
+                disabled={isLoading}
+                aria-busy={isLoading}
+                onClick={handlePlayClick}
+                className={`relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full shadow-sm ${
+                  isMetronomeActive
+                    ? 'playback-button-countdown'
+                    : isPlaying
+                      ? 'playback-button-active'
+                      : 'playback-button'
+                }`}
+                aria-label={playLabel}
+              >
+                <span role="status" className="sr-only">{isLoading ? '音色准备中' : ''}</span>
+                {instrumentProgress !== null && (
+                  <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 56 56">
+                    <circle cx="28" cy="28" r="25" fill="none" stroke="currentColor" strokeWidth="2" opacity="0.25" />
+                    <circle
+                      cx="28"
+                      cy="28"
+                      r="25"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      pathLength="100"
+                      strokeDasharray={`${instrumentProgress} 100`}
+                    />
+                  </svg>
+                )}
+                {isLoading && instrumentProgress !== null ? (
+                  <span className="text-xs tabular-nums">{instrumentProgress}%</span>
+                ) : isLoading ? (
+                  <svg className="animate-spin" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+                    <path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                  </svg>
+                ) : isMetronomeActive && countdownValue > 0 ? (
+                  <span className="text-lg font-bold tabular-nums">{countdownValue}</span>
+                ) : isPlaying ? (
+                  <PauseIcon />
+                ) : (
+                  <PlayIcon />
+                )}
+              </button>
+            </Tooltip>
+            <Tooltip content="停止" placement="top">
+              <button
+                type="button"
+                onClick={onStop}
+                disabled={status === 'idle' && !isLoading && !isMetronomeActive}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-lg secondary-control disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="停止"
+              >
+                <StopIcon />
+              </button>
+            </Tooltip>
           </div>
 
           <div className="flex shrink-0 items-center justify-self-end gap-1">
             {onToggleLoopMode && (
+              <Tooltip content={loopModeActive ? '退出循环练习' : '开启循环练习'} placement="top">
+                <button
+                  type="button"
+                  onClick={onToggleLoopMode}
+                  aria-pressed={loopModeActive}
+                  aria-label={loopModeActive ? '退出循环练习' : '开启循环练习'}
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition-colors ${
+                    loopModeActive
+                      ? 'selected-control'
+                      : 'secondary-control'
+                  }`}
+                >
+                  <LoopIcon />
+                </button>
+              </Tooltip>
+            )}
+            <Tooltip content="展开演奏控制" placement="top">
               <button
                 type="button"
-                onClick={onToggleLoopMode}
-                aria-pressed={loopModeActive}
-                aria-label={loopModeActive ? '退出循环练习' : '开启循环练习'}
-                title={loopModeActive ? '退出循环练习' : '开启循环练习'}
-                className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition-colors ${
-                  loopModeActive
-                    ? 'border-blue-300 bg-blue-50 text-highlight'
-                    : 'border-barline text-played hover:bg-stone-50 hover:text-ink'
-                }`}
+                onClick={() => setSettingsOpen(true)}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl secondary-control"
+                aria-label="展开演奏控制"
               >
-                <LoopIcon />
+                <ChevronUpIcon />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-barline text-played transition-colors hover:bg-stone-50 hover:text-ink"
-              aria-label="展开演奏控制"
-              title="展开演奏控制"
-            >
-              <ChevronUpIcon />
-            </button>
+            </Tooltip>
           </div>
         </div>
       </div>
@@ -330,10 +345,11 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
         onClose={() => setSettingsOpen(false)}
         labelledBy="mobile-transport-title"
         className="max-w-none !m-0 !mt-auto !max-h-[88dvh] !w-full !rounded-b-none !rounded-t-2xl"
+        returnFocus={getPlaybackArea}
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-barline px-5 pb-3 pt-2">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-divider px-5 pb-3 pt-2">
           <div className="min-w-0">
-            <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-stone-300" aria-hidden="true" />
+            <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-divider" aria-hidden="true" />
             <h2 id="mobile-transport-title" className="truncate text-lg font-semibold">
               {scoreTitle || '演奏控制'}
             </h2>
@@ -346,7 +362,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
             type="button"
             aria-label="关闭演奏控制"
             onClick={() => setSettingsOpen(false)}
-            className="rounded px-2 py-1 text-played hover:bg-stone-100"
+            className="secondary-control rounded px-2 py-1"
           >
             ✕
           </button>
@@ -375,7 +391,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
 
           <fieldset>
             <legend className="mb-3 text-sm font-semibold">节拍器</legend>
-            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-barline px-4 py-3">
+            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-divider px-4 py-3">
               <span>
                 <span className="block text-sm font-medium">播放时节拍器</span>
                 <span className="mt-1 block text-xs text-played">与音符同时发声，练习时保持速度</span>
@@ -384,10 +400,10 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                 type="checkbox"
                 checked={metronomeEnabled}
                 onChange={event => onMetronomeEnabledChange(event.target.checked)}
-                className="h-4 w-4 accent-blue-600"
+                className="h-4 w-4 accent-link"
               />
             </label>
-            <div className="mt-3 flex items-center gap-3 rounded-xl border border-barline px-4 py-3">
+            <div className="mt-3 flex items-center gap-3 rounded-xl border border-divider px-4 py-3">
               <span className="text-sm font-medium">速度</span>
               <input
                 type="range"
@@ -395,7 +411,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                 max={240}
                 value={tempo}
                 onChange={event => onTempoChange(parseInt(event.target.value, 10))}
-                className="min-w-0 flex-1 accent-highlight"
+                className="min-w-0 flex-1 accent-link"
                 aria-label="曲谱速度"
               />
               <span className="w-10 text-right font-mono text-sm tabular-nums text-ink">{tempo}</span>
@@ -474,7 +490,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                 <label
                   key={option.value}
                   className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 ${
-                    layoutMode === option.value ? 'border-blue-300 bg-blue-50' : 'border-barline hover:bg-stone-50'
+                    layoutMode === option.value ? 'border-select-border bg-selection hover:bg-selection-hover' : 'border-control-border bg-control hover:bg-selection'
                   }`}
                 >
                   <input
@@ -483,7 +499,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                     value={option.value}
                     checked={layoutMode === option.value}
                     onChange={() => onLayoutModeChange(option.value)}
-                    className="mt-1 accent-blue-600"
+                    className="mt-1 accent-link"
                   />
                   <span>
                     <span className="block text-sm font-medium">{option.label}</span>
@@ -494,7 +510,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
             </div>
           </fieldset>
 
-          <label className="flex cursor-pointer items-center justify-between gap-4 border-t border-barline pt-4">
+          <label className="flex cursor-pointer items-center justify-between gap-4 border-t border-divider pt-4">
             <span>
               <span className="block text-sm font-medium">按源码换行</span>
               <span className="mt-1 block text-xs text-played">保留谱文中指定的换行位置</span>
@@ -503,12 +519,12 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
               type="checkbox"
               checked={respectSourceLineBreaks}
               onChange={event => onRespectSourceLineBreaksChange(event.target.checked)}
-              className="h-4 w-4 accent-blue-600"
+              className="h-4 w-4 accent-link"
             />
           </label>
 
           {voices?.length ? (
-            <fieldset className="border-t border-barline pt-4">
+            <fieldset className="border-t border-divider pt-4">
               <legend className="mb-3 text-sm font-semibold">声部</legend>
               <div className="grid grid-cols-2 gap-2">
                 {voices.map(voice => {
@@ -530,12 +546,12 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
           ) : null}
 
           {orientationLock.supported && (
-            <fieldset className="border-t border-barline pt-4">
+            <fieldset className="border-t border-divider pt-4">
               <legend className="mb-3 text-sm font-semibold">横屏</legend>
               <button
                 type="button"
                 onClick={() => void orientationLock.lockLandscape()}
-                className="rounded-xl border border-barline bg-white px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:border-blue-200 hover:bg-stone-50"
+                className="rounded-xl secondary-control px-4 py-2.5 text-sm font-medium"
               >
                 锁定横屏
               </button>
@@ -543,7 +559,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                 横屏会显示更多谱行；部分浏览器需要全屏后才允许锁定。
               </p>
               {orientationLock.message && (
-                <p role="status" className="mt-1 text-xs text-highlight">{orientationLock.message}</p>
+                <p role="status" className="mt-1 text-xs text-link">{orientationLock.message}</p>
               )}
             </fieldset>
           )}

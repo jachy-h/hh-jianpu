@@ -44,7 +44,7 @@ describe('录音目录持久化', () => {
     const pitchTrack = [{ t: 0, m: 60, b: 0 }, { t: 0.5, m: 62, b: 1 }];
     const result = await service.saveRecordingClip({
       id: 'clip-1', scoreId: 'score-1', mimeType: 'audio/webm;codecs=opus',
-      durationSec: 12.5, createdAt: 100, blob: sampleBlob(), pitchTrack,
+      durationSec: 12.5, createdAt: 100, blob: sampleBlob(), pitchTrack, scoreKey: 'G',
     });
     expect(result.warning).toBeNull();
 
@@ -53,7 +53,7 @@ describe('录音目录持久化', () => {
     const metadata = JSON.parse(scoreDirectory?.files.get('clip-1.json') ?? '{}');
     expect(metadata).toMatchObject({
       format: 'hh-jianpu-recording', version: 1, id: 'clip-1', scoreId: 'score-1',
-      durationSec: 12.5, fileName: 'clip-1.webm', pitchTrack,
+      durationSec: 12.5, fileName: 'clip-1.webm', pitchTrack, scoreKey: 'G',
     });
   });
 
@@ -64,12 +64,12 @@ describe('录音目录持久化', () => {
     const pitchTrack = [{ t: 0, m: 60, b: 0 }, { t: 0.5, m: 62, b: 1 }];
     await service.saveRecordingClip({
       id: 'clip-1', scoreId: 'score-1', mimeType: 'audio/webm;codecs=opus',
-      durationSec: 12.5, createdAt: 100, blob: sampleBlob(), pitchTrack,
+      durationSec: 12.5, createdAt: 100, blob: sampleBlob(), pitchTrack, scoreKey: 'G',
     });
 
     const loaded = await service.loadRecordingClips('score-1');
     expect(loaded).toHaveLength(1);
-    expect(loaded[0]).toMatchObject({ id: 'clip-1', scoreId: 'score-1', durationSec: 12.5, pitchTrack });
+    expect(loaded[0]).toMatchObject({ id: 'clip-1', scoreId: 'score-1', durationSec: 12.5, pitchTrack, scoreKey: 'G' });
     expect(loaded[0].blob.type).toBe('audio/webm;codecs=opus');
     expect(new Uint8Array(await loaded[0].blob.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4]));
   });

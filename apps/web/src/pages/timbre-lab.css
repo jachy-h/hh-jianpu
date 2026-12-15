@@ -9,15 +9,15 @@
 }
 .timbre-card {
   overflow: hidden;
-  border: 1px solid #dce1d8;
+  border: 1px solid var(--hh-border);
   border-radius: 12px;
-  background: #faf9f3;
+  background: var(--hh-surface);
 }
 .timbre-picture {
   position: relative;
   display: grid;
   place-items: center;
-  background: #ede4d3;
+  background: var(--hh-accent-soft);
 }
 .timbre-picture img {
   display: block;
@@ -33,20 +33,20 @@
   padding: 14px 18px;
 }
 .timbre-card h2 { margin: 0; font-size: 19px; font-weight: 400; }
-.timbre-card-tuning { color: #52645a; font-size: 12px; }
+.timbre-card-tuning { color: var(--hh-text-secondary); font-size: 12px; }
 .timbre-preview {
   position: absolute;
   padding: 9px 18px;
   min-height: 44px;
-  border: 1px solid #fff8;
-  border-radius: 999px;
-  background: #263a31;
-  color: white;
+  border: 1px solid var(--hh-border);
+  border-radius: 6px;
+  background: var(--hh-primary);
+  color: var(--hh-primary-foreground);
   font: 600 14px sans-serif;
   cursor: pointer;
   transition: opacity .15s;
 }
-.timbre-preview:focus-visible { outline: 3px solid #a1683a; outline-offset: 3px; }
+.timbre-preview:focus-visible { outline: 3px solid var(--hh-link); outline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) {
   .timbre-picture:not(:hover) .timbre-preview:not(:focus-visible):not([aria-pressed="true"]) {
     opacity: 0;
@@ -58,8 +58,8 @@
   width: min(100%, 28rem);
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid #b6c2b6;
+  border: 1px solid var(--hh-control-border);
   border-radius: 6px;
-  background: #faf9f3;
+  background: var(--hh-surface);
   color: inherit;
 }

@@ -36,7 +36,7 @@ export const PracticeToolbar: React.FC<PracticeToolbarProps> = ({ score, prefere
     <div className="toolbar-speed"><ArcPicker title="速度" values={TEMPO_VALUES} value={pref.tempo} format={formatTempo} triggerText={formatTempo(pref.tempo)} open={openPicker === 'tempo'} disabled={!ready}
       onOpen={open => setOpenPicker(open ? 'tempo' : null)} onChange={tempo => onPreference({ tempo })} /></div>
     <div className="toolbar-transport">
-      <button className="toolbar-play" disabled={!ready} onClick={onPlay} aria-label={busy ? '取消预备' : status === 'playing' ? '暂停播放' : status === 'paused' ? '继续播放' : '开始播放'}>
+      <button className="toolbar-play" data-countdown={busy && remaining > 0 ? true : undefined} disabled={!ready} onClick={onPlay} aria-label={busy ? '取消预备' : status === 'playing' ? '暂停播放' : status === 'paused' ? '继续播放' : '开始播放'}>
         <span aria-hidden="true">{busy ? remaining || '…' : status === 'playing' ? 'Ⅱ' : '▶'}</span>
         {busy ? '取消' : status === 'playing' ? '暂停' : status === 'paused' ? '继续' : '播放'}
       </button>

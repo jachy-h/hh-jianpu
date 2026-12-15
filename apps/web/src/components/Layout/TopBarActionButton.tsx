@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import ButtonTip from '../ui/ButtonTip';
+import Tooltip from '../ui/Tooltip';
 
 export interface TopBarActionButtonProps {
   /** 图标，移动端只显示图标。 */
@@ -42,8 +43,7 @@ const TopBarActionButton: React.FC<TopBarActionButtonProps> = ({
   ariaLabel,
   to,
 }) => {
-  const actionClassName = `inline-flex h-8 shrink-0 select-none items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-stone-600 transition-[background-color,color,box-shadow] duration-150 hover:bg-white hover:text-blue-700 hover:shadow-[0_1px_3px_rgba(28,25,23,0.08)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight/35 disabled:cursor-not-allowed disabled:opacity-40 ${shortLabel ? 'max-sm:px-2' : 'max-sm:w-8 max-sm:px-0'} ${active ? 'bg-white text-highlight shadow-sm' : ''} ${className}`.trim();
-  const title = typeof tip === 'string' ? tip : label;
+  const actionClassName = `topbar-action inline-flex h-8 shrink-0 select-none items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-secondary transition-colors duration-150 enabled:hover:bg-selection enabled:active:bg-selection-hover enabled:hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:bg-disabled disabled:text-muted ${shortLabel ? 'max-sm:px-2' : 'max-sm:w-8 max-sm:px-0'} ${active ? 'bg-selection text-link' : ''} ${className}`.trim();
   const content = (
     <>
       <span aria-hidden="true" className="grid shrink-0 place-items-center">
@@ -57,15 +57,17 @@ const TopBarActionButton: React.FC<TopBarActionButtonProps> = ({
 
   if (to) {
     return (
-      <Link
-        to={to}
-        onClick={onClick}
-        aria-label={ariaLabel ?? label}
-        title={title}
-        className={actionClassName}
-      >
-        {content}
-      </Link>
+      <Tooltip content={tip} placement="bottom">
+        <Link
+          to={to}
+          onClick={onClick}
+          aria-label={ariaLabel ?? label}
+          data-active={active || undefined}
+          className={actionClassName}
+        >
+          {content}
+        </Link>
+      </Tooltip>
     );
   }
 
@@ -78,7 +80,7 @@ const TopBarActionButton: React.FC<TopBarActionButtonProps> = ({
       variant="nude"
       size="sm"
       aria-label={ariaLabel ?? label}
-      title={title}
+      data-active={active || undefined}
       className={actionClassName}
     >
       {content}
