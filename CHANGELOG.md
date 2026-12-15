@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-15
+
 ### Added
 - 「乐器跟谱」新增「练习」模式：支持八孔 G 调洞箫与 12 孔半音阶口琴，按音域平铺选音并联动简谱指法，开启麦克风后显示实时音准尺、短时音高轨迹、错八度与孔位/吹吸提示；每个音保留最近一次稳定成绩与偏差读数。
 - 「我的谱子」点击小黑猫会弹出漫画对话气泡，实时查询候选邀请码后只显示一个未使用邀请码；没有可用邀请码时显示「喵, 暂时没有邀请码了」。气泡显示期间小猫保持静止，不巡逻、不跳动也不触发悬停互动。新增 `community_invite_availability` Supabase RPC 与对应迁移。
