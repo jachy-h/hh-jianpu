@@ -7,11 +7,25 @@ export interface StudioGatewayStatus {
   readonly error?: string;
 }
 
+export interface StudioPiStatus {
+  readonly available: boolean;
+  readonly version?: string;
+  readonly error?: string;
+}
+
 export interface StudioStatus {
   readonly gateway: StudioGatewayStatus;
+  readonly pi: StudioPiStatus;
   readonly latestBatchId: string | null;
   readonly nextArtworkNumber: number;
   readonly batchRoot: string;
+}
+
+export interface StudioIdea {
+  readonly slug: string;
+  readonly name: string;
+  readonly prompt: string;
+  readonly rationale: string;
 }
 
 export interface StudioPreviewAsset {
@@ -111,6 +125,17 @@ export function fetchLatestStudioBatch(): Promise<{ readonly batchId: string | n
 
 export function fetchStudioBatch(batchId: string): Promise<{ readonly batchId: string; readonly batch: StudioBatch | null }> {
   return requestJson(`/batch?batchId=${encodeURIComponent(batchId)}`);
+}
+
+export function fetchStudioHistory(): Promise<{ readonly batches: readonly StudioBatch[] }> {
+  return requestJson('/history');
+}
+
+export function ideateStudioStyles(input: { readonly brief?: string; readonly count?: number }): Promise<{
+  readonly ideas: readonly StudioIdea[];
+  readonly historyCount: number;
+}> {
+  return postJson('/ideate', input);
 }
 
 export function generateStudioPreviews(input: {

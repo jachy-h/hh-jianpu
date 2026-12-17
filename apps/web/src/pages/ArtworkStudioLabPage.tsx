@@ -5,10 +5,11 @@ import {
   HEX_COLOR_PATTERN, MAX_STYLES, SAMPLE_STYLES, SLUG_PATTERN, TARGET_MASTER_SIZE,
   formatBatchDate, suggestArtworkId, type ArtworkStyleInput,
 } from '../features/artwork-studio/config';
+import { XIAO_ARTWORKS } from '../components/Player/result-templates/xiaoArtworks';
 import {
-  confirmStudioSelection, enhanceStudioArtworks, fetchLatestStudioBatch, fetchStudioStatus, generateStudioPreviews, importStudioArtworks,
-  sampleArtworkEdgeColors, studioFileUrl,
-  type StudioBatch, type StudioItem, type StudioResult, type StudioStatus,
+  confirmStudioSelection, enhanceStudioArtworks, fetchLatestStudioBatch, fetchStudioHistory, fetchStudioStatus, generateStudioPreviews,
+  ideateStudioStyles, importStudioArtworks, sampleArtworkEdgeColors, studioFileUrl,
+  type StudioBatch, type StudioIdea, type StudioItem, type StudioResult, type StudioStatus,
 } from '../features/artwork-studio/api';
 import './artwork-studio-lab.css';
 
@@ -18,7 +19,8 @@ interface ImportDraft {
   readonly edgeColors: readonly [string, string];
 }
 
-type BusyKind = null | 'confirm' | 'preview' | 'enhance' | 'import';
+type BusyKind = null | 'confirm' | 'preview' | 'enhance' | 'import' | 'ideate';
+type StudioView = 'studio' | 'history';
 
 function errorMessage(error: unknown, fallback = COPY.fallbackError): string {
   return error instanceof Error && error.message ? error.message : fallback;
@@ -114,15 +116,34 @@ function validateImportDrafts(items: readonly StudioItem[], drafts: Readonly<Rec
   return null;
 }
 
+function formatHistoryTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function fullPromptForBatch(batch: StudioBatch, item: StudioItem): string {
+  return batch.basePrompt.trim() ? `${item.prompt.trim()}\n${batch.basePrompt.trim()}` : item.prompt.trim();
+}
+
 const ArtworkStudioLabPage: React.FC = () => {
   const [status, setStatus] = useState<StudioStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(true);
   const [serviceError, setServiceError] = useState('');
+  const [view, setView] = useState<StudioView>('studio');
   const [batchId, setBatchId] = useState(() => formatBatchDate());
   const [basePrompt, setBasePrompt] = useState(DEFAULT_BASE_PROMPT);
-  const [styles, setStyles] = useState<ArtworkStyleInput[]>(() => SAMPLE_STYLES.map(style => ({ ...style })));
+  const [styles, setStyles] = useState<ArtworkStyleInput[]>([]);
   const [batch, setBatch] = useState<StudioBatch | null>(null);
   const [importDrafts, setImportDrafts] = useState<Record<string, ImportDraft>>({});
+  const [ideationBrief, setIdeationBrief] = useState('');
+  const [ideationCount, setIdeationCount] = useState(6);
+  const [ideas, setIdeas] = useState<readonly StudioIdea[]>([]);
+  const [historyBatches, setHistoryBatches] = useState<readonly StudioBatch[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+  const [historyReloadKey, setHistoryReloadKey] = useState(0);
   const [busy, setBusy] = useState<BusyKind>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -171,7 +192,26 @@ const ArtworkStudioLabPage: React.FC = () => {
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => {
+    if (view !== 'history') return;
+    let cancelled = false;
+    setHistoryLoading(true);
+    setHistoryError('');
+    void fetchStudioHistory()
+      .then(result => {
+        if (!cancelled) setHistoryBatches(result.batches);
+      })
+      .catch(failure => {
+        if (!cancelled) setHistoryError(errorMessage(failure));
+      })
+      .finally(() => {
+        if (!cancelled) setHistoryLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [view, historyReloadKey]);
+
   const gatewayReady = Boolean(status?.gateway.available);
+  const piReady = Boolean(status?.pi?.available) && !serviceError;
   const locked = busy !== null;
   const activeBatchId = batch?.batchId ?? batchId;
   const confirmedItems = useMemo(() => batch?.items.filter(item => item.confirmed) ?? [], [batch]);
@@ -208,13 +248,22 @@ const ArtworkStudioLabPage: React.FC = () => {
       const suffix = Number.parseInt(status.latestBatchId.slice(today.length + 1), 10);
       if (Number.isSafeInteger(suffix) && suffix > 0) suggestion = `${today}-${suffix + 1}`;
     }
+    setView('studio');
     setBatch(null);
     setBatchId(suggestion);
     setBasePrompt(DEFAULT_BASE_PROMPT);
-    setStyles(SAMPLE_STYLES.map(style => ({ ...style })));
+    setStyles([]);
     setImportDrafts({});
+    setIdeationBrief('');
+    setIdeationCount(6);
+    setIdeas([]);
     clearFeedback();
     setNotice(COPY.batchReset);
+  };
+
+  const handleSwitchView = (nextView: StudioView) => {
+    setView(nextView);
+    clearFeedback();
   };
 
   const handleBatchIdChange = (value: string) => {
@@ -248,6 +297,48 @@ const ArtworkStudioLabPage: React.FC = () => {
   const handleFillSamples = () => {
     setStyles(SAMPLE_STYLES.map(style => ({ ...style })));
     setNotice('');
+  };
+
+  const handleIdeate = async () => {
+    if (locked) return;
+    setBusy('ideate');
+    clearFeedback();
+    setNotice(COPY.ideating);
+    try {
+      const response = await ideateStudioStyles({ brief: ideationBrief.trim(), count: ideationCount });
+      setIdeas(response.ideas);
+      setNotice(COPY.ideasReady(response.ideas.length));
+    } catch (failure) {
+      setNotice('');
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleAdoptIdeas = (selectedIdeas: readonly StudioIdea[]) => {
+    const base = styles.filter(style => style.name.trim() || style.prompt.trim());
+    const existingSlugs = new Set(base.map(style => style.slug.trim()));
+    const additions = selectedIdeas
+      .filter(idea => !existingSlugs.has(idea.slug))
+      .map(idea => ({ slug: idea.slug, name: idea.name, prompt: idea.prompt }));
+    if (additions.length === 0) return;
+    if (base.length + additions.length > MAX_STYLES) {
+      setError(COPY.validationErrors.tooManyStyles);
+      return;
+    }
+    setError('');
+    setStyles([...base, ...additions]);
+  };
+
+  const handleCopyPrompt = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice(COPY.historyPromptCopied);
+      setError('');
+    } catch {
+      setError(COPY.historyPromptCopyFailed);
+    }
   };
 
   const sampleColorsForItem = (targetBatchId: string, item: StudioItem) => {
@@ -423,7 +514,7 @@ const ArtworkStudioLabPage: React.FC = () => {
     }
   };
 
-  const statusText = statusLoading
+  const gatewayText = statusLoading
     ? COPY.serviceChecking
     : serviceError
       ? COPY.serviceUnavailable
@@ -432,6 +523,13 @@ const ArtworkStudioLabPage: React.FC = () => {
           ? COPY.gatewayConnected(status.gateway.planName ?? '', status.gateway.credits ?? 0)
           : COPY.gatewayDisconnected(status.gateway.error ?? COPY.fallbackError)
         : COPY.serviceChecking;
+  const piText = statusLoading
+    ? COPY.piChecking
+    : serviceError
+      ? COPY.serviceUnavailable
+      : status?.pi?.available
+        ? COPY.piReady(status.pi.version ?? '')
+        : COPY.piUnavailable(status?.pi?.error ?? COPY.fallbackError);
 
   return (
     <main className="artwork-studio">
@@ -447,11 +545,27 @@ const ArtworkStudioLabPage: React.FC = () => {
         </div>
       </header>
 
+      <nav className="artwork-studio-tabs" role="tablist" aria-label={ARTWORK_STUDIO_TITLE}>
+        {(['studio', 'history'] as const).map(tab => (
+          <button key={tab} type="button" role="tab" aria-selected={view === tab}
+            className={view === tab ? 'is-active' : undefined}
+            onClick={() => handleSwitchView(tab)}>
+            {tab === 'studio' ? COPY.viewStudio : COPY.viewHistory}
+          </button>
+        ))}
+      </nav>
+
       <section className="artwork-studio-status" aria-label="本机服务状态">
-        <span className={`artwork-studio-status-dot${gatewayReady && !serviceError ? ' is-ready' : ''}`} aria-hidden="true" />
-        <span role="status">{statusText}</span>
+        <span className="artwork-studio-status-group">
+          <span className={`artwork-studio-status-dot${gatewayReady && !serviceError ? ' is-ready' : ''}`} aria-hidden="true" />
+          <span role="status">{gatewayText}</span>
+        </span>
+        <span className="artwork-studio-status-group">
+          <span className={`artwork-studio-status-dot${piReady ? ' is-ready' : ''}`} aria-hidden="true" />
+          <span>{piText}</span>
+        </span>
         {status?.gateway.available && <span className="artwork-studio-status-meta">{COPY.previewModelHint}</span>}
-        {!statusLoading && (!gatewayReady || serviceError) && (
+        {!statusLoading && (!gatewayReady || !piReady || serviceError) && (
           <button type="button" className="artwork-studio-link-button" onClick={() => void handleRetryStatus()}>{COPY.retryStatus}</button>
         )}
       </section>
@@ -459,7 +573,8 @@ const ArtworkStudioLabPage: React.FC = () => {
       {notice && <p className="artwork-studio-notice" role="status">{notice}</p>}
       {error && <p className="artwork-studio-error" role="alert">{error}</p>}
 
-      <div className="artwork-studio-steps">
+      {view === 'studio' ? (
+        <div className="artwork-studio-steps">
         <section className="artwork-studio-panel" aria-labelledby="artwork-step-1-title">
           <div className="artwork-studio-panel-head">
             <div>
@@ -480,6 +595,67 @@ const ArtworkStudioLabPage: React.FC = () => {
             <textarea rows={3} value={basePrompt} disabled={locked} onChange={event => setBasePrompt(event.target.value)} />
           </label>
 
+          <div className="artwork-studio-ideation">
+            <div className="artwork-studio-panel-head">
+              <div>
+                <h3>{COPY.ideationTitle}</h3>
+                <p>{COPY.ideationDescription}</p>
+              </div>
+              <span className={`artwork-studio-badge${piReady ? ' is-ready' : ''}`}>
+                {piReady ? COPY.piReady(status?.pi?.version ?? '') : COPY.piUnavailable(status?.pi?.error ?? COPY.fallbackError)}
+              </span>
+            </div>
+            <div className="artwork-studio-ideation-controls">
+              <label className="artwork-studio-field">
+                <span>{COPY.ideationBriefLabel}</span>
+                <textarea rows={2} value={ideationBrief} placeholder={COPY.ideationBriefPlaceholder} disabled={locked}
+                  onChange={event => setIdeationBrief(event.target.value)} />
+              </label>
+              <label className="artwork-studio-field">
+                <span>{COPY.ideationCountLabel}</span>
+                <select value={ideationCount} disabled={locked} onChange={event => setIdeationCount(Number(event.target.value))}>
+                  {Array.from({ length: MAX_STYLES }, (_, index) => index + 1).map(count => (
+                    <option key={count} value={count}>{COPY.ideationCountOption(count)}</option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="artwork-studio-button" disabled={locked || !piReady}
+                onClick={() => void handleIdeate()}>
+                {busy === 'ideate' ? COPY.ideating : COPY.ideateButton}
+              </button>
+            </div>
+            <p className="artwork-studio-help">{COPY.ideationMeta}</p>
+            {ideas.length > 0 && (
+              <div className="artwork-studio-ideas">
+                <div className="artwork-studio-styles-head">
+                  <h4>{COPY.ideasTitle(ideas.length)}</h4>
+                  <button type="button" className="artwork-studio-button"
+                    disabled={locked || ideas.every(idea => styles.some(style => style.slug.trim() === idea.slug))}
+                    onClick={() => handleAdoptIdeas(ideas)}>{COPY.adoptAllIdeas}</button>
+                </div>
+                <div className="artwork-studio-idea-grid">
+                  {ideas.map(idea => {
+                    const adopted = styles.some(style => style.slug.trim() === idea.slug);
+                    return (
+                      <article key={idea.slug} className={`artwork-studio-idea${adopted ? ' is-adopted' : ''}`}>
+                        <div className="artwork-studio-card-title">
+                          <h5>{idea.name}</h5>
+                          <code>{idea.slug}</code>
+                        </div>
+                        {idea.rationale && <p className="artwork-studio-idea-rationale">{idea.rationale}</p>}
+                        <pre className="artwork-studio-prompt-block">{idea.prompt}</pre>
+                        <button type="button" className={`artwork-studio-toggle${adopted ? ' is-on' : ''}`}
+                          disabled={locked || adopted} onClick={() => handleAdoptIdeas([idea])}>
+                          {adopted ? COPY.adoptedIdea : COPY.adoptIdea}
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="artwork-studio-styles-head">
             <h3>{COPY.stylesLegend}</h3>
             <div className="artwork-studio-inline-actions">
@@ -488,6 +664,7 @@ const ArtworkStudioLabPage: React.FC = () => {
             </div>
           </div>
           <div className="artwork-studio-style-list">
+            {styles.length === 0 && <p className="artwork-studio-empty">{COPY.noStylesYet}</p>}
             {styles.map((style, index) => (
               <div className="artwork-studio-style-row" key={index}>
                 <div className="artwork-studio-style-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</div>
@@ -516,7 +693,7 @@ const ArtworkStudioLabPage: React.FC = () => {
           </div>
           <div className="artwork-studio-panel-foot">
             <span className="artwork-studio-help">{COPY.previewModelHint} · {COPY.costPreview(styles.length)}</span>
-            <button type="button" className="artwork-studio-primary" disabled={locked || !gatewayReady}
+            <button type="button" className="artwork-studio-primary" disabled={locked || !gatewayReady || styles.length === 0}
               onClick={() => void handleGenerate()}>
               {busy === 'preview' ? COPY.generatingPreviews : COPY.generatePreviews}
             </button>
@@ -715,7 +892,132 @@ const ArtworkStudioLabPage: React.FC = () => {
             </p>
           )}
         </section>
-      </div>
+        </div>
+      ) : (
+        <div className="artwork-studio-history">
+          <section className="artwork-studio-panel" aria-labelledby="artwork-history-title">
+            <div className="artwork-studio-panel-head">
+              <div>
+                <h2 id="artwork-history-title">{COPY.historyTitle}</h2>
+                <p>{COPY.historyDescription}</p>
+              </div>
+              <span className="artwork-studio-count">{COPY.historyPoolHint(XIAO_ARTWORKS.length)}</span>
+            </div>
+            <h3 className="artwork-studio-history-heading">{COPY.historyPoolTitle}</h3>
+            <div className="artwork-studio-history-grid">
+              {XIAO_ARTWORKS.map(artwork => (
+                <article className="artwork-studio-history-card" key={artwork.id}>
+                  <div className="artwork-studio-thumb">
+                    <img src={artwork.source} alt={`${artwork.label} 插画`} loading="lazy" />
+                  </div>
+                  <div className="artwork-studio-card-body">
+                    <div className="artwork-studio-card-title">
+                      <h4>{artwork.label}</h4>
+                      <code>{artwork.id}</code>
+                    </div>
+                    {artwork.prompt ? (
+                      <>
+                        <p className="artwork-studio-prompt-label">{COPY.historyPromptLabel}</p>
+                        <pre className="artwork-studio-prompt-block">{artwork.prompt}</pre>
+                        <button type="button" className="artwork-studio-link-button"
+                          onClick={() => void handleCopyPrompt(artwork.prompt ?? '')}>
+                          {COPY.historyCopyPrompt}
+                        </button>
+                      </>
+                    ) : (
+                      <p className="artwork-studio-help">{COPY.historyOriginalNote}</p>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="artwork-studio-panel" aria-labelledby="artwork-history-batches-title">
+            <div className="artwork-studio-panel-head">
+              <div>
+                <h2 id="artwork-history-batches-title">{COPY.historyBatchesTitle}</h2>
+              </div>
+              <button type="button" className="artwork-studio-button" disabled={historyLoading || locked}
+                onClick={() => setHistoryReloadKey(key => key + 1)}>{COPY.historyBatchesRefresh}</button>
+            </div>
+            {historyLoading ? <p className="artwork-studio-empty">{COPY.historyBatchesLoading}</p>
+              : historyError ? <p className="artwork-studio-empty">{COPY.historyBatchesUnavailable}</p>
+                : historyBatches.length === 0 ? <p className="artwork-studio-empty">{COPY.historyBatchesEmpty}</p>
+                  : (
+                    <div className="artwork-studio-history-batches">
+                      {historyBatches.map(historyBatch => (
+                        <article className="artwork-studio-history-batch" key={historyBatch.batchId}>
+                          <header>
+                            <div>
+                              <h3>{historyBatch.batchId}</h3>
+                              <p className="artwork-studio-help">
+                                {COPY.historyBatchUpdated(formatHistoryTime(historyBatch.updatedAt || historyBatch.createdAt))}
+                              </p>
+                            </div>
+                            {historyBatch.basePrompt?.trim() && (
+                              <details className="artwork-studio-history-base">
+                                <summary>{COPY.historyBasePromptLabel}</summary>
+                                <pre className="artwork-studio-prompt-block">{historyBatch.basePrompt}</pre>
+                              </details>
+                            )}
+                          </header>
+                          <div className="artwork-studio-history-grid">
+                            {historyBatch.items.map(item => {
+                              const imageKind = item.preview ? 'preview' : 'masters';
+                              const imageAsset = item.preview ?? item.master;
+                              const imageUrl = imageAsset
+                                ? studioFileUrl(historyBatch.batchId, imageKind, item.slug, imageAsset.generatedAt)
+                                : '';
+                              const fullPrompt = fullPromptForBatch(historyBatch, item);
+                              return (
+                                <article className="artwork-studio-history-card" key={item.slug}>
+                                  <div className="artwork-studio-thumb">
+                                    {imageUrl ? (
+                                      <a href={imageUrl} target="_blank" rel="noreferrer" aria-label={`${item.name} ${COPY.viewOriginal}`}>
+                                        <img src={imageUrl} alt={`${item.name} 插画`} loading="lazy" />
+                                      </a>
+                                    ) : <p>{COPY.historyEmptyImage}</p>}
+                                  </div>
+                                  <div className="artwork-studio-card-body">
+                                    <div className="artwork-studio-card-title">
+                                      <h4>{item.name}</h4>
+                                      <code>{item.slug}</code>
+                                    </div>
+                                    <div className="artwork-studio-history-badges">
+                                      {item.confirmed && <span className="artwork-studio-badge is-ready">{COPY.historyStatusAdopted}</span>}
+                                      {item.master && <span className="artwork-studio-badge is-ready">{COPY.historyStatusUpscaled}</span>}
+                                      {item.imported && (
+                                        <span className="artwork-studio-badge is-ready">{COPY.historyStatusImported} · {item.imported.artworkId}</span>
+                                      )}
+                                      {!item.confirmed && !item.master && !item.imported && (
+                                        <span className="artwork-studio-badge">{COPY.historyStatusDraft}</span>
+                                      )}
+                                    </div>
+                                    <p className="artwork-studio-prompt-label">{COPY.historyStylePromptLabel}</p>
+                                    <pre className="artwork-studio-prompt-block">{item.prompt}</pre>
+                                    {historyBatch.basePrompt?.trim() && (
+                                      <details className="artwork-studio-history-full">
+                                        <summary>{COPY.historyFullPromptLabel}</summary>
+                                        <pre className="artwork-studio-prompt-block">{fullPrompt}</pre>
+                                      </details>
+                                    )}
+                                    <button type="button" className="artwork-studio-link-button"
+                                      onClick={() => void handleCopyPrompt(fullPrompt)}>
+                                      {COPY.historyCopyPrompt}
+                                    </button>
+                                  </div>
+                                </article>
+                              );
+                            })}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+          </section>
+        </div>
+      )}
     </main>
   );
 };

@@ -1,4 +1,4 @@
-import { execFile as execFileCallback } from 'node:child_process';
+import { execFile as execFileCallback, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { access, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
@@ -33,6 +33,10 @@ const ENTRY_MARKER = '// __ARTWORK_STUDIO_ENTRIES__';
 const MAX_STYLES = 9;
 const TARGET_WIDTH = 2160;
 const TARGET_HEIGHT = 2880;
+const DEFAULT_PI_BIN = process.env.ARTWORK_STUDIO_PI_BIN || 'pi';
+const PI_IDEATION_TIMEOUT_MS = 120_000;
+const EXEC_FILE = promisify(execFileCallback);
+const ANSI_PATTERN = /\u001b\[[0-?]*[ -/]*[@-~]/g;
 
 /** 可返回给客户端的请求错误；默认按 422 处理。 */
 export class ArtworkStudioRequestError extends Error {
@@ -52,6 +56,24 @@ function escapeSingleQuoted(value) {
   return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ');
 }
 
+function escapePromptLiteral(value) {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/\t/g, '\\t');
+}
+
+function unescapeSingleQuoted(value) {
+  return value.replace(/\\(n|r|t|'|\\)/g, (_, character) => {
+    if (character === 'n') return '\n';
+    if (character === 'r') return '\r';
+    if (character === 't') return '\t';
+    return character;
+  });
+}
+
 function artworkVariableName(id) {
   return id.split('-').map((part, index) => index === 0 ? part : `${part[0].toUpperCase()}${part.slice(1)}`).join('');
 }
@@ -67,6 +89,8 @@ export function registerXiaoArtwork(source, entry) {
     throw new ArtworkStudioRequestError('展示名称不能为空，且不超过 40 个字符。');
   }
   const colors = normalizeEdgeColors(entry?.edgeColors);
+  const prompt = typeof entry?.prompt === 'string' ? entry.prompt.trim() : '';
+  if (prompt.length > 8000) throw new ArtworkStudioRequestError('提示词不能超过 8000 个字符。');
   if (!source.includes(IMPORT_MARKER) || !source.includes(ENTRY_MARKER)) {
     throw new ArtworkStudioRequestError('xiaoArtworks.ts 缺少插画工坊插入标记，无法自动登记。', 500);
   }
@@ -78,7 +102,8 @@ export function registerXiaoArtwork(source, entry) {
     throw new ArtworkStudioRequestError(`资源标识重复：${variable}`);
   }
   const importLine = `import ${variable} from './artworks/${id}.jpg';`;
-  const entryLine = `  { id: '${escapeSingleQuoted(id)}', label: '${escapeSingleQuoted(label)}', source: ${variable}, edgeColors: ['${colors[0]}', '${colors[1]}'], layout: 'gallery' },`;
+  const promptField = prompt ? `, prompt: '${escapePromptLiteral(prompt)}'` : '';
+  const entryLine = `  { id: '${escapeSingleQuoted(id)}', label: '${escapeSingleQuoted(label)}', source: ${variable}, edgeColors: ['${colors[0]}', '${colors[1]}'], layout: 'gallery'${promptField} },`;
   return source
     .replace(IMPORT_MARKER, `${importLine}\n${IMPORT_MARKER}`)
     .replace(ENTRY_MARKER, `${entryLine}\n${ENTRY_MARKER}`);
@@ -338,6 +363,199 @@ async function readManifest(manifestPath) {
   }
 }
 
+/** 从 xiaoArtworks.ts 解析已有带提示词的插画，供历史展示与 Pi 构思参考。 */
+export function parseManifestHistory(source) {
+  const entries = [];
+  for (const line of String(source).split('\n')) {
+    if (!line.includes('prompt:') || !line.includes("id: '")) continue;
+    const idMap = /\bid:\s*'([^']+)'/.exec(line);
+    const labelMatch = /\blabel:\s*'((?:\\.|[^'])*)'/.exec(line);
+    const promptMatch = /\bprompt:\s*'((?:\\.|[^'])*)'/.exec(line);
+    if (!idMap || !labelMatch || !promptMatch) continue;
+    const prompt = unescapeSingleQuoted(promptMatch[1]);
+    if (!prompt.trim()) continue;
+    entries.push({
+      id: idMap[1],
+      label: unescapeSingleQuoted(labelMatch[1]),
+      prompt,
+    });
+  }
+  return entries;
+}
+
+/** 构造给本地 Pi CLI 的风格构思提示词。 */
+export function buildIdeationPrompt(history, brief, count) {
+  const existing = history.length
+    ? history.map(entry => {
+      const excerpt = entry.prompt.replace(/\s+/g, ' ').slice(0, 110);
+      return `- ${entry.label}（${entry.id}）：${excerpt}`;
+    }).join('\n')
+    : '- 暂无历史风格记录';
+  const direction = brief.trim()
+    || '没有特别指定。请覆盖不同绘画媒介、年代、情绪与文化意象，兼顾东方传统与现代表现，并适合作为竖版人物插画。';
+  return `你是「哈哈简谱」结算页的插画创意策划。现有箫主题历史插画风格如下（请避免与这些方向重复）：
+${existing}
+
+请围绕下面的创作方向，构思 ${count} 个全新的插画风格方向：
+${direction}
+
+只输出一个严格可解析的 JSON 数组，不要 Markdown 代码块、不要解释文字。数组中每个元素包含四个字段：
+{"slug":"英文小写标识","name":"中文风格名","prompt":"完整中文风格提示词","rationale":"一句中文推荐理由"}
+要求：
+- slug 只能使用小写字母、数字和连字符，短小且互不相同，例如 moonlit-watercolor；
+- name 为 2–6 个中文字符的风格名，简洁好认，不能与历史风格重名；
+- prompt 为 80–180 字的中文风格提示词，描述绘画媒介、笔触质感、配色、光影和画面氛围；不要重复写「竖吹竹箫」「不是横笛」「3:4」「无文字」「无水印」「无边框」（系统会自动追加统一题材）；不要要求画面出现文字、水印或边框；
+- rationale 用一句话说明为什么适合结算页插画，不超过 40 字。`;
+}
+
+/** 解析并校验本地 Pi 输出的风格建议；容忍纯 JSON、代码块或前后解释。 */
+export function parseIdeationIdeas(text, { count, history = [] } = {}) {
+  const cleaned = String(text ?? '').replace(ANSI_PATTERN, '').trim();
+  if (!cleaned) throw new ArtworkStudioRequestError('本地 Pi 没有返回内容，请重试。', 502);
+  const candidates = [cleaned];
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(cleaned);
+  if (fenced) candidates.push(fenced[1].trim());
+  const start = cleaned.indexOf('[');
+  const end = cleaned.lastIndexOf(']');
+  if (start >= 0 && end > start) candidates.push(cleaned.slice(start, end + 1));
+  let parsed;
+  for (const candidate of candidates) {
+    try {
+      const value = JSON.parse(candidate);
+      if (Array.isArray(value)) {
+        parsed = value;
+        break;
+      }
+    } catch {
+      // 尝试下一种提取方式。
+    }
+  }
+  if (!parsed) throw new ArtworkStudioRequestError('本地 Pi 返回的风格建议不是有效 JSON，请重试。', 502);
+  const existingLabels = new Set(history.map(entry => entry.label.trim()));
+  const existingSlugs = new Set(history.map(entry => entry.id.replace(/^xiao-\d+-/, '')));
+  const slugs = new Set();
+  const names = new Set();
+  const ideas = [];
+  for (const raw of parsed) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const rawSlug = typeof raw.slug === 'string' ? raw.slug : '';
+    const slug = rawSlug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (!slug || slug.length > 32 || !SLUG_PATTERN.test(slug)) continue;
+    if (slugs.has(slug) || existingSlugs.has(slug)) continue;
+    const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+    if (!name || name.length > 40 || /[\r\n\t\x00-\x1f]/.test(name)) continue;
+    if (names.has(name) || existingLabels.has(name)) continue;
+    const prompt = typeof raw.prompt === 'string' ? raw.prompt.trim() : '';
+    if (!prompt || prompt.length > 4000) continue;
+    const rationale = typeof raw.rationale === 'string' ? raw.rationale.trim().slice(0, 200) : '';
+    slugs.add(slug);
+    names.add(name);
+    ideas.push({ slug, name, prompt, rationale });
+    if (ideas.length >= count) break;
+  }
+  if (ideas.length === 0) {
+    throw new ArtworkStudioRequestError('本地 Pi 未返回可用的新风格建议，请调整方向后重试。', 502);
+  }
+  return ideas;
+}
+
+async function defaultProbePi({ piBin = DEFAULT_PI_BIN } = {}) {
+  try {
+    const { stdout } = await EXEC_FILE(piBin, ['--version'], { timeout: 5_000 });
+    return { available: true, version: stdout.trim() || undefined };
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      return { available: false, error: '未找到本地 pi 命令，请确认 pi 已安装并在 PATH 中，或设置 ARTWORK_STUDIO_PI_BIN。' };
+    }
+    return { available: false, error: error instanceof Error ? error.message : '无法检查本地 Pi。' };
+  }
+}
+
+function runCommand(command, args, { cwd, timeoutMs, maxBufferBytes = 2 * 1024 * 1024 }) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    let size = 0;
+    let settled = false;
+    let timedOut = false;
+    let killTimer;
+    const finish = action => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (killTimer) clearTimeout(killTimer);
+      action();
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGTERM');
+      killTimer = setTimeout(() => child.kill('SIGKILL'), 2_000);
+      killTimer.unref?.();
+    }, timeoutMs);
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', chunk => {
+      size += chunk.length;
+      if (size > maxBufferBytes) {
+        child.kill('SIGTERM');
+        finish(() => reject(Object.assign(new Error('本地 Pi 输出过长。'), { code: 'ENOBUFS' })));
+        return;
+      }
+      stdout += chunk;
+    });
+    child.stderr.on('data', chunk => {
+      stderr = `${stderr}${chunk}`.slice(0, 4_000);
+    });
+    child.on('error', error => finish(() => reject(error)));
+    child.on('close', (code, signal) => finish(() => {
+      if (timedOut) {
+        reject(Object.assign(new Error('timeout'), { killed: true, signal }));
+        return;
+      }
+      if (code === 0) {
+        resolve({ stdout, stderr });
+        return;
+      }
+      reject(Object.assign(new Error(`exit ${code ?? signal}`), { code, signal, stdout, stderr }));
+    }));
+  });
+}
+
+async function defaultRunPiIdeation(prompt, { piBin = DEFAULT_PI_BIN } = {}) {
+  try {
+    const { stdout } = await runCommand(piBin, [
+      '--print',
+      '--no-session',
+      '--no-tools',
+      '--no-extensions',
+      '--no-mcp',
+      '--no-skills',
+      '--no-context-files',
+      '--no-prompt-templates',
+      '--no-themes',
+      prompt,
+    ], {
+      cwd: WORKSPACE_ROOT,
+      timeoutMs: PI_IDEATION_TIMEOUT_MS,
+      maxBufferBytes: 2 * 1024 * 1024,
+    });
+    return stdout;
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      throw new ArtworkStudioRequestError('未找到本地 pi 命令，请确认 pi 已安装并在 PATH 中，或设置 ARTWORK_STUDIO_PI_BIN。', 503);
+    }
+    if (error?.killed) {
+      throw new ArtworkStudioRequestError('本地 Pi 构思超时，请稍后重试。', 504);
+    }
+    if (error?.code === 'ENOBUFS') {
+      throw new ArtworkStudioRequestError('本地 Pi 输出过长，请稍后重试。', 502);
+    }
+    const detail = [error?.stderr, error?.message].filter(Boolean).join('\n').trim().slice(0, 500);
+    throw new ArtworkStudioRequestError(`本地 Pi 构思失败：${detail || '未知错误'}`, 502);
+  }
+}
+
 async function writeTextAtomic(target, text) {
   const temporary = `${target}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   await writeFile(temporary, text, 'utf8');
@@ -414,7 +632,7 @@ async function enhanceArtwork({ batchId, slug, batchDir, gatewayUrl, fetchImpl, 
 
 async function defaultRunImport({ importScript, source, id, outputDir, workspaceRoot }) {
   try {
-    const { stdout, stderr } = await promisify(execFileCallback)(process.execPath, [importScript, source, id, '--out', outputDir], {
+    const { stdout, stderr } = await EXEC_FILE(process.execPath, [importScript, source, id, '--out', outputDir], {
       cwd: workspaceRoot,
       timeout: 120_000,
     });
@@ -452,6 +670,9 @@ export function createArtworkStudioMiddleware({
   gatewayUrl = DEFAULT_GATEWAY_URL,
   fetchImpl = (...args) => fetch(...args),
   runImport = defaultRunImport,
+  piBin = DEFAULT_PI_BIN,
+  probePi = defaultProbePi,
+  runPi = defaultRunPiIdeation,
   onArtworkImported,
   now = () => new Date(),
 } = {}) {
@@ -463,13 +684,24 @@ export function createArtworkStudioMiddleware({
   }
 
   async function handleStatus() {
-    const [gateway, manifest, latestBatchId] = await Promise.all([
+    const probe = async () => {
+      try {
+        const result = await probePi({ piBin });
+        if (result && typeof result === 'object') return result;
+        return { available: false, error: '本地 Pi 状态未知。' };
+      } catch (error) {
+        return { available: false, error: error instanceof Error ? error.message : '无法检查本地 Pi。' };
+      }
+    };
+    const [gateway, manifest, latestBatchId, pi] = await Promise.all([
       readWalletStatus(fetchImpl, gatewayUrl),
       readManifest(manifestPath).catch(() => ''),
       findLatestBatchId(batchRoot).catch(() => null),
+      probe(),
     ]);
     return {
       gateway,
+      pi,
       latestBatchId,
       nextArtworkNumber: nextArtworkNumberFromManifest(manifest),
       batchRoot: 'docs/宣传/result-artwork',
@@ -486,6 +718,55 @@ export function createArtworkStudioMiddleware({
     const batchId = validateBatchId(batchIdInput);
     const batch = await readBatch(batchRoot, batchId);
     return { batchId, batch };
+  }
+
+  async function handleHistory() {
+    let entries;
+    try {
+      entries = await readdir(batchRoot, { withFileTypes: true });
+    } catch (error) {
+      if (error?.code === 'ENOENT') return { batches: [] };
+      throw error;
+    }
+    const batches = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !BATCH_ID_PATTERN.test(entry.name)) continue;
+      let batch;
+      try {
+        batch = await readBatch(batchRoot, entry.name);
+      } catch {
+        continue;
+      }
+      if (!batch) continue;
+      batches.push({ ...batch, batchId: batch.batchId || entry.name });
+    }
+    batches.sort((left, right) => {
+      const leftTime = Date.parse(left.updatedAt || left.createdAt || '') || 0;
+      const rightTime = Date.parse(right.updatedAt || right.createdAt || '') || 0;
+      return rightTime - leftTime || String(right.batchId).localeCompare(String(left.batchId));
+    });
+    return { batches };
+  }
+
+  async function handleIdeate(body) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new ArtworkStudioRequestError('请求格式有误。');
+    }
+    const count = body.count === undefined ? 6 : Number(body.count);
+    if (!Number.isInteger(count) || count < 1 || count > MAX_STYLES) {
+      throw new ArtworkStudioRequestError(`风格数量需为 1–${MAX_STYLES} 个。`);
+    }
+    if (body.brief !== undefined && typeof body.brief !== 'string') {
+      throw new ArtworkStudioRequestError('创作方向格式有误。');
+    }
+    const brief = typeof body.brief === 'string' ? body.brief.trim() : '';
+    if (brief.length > 1000) throw new ArtworkStudioRequestError('创作方向不能超过 1000 个字符。');
+    const manifestSource = await readManifest(manifestPath).catch(() => '');
+    const history = parseManifestHistory(manifestSource);
+    const prompt = buildIdeationPrompt(history, brief, count);
+    const raw = await runPi(prompt, { piBin });
+    const ideas = parseIdeationIdeas(raw, { count, history });
+    return { ideas, historyCount: history.length };
   }
 
   async function handlePreview(body) {
@@ -664,7 +945,10 @@ export function createArtworkStudioMiddleware({
           let nextManifest;
           try {
             const currentManifest = await readManifest(manifestPath);
-            nextManifest = registerXiaoArtwork(currentManifest, { id: artworkId, label, edgeColors });
+            const effectivePrompt = batch.basePrompt?.trim()
+              ? composePreviewPrompt(batch.basePrompt, item.prompt)
+              : item.prompt;
+            nextManifest = registerXiaoArtwork(currentManifest, { id: artworkId, label, edgeColors, prompt: effectivePrompt });
             await writeTextAtomic(manifestPath, nextManifest);
             manifestSource = nextManifest;
           } catch (error) {
@@ -739,6 +1023,9 @@ export function createArtworkStudioMiddleware({
       if (request.method === 'GET' && path === `${API_PREFIX}/batch`) {
         return sendJson(response, 200, await handleGetBatch(url.searchParams.get('batchId')));
       }
+      if (request.method === 'GET' && path === `${API_PREFIX}/history`) {
+        return sendJson(response, 200, await handleHistory());
+      }
       const fileMatch = /^\/__artwork-studio\/file\/([^/]+)\/(preview|masters)\/([^/]+)$/.exec(path);
       if (request.method === 'GET' && fileMatch) {
         return await serveFile(response, fileMatch[1], fileMatch[2], fileMatch[3]);
@@ -757,6 +1044,9 @@ export function createArtworkStudioMiddleware({
       }
       if (request.method === 'POST' && path === `${API_PREFIX}/import`) {
         return sendJson(response, 200, await handleImport(await readJsonBody(request)));
+      }
+      if (request.method === 'POST' && path === `${API_PREFIX}/ideate`) {
+        return sendJson(response, 200, await handleIdeate(await readJsonBody(request)));
       }
       return sendJson(response, 404, { error: '插画工坊接口不存在。' });
     } catch (error) {

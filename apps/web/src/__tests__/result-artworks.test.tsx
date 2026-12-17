@@ -45,6 +45,10 @@ describe('结算页箫插画池', () => {
     }
     expect(getXiaoArtworkById('xiao-04-anime')?.label).toBe('日系动画');
     expect(getXiaoArtworkById('missing')).toBeUndefined();
+    for (const artwork of XIAO_ARTWORKS.slice(0, 7)) {
+      expect(artwork.prompt).toBeTruthy();
+    }
+    expect(XIAO_ARTWORKS.find(artwork => artwork.id === 'xiao-08-moonlit-roof')?.prompt).toBeUndefined();
   });
 
   it('随机选择覆盖全部插画且避免连续重复同一张', () => {

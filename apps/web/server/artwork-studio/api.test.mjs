@@ -5,8 +5,11 @@ import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ArtworkStudioRequestError,
+  buildIdeationPrompt,
   composePreviewPrompt,
   createArtworkStudioMiddleware,
+  parseIdeationIdeas,
+  parseManifestHistory,
   registerXiaoArtwork,
 } from './api.mjs';
 
@@ -20,7 +23,7 @@ import xiaoDunhuang from './artworks/xiao-07-dunhuang.jpg';
 export interface XiaoArtwork { id: string }
 
 export const XIAO_ARTWORKS: readonly XiaoArtwork[] = [
-  { id: 'xiao-01-ink', label: '水墨写意', source: xiaoInk, edgeColors: ['#b4a797', '#0f131b'], layout: 'gallery' },
+  { id: 'xiao-01-ink', label: '水墨写意', source: xiaoInk, edgeColors: ['#b4a797', '#0f131b'], layout: 'gallery', prompt: '历史水墨提示词' },
   { id: 'xiao-07-dunhuang', label: '敦煌岩彩', source: xiaoDunhuang, edgeColors: ['#645136', '#0e1015'], layout: 'gallery' },
   // __ARTWORK_STUDIO_ENTRIES__
   {
@@ -131,6 +134,13 @@ function jsonRequest(method, url, body) {
   return { method, url, body };
 }
 
+function makeMiddleware(options) {
+  return createArtworkStudioMiddleware({
+    probePi: async () => ({ available: true, version: '1.10.0' }),
+    ...options,
+  });
+}
+
 afterEach(async () => {
   await Promise.all(temporaryDirectories.splice(0).map(directory => rm(directory, { recursive: true, force: true })));
 });
@@ -165,17 +175,62 @@ describe('registerXiaoArtwork', () => {
       id: 'xiao-09-ink', label: '新图', edgeColors: ['#000000', '#ffffff'],
     })).toThrow('缺少插画工坊插入标记');
   });
+
+  it('登记时写入提示词并转义换行与单引号', () => {
+    const updated = registerXiaoArtwork(manifestFixture, {
+      id: 'xiao-09-rain',
+      label: '雨夜',
+      edgeColors: ['#000000', '#ffffff'],
+      prompt: "第一行\n含'引号'与\\反斜杠",
+    });
+    expect(updated).toContain("prompt: '第一行\\n含\\'引号\\'与\\\\反斜杠' },");
+    const parsed = parseManifestHistory(updated);
+    expect(parsed.find(entry => entry.id === 'xiao-09-rain')).toEqual({
+      id: 'xiao-09-rain',
+      label: '雨夜',
+      prompt: "第一行\n含'引号'与\\反斜杠",
+    });
+  });
+});
+
+describe('历史解析与 Pi 构思解析', () => {
+  it('解析清单中带提示词的条目并生成 Pi 构思提示', () => {
+    const history = parseManifestHistory(manifestFixture);
+    expect(history).toEqual([{ id: 'xiao-01-ink', label: '水墨写意', prompt: '历史水墨提示词' }]);
+    const prompt = buildIdeationPrompt(history, '春日空灵', 4);
+    expect(prompt).toContain('水墨写意');
+    expect(prompt).toContain('历史水墨提示词');
+    expect(prompt).toContain('构思 4 个');
+    expect(prompt).toContain('春日空灵');
+    expect(prompt).toContain('JSON 数组');
+  });
+
+  it('解析纯 JSON 或代码块建议，过滤重复与历史重名', () => {
+    const history = [{ id: 'xiao-01-ink', label: '水墨写意', prompt: '历史' }];
+    const raw = '```json\n[\n' +
+      '{"slug":"Glass-Bloom","name":"玻璃花影","prompt":"晶莹玻璃质感，冷暖光折射。","rationale":"通透梦幻"},\n' +
+      '{"slug":"glass-bloom","name":"重复标识","prompt":"重复","rationale":"重复"},\n' +
+      '{"slug":"ink","name":"水墨写意","prompt":"重复历史名称","rationale":"重复"}\n' +
+      ']\n```\n以上是建议。';
+    const ideas = parseIdeationIdeas(raw, { count: 6, history });
+    expect(ideas).toEqual([
+      { slug: 'glass-bloom', name: '玻璃花影', prompt: '晶莹玻璃质感，冷暖光折射。', rationale: '通透梦幻' },
+    ]);
+    expect(() => parseIdeationIdeas('无法解析', { count: 6, history })).toThrow('不是有效 JSON');
+    expect(() => parseIdeationIdeas('[]', { count: 6, history })).toThrow('未返回可用的新风格建议');
+  });
 });
 
 describe('插画工坊开发中间件', () => {
   it('status 返回网关余额、最新批次与下一个建议编号', async () => {
     const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
     const gateway = createGatewayMock();
-    const middleware = createArtworkStudioMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
+    const middleware = makeMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
     const result = await callMiddleware(middleware, { url: '/__artwork-studio/status' });
     expect(result.status).toBe(200);
     expect(result.json).toMatchObject({
       gateway: { available: true, credits: 7260, planName: 'Design Starter 年会员' },
+      pi: { available: true, version: '1.10.0' },
       latestBatchId: null,
       nextArtworkNumber: 9,
     });
@@ -183,7 +238,7 @@ describe('插画工坊开发中间件', () => {
 
   it('网关不可用时 status 仍返回 200 与明确错误', async () => {
     const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
-    const middleware = createArtworkStudioMiddleware({
+    const middleware = makeMiddleware({
       workspaceRoot: root, batchRoot, artworksDir, manifestPath,
       fetchImpl: async () => { throw new Error('connect ECONNREFUSED'); },
       now: fixedNow,
@@ -193,6 +248,94 @@ describe('插画工坊开发中间件', () => {
     expect(result.json.gateway.available).toBe(false);
     expect(result.json.gateway.error).toContain('MiniMax Design');
     expect(result.json.nextArtworkNumber).toBe(9);
+  });
+
+  it('pi 不可用时 status 标记未就绪，ideate 返回清晰错误', async () => {
+    const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
+    const gateway = createGatewayMock();
+    const unavailable = makeMiddleware({
+      workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl,
+      probePi: async () => ({ available: false, error: '未找到本地 pi 命令' }),
+      now: fixedNow,
+    });
+    const status = await callMiddleware(unavailable, { url: '/__artwork-studio/status' });
+    expect(status.json.pi).toEqual({ available: false, error: '未找到本地 pi 命令' });
+
+    const noPi = createArtworkStudioMiddleware({
+      workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl,
+      piBin: '/definitely-missing-pi-binary', now: fixedNow,
+    });
+    const failed = await callMiddleware(noPi, jsonRequest('POST', '/__artwork-studio/ideate', { count: 3 }));
+    expect(failed.status).toBe(503);
+    expect(failed.json.error).toContain('pi');
+  });
+
+  it('ideate 调用本地 Pi 并返回过滤后的风格建议，不写文件', async () => {
+    const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
+    const gateway = createGatewayMock();
+    const piPrompts = [];
+    const middleware = makeMiddleware({
+      workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl,
+      runPi: async (prompt, options) => {
+        piPrompts.push({ prompt, options });
+        return '```json\n[\n' +
+          '{"slug":"glass-bloom","name":"玻璃花影","prompt":"晶莹玻璃质感，冷暖光折射。","rationale":"通透梦幻"},\n' +
+          '{"slug":"ink","name":"水墨写意","prompt":"与历史重复","rationale":"应过滤"}\n' +
+          ']\n```';
+      },
+      now: fixedNow,
+    });
+    const result = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/ideate', { brief: '春日空灵', count: 5 }));
+    expect(result.status).toBe(200);
+    expect(result.json).toEqual({
+      ideas: [{ slug: 'glass-bloom', name: '玻璃花影', prompt: '晶莹玻璃质感，冷暖光折射。', rationale: '通透梦幻' }],
+      historyCount: 1,
+    });
+    expect(piPrompts[0].options).toEqual({ piBin: 'pi' });
+    expect(piPrompts[0].prompt).toContain('春日空灵');
+    expect(piPrompts[0].prompt).toContain('水墨写意');
+    expect(piPrompts[0].prompt).toContain('构思 5 个');
+
+    const badCount = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/ideate', { count: 12 }));
+    expect(badCount.status).toBe(422);
+    const longBrief = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/ideate', { brief: 'x'.repeat(1001) }));
+    expect(longBrief.status).toBe(422);
+  });
+
+  it('ideate 透传 Pi 超时或失败错误', async () => {
+    const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
+    const gateway = createGatewayMock();
+    const middleware = makeMiddleware({
+      workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl,
+      runPi: async () => { throw new ArtworkStudioRequestError('本地 Pi 构思超时，请稍后重试。', 504); },
+      now: fixedNow,
+    });
+    const result = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/ideate', { count: 2 }));
+    expect(result.status).toBe(504);
+    expect(result.json.error).toContain('超时');
+  });
+
+  it('history 读取全部批次并按更新时间倒序，跳过损坏记录', async () => {
+    const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
+    const gateway = createGatewayMock();
+    const middleware = makeMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
+    await mkdir(join(batchRoot, '2026-12-16'), { recursive: true });
+    await writeFile(join(batchRoot, '2026-12-16', 'batch.json'), JSON.stringify({
+      batchId: '2026-12-16', createdAt: '2026-12-16T08:00:00.000Z', updatedAt: '2026-12-16T08:00:00.000Z',
+      basePrompt: '旧题材', items: [{ slug: 'old', name: '旧风格', prompt: '旧提示词', confirmed: false, preview: null, master: null, imported: null }],
+    }));
+    await mkdir(join(batchRoot, '2026-12-17'), { recursive: true });
+    await writeFile(join(batchRoot, '2026-12-17', 'batch.json'), JSON.stringify({
+      batchId: '2026-12-17', createdAt: '2026-12-17T08:00:00.000Z', updatedAt: '2026-12-17T09:00:00.000Z',
+      basePrompt: '新题材', items: [{ slug: 'new', name: '新风格', prompt: '新提示词', confirmed: true, preview: { file: 'new.png', width: 864, height: 1152, generatedAt: '2026-12-17T09:00:00.000Z' }, master: null, imported: null }],
+    }));
+    await mkdir(join(batchRoot, 'broken'), { recursive: true });
+    await writeFile(join(batchRoot, 'broken', 'batch.json'), '{not json');
+    const result = await callMiddleware(middleware, { url: '/__artwork-studio/history' });
+    expect(result.status).toBe(200);
+    expect(result.json.batches.map(batch => batch.batchId)).toEqual(['2026-12-17', '2026-12-16']);
+    expect(result.json.batches[0].basePrompt).toBe('新题材');
+    expect(result.json.batches[1].items[0].prompt).toBe('旧提示词');
   });
 
   it('preview 生成预览、保存批次记录，并保留失败项供单独重试', async () => {
@@ -205,7 +348,7 @@ describe('插画工坊开发中间件', () => {
         return undefined;
       },
     });
-    const middleware = createArtworkStudioMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
+    const middleware = makeMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
     const result = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/preview', {
       batchId: '2026-12-17',
       basePrompt: '竖吹竹箫',
@@ -241,7 +384,7 @@ describe('插画工坊开发中间件', () => {
   it('confirm 与 enhance 写入确认状态并生成 2160×2880 放大稿', async () => {
     const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
     const gateway = createGatewayMock();
-    const middleware = createArtworkStudioMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
+    const middleware = makeMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
     await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/preview', {
       batchId: '2026-12-17', basePrompt: '竖吹竹箫',
       styles: [{ slug: 'ink', name: '水墨写意', prompt: '水墨' }],
@@ -281,7 +424,7 @@ describe('插画工坊开发中间件', () => {
       await writeFile(join(options.outputDir, `${options.id}.jpg`), 'converted-jpeg');
       return { stdout: '', stderr: '' };
     };
-    const middleware = createArtworkStudioMiddleware({
+    const middleware = makeMiddleware({
       workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl,
       runImport, onArtworkImported: payload => importedCallbacks.push(payload), now: fixedNow,
     });
@@ -314,7 +457,7 @@ describe('插画工坊开发中间件', () => {
     expect(await readFile(join(artworksDir, 'xiao-09-ink.jpg'), 'utf8')).toBe('converted-jpeg');
     const manifest = await readFile(manifestPath, 'utf8');
     expect(manifest).toContain("import xiao09Ink from './artworks/xiao-09-ink.jpg';");
-    expect(manifest).toContain("{ id: 'xiao-09-ink', label: '水墨写意', source: xiao09Ink, edgeColors: ['#aabbcc', '#112233'], layout: 'gallery' },");
+    expect(manifest).toContain("{ id: 'xiao-09-ink', label: '水墨写意', source: xiao09Ink, edgeColors: ['#aabbcc', '#112233'], layout: 'gallery', prompt: '水墨\\n竖吹竹箫' },");
     expect(importedCallbacks).toEqual([{ batchId: '2026-12-17', ids: ['xiao-09-ink'] }]);
     const batchJson = JSON.parse(await readFile(join(batchRoot, '2026-12-17', 'batch.json'), 'utf8'));
     expect(batchJson.items[0].imported).toMatchObject({ artworkId: 'xiao-09-ink', label: '水墨写意', edgeColors: ['#aabbcc', '#112233'] });
@@ -330,7 +473,7 @@ describe('插画工坊开发中间件', () => {
   it('拒绝非本机、跨站请求与路径穿越，并安全提供预览文件', async () => {
     const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
     const gateway = createGatewayMock();
-    const middleware = createArtworkStudioMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
+    const middleware = makeMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
     await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/preview', {
       batchId: '2026-12-17', basePrompt: '竖吹竹箫',
       styles: [{ slug: 'ink', name: '水墨写意', prompt: '水墨' }],

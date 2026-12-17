@@ -12,7 +12,7 @@ import ArtworkStudioLabPage from '../pages/ArtworkStudioLabPage';
 import LabsPage from '../pages/LabsPage';
 import {
   ARTWORK_ID_PATTERN, ARTWORK_STUDIO_COPY, ARTWORK_STUDIO_DESCRIPTION, ARTWORK_STUDIO_PATH, ARTWORK_STUDIO_TITLE,
-  BATCH_ID_PATTERN, DEFAULT_BASE_PROMPT, SAMPLE_STYLES, SLUG_PATTERN, formatBatchDate, suggestArtworkId,
+  BATCH_ID_PATTERN, DEFAULT_BASE_PROMPT, MAX_STYLES, SAMPLE_STYLES, SLUG_PATTERN, formatBatchDate, suggestArtworkId,
 } from '../features/artwork-studio/config';
 import { XIAO_ARTWORKS } from '../components/Player/result-templates/xiaoArtworks';
 import { ARTWORK_LABELS } from '../features/recording-result-lab/config';
@@ -48,7 +48,18 @@ describe('插画工坊 Lab', () => {
     expect(Object.keys(ARTWORK_LABELS).filter(key => key.startsWith('xiao-'))).toHaveLength(XIAO_ARTWORKS.length);
   });
 
-  it('页面服务端渲染出四步流程与示例风格按钮', () => {
+  it('首批 01–07 插画带有对应提示词，原始月下箫声无提示词记录', () => {
+    for (const artwork of XIAO_ARTWORKS.slice(0, 7)) {
+      expect(artwork.prompt).toBeTruthy();
+      expect(artwork.prompt).toContain('箫');
+      expect(artwork.prompt).toContain('无文字');
+    }
+    const original = XIAO_ARTWORKS.find(artwork => artwork.id === 'xiao-08-moonlit-roof');
+    expect(original?.prompt).toBeUndefined();
+    expect(ARTWORK_STUDIO_COPY.historyOriginalNote).toContain('无生成提示词');
+  });
+
+  it('页面服务端渲染出四步流程、历史入口与本地 Pi 构思区域', () => {
     const html = renderWithRouter(<ArtworkStudioLabPage />);
     expect(html).toContain(`<h1>${ARTWORK_STUDIO_TITLE}</h1>`);
     expect(html).toContain('1. 批次与风格预览');
@@ -61,6 +72,13 @@ describe('插画工坊 Lab', () => {
     expect(html).toContain('导入到结算页');
     expect(html).toContain('本机服务状态');
     expect(html).toContain('href="/labs/recording-result"');
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain('插画制作');
+    expect(html).toContain('历史插画');
+    expect(html).toContain('本地 Pi 风格构思');
+    expect(html).toContain('让本地 Pi 构思');
+    expect(html).toContain('还没有风格：');
+    expect(MAX_STYLES).toBe(9);
   });
 
   it('实验室列表包含插画工坊入口', () => {
