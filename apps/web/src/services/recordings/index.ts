@@ -569,7 +569,7 @@ export async function countRecordingClips(scoreId: string): Promise<number> {
 }
 
 /**
- * 读取全部录音，用于「我的录音」聚合入口。
+ * 读取全部录音，用于「我的练习」聚合入口。
  * 浏览器副本优先；已授权目录中尚未同步的录音会补写进浏览器副本。
  */
 export async function loadAllRecordingClips(): Promise<StoredRecording[]> {

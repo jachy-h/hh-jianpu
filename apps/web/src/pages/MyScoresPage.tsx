@@ -1109,7 +1109,7 @@ const MyScoresPage: React.FC = () => {
                                   一起删除
                                 </ButtonTip>
                                 <ButtonTip
-                                  tipContent="只删除曲谱，录音保留在右上角「我的录音」中"
+                                  tipContent="只删除曲谱，录音保留在右上角「我的练习」中"
                                   position="top"
                                   onClick={() => handleDeleteConfirm(score.id, false)}
                                   variant="secondary"

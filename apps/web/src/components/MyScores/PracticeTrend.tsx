@@ -14,7 +14,7 @@ interface PracticeTrendProps {
   readonly slotCount: number;
 }
 
-/** 与「我的录音」的评级点同色，靠透明度压成背景板。 */
+/** 与「我的练习」的评级点同色，靠透明度压成背景板。 */
 const GRADE_FILL_CLASS: Record<RecordingGrade, string> = {
   perfect: 'fill-success-mark/15',
   great: 'fill-highlight/15',

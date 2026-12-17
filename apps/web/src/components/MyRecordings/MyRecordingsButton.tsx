@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import TopBarActionButton from '../Layout/TopBarActionButton';
 import MyRecordingsModal from './MyRecordingsModal';
 
-/** 顶栏「我的录音」入口：打开跨曲谱的录音聚合弹窗。 */
+/** 顶栏「我的练习」入口：打开跨曲谱的练习统计与录音弹窗。 */
 const MyRecordingsButton: React.FC = () => {
   const [open, setOpen] = useState(false);
 
@@ -16,9 +16,9 @@ const MyRecordingsButton: React.FC = () => {
             <path d="M12 18v3" />
           </svg>
         )}
-        label="我的录音"
-        shortLabel="录音"
-        tip="查看所有曲谱的练习录音"
+        label="我的练习"
+        shortLabel="练习"
+        tip="查看练习统计与录音"
         active={open}
         onClick={() => setOpen(true)}
       />
