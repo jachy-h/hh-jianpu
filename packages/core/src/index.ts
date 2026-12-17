@@ -32,3 +32,5 @@ export { scheduleNotes, selectMeasureSegment, activeNoteIndices, sustainingNotes
 export { resolveTimeCursor } from './renderer/time-cursor.js';
 export type { TimeCursor } from './renderer/time-cursor.js';
 export type { PlaybackPosition } from './player/position.js';
+
+export { calculateNoteBoundingBox } from './renderer/bounding-box.js';

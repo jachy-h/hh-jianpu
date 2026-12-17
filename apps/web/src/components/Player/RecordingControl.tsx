@@ -1,6 +1,7 @@
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRecording, type RecordingClip } from './useRecording';
+import { shouldHideRecordingClips } from './recordingStackVisibility';
 import RecordingResult from './RecordingResult';
 import ButtonTip from '../ui/ButtonTip';
 import Modal from '../ui/Modal';
@@ -9,12 +10,11 @@ import { formatRecordingDuration, formatRecordingTime } from '../../services/rec
 import { scoreRecording } from '../../services/recordingScore';
 import {
   KEY_OPTIONS,
-  forgetKeyPromptSkip,
   needsKeyChange,
+  readEffectiveInstrumentKey,
   readLastInstrumentKey,
   readTodayKeyPromptSkip,
-  rememberInstrumentKey,
-  rememberKeyPromptSkip,
+  saveInstrumentKeyChoice,
   withScoreKey,
 } from '../../services/recordingKeyPrompt';
 import { useStore } from '../../store/useStore';
@@ -312,6 +312,8 @@ interface RecordingControlProps {
 }
 
 interface KeyPromptState {
+  /** record：录音前确认；switch：点击左侧调号按钮仅切换调号。 */
+  readonly mode: 'record' | 'switch';
   readonly currentKey: KeyName;
   readonly scoreId: string | null;
 }
@@ -338,6 +340,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
     dismissResult,
   } = useRecording();
   const score = useStore(state => state.score);
+  const currentScoreId = useStore(state => state.currentScoreId);
   const playbackStatus = useStore(state => state.playbackStatus);
   const countdownValue = useStore(state => state.countdownValue);
   const isLoading = useStore(state => state.isLoading);
@@ -374,12 +377,15 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
     selectClip(clip);
   };
   const isRecording = phase !== 'idle';
+  const hideSavedClips = shouldHideRecordingClips({ phase, playbackStatus, countdownValue, isLoading });
   const [layoutPromptOpen, setLayoutPromptOpen] = useState(false);
   const [keyPrompt, setKeyPrompt] = useState<KeyPromptState | null>(null);
-  const [instrumentKey, setInstrumentKey] = useState<KeyName>('C');
+  const [currentInstrumentKey, setCurrentInstrumentKey] = useState<KeyName>(() => readLastInstrumentKey() ?? 'C');
+  const [draftInstrumentKey, setDraftInstrumentKey] = useState<KeyName>('C');
   const [dontRemindToday, setDontRemindToday] = useState(false);
   const [recordingKey, setRecordingKey] = useState<KeyName | null>(null);
   const pendingRecordingKeyRef = useRef<KeyName | null>(null);
+  const scoreKey = score?.metadata.key;
 
   // 时值排版的横轴严格按拍长，更适合对照录音音高。
   const startRecordingFlow = (key?: KeyName) => {
@@ -396,6 +402,12 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
   useEffect(() => {
     if (phase === 'idle') setRecordingKey(null);
   }, [phase]);
+
+  // 曲谱或当天跳过记录变化时，同步录音按钮左侧展示的乐器调号。
+  useEffect(() => {
+    if (phase !== 'idle') return;
+    setCurrentInstrumentKey(readEffectiveInstrumentKey(scoreKey, currentScoreId));
+  }, [currentScoreId, phase, scoreKey]);
 
   const handleRecordClick = () => {
     if (phase !== 'idle') {
@@ -415,13 +427,26 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
     const skip = readTodayKeyPromptSkip(store.currentScoreId);
     // 曲谱调号没变时沿用当天的选择；只做临时改调，不写入曲库。
     if (skip && skip.scoreKey === currentKey) {
+      setCurrentInstrumentKey(skip.instrumentKey);
       startRecordingFlow(skip.instrumentKey);
       return;
     }
 
-    setInstrumentKey(readLastInstrumentKey() ?? currentKey);
+    setDraftInstrumentKey(readLastInstrumentKey() ?? currentKey);
     setDontRemindToday(false);
-    setKeyPrompt({ currentKey, scoreId: store.currentScoreId });
+    setKeyPrompt({ mode: 'record', currentKey, scoreId: store.currentScoreId });
+  };
+
+  const handleSwitchKeyClick = () => {
+    if (phase !== 'idle') return;
+    const store = useStore.getState();
+    const currentScore = parse(store.source).score;
+    if (!currentScore) return;
+    const currentKey = currentScore.metadata.key;
+    const skip = readTodayKeyPromptSkip(store.currentScoreId);
+    setDraftInstrumentKey(readEffectiveInstrumentKey(currentKey, store.currentScoreId));
+    setDontRemindToday(skip !== null && skip.scoreKey === currentKey);
+    setKeyPrompt({ mode: 'switch', currentKey, scoreId: store.currentScoreId });
   };
 
   useImperativeHandle(controlRef, () => ({
@@ -432,15 +457,11 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
 
   const confirmKeyPrompt = () => {
     if (!keyPrompt) return;
-    rememberInstrumentKey(instrumentKey);
-
-    if (keyPrompt.scoreId) {
-      if (dontRemindToday) rememberKeyPromptSkip(keyPrompt.scoreId, instrumentKey, keyPrompt.currentKey);
-      else forgetKeyPromptSkip(keyPrompt.scoreId);
-    }
-
+    const prompt = keyPrompt;
+    saveInstrumentKeyChoice(prompt.scoreId, prompt.currentKey, draftInstrumentKey, dontRemindToday);
+    setCurrentInstrumentKey(draftInstrumentKey);
     setKeyPrompt(null);
-    startRecordingFlow(instrumentKey);
+    if (prompt.mode === 'record') startRecordingFlow(draftInstrumentKey);
   };
 
   const cancelKeyPrompt = () => {
@@ -472,6 +493,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
   }, [countdownValue, isLoading, playbackStatus, phase]);
 
   const statusText = phase === 'arming' ? '准备录音…' : phase === 'paused' ? '已暂停' : '录音中';
+  const displayedInstrumentKey = recordingKey ?? currentInstrumentKey;
   const temporaryKeyLabel = recordingKey && score && needsKeyChange(score.metadata.key, recordingKey)
     ? ` · 按 ${recordingKey} 调`
     : '';
@@ -507,7 +529,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
             <span className="inline-flex items-center gap-1"><span aria-hidden="true" className="w-3 border-t-2 border-link" />实测音高</span>
           </div>
         )}
-        {visibleClips.map(clip => (
+        {!hideSavedClips && visibleClips.map(clip => (
           <RecordingClipItem
             key={clip.id}
             clip={clip}
@@ -526,21 +548,37 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
         )}
       </div>
 
-      <ButtonTip
-        type="button"
-        onClick={handleRecordClick}
-        aria-pressed={isRecording}
-        aria-label={isRecording ? '结束录音' : '录音'}
-        tipContent={isRecording ? '结束录音' : '录音前确认曲谱调号与乐器调号'}
-        position="top"
-        variant="nude"
-        size="sm"
-        className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg !p-0 transition-colors ${
-          isRecording ? 'bg-recording text-dark-base hover:bg-error-soft' : 'secondary-control'
-        }`}
-      >
-        {isRecording ? <StopIcon /> : <MicrophoneIcon />}
-      </ButtonTip>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Tooltip
+          content={isRecording ? `本次按 ${displayedInstrumentKey} 调录音` : `当前乐器 ${displayedInstrumentKey} 调，点击切换`}
+          placement="top"
+        >
+          <button
+            type="button"
+            onClick={handleSwitchKeyClick}
+            disabled={isRecording || !score}
+            aria-label={`切换乐器调号，当前 ${displayedInstrumentKey} 调`}
+            className="secondary-control grid h-10 min-w-[2.75rem] shrink-0 place-items-center rounded-lg px-1.5 text-xs font-semibold tabular-nums sm:px-2 sm:text-sm"
+          >
+            {displayedInstrumentKey} 调
+          </button>
+        </Tooltip>
+        <ButtonTip
+          type="button"
+          onClick={handleRecordClick}
+          aria-pressed={isRecording}
+          aria-label={isRecording ? '结束录音' : '录音'}
+          tipContent={isRecording ? '结束录音' : '录音前确认曲谱调号与乐器调号'}
+          position="top"
+          variant="nude"
+          size="sm"
+          className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg !p-0 transition-colors ${
+            isRecording ? 'bg-recording text-dark-base hover:bg-error-soft' : 'secondary-control'
+          }`}
+        >
+          {isRecording ? <StopIcon /> : <MicrophoneIcon />}
+        </ButtonTip>
+      </div>
 
       <RecordingResult result={lastResult} clips={clips} onClose={dismissResult} />
 
@@ -566,8 +604,8 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
               <label htmlFor="recording-instrument-key" className="text-xs text-played">乐器的调</label>
               <select
                 id="recording-instrument-key"
-                value={instrumentKey}
-                onChange={event => setInstrumentKey(event.target.value as KeyName)}
+                value={draftInstrumentKey}
+                onChange={event => setDraftInstrumentKey(event.target.value as KeyName)}
                 className="mt-0.5 w-full cursor-pointer bg-transparent text-xl font-semibold outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-highlight"
               >
                 {KEY_OPTIONS.map(key => <option key={key} value={key}>{key}</option>)}
@@ -575,13 +613,13 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
             </div>
           </div>
 
-          {keyPrompt && needsKeyChange(keyPrompt.currentKey, instrumentKey) ? (
+          {keyPrompt && needsKeyChange(keyPrompt.currentKey, draftInstrumentKey) ? (
             <p className="mt-3 rounded-lg border border-divider bg-warning-soft px-3 py-2 text-sm leading-relaxed text-warning">
-              {`仅本次按 ${instrumentKey} 调录音，原曲谱保持不变，不会另存。`}
+              {`仅本次按 ${draftInstrumentKey} 调录音，原曲谱保持不变，不会另存。`}
             </p>
           ) : (
             <p className="mt-3 rounded-lg border border-divider bg-canvas px-3 py-2 text-sm leading-relaxed text-played">
-              调号一致，确认后直接开始录音。
+              {keyPrompt?.mode === 'switch' ? '调号一致，确认后保存乐器调号。' : '调号一致，确认后直接开始录音。'}
             </p>
           )}
 
@@ -616,7 +654,11 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
               onClick={confirmKeyPrompt}
               className="primary-action rounded-lg px-4 py-2 text-sm font-semibold"
             >
-              {keyPrompt && needsKeyChange(keyPrompt.currentKey, instrumentKey) ? `按 ${instrumentKey} 调录音` : '开始录音'}
+              {keyPrompt?.mode === 'switch'
+                ? '确定'
+                : keyPrompt && needsKeyChange(keyPrompt.currentKey, draftInstrumentKey)
+                  ? `按 ${draftInstrumentKey} 调录音`
+                  : '开始录音'}
             </button>
           </div>
         </div>

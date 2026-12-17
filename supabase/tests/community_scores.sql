@@ -24,16 +24,19 @@ declare
 begin
   result := public.publish_community_score(original_name, 'Q 1 2 3 4 |', first_request);
   assert result->>'status' = 'published' and result->>'version' = '1';
+  assert result->>'short_id' ~ '^c_[0-9a-z]{12,}$';
   score_id := (result->>'id')::uuid;
 
   result := public.publish_community_score(original_name, 'Q 1 2 3 4 |', first_request);
   assert result->>'status' = 'published' and (result->>'id')::uuid = score_id;
+  assert result->>'short_id' = (select short_id from public.community_scores where id = score_id);
 
   result := public.publish_community_score('  ' || lower(original_name) || '  ', 'Q 4 3 2 1 |', gen_random_uuid());
   assert result->>'status' = 'conflict' and (result->>'can_overwrite')::boolean;
 
   result := public.publish_community_score(original_name, 'Q 4 3 2 1 |', overwrite_request, score_id, 1);
   assert result->>'status' = 'published' and result->>'version' = '2';
+  assert result->>'short_id' = (select short_id from public.community_scores where id = score_id);
 
   result := public.publish_community_score(original_name, 'Q 4 3 2 1 |', overwrite_request, score_id, 1);
   assert result->>'status' = 'published' and result->>'version' = '2';
@@ -50,6 +53,7 @@ begin
 
   result := public.publish_community_score(original_name || ' 合奏版', 'Q 1 1 1 1 |', gen_random_uuid());
   assert result->>'status' = 'published' and (result->>'id')::uuid <> score_id;
+  assert result->>'short_id' <> (select short_id from public.community_scores where id = score_id);
 
   begin
     update public.community_scores set source = 'Q 1 1 1 1 |' where id = score_id;
@@ -65,6 +69,7 @@ set local role anon;
 do $$
 begin
   assert exists (select id, title, source, version, updated_at from public.community_scores);
+  assert exists (select short_id from public.community_score_feed where short_id ~ '^c_[0-9a-z]{12,}$');
   begin
     perform owner_id from public.community_scores;
     raise exception 'Expected owner_id read to be denied';

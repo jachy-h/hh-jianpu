@@ -117,6 +117,37 @@ export function rememberInstrumentKey(key: KeyName): void {
   }
 }
 
+/**
+ * 读取当前应使用的乐器调号：优先当天匹配的跳过记录，其次最近确认的调号，
+ * 没有偏好时回退到当前曲谱调号或 C。
+ */
+export function readEffectiveInstrumentKey(
+  scoreKey: KeyName | undefined,
+  scoreId: string | null,
+  now: Date = new Date(),
+): KeyName {
+  const skip = readTodayKeyPromptSkip(scoreId, now);
+  if (skip && scoreKey && skip.scoreKey === scoreKey) return skip.instrumentKey;
+  return readLastInstrumentKey() ?? scoreKey ?? 'C';
+}
+
+/**
+ * 保存一次乐器调号选择：记住最近调号，并按“本曲谱今天不再提示”的勾选状态
+ * 写入或清除当天跳过记录。
+ */
+export function saveInstrumentKeyChoice(
+  scoreId: string | null,
+  scoreKey: KeyName,
+  instrumentKey: KeyName,
+  dontRemindToday: boolean,
+  now: Date = new Date(),
+): void {
+  rememberInstrumentKey(instrumentKey);
+  if (!scoreId) return;
+  if (dontRemindToday) rememberKeyPromptSkip(scoreId, instrumentKey, scoreKey, now);
+  else forgetKeyPromptSkip(scoreId);
+}
+
 /** 调号名称不同时需要按乐器调号临时录音。 */
 export function needsKeyChange(from: KeyName, to: KeyName): boolean {
   return from !== to;

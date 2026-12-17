@@ -95,9 +95,9 @@ describe('请求线上 version.json', () => {
 describe('强制刷新地址', () => {
   it('保留 hash 路由和已有查询参数，并覆盖旧的 __v', () => {
     expect(buildReloadUrl(
-      'https://example.com/?foo=1&__v=old#/edit/score-1',
+      'https://example.com/?foo=1&__v=old#/score/score-1',
       'next',
-    )).toBe('https://example.com/?foo=1&__v=next#/edit/score-1');
+    )).toBe('https://example.com/?foo=1&__v=next#/score/score-1');
   });
 
   it('首页刷新时只增加版本参数', () => {

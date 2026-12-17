@@ -3,6 +3,8 @@ import React, { useMemo, useEffect, useState, useRef, useCallback } from 'react'
 import { createLayout, createNoteMetrics, getMeasureTimeSignatures, getScoreVoices } from '@hh-jianpu/core';
 import type { LayoutConfig, Score, PlaybackPosition, TimeCursor } from '@hh-jianpu/core';
 import { PlaybackCursor, RUNNING_CAT_BOTTOM_SPACE } from './PlaybackCursor.js';
+import { CountInIndicator } from './CountInIndicator.js';
+import { countInIndicatorPlacement } from './count-in-placement.js';
 import { createSlurSegments } from './slur-segments.js';
 import { createIntroSegments } from './intro-segments.js';
 import MeasureView from './MeasureView.js';
@@ -33,6 +35,10 @@ interface ScoreViewProps {
   compactHeader?: boolean;
   /** 显式播放状态，区分暂停时仍保留的音符高亮。 */
   isPlaying?: boolean;
+  /** 预备拍总拍数；与 countInRemaining 同时提供时在第一个音符左侧显示倒计时动画。 */
+  countInTotal?: number;
+  /** 预备拍当前剩余拍数；0 或省略表示未在预备拍。 */
+  countInRemaining?: number;
   playbackStatus?: 'idle' | 'playing' | 'paused';
   readPlaybackPosition?: () => PlaybackPosition | null;
   /** 手动浏览后闲置多久恢复跟随；省略或 0 表示不自动恢复。 */
@@ -76,6 +82,8 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   layoutMode,
   compactHeader = false,
   isPlaying = false,
+  countInTotal = 0,
+  countInRemaining = 0,
   playbackStatus = 'idle',
   readPlaybackPosition,
   followResumeDelayMs,
@@ -104,6 +112,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const interactionHeld = useRef(false);
   const previousScroll = useRef<{ layout: ReturnType<typeof createLayout>; line: number; measure: number; height: number } | null>(null);
+  const wasCountIn = useRef(false);
 
   useEffect(() => {
     if (followMode !== 'manual') setFollowPlayback(true);
@@ -174,6 +183,12 @@ const ScoreView: React.FC<ScoreViewProps> = ({
     }),
     [score, finalWidth, measuresPerLine, respectSourceLineBreaks, layoutMode, noteFontSize, compactHeader, layoutConfig]
   );
+
+  const firstNote = useMemo(
+    () => layout.allNotes.find(position => position.note.type === 'note' || position.note.type === 'rest') ?? layout.allNotes[0],
+    [layout]
+  );
+  const countInActive = countInRemaining > 0 && countInTotal > 0 && Boolean(firstNote);
 
   // 时值模式在最后一行下方还有播放小猫，SVG 需要额外的底部画布，否则会被裁掉。
   const canvasHeight = layout.height + (layoutMode === 'time' && readPlaybackPosition ? RUNNING_CAT_BOTTOM_SPACE : 0);
@@ -282,6 +297,34 @@ const ScoreView: React.FC<ScoreViewProps> = ({
       verticalSmooth.current = null;
     }
   }, [playbackStatus]);
+
+  // 预备拍开始时把第一个音符所在谱行带回视野，确保左侧倒计时提示可见。
+  useEffect(() => {
+    const started = countInActive && !wasCountIn.current;
+    wasCountIn.current = countInActive;
+    if (!started || !firstNote || !autoFollow) return;
+    const container = containerRef.current;
+    if (!container) return;
+    const line = layout.lines.find(item =>
+      item.measures.some(measure => measure.measure.number === firstNote.measureNumber)
+      || item.secondaryMeasures?.some(measure => measure.measure.number === firstNote.measureNumber));
+    if (!line) return;
+    const top = playbackScrollTop(line.y, container.clientHeight, container.scrollHeight);
+    const maxLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+    const left = layoutMode === 'time'
+      ? Math.max(0, Math.min(maxLeft, firstNote.x + scoreOffset - container.clientWidth * 0.35))
+      : 0;
+    const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    cursorScroll.current = null;
+    verticalSmooth.current = null;
+    previousScroll.current = null;
+    if (typeof container.scrollTo === 'function') {
+      container.scrollTo({ top, left, behavior: reducedMotion ? 'auto' : 'smooth' });
+    } else {
+      container.scrollTop = top;
+      container.scrollLeft = left;
+    }
+  }, [countInActive, firstNote, layout, autoFollow, layoutMode, scoreOffset]);
 
   // 每次换行主动将播放行放到视口上方三分之一处；手动浏览后暂停跟随。
   useEffect(() => {
@@ -513,6 +556,11 @@ const ScoreView: React.FC<ScoreViewProps> = ({
         {pitchOverlay && !score.secondaryVoice && (
           <PitchOverlay layout={layout} score={score} noteFontSize={noteFontSize} source={pitchOverlay} />
         )}
+        {countInActive && firstNote && (() => {
+          const placement = countInIndicatorPlacement(firstNote.x, firstNote.y, noteFontSize);
+          return <CountInIndicator key={countInRemaining} x={placement.x} y={placement.y} radius={placement.radius}
+            remaining={countInRemaining} total={countInTotal} />;
+        })()}
         </g>
       </svg>
       </div>

@@ -93,3 +93,42 @@
   .running-cat__frame { animation: none; opacity: 0 }
   .running-cat__frame--0 { opacity: 1 }
 }
+
+/* 预备拍：第一个音符左侧的节拍倒计时。 */
+.score-count-in__beat {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: score-count-in-thump 380ms cubic-bezier(.2, .8, .3, 1) both;
+}
+.score-count-in__pulse {
+  fill: none;
+  stroke: var(--hh-countdown-mark);
+  stroke-width: 2;
+  opacity: .5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: score-count-in-pulse 600ms ease-out both;
+}
+.score-count-in__disc {
+  fill: var(--hh-countdown-mark);
+  stroke: var(--hh-warning-text);
+  stroke-width: 1;
+}
+.score-count-in__number {
+  fill: var(--hh-warning-text);
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@keyframes score-count-in-thump {
+  0% { transform: scale(.82) }
+  45% { transform: scale(1.12) }
+  100% { transform: scale(1) }
+}
+@keyframes score-count-in-pulse {
+  0% { transform: scale(1); opacity: .7 }
+  100% { transform: scale(2.2); opacity: 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  .score-count-in__beat, .score-count-in__pulse { animation: none }
+}

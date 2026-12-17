@@ -1,18 +1,31 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { readDesignColor } from '@hh-jianpu/score-view';
 import { playRecordingResultSound } from '../../adapters/audio/recording-result-sound';
 import { getPracticeQuote } from '../../practiceQuotes';
 import Modal from '../ui/Modal';
-import Select from '../ui/Select';
 import RecordingScoreTip from './RecordingScoreTip';
 
+import { loadRecordingResultDefaults, saveRecordingResultDefaults } from './recordingResultDefaults';
+import { resetRecordingResultLayout, RESULT_CONFIG_COPY, type RecordingResultLayoutField } from './recordingResultConfig';
+import { RecordingResultLayoutControl } from './RecordingResultLayoutControl';
 import { getRecordingResultHistory } from './recordingResultHistory';
 import type { RecordingClip, RecordingResultState } from './useRecording';
-import type { ResultInstrument } from './recordingResultPreference';
-import { loadResultInstrument, RESULT_INSTRUMENT_OPTIONS, saveResultInstrument } from './recordingResultPreference';
+import type { ResultFormat, ResultInstrument, ResultStyle } from './recordingResultPreference';
+import {
+  createResultStyle, getResultInstrument, isPostcardResultStyle, loadResultStyle,
+  POSTCARD_DOWNLOAD_HINT, POSTCARD_SECTION_UNAVAILABLE, POSTCARD_UNAVAILABLE,
+  RESULT_FORMAT_OPTIONS, RESULT_INSTRUMENT_OPTIONS, loadResultHiddenParts, saveResultHiddenParts,
+  saveResultStyle, type ResultHiddenParts,
+} from './recordingResultPreference';
 import { recordingResultTemplates } from './result-templates';
 import { formatResultDate } from './result-templates/resultChart';
+import { ResultPostcard } from './result-templates/ResultPostcard';
+import { createPostcardScore, DEFAULT_POSTCARD_SCORE_OPTIONS, getPracticedMeasureIndex, POSTCARD_DESKTOP_QUERY } from './result-templates/postcardScore';
+import { PostcardMeasureControl } from './result-templates/PostcardMeasureControl';
+import { exportPostcardResult } from './result-templates/exportPostcardResult';
+import { DEFAULT_POSTCARD_GEOMETRY, DEFAULT_POSTCARD_OPTIONS, POSTCARD_PREVIEW_MAX_WIDTH } from './result-templates/postcardGeometry';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import './RecordingResult.css';
 
 interface RecordingResultProps {
@@ -39,48 +52,109 @@ function fireConfetti() {
   });
 }
 
-export const RecordingResult: React.FC<RecordingResultProps> = ({ result, clips, onClose }) => {
-  const [instrument, setInstrument] = useState(loadResultInstrument);
+export const RecordingResult: React.FC<RecordingResultProps> = ({ result, clips, onClose }) =>
+  result ? <RecordingResultDialog key={result.clipId} result={result} clips={clips} onClose={onClose} /> : null;
+
+const RecordingResultDialog: React.FC<RecordingResultProps & { result: RecordingResultState }> = ({ result, clips, onClose }) => {
+  const [defaults, setDefaults] = useState(loadRecordingResultDefaults);
+  const [hidden, setHidden] = useState(loadResultHiddenParts);
+  const [style, setStyle] = useState(() => loadResultStyle(defaults.instrument));
+  const [xiaoArtwork] = useState(() => recordingResultTemplates.xiao.pickArtwork());
+  const [postcardSelection, setPostcardSelection] = useState<{ clipId: string; start: number } | null>(null);
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const postcardRef = useRef<SVGSVGElement>(null);
+  const withPostcard = isPostcardResultStyle(style);
+  const instrument = getResultInstrument(style);
+  const desktop = useMediaQuery(POSTCARD_DESKTOP_QUERY);
+  const selectedMeasure = postcardSelection?.clipId === result.clipId ? postcardSelection.start : undefined;
+  const postcard = useMemo(() => withPostcard
+    ? createPostcardScore(result.scoreSnapshot, result.firstPracticedNote, desktop, selectedMeasure, {
+      ...DEFAULT_POSTCARD_SCORE_OPTIONS,
+      columns: defaults.columns,
+      noteSize: defaults.noteSize,
+      margin: defaults.margin,
+      paper: DEFAULT_POSTCARD_GEOMETRY.paper,
+    })
+    : null, [result, withPostcard, desktop, selectedMeasure, defaults]);
   const [downloadState, setDownloadState] = useState<{ clipId: string; phase: 'pending' | 'failed' } | null>(null);
-  const points = useMemo(() => result ? getRecordingResultHistory(result, clips) : [], [result, clips]);
-  const resultClipId = result?.clipId;
+  const points = useMemo(() => getRecordingResultHistory(result, clips), [result, clips]);
+  const resultClipId = result.clipId;
 
   useEffect(() => {
-    if (!result) return;
     fireConfetti();
   }, [result]);
 
   useEffect(() => {
-    if (!resultClipId) return;
     return playRecordingResultSound();
   }, [resultClipId]);
 
-  if (!result) return null;
   const { score } = result;
   const title = result.scoreSnapshot.metadata.title?.trim() || '未命名曲谱';
-  const { View, exportImage } = recordingResultTemplates[instrument];
+  const template = recordingResultTemplates[instrument];
+  const artwork = instrument === 'xiao' ? xiaoArtwork : template.defaultArtwork;
+  const { View, exportImage, renderPoster } = template;
   const templateProps = {
     title,
     createdAt: result.createdAt,
     score,
     points,
     quote: getPracticeQuote(result.clipId),
+    hidden,
   };
   const downloadPhase = downloadState?.clipId === result.clipId ? downloadState.phase : undefined;
   const clipId = result.clipId;
+  const measureCount = result.scoreSnapshot.measures.length;
+  const canSelectMeasure = withPostcard && measureCount > 1 && postcard?.count !== measureCount;
+  const startMeasure = selectedMeasure ?? postcard?.start ?? getPracticedMeasureIndex(result.scoreSnapshot, result.firstPracticedNote);
   const partial = score.practicedNoteCount < score.totalNoteCount;
 
+  const applyStyle = (nextStyle: ResultStyle) => {
+    setStyle(nextStyle);
+    saveResultStyle(nextStyle);
+    setDownloadState(null);
+  };
+
+  const saveDefaults = (nextDefaults: typeof defaults) => {
+    setDefaults(nextDefaults);
+    saveRecordingResultDefaults(nextDefaults);
+    setDownloadState(null);
+  };
+
   const handleInstrumentChange = (nextInstrument: ResultInstrument) => {
-    setInstrument(nextInstrument);
-    saveResultInstrument(nextInstrument);
+    applyStyle(createResultStyle(nextInstrument, withPostcard ? 'postcard' : 'poster'));
+    saveDefaults({ ...defaults, instrument: nextInstrument });
+  };
+
+  const handleFormatChange = (nextFormat: ResultFormat) => {
+    applyStyle(createResultStyle(instrument, nextFormat));
+  };
+
+  const handleLayoutChange = (patch: Partial<Record<RecordingResultLayoutField, number>>) => {
+    saveDefaults({ ...defaults, ...patch });
+  };
+
+  const handleHiddenChange = (nextHidden: ResultHiddenParts) => {
+    setHidden(nextHidden);
+    saveResultHiddenParts(nextHidden);
+    setDownloadState(null);
+  };
+
+  const handleResetLayout = () => {
+    saveDefaults(resetRecordingResultLayout(defaults));
+  };
+
+  const handleMeasureChange = (start: number) => {
+    setPostcardSelection({ clipId, start });
     setDownloadState(null);
   };
 
   const handleDownload = async () => {
-    if (downloadPhase === 'pending') return;
+    if (downloadPhase === 'pending' || (withPostcard && !postcardRef.current)) return;
     setDownloadState({ clipId, phase: 'pending' });
     try {
-      const blob = await exportImage(templateProps);
+      const blob = withPostcard && postcardRef.current
+        ? await exportPostcardResult(postcardRef.current, () => renderPoster(templateProps, artwork), artwork.edgeColors)
+        : await exportImage(templateProps, artwork);
       const url = URL.createObjectURL(blob);
       try {
         const fileTitle = title.replace(/[<>:"/\\|?*]/g, '_').trim().slice(0, 80) || '练习海报';
@@ -110,27 +184,55 @@ export const RecordingResult: React.FC<RecordingResultProps> = ({ result, clips,
       onConfirm={onClose}
       labelledBy="recording-result-title"
       closeOnBackdrop={false}
-      className="z-[70] bg-dark-base/95"
+      className={`z-[70] bg-dark-base/95 ${postcard ? 'practice-result-postcard-overlay' : ''}`}
     >
-      <div className="practice-result">
-        <View {...templateProps} />
+      <div className={`practice-result${postcard ? ' practice-result-with-postcard' : ''}`}
+        style={postcard ? {
+          '--postcard-preview-width': `${POSTCARD_PREVIEW_MAX_WIDTH}px`,
+          '--postcard-poster-share': `${DEFAULT_POSTCARD_OPTIONS.posterShare}%`,
+        } as React.CSSProperties : undefined}>
+        {postcard ? (
+          <div className="practice-result-spread">
+            <div className="practice-result-left" data-instrument={instrument}>
+              <View {...templateProps} artwork={artwork} />
+            </div>
+            <ResultPostcard title={title} createdAt={result.createdAt} instrument={instrument}
+              artwork={artwork.source} excerpt={postcard} svgRef={postcardRef} />
+          </div>
+        ) : <View {...templateProps} artwork={artwork} />}
 
         <div className="practice-result-actions">
-          <div className="practice-result-instrument">
-            <span>海报乐器</span>
-            <Select
-              ariaLabel="海报乐器"
-              tone="dark"
-              size="md"
-              placement="top"
-              align="right"
-              value={instrument}
-              options={RESULT_INSTRUMENT_OPTIONS.map(option => ({ value: option.id, label: option.label }))}
-              onChange={handleInstrumentChange}
-              disabled={downloadPhase === 'pending'}
-              className="min-w-[6.5rem]"
-            />
+          <div className="practice-result-config">
+            <div className="practice-result-segment" role="group" aria-label={RESULT_CONFIG_COPY.instrumentLabel}>
+              {RESULT_INSTRUMENT_OPTIONS.map(option => (
+                <button type="button" key={option.id} aria-pressed={instrument === option.id}
+                  disabled={downloadPhase === 'pending'} onClick={() => handleInstrumentChange(option.id)}>
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <div className="practice-result-segment" role="group" aria-label={RESULT_CONFIG_COPY.formatLabel}>
+              {RESULT_FORMAT_OPTIONS.map(option => (
+                <button type="button" key={option.id} aria-pressed={(withPostcard ? 'postcard' : 'poster') === option.id}
+                  disabled={downloadPhase === 'pending'} onClick={() => handleFormatChange(option.id)}>
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="practice-result-adjust" aria-expanded={adjustOpen}
+              aria-controls="practice-result-settings" onClick={() => setAdjustOpen(open => !open)}>
+              {adjustOpen ? RESULT_CONFIG_COPY.collapse : RESULT_CONFIG_COPY.adjust}
+            </button>
           </div>
+          {adjustOpen && (
+            <RecordingResultLayoutControl defaults={defaults} hidden={hidden} disabled={downloadPhase === 'pending'}
+              onChange={handleLayoutChange} onHiddenChange={handleHiddenChange} onReset={handleResetLayout}>
+              {canSelectMeasure && (
+                <PostcardMeasureControl key={clipId} start={startMeasure} total={measureCount}
+                  excerpt={postcard} disabled={downloadPhase === 'pending'} onChange={handleMeasureChange} />
+              )}
+            </RecordingResultLayoutControl>
+          )}
           <button type="button" className="practice-result-continue" onClick={onClose}>
             <span>继续练习</span>
             <span className="practice-result-continue-keys" aria-hidden="true">回车 / 空格</span>
@@ -144,10 +246,20 @@ export const RecordingResult: React.FC<RecordingResultProps> = ({ result, clips,
               <p>偏差半个音以内计为优秀，半个音到 1.5 个半音计为良好，超过 1.5 个半音计为偏差。总分按优秀 100 分、良好 70 分、偏差 40 分加权。</p>
               <p>折线包含本曲最近 10 次有效成绩。历史录音按本次曲谱重新评分，改谱会影响分数，删除的录音会从折线移除。</p>
             </RecordingScoreTip>
-            <button type="button" className="practice-result-download" onClick={handleDownload} disabled={downloadPhase === 'pending'}>
+            <button type="button" className="practice-result-download" onClick={handleDownload} disabled={downloadPhase === 'pending' || (withPostcard && !postcard)}
+              aria-describedby={postcard ? 'practice-result-download-hint' : undefined}>
               {downloadPhase === 'pending' ? '正在生成…' : '下载图片'}
             </button>
           </div>
+          {postcard && (
+            <p className="practice-result-download-hint" id="practice-result-download-hint">
+              <svg width="22" height="15" viewBox="0 0 22 15" fill="none" stroke="currentColor" aria-hidden="true">
+                <rect x="1" y="1" width="20" height="13" rx="2" /><path d="M9 1V14" />
+              </svg>
+              {POSTCARD_DOWNLOAD_HINT}
+            </p>
+          )}
+          {withPostcard && !postcard && <p className="practice-result-error" role="status">{canSelectMeasure ? POSTCARD_SECTION_UNAVAILABLE : POSTCARD_UNAVAILABLE}</p>}
           {downloadPhase === 'failed' && <p className="practice-result-error" role="status">图片生成失败，请再试一次。</p>}
         </div>
       </div>

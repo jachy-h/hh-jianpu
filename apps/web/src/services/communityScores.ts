@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parse } from '@hh-jianpu/core';
+import { COMMUNITY_SHORT_ID_PATTERN } from '@hh-jianpu/score-library';
 import { COMMUNITY_PAGE_SIZE, COMMUNITY_SOURCE_LIMIT, COMMUNITY_TITLE_LIMIT, communityText } from '../communityScoresConfig';
 import { replaceSourceTitle } from './scoreSource';
 
@@ -19,6 +20,7 @@ export async function getCommunityClient(): Promise<SupabaseClient> {
 
 export interface CommunityScoreSummary {
   readonly id: string;
+  readonly short_id: string;
   readonly title: string;
   readonly version: number;
   readonly updated_at: string;
@@ -77,7 +79,7 @@ export function prepareCommunityScore(source: string, rawTitle: string): Prepare
 export async function listCommunityScores(cursor?: CommunityScoreSummary, signal?: AbortSignal) {
   const client = await getCommunityClient();
   let query = client.from('community_score_feed')
-    .select('id,title,version,updated_at,nickname', cursor ? undefined : { count: 'exact' })
+    .select('id,short_id,title,version,updated_at,nickname', cursor ? undefined : { count: 'exact' })
     .order('updated_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(COMMUNITY_PAGE_SIZE + 1);
@@ -93,12 +95,19 @@ export async function listCommunityScores(cursor?: CommunityScoreSummary, signal
   };
 }
 
-export async function getCommunityScore(id: string): Promise<CommunityScore> {
+const COMMUNITY_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 按短码（或兼容旧 UUID）读取社区曲谱；ID 不合法或曲谱不存在时返回 null。 */
+export async function getCommunityScore(id: string, signal?: AbortSignal): Promise<CommunityScore | null> {
+  const byShortId = COMMUNITY_SHORT_ID_PATTERN.test(id);
+  if (!byShortId && !COMMUNITY_UUID_PATTERN.test(id)) return null;
   const client = await getCommunityClient();
-  const { data, error } = await client.from('community_score_feed')
-    .select('id,title,version,updated_at,source,nickname').eq('id', id).single();
+  const query = client.from('community_score_feed')
+    .select('id,short_id,title,version,updated_at,source,nickname')
+    .eq(byShortId ? 'short_id' : 'id', id);
+  const { data, error } = await (signal ? query.abortSignal(signal) : query).maybeSingle();
   if (error) throw error;
-  return data;
+  return data ?? null;
 }
 
 export async function publishCommunityScore(request: PublishRequest): Promise<PublishResult> {

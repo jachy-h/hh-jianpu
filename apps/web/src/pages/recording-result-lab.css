@@ -1,0 +1,253 @@
+.result-lab {
+  min-height: 100dvh;
+  padding: clamp(1rem, 3vw, 2.75rem);
+  background: #191e28;
+  color: #f3f1e9;
+  color-scheme: dark;
+}
+
+.result-lab-header {
+  display: flex;
+  align-items: baseline;
+  gap: 1.25rem;
+  max-width: 92rem;
+  margin: 0 auto 1.5rem;
+  border-bottom: 1px solid #404857;
+  padding-bottom: 1rem;
+}
+
+.result-lab-header a {
+  color: #d9b878;
+  font-size: 0.875rem;
+}
+
+.result-lab-header h1 {
+  font: 700 clamp(1.75rem, 3vw, 2.55rem)/1.15 "Songti SC", Georgia, serif;
+}
+
+.result-lab-workspace {
+  display: grid;
+  gap: 1.15rem;
+  max-width: 92rem;
+  margin-inline: auto;
+}
+
+.result-lab-stage {
+  min-width: 0;
+  align-self: start;
+}
+
+.result-lab-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.result-lab button,
+.result-lab-download {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.6rem;
+  padding-inline: 0.8rem;
+  border: 1px solid #586475;
+  border-radius: 0.4rem;
+  color: #f3f1e9;
+  font-size: 0.875rem;
+}
+
+.result-lab button:enabled:hover {
+  background: #303b4d;
+}
+
+.result-lab button[aria-pressed="true"],
+.result-lab-download {
+  border-color: #e6bd76;
+  background: #edc885;
+  color: #24201c;
+}
+
+.result-lab button[aria-pressed="true"]:hover,
+.result-lab-download:hover {
+  background: #ffdd9b;
+}
+
+.result-lab :disabled {
+  opacity: 0.55;
+}
+
+.result-lab :focus-visible {
+  outline: 2px solid #edc885;
+  outline-offset: 2px;
+}
+
+.result-lab-image {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin: 1rem auto 0.65rem;
+  overflow: hidden;
+  outline: 1px solid #525767;
+  border-radius: 0.55rem;
+  background: #232b38;
+}
+
+.result-lab-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.result-lab-image p {
+  padding: 1rem;
+  color: #cbd4e0;
+  text-align: center;
+}
+
+.result-lab-render-source {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.result-lab-dimensions {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  color: #bfc9d8;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-lab-excerpt {
+  --hh-dark-surface: #293243;
+  --hh-dark-background: #191f29;
+  max-width: 23rem;
+  margin-top: 0.85rem;
+}
+
+.result-lab-actions,
+.result-lab-help,
+.result-lab-errors,
+.result-lab-copy {
+  margin-top: 0.75rem;
+}
+
+.result-lab-help {
+  color: #bac5d4;
+  font-size: 0.8rem;
+}
+
+.result-lab-errors {
+  color: #ffcf99;
+  font-size: 0.85rem;
+}
+
+.result-lab-controls {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.result-lab fieldset {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  border: 1px solid #455062;
+  border-radius: 0.55rem;
+  padding: 1rem;
+  background: #222a37;
+}
+
+.result-lab legend {
+  padding-inline: 0.35rem;
+  color: #edc885;
+  font: 600 1.15rem "Songti SC", Georgia, serif;
+}
+
+.result-lab-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.result-lab-controls label {
+  display: grid;
+  gap: 0.35rem;
+  color: #e7edf6;
+  font-size: 0.825rem;
+}
+
+.result-lab option {
+  background: #191f29;
+}
+
+.result-lab select,
+.result-lab input[type="number"],
+.result-lab textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #59677c;
+  border-radius: 0.35rem;
+  background: #191f29;
+  color: #f4f6f8;
+  padding: 0.5rem;
+}
+
+.result-lab-controls .result-lab-slider {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.result-lab-slider output {
+  color: #f0c981;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-lab-slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: #edc885;
+}
+
+.result-lab-controls .result-lab-inline {
+  grid-template-columns: 1fr 5rem;
+  align-items: center;
+}
+
+.result-lab-controls .result-lab-check {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  min-height: 2.25rem;
+}
+
+.result-lab-artwork {
+  min-width: 0;
+}
+
+.result-lab-controls .result-lab-file {
+  margin-top: 0.55rem;
+  overflow-wrap: anywhere;
+}
+
+.result-lab-file input {
+  width: 100%;
+  font-size: 0.75rem;
+}
+
+@media (min-width: 980px) {
+  .result-lab-workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
+    gap: clamp(1.25rem, 3vw, 2.75rem);
+  }
+
+  .result-lab-stage {
+    position: sticky;
+    top: 1rem;
+  }
+
+}

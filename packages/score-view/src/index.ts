@@ -15,3 +15,5 @@ export type { RunningCatProps } from './RunningCat.js';
 export { RUNNING_CAT_ANCHOR_GAP, RUNNING_CAT_BOTTOM_SPACE } from './PlaybackCursor.js';
 
 export { readDesignColor } from './score-colors.js';
+
+export { ScoreExcerpt } from './ScoreExcerpt.js';

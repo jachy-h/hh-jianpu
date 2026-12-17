@@ -9,6 +9,7 @@ import { deleteRecordingClip, loadAllRecordingClips } from '../../services/recor
 import { scoreRecording, type RecordingScore } from '../../services/recordingScore';
 import { withScoreKey } from '../../services/recordingKeyPrompt';
 import { ensureScoresReconciled } from '../../services/myScores';
+import { myScorePath } from '../../services/scoreRoutes';
 import { useStore } from '../../store/useStore';
 import { buildRecordingOrdinals } from './recordingPresentation';
 
@@ -297,7 +298,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
 
   const handleOpenScore = (scoreId: string) => {
     onClose();
-    navigate(`/edit/${scoreId}`);
+    navigate(myScorePath(scoreId));
   };
 
   return (

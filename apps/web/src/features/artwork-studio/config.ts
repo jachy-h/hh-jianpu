@@ -1,0 +1,153 @@
+export const ARTWORK_STUDIO_PATH = '/labs/artwork-studio';
+export const ARTWORK_STUDIO_TITLE = '插画工坊';
+export const ARTWORK_STUDIO_DESCRIPTION = '低成本生成风格预览、确认、高清放大，并导入结算页箫插画池。';
+
+export const ARTWORK_STUDIO_API_BASE = '/__artwork-studio';
+export const COST_PREVIEW_PER_IMAGE = 16;
+export const COST_ENHANCE_PER_IMAGE = 8;
+export const MAX_STYLES = 9;
+export const TARGET_MASTER_SIZE = { width: 2160, height: 2880 } as const;
+export const DEFAULT_EDGE_COLORS = ['#1b2333', '#0f131b'] as const;
+
+export const BATCH_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const ARTWORK_ID_PATTERN = /^xiao-\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
+
+export interface ArtworkStyleInput {
+  readonly slug: string;
+  readonly name: string;
+  readonly prompt: string;
+}
+
+export const DEFAULT_BASE_PROMPT = '月夜场景中竖吹竹箫，人物姿态自然，3:4 竖构图，无文字、无水印、无边框。箫为竖吹的长箫，不是横笛。';
+
+export const SAMPLE_STYLES: readonly ArtworkStyleInput[] = [
+  {
+    slug: 'ink',
+    name: '水墨写意',
+    prompt: '中国传统水墨写意插画，宣纸质感，浓淡墨色晕染，大片留白。飞檐屋脊上，一位年轻古人侧身站立，长袍随风扬起，闭眼专注吹奏；身后一轮淡黄色满月，远处朦胧山影与松枝，几点淡墨飞鸟。笔触洒脱、气韵生动。',
+  },
+  {
+    slug: 'gongbi',
+    name: '青绿工笔',
+    prompt: '中国传统青绿山水工笔重彩插画，精细金线勾勒，石青石绿与朱砂设色，绢本质感。月夜古建楼阁屋脊，一位年轻仕女侧身站立，衣袂飘逸，专注吹奏；远处层叠青绿山峦、祥云缭绕，一轮金色满月高悬。典雅华贵，细节精致。',
+  },
+  {
+    slug: 'watercolor',
+    name: '治愈水彩',
+    prompt: '清新治愈系水彩绘本插画，柔和透明水彩晕染，暖橘粉与雾蓝夜色，纸张纹理明显，笔触松弛可爱。傍晚屋顶，一位披着橙色围巾的年轻人坐在屋脊上，双腿轻晃；天空中一轮圆圆的奶油色满月，远处小镇亮起暖黄灯火，几只小鸟飞过。温柔童话氛围。',
+  },
+  {
+    slug: 'anime',
+    name: '日系动画',
+    prompt: '唯美日系动画电影风格插画，精致赛璐璐光影，通透的黄昏蓝紫天空与体积云，镜头光晕，细致背景美术。少女站在高处屋顶栏杆旁侧身而立，长发与裙摆随风飘扬，闭眼吹奏；巨大的明月悬在云海之上，远处城市灯火点点。电影感构图，光影层次丰富。',
+  },
+  {
+    slug: 'woodblock',
+    name: '套色木刻',
+    prompt: '复古套色木刻版画风格海报，粗犷刀刻线条与色块套印质感，限色配色：靛蓝、朱红、米黄与墨黑，纸面肌理，装饰性云纹与几何化满月。中式飞檐屋脊上，一位人物剪影侧身站立；远处山峦层叠，松枝横斜，一轮巨大圆月占据画面。强烈平面构成与版画肌理。',
+  },
+  {
+    slug: 'impasto',
+    name: '厚涂油画',
+    prompt: '厚涂数字油画插画，印象派笔触与丰富肌理，浓郁宝石蓝夜空与金色月光，色彩层次饱满。古风奇幻场景：一位身披暗红斗篷的年轻旅人站在残破石塔顶端，侧身吹奏一支细长的竖直竹箫；巨大金色满月贴近地平线，云海翻涌，远处悬浮山影与飞鸟，风起衣袂。史诗氛围，光影戏剧化。',
+  },
+];
+
+export function formatBatchDate(date = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function suggestArtworkId(number: number, slug: string): string {
+  return `xiao-${String(Math.max(1, number)).padStart(2, '0')}-${slug}`;
+}
+
+export const ARTWORK_STUDIO_COPY = {
+  backLink: '← 返回实验室',
+  title: ARTWORK_STUDIO_TITLE,
+  subtitle: '从低成本风格预览到结算页随机插画资源，全程在本机开发环境完成。',
+  newBatch: '新建批次',
+  serviceChecking: '正在检查本地服务与 MiniMax Design…',
+  serviceUnavailable: '仅本地开发环境可用：请通过 pnpm dev 启动本地服务后再打开插画工坊。当前不会生成或写入任何文件。',
+  gatewayConnected: (planName: string, credits: number) => `MiniMax Design 已连接${planName ? ` · ${planName}` : ''} · 剩余 ${credits} 积分`,
+  gatewayDisconnected: (error: string) => `MiniMax Design 未就绪：${error}`,
+  batchLoaded: (batchId: string) => `已载入批次 ${batchId}`,
+  batchReset: '已新建未保存批次，可填写风格后生成。',
+  previewModelHint: '预览固定使用 Design Image 2 · 3:4 · 1K · low',
+  costPreview: (count: number) => `约 ${count} × ${COST_PREVIEW_PER_IMAGE} = ${count * COST_PREVIEW_PER_IMAGE} 积分`,
+  costEnhance: (count: number) => `约 ${count} × ${COST_ENHANCE_PER_IMAGE} = ${count * COST_ENHANCE_PER_IMAGE} 积分`,
+  batchRootHint: (root: string) => `本地产物保存在 ${root}/<批次>/（preview、masters、batch.json）`,
+  step1Title: '1. 批次与风格预览',
+  step1Description: '填写统一题材与风格列表，生成 864×1152 低成本预览。统一题材会自动追加到每条风格提示词末尾。',
+  batchIdLabel: '批次 ID',
+  batchIdPlaceholder: '例如 2026-12-17 或 2026-12-17-night',
+  basePromptLabel: '统一题材提示词',
+  stylesLegend: '风格列表（1–9 个）',
+  styleNameLabel: '风格名称',
+  styleSlugLabel: '风格标识（英文 slug）',
+  stylePromptLabel: '风格提示词',
+  addStyle: '添加风格',
+  removeStyle: '删除',
+  fillSamples: '填入示例风格（6 个）',
+  generatePreviews: '生成预览',
+  generatingPreviews: '正在生成预览…',
+  previewingHint: '生成过程中请保持本页打开；每张约需 20–60 秒。',
+  step2Title: '2. 风格确认',
+  step2Description: '查看预览图，切换「采用 / 不采用」。只有采用项会进入高清放大。',
+  noPreviews: '还没有预览图，请先在上方生成风格预览。',
+  adopt: '采用',
+  adopted: '已采用 · 点击取消',
+  reject: '不采用',
+  rejected: '未采用',
+  viewOriginal: '查看原图',
+  retryPreview: '重新生成',
+  previewFailed: '生成失败',
+  enhanceSelected: '高清放大已确认',
+  enhancing: '正在放大…',
+  step3Title: '3. 高清放大',
+  step3Description: '将已采用的预览图通过 MediaKit 高清放大到 2160×2880，不重绘内容。',
+  noConfirmed: '还没有已采用的风格，请先在上方确认。',
+  enhanced: '已放大',
+  notEnhanced: '待放大',
+  viewMaster: '查看放大稿',
+  retryEnhance: '重新放大',
+  masterReady: '放大完成 · 2160×2880',
+  step4Title: '4. 导入结算页资源',
+  step4Description: '编辑资源 ID、展示名称与明信片边缘色，导入后生成 1440×1920 JPEG 并自动登记到结算页随机池。',
+  noMasters: '还没有放大完成的插画。',
+  artworkIdLabel: '资源 ID',
+  artworkLabel: '展示名称',
+  edgeTopLabel: '上边缘色',
+  edgeBottomLabel: '下边缘色',
+  resampleColors: '重新采样边缘色',
+  importing: '正在导入…',
+  importButton: '导入到结算页',
+  imported: '已导入',
+  openResultLab: '去结算展示 Lab ↗',
+  importedLink: '去结算展示 Lab 预览新插画 ↗',
+  importSnippetHint: '导入完成后会写入 result-templates/artworks/ 与 xiaoArtworks.ts，并自动出现在结算随机池和 Lab 插画选项中。',
+  waitingService: '等待本地服务…',
+  retryStatus: '重新检查本地服务',
+  readingBatch: '正在读取最近批次…',
+  busyLocked: '当前操作进行中，请稍候…',
+  validationErrors: {
+    batchId: '批次 ID 只能包含小写字母、数字和短横线，且以字母或数字开头（不超过 64 位）。',
+    noStyles: '至少添加一个风格。',
+    tooManyStyles: '最多添加 9 个风格。',
+    styleName: '请填写风格名称（不超过 40 个字符）。',
+    styleSlug: '风格标识只能包含小写字母、数字和短横线，例如 ink。',
+    duplicateSlug: '风格标识不能重复。',
+    stylePrompt: '请填写风格提示词。',
+    basePrompt: '请填写统一题材提示词。',
+    artworkId: '资源 ID 需形如 xiao-09-ink。',
+    duplicateArtworkId: '资源 ID 不能重复。',
+    label: '请填写展示名称（不超过 40 个字符）。',
+    edgeColorsInvalid: '明信片边缘色需为 #rrggbb 格式。',
+  },
+  fallbackError: '操作失败，请稍后重试。',
+  resultsSummary: (successCount: number, total: number) => `完成 ${successCount} / ${total}`,
+  importedNotice: (count: number) => `已导入 ${count} 张插画，刷新后即可在结算页随机池中使用。`,
+  loadingLatest: '载入最近批次',
+} as const;

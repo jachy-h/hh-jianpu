@@ -1,7 +1,7 @@
 import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
 import { getScoreVoices } from '@hh-jianpu/core';
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
 import ScoreView from '../components/ScoreView/ScoreView';
 import PlayerBar from '../components/Player/PlayerBar';
@@ -21,7 +21,11 @@ import LoadingState from '../components/ui/LoadingState';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { loadFollowMode, saveFollowMode, type FollowMode } from '../services/playbackPreferences';
-import { getFilesystemSyncState, reauthorizeFilesystemSync, retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState } from '../services/myScores';
+import { getLibraryScore } from '../services/scoreLibrary';
+import { getCommunityScore } from '../services/communityScores';
+import { parseScoreRoute } from '../services/scoreRoutes';
+import { scoreRouteText } from '../scoreRouteConfig';
+import { findMyScore, getFilesystemSyncState, reauthorizeFilesystemSync, retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState } from '../services/myScores';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 
 const Editor = lazy(() => import('../components/Editor/Editor'));
@@ -48,12 +52,31 @@ const CheckIcon: React.FC = () => (
   </svg>
 );
 
+type RouteStatus =
+  | { readonly phase: 'ready' }
+  | { readonly phase: 'loading' }
+  | { readonly phase: 'error'; readonly message: string; readonly retryable: boolean };
+
+function initialRouteStatus(pathname: string): RouteStatus {
+  const route = parseScoreRoute(pathname);
+  if (route.kind === 'new') return { phase: 'ready' };
+  if (route.kind === 'local') {
+    const target = findMyScore(route.id);
+    return target && useStore.getState().currentScoreId === target.id
+      ? { phase: 'ready' }
+      : { phase: 'loading' };
+  }
+  return { phase: 'loading' };
+}
+
 const EditorPage: React.FC = () => {
-  const { id } = useParams<{ id?: string }>();
   const location = useLocation();
+  const navigate = useNavigate();
   const openEditor = (location.state as { openEditor?: boolean } | null)?.openEditor === true;
   const isMobile = useIsMobile();
   const [mobileView, setMobileView] = useState<'read' | 'edit'>(openEditor ? 'edit' : 'read');
+  const [routeStatus, setRouteStatus] = useState<RouteStatus>(() => initialRouteStatus(location.pathname));
+  const [routeReloadToken, setRouteReloadToken] = useState(0);
   const [mobileChromeVisible, setMobileChromeVisible] = useState(true);
   const [currentMeasure, setCurrentMeasure] = useState(0);
   const [followMode, setFollowMode] = useState<FollowMode>(loadFollowMode);
@@ -94,7 +117,6 @@ const EditorPage: React.FC = () => {
     countdownValue,
     isMetronomeActive,
     setPlayDelay,
-    loadMyScore,
     lastSavedAt,
     saveAsNewScore,
     noteFontSize,
@@ -155,12 +177,80 @@ const EditorPage: React.FC = () => {
     }
   }, [instrumentId, isMobile, mobileView, preloadInstrument]);
 
-  // 根据路由参数加载曲谱
-  useEffect(() => {
-    if (id && id !== useStore.getState().currentScoreId) {
-      loadMyScore(id);
+  // 根据 /score 路由解析曲谱来源；直达 URL 刷新后也能恢复对应曲谱。
+  useLayoutEffect(() => {
+    const currentRoute = parseScoreRoute(location.pathname);
+    let cancelled = false;
+    if (currentRoute.kind === 'new') {
+      setRouteStatus({ phase: 'ready' });
+      return;
     }
-  }, [id, loadMyScore]);
+    useStore.getState().stop();
+    const redirectInvalidId = () => {
+      navigate('/', { replace: true, state: { notice: scoreRouteText.invalidId } });
+    };
+    if (currentRoute.kind === 'unknown') {
+      setRouteStatus({ phase: 'loading' });
+      redirectInvalidId();
+      return;
+    }
+    if (currentRoute.kind === 'local') {
+      const target = findMyScore(currentRoute.id);
+      if (!target) {
+        setRouteStatus({ phase: 'loading' });
+        redirectInvalidId();
+        return;
+      }
+      const state = useStore.getState();
+      if (state.currentScoreId !== target.id) {
+        state.loadMyScore(currentRoute.id);
+        if (useStore.getState().currentScoreId !== target.id) {
+          setRouteStatus({ phase: 'error', message: scoreRouteText.saveError, retryable: true });
+          return;
+        }
+      }
+      setRouteStatus({ phase: 'ready' });
+      return;
+    }
+    if (currentRoute.kind === 'library') {
+      if (!getLibraryScore(currentRoute.categoryId, currentRoute.scoreId)) {
+        setRouteStatus({ phase: 'loading' });
+        redirectInvalidId();
+        return;
+      }
+      if (!useStore.getState().loadLibraryScore(currentRoute.categoryId, currentRoute.scoreId)) {
+        setRouteStatus({ phase: 'error', message: scoreRouteText.saveError, retryable: true });
+        return;
+      }
+      setRouteStatus({ phase: 'ready' });
+      return;
+    }
+    setRouteStatus({ phase: 'loading' });
+    const controller = new AbortController();
+    void getCommunityScore(currentRoute.id, controller.signal)
+      .then((entry) => {
+        if (cancelled || controller.signal.aborted) return;
+        if (!entry) {
+          setRouteStatus({ phase: 'loading' });
+          redirectInvalidId();
+          return;
+        }
+        if (!useStore.getState().loadSourceAsDraft(entry.source)) {
+          setRouteStatus({ phase: 'error', message: scoreRouteText.saveError, retryable: true });
+          return;
+        }
+        setRouteStatus({ phase: 'ready' });
+      })
+      .catch((error: unknown) => {
+        if (cancelled || controller.signal.aborted) return;
+        if (error instanceof Error && error.name === 'AbortError') return;
+        setRouteStatus({ phase: 'error', message: scoreRouteText.communityLoadError, retryable: true });
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [location.pathname, routeReloadToken, navigate]);
 
   useEffect(() => () => { useStore.getState().stop(); }, []);
 
@@ -205,7 +295,7 @@ const EditorPage: React.FC = () => {
   // 路由或断点变化时回到读谱态；用户手动切换编辑不会被打断。
   useEffect(() => {
     if (isMobile) setMobileView(openEditor ? 'edit' : 'read');
-  }, [id, isMobile, openEditor]);
+  }, [location.pathname, isMobile, openEditor]);
 
   useEffect(() => {
     if (playbackStatus === 'idle') setCurrentMeasure(0);
@@ -316,6 +406,8 @@ const EditorPage: React.FC = () => {
               onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined}
               onMeasureLongPress={isMobile ? handleMeasureLongPress : undefined}
               isPlaying={playbackStatus === 'playing'}
+              countInTotal={isMetronomeActive ? Math.max(playDelay, countdownValue) : 0}
+              countInRemaining={isMetronomeActive ? countdownValue : 0}
               playbackStatus={playbackStatus}
               readPlaybackPosition={readPlaybackPosition}
               followResumeDelayMs={2000}
@@ -362,6 +454,46 @@ const EditorPage: React.FC = () => {
     ? isEditorFocused ? 'editor' : isPlaybackFocused ? 'preview' : null
     : null;
 
+  const handleRouteRetry = () => {
+    setRouteStatus({ phase: 'loading' });
+    setRouteReloadToken(token => token + 1);
+  };
+
+  if (routeStatus.phase !== 'ready') {
+    return (
+      <div className="flex h-dvh flex-col bg-canvas">
+        <TopBar warm backTo="/" backLabel="我的谱子" />
+        <main className="flex flex-1 items-center justify-center px-4">
+          {routeStatus.phase === 'loading' ? (
+            <LoadingState label={scoreRouteText.loading} />
+          ) : (
+            <section role="alert" className="w-full max-w-sm rounded-lg border border-divider bg-score-paper px-5 py-5 text-center">
+              <p className="text-sm text-ink">{routeStatus.message}</p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {routeStatus.retryable && (
+                  <button
+                    type="button"
+                    onClick={handleRouteRetry}
+                    className="rounded-lg border border-divider px-3 py-2 text-sm text-secondary transition-colors hover:bg-control hover:text-ink"
+                  >
+                    {scoreRouteText.retry}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => navigate('/')}
+                  className="primary-action rounded-md px-3 py-2 text-sm font-medium"
+                >
+                  {scoreRouteText.backHome}
+                </button>
+              </div>
+            </section>
+          )}
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="editor-page flex h-dvh flex-col overflow-hidden bg-canvas">
       {/* 顶部栏 */}
@@ -403,27 +535,27 @@ const EditorPage: React.FC = () => {
               </span>
             )}
             {filesystemSync.status === 'saving' && (
-              <span className="text-xs text-secondary">目录备份中…</span>
+              <span className="text-xs text-secondary">本地文件夹备份中…</span>
             )}
             {filesystemSync.status === 'error' && filesystemSync.error && (
               <span className="text-xs text-error" role="status">
                 {filesystemSync.permissionDenied ? (
                   <>
-                    目录备份失败：<DirectoryPermissionHint
+                    本地文件夹备份失败：<DirectoryPermissionHint
                       message={filesystemSync.error}
                       onReauthorize={() => void reauthorizeFilesystemSync()}
                     />
                   </>
                 ) : (
                   <>
-                    目录备份失败：{filesystemSync.error}{' '}
+                    本地文件夹备份失败：{filesystemSync.error}{' '}
                     <button onClick={() => void retryFilesystemSync()} className="underline hover:no-underline">重试</button>
                   </>
                 )}
               </span>
             )}
             {filesystemSync.status === 'saved' && (
-              <span className="text-xs text-success">目录备份已同步</span>
+              <span className="text-xs text-success">本地文件夹备份已同步</span>
             )}
           </span>
         )}

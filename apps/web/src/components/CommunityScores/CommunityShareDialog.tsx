@@ -125,7 +125,7 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
         {step === 'choose' && (
           <div className="flex flex-wrap gap-2">
             {primary(copy.shareToCommunity, handleChooseCommunity)}
-            <ButtonTip tipContent={copy.practiceCard} disabled onClick={onPracticeCard}>{copy.practiceCard}</ButtonTip>
+            <ButtonTip tipContent={copy.practiceCard} onClick={onPracticeCard}>{copy.practiceCard}</ButtonTip>
           </div>
         )}
         {step === 'auth' && <>

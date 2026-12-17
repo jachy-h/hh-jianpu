@@ -94,7 +94,7 @@ describe('planScoreSave', () => {
     expect(plan.categoryName).toBe('竹笛入门');
     expect(plan.newCategory).toBeNull();
     expect(plan.fileName).toBe('练习曲-20261207-090503.jsonc');
-    expect(plan.scoreId).toMatch(/^score-\d+-[a-z0-9]{6}$/);
+    expect(plan.scoreId).toMatch(/^l_[0-9a-z]{12}$/);
     const content = JSON.parse(plan.content);
     expect(content.name).toBe('练习曲');
     expect(content.source).toEqual(['1 2 3', '4 5 6']);

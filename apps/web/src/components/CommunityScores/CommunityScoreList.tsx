@@ -1,16 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { communityText as copy } from '../../communityScoresConfig';
 import {
-  communityConfigured, getCommunityNickname, getCommunityScore, listCommunityScores,
-  type CommunityScore, type CommunityScoreSummary,
+  communityConfigured, getCommunityNickname, listCommunityScores,
+  type CommunityScoreSummary,
 } from '../../services/communityScores';
 import ButtonTip from '../ui/ButtonTip';
-import LoadingState from '../ui/LoadingState';
 import CommunityAccountDialog from './CommunityAccountDialog';
 import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from './CommunityScoreSkeleton';
 
 interface CommunityScoreListProps {
-  readonly onOpen: (entry: CommunityScore) => boolean;
+  readonly onOpen: (id: string) => void;
 }
 
 const CommunityScoreList: React.FC<CommunityScoreListProps> = ({ onOpen }) => {
@@ -19,12 +18,9 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({ onOpen }) => {
   const [request, setRequest] = useState<{ cursor?: CommunityScoreSummary }>({});
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [opening, setOpening] = useState<string>();
-  const [openFailed, setOpenFailed] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
   const [accountNickname, setAccountNickname] = useState('');
   const [totalCount, setTotalCount] = useState<number>();
-  const activeOpen = useRef<string>();
 
   useEffect(() => {
     if (!communityConfigured) return;
@@ -55,28 +51,10 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({ onOpen }) => {
     return () => controller.abort();
   }, [request]);
 
-  useEffect(() => () => { activeOpen.current = undefined; }, []);
-
   const handleRequest = (cursor?: CommunityScoreSummary) => {
     setLoading(true);
     setFailed(false);
     setRequest({ cursor });
-  };
-
-  const handleOpen = async (id: string) => {
-    if (activeOpen.current) return;
-    activeOpen.current = id;
-    setOpening(id);
-    setOpenFailed(false);
-    try {
-      const entry = await getCommunityScore(id);
-      if (activeOpen.current === id && !onOpen(entry)) setOpenFailed(true);
-    } catch {
-      if (activeOpen.current === id) setOpenFailed(true);
-    } finally {
-      if (activeOpen.current === id) activeOpen.current = undefined;
-      setOpening(undefined);
-    }
   };
 
   if (!communityConfigured) return <p className="text-sm text-secondary">{copy.unavailable}</p>;
@@ -97,8 +75,8 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({ onOpen }) => {
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {entries.map(entry => (
           <li key={entry.id}>
-            <ButtonTip tipContent={entry.title} aria-busy={opening === entry.id} disabled={Boolean(opening)}
-              onClick={() => void handleOpen(entry.id)}
+            <ButtonTip tipContent={entry.title}
+              onClick={() => onOpen(entry.short_id)}
               className="flex w-full flex-col items-start rounded-lg border border-divider bg-score-paper px-4 py-3 text-left">
               <span className="w-full truncate text-ink">{entry.title}</span>
               <span className="w-full truncate text-xs text-secondary">
@@ -115,7 +93,6 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({ onOpen }) => {
         )}
       </ul>
       {loading && <span className="sr-only" role="status">{copy.loading}</span>}
-      {opening && <LoadingState label={copy.opening} overlay />}
       {!loading && !failed && entries.length === 0 && <p className="text-sm text-secondary">{copy.empty}</p>}
       {failed && (
         <div className="flex flex-wrap items-center gap-2">
@@ -123,7 +100,6 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({ onOpen }) => {
           <ButtonTip tipContent={copy.retry} onClick={() => handleRequest(request.cursor)}>{copy.retry}</ButtonTip>
         </div>
       )}
-      {openFailed && <p role="alert" className="text-sm">{copy.loadError}</p>}
       {!loading && !failed && nextPage && (
         <ButtonTip tipContent={copy.loadMore} onClick={() => handleRequest(nextPage)}>
           {copy.loadMore}

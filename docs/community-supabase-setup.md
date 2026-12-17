@@ -6,7 +6,8 @@
 2. 运行[社区账号迁移](../supabase/migrations/20261214000001_community_accounts.sql)。迁移保留已有曲谱，新增邀请码、昵称和受邀账号发布权限。
 3. 运行[默认昵称迁移](../supabase/migrations/20261214000002_community_default_nickname.sql)。注册时不再要求填写昵称，未填写时使用用户名作为展示昵称，之后可在「社区账号」修改。
 4. 运行[邀请码可用性迁移](../supabase/migrations/20261214000003_community_invite_availability.sql)。新增 `community_invite_availability(p_hashes)` RPC，供「我的谱子」小黑猫气泡实时查询候选邀请码是否仍未使用；不返回整张邀请码表。
-5. 在社区专用项目仍可登录现有用户的前提下，在 Authentication 关闭公开注册「Allow new users to sign up」，保留 Email provider 以使用 Supabase Auth 的密码登录。社区账号通过服务端注册，用户无需提供真实邮箱，也无需配置验证码模板。[Supabase Auth 开关说明](https://supabase.com/docs/guides/auth/general-configuration)
+5. 运行[社区短码迁移](../supabase/migrations/20261216000000_community_short_ids.sql)。为已有社区曲谱回填 `c_...` 短码并更新发布 RPC 与 `community_score_feed` 视图；旧 UUID 链接仍可读取，新分享链接使用短码。
+6. 在社区专用项目仍可登录现有用户的前提下，在 Authentication 关闭公开注册「Allow new users to sign up」，保留 Email provider 以使用 Supabase Auth 的密码登录。社区账号通过服务端注册，用户无需提供真实邮箱，也无需配置验证码模板。[Supabase Auth 开关说明](https://supabase.com/docs/guides/auth/general-configuration)
 
 ## 部署注册函数
 

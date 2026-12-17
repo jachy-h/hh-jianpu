@@ -34,6 +34,29 @@ beforeEach(() => {
   location.type = 'localStorage';
 });
 
+describe('本地曲谱 ID', () => {
+  it('新建曲谱使用 14 位 m_ 短 ID，旧 ID 仍可读取', async () => {
+    const service = await import('../services/myScores');
+    const created = service.createMyScore('1 2 3 4', '新谱');
+    expect(created.id).toMatch(/^m_[0-9a-z]{12}$/);
+    expect(created.id).toHaveLength(14);
+    expect(created.id.startsWith('score-')).toBe(false);
+    storage.setItem('hh-jianpu-my-scores', JSON.stringify([{ id: 'score-legacy', title: '旧谱', source: '1 2 3 4', createdAt: 1, updatedAt: 1 }]));
+    expect(service.findMyScore('score-legacy')?.title).toBe('旧谱');
+  });
+
+  it('同一毫秒随机数碰撞时重新生成', async () => {
+    const service = await import('../services/myScores');
+    vi.spyOn(Date, 'now').mockReturnValue(1765000000000);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.1).mockReturnValueOnce(0.1).mockReturnValueOnce(0.2);
+    const first = service.createMyScore('1 2 3 4', '第一首');
+    const second = service.createMyScore('5 6 7 1', '第二首');
+    expect(first.id).not.toBe(second.id);
+    expect(first.id).toMatch(/^m_[0-9a-z]{12}$/);
+    expect(second.id).toMatch(/^m_[0-9a-z]{12}$/);
+  });
+});
+
 describe('备份导入', () => {
   it('版本化全量备份可往返恢复，重复项跳过，ID 冲突保留独立副本', async () => {
     const service = await import('../services/myScores');

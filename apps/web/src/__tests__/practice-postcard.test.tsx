@@ -1,0 +1,126 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { parse } from '@hh-jianpu/core';
+import { wrapPostcardTitle } from '../components/Postcard/postcardText';
+import { PracticePostcard } from '../components/ShareCard/PracticePostcardView';
+import {
+  createPracticePostcardPages, formatPracticePostcardCaption, getPracticePostcardFooterLeft,
+  resolvePracticePostcardTitle,
+} from '../components/ShareCard/practicePostcard';
+import { PRACTICE_CARD_TITLE, practiceCardFileName } from '../components/ShareCard/share-card-utils';
+import { communityText } from '../communityScoresConfig';
+
+const FOUR_MEASURES = '1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 - |';
+const LYRICS = 'C 一 闪 一 闪 亮 晶 晶 满 天 都 是 小 星 星';
+
+function parseScore(source: string) {
+  const { score, errors } = parse(source);
+  expect(errors).toEqual([]);
+  if (!score) throw new Error('测试谱面解析失败');
+  return score;
+}
+
+function longSong(blocks: number) {
+  return parseScore(Array.from({ length: blocks }, () => `Q ${FOUR_MEASURES}\n${LYRICS}`).join('\n'));
+}
+
+describe('分享练习卡', () => {
+  it('列表分享入口文案统一为分享练习卡', () => {
+    expect(communityText.practiceCard).toBe('分享练习卡');
+    expect(PRACTICE_CARD_TITLE).toBe('分享练习卡');
+  });
+
+  it('曲名优先使用谱面元数据，缺失时回退列表曲名和未命名曲谱', () => {
+    const withTitle = parseScore('---\nTitle: 小星星\n---\nQ 1 2 3 4 |');
+    expect(resolvePracticePostcardTitle(withTitle, '列表曲名')).toBe('小星星');
+    const withoutTitle = parseScore('Q 1 2 3 4 |');
+    expect(resolvePracticePostcardTitle(withoutTitle, '列表曲名')).toBe('列表曲名');
+    expect(resolvePracticePostcardTitle(withoutTitle, '   ')).toBe('未命名曲谱');
+  });
+
+  it('标题按每行 9 字换行，超长截断在第二行', () => {
+    expect(wrapPostcardTitle('小星星')).toEqual(['小星星']);
+    expect(wrapPostcardTitle('一二三四五六七八九十')).toEqual(['一二三四五六七八九', '十']);
+    expect(wrapPostcardTitle('一二三四五六七八九十一二三四五六七八')).toEqual(['一二三四五六七八九', '十一二三四五六七八']);
+    expect(wrapPostcardTitle('一二三四五六七八九十一二三四五六七八', 9)).toEqual(['一二三四五六七八九', '十一二三四五六七八']);
+    expect(wrapPostcardTitle('一二三四五六七八九十一二三四五六七八九')).toEqual(['一二三四五六七八九', '十一二三四五六七…']);
+  });
+
+  it('单页完整谱卡显示全谱小节数与品牌站点', () => {
+    const score = parseScore(`Q ${FOUR_MEASURES}\n${LYRICS}`);
+    const pages = createPracticePostcardPages(score, { title: '列表标题', createdAt: new Date(2026, 11, 17).getTime() });
+    expect(pages).toHaveLength(1);
+    expect(pages[0].page).toMatchObject({ index: 0, pageCount: 1, start: 0, count: 4, total: 4, compact: false });
+    expect(pages[0].page.settings.paper).toMatchObject({ width: 648, height: 864 });
+    expect(pages[0].title).toBe('列表标题');
+    expect(pages[0].caption).toBe('全谱 · 4 小节');
+    expect(pages[0].footerLeft).toBe('哈哈简谱 · hh-jianpu.jinyu.cool');
+  });
+
+  it('长曲按整行分页，所有小节完整保留且页高不溢出', () => {
+    const score = longSong(16);
+    expect(score.measures).toHaveLength(64);
+    const pages = createPracticePostcardPages(score, { createdAt: new Date(2026, 11, 17).getTime() });
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages[0].page.start).toBe(0);
+    expect(pages.reduce((sum, page) => sum + page.page.count, 0)).toBe(score.measures.length);
+    for (const [index, data] of pages.entries()) {
+      const { page } = data;
+      expect(page.index).toBe(index);
+      expect(page.pageCount).toBe(pages.length);
+      expect(page.compact).toBe(index > 0);
+      if (index > 0) expect(page.start).toBe(pages[index - 1].page.start + pages[index - 1].page.count);
+      const last = pages[index + 1];
+      if (last) expect(page.start + page.count).toBe(last.page.start);
+      const scoreTop = index === 0 ? 184 : 128;
+      expect(page.layout.height * page.scale).toBeLessThanOrEqual(864 - scoreTop - 72 + 0.001);
+      expect(data.caption).toBe(`全谱 · 64 小节 · ${index + 1}/${pages.length}`);
+    }
+    const lastPage = pages[pages.length - 1].page;
+    expect(lastPage.start + lastPage.count).toBe(64);
+  });
+
+  it('续页使用紧凑页眉并显示页码，首页保留完整抬头与邮票邮戳', () => {
+    const score = longSong(16);
+    const pages = createPracticePostcardPages(score, { createdAt: new Date(2026, 11, 17).getTime() });
+    const first = renderToStaticMarkup(<PracticePostcard data={pages[0]} artwork="data:image/jpeg;base64,test" />);
+    expect(first).toContain('音乐明信片 · POSTCARD');
+    expect(first).toContain('音乐明信片 · POSTCARD');
+    expect(first).toContain('2026.12.17');
+    expect(first).toContain('全谱 · 64 小节 · 1/' + pages.length);
+    expect(first).toContain('哈哈简谱');
+    expect(first).toContain('一');
+    expect(first).toContain('data-postcard-artwork');
+    const second = renderToStaticMarkup(<PracticePostcard data={pages[1]} artwork="data:image/jpeg;base64,test" />);
+    expect(second).toContain('音乐明信片 · 续页');
+    expect(second).toContain(`第 2 / ${pages.length} 页`);
+    expect(second).not.toContain('POSTCARD');
+    expect(second).toContain(`全谱 · 64 小节 · 2/${pages.length}`);
+  });
+
+  it('页脚优先保留署名并附站点', () => {
+    const score = parseScore(`---\nTitle: 小星星\n---\nQ ${FOUR_MEASURES}`);
+    expect(getPracticePostcardFooterLeft(score)).toBe('哈哈简谱 · hh-jianpu.jinyu.cool');
+    const withCredit = parseScore(`Q ${FOUR_MEASURES}`);
+    withCredit.metadata.custom = { ...withCredit.metadata.custom, 作曲: '佚名' };
+    expect(getPracticePostcardFooterLeft(withCredit)).toBe('佚名 · hh-jianpu.jinyu.cool');
+    expect(formatPracticePostcardCaption(12, 0, 1)).toBe('全谱 · 12 小节');
+    expect(formatPracticePostcardCaption(12, 1, 3)).toBe('全谱 · 12 小节 · 2/3');
+  });
+
+  it('无音符或单小节过宽时无法排入练习卡', () => {
+    const empty = { ...parseScore('Q 0 0 0 0 |'), measures: [] };
+    expect(createPracticePostcardPages(empty)).toEqual([]);
+    const wide = parseScore(`Q ${Array(16).fill('#1//').join(' ')} |`);
+    expect(createPracticePostcardPages(wide)).toEqual([]);
+  });
+
+  it('练习卡文件名按单页/多页生成并清理非法字符', () => {
+    expect(practiceCardFileName('小星星')).toBe('小星星-练习卡.png');
+    expect(practiceCardFileName('小星星', 0, 3)).toBe('小星星-练习卡-1.png');
+    expect(practiceCardFileName('小星星', 2, 3)).toBe('小星星-练习卡-3.png');
+    expect(practiceCardFileName('   ')).toBe('未命名曲谱-练习卡.png');
+    expect(practiceCardFileName('a/b:c*?"<>|')).toBe('a_b_c______-练习卡.png');
+  });
+});

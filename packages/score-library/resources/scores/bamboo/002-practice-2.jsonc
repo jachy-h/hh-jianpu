@@ -1,6 +1,6 @@
 {
   // id 用于识别曲目，改标题时请保留。
-  "id": "bamboo-practice-2",
+  "id": "l_mxpsrp0rp9fv",
   "name": "练习(2)",
   // 每个字符串对应一行简谱，加载时自动用换行连接。
   "source": [

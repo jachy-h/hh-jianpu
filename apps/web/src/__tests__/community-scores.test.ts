@@ -26,3 +26,11 @@ describe('community score publication', () => {
     expect(prepareCommunityScore('谱'.repeat(45000), '春风')).toHaveProperty('error');
   });
 });
+
+describe('社区曲谱直达读取', () => {
+  it('非法 ID 直接视为曲谱不存在，不请求社区服务', async () => {
+    const { getCommunityScore } = await import('../services/communityScores');
+    await expect(getCommunityScore('not-a-uuid')).resolves.toBeNull();
+    await expect(getCommunityScore('score-1793498501856-2s9x65')).resolves.toBeNull();
+  });
+});

@@ -72,6 +72,7 @@ export interface RecordingResultState {
   readonly clipId: string;
   readonly scoreId: string;
   readonly scoreSnapshot: Score;
+  readonly firstPracticedNote?: number;
   readonly score: RecordingScore;
   readonly createdAt: number;
 }
@@ -261,7 +262,8 @@ export function useRecording(): RecordingController {
         });
       }
       if (result && session.score) {
-        setLastResult({ clipId: id, scoreId: canonicalScoreId, scoreSnapshot: session.score, score: result, createdAt });
+        const firstPracticedNote = session.pitchTrack.find(sample => sample.n !== undefined && Number.isFinite(sample.m))?.n;
+        setLastResult({ clipId: id, scoreId: canonicalScoreId, scoreSnapshot: session.score, firstPracticedNote, score: result, createdAt });
       }
     }
     // 起播时已经记过一次练习，这里只把本次录音的评分补到那次会话上。

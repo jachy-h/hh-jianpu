@@ -98,6 +98,7 @@ set local role anon;
 do $$
 begin
   assert exists (select id from public.community_score_feed where nickname = '新昵称');
+  assert exists (select short_id from public.community_score_feed where short_id ~ '^c_[0-9a-z]{12,}$');
   begin
     perform code_hash from public.community_invites;
     raise exception 'Invite hashes must remain private';

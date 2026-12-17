@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { parse } from '@hh-jianpu/core';
 import type { Score } from '@hh-jianpu/core';
@@ -25,7 +25,7 @@ import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
 import { scoreActivityMarkers } from '../services/scoreActivity';
 import type { MyScore } from '../services/myScores';
 import { COMMUNITY_TAB_ID, communityText } from '../communityScoresConfig';
-import type { CommunityScore } from '../services/communityScores';
+import { communityScorePath, libraryScorePath, myScorePath, scoreNewPath } from '../services/scoreRoutes';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
 import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, serializeMyScoresBackup, serializeScoreFile, importScoreFile, getFilesystemSyncError, getFilesystemSyncState, reauthorizeFilesystemSync } from '../services/myScores';
 import { clearAllRecordings, countRecordingClips, migrateRecordingsToFileSystem, prepareRecordingDirectory } from '../services/recordings';
@@ -64,9 +64,14 @@ function formatTime(ts: number): string {
 
 const MyScoresPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [routeNotice, setRouteNotice] = useState<string | null>(() => {
+    const notice = (location.state as { notice?: unknown } | null)?.notice;
+    return typeof notice === 'string' && notice ? notice : null;
+  });
   const {
     myScores, saveError, retrySave, duplicateScore, forceSave, currentScoreId,
-    loadMyScore, deleteScore, renameScore, newScore, loadLibraryScore, loadSourceAsDraft, refreshMyScores,
+    loadMyScore, deleteScore, renameScore, newScore, refreshMyScores,
   } = useStore(useShallow(state => ({
     myScores: state.myScores,
     saveError: state.saveError,
@@ -78,8 +83,6 @@ const MyScoresPage: React.FC = () => {
     deleteScore: state.deleteScore,
     renameScore: state.renameScore,
     newScore: state.newScore,
-    loadLibraryScore: state.loadLibraryScore,
-    loadSourceAsDraft: state.loadSourceAsDraft,
     refreshMyScores: state.refreshMyScores,
   })));
 
@@ -105,7 +108,7 @@ const MyScoresPage: React.FC = () => {
   const canShowPagePet = useMediaQuery('(min-width: 640px)');
   const [pagePetReady, setPagePetReady] = useState(false);
   const [shareTarget, setShareTarget] = useState<MyScore | null>(null);
-  const [shareScore, setShareScore] = useState<Score | null>(null);
+  const [shareCard, setShareCard] = useState<{ readonly score: Score; readonly title: string } | null>(null);
   const [libraryCategories, setLibraryCategories] = useState<readonly LibraryCategorySummary[] | null>(null);
   const [librarySaveTarget, setLibrarySaveTarget] = useState<{ readonly title: string; readonly source: string } | null>(null);
   const [isQuickStartVisible, setIsQuickStartVisible] = useState(() => {
@@ -161,6 +164,12 @@ const MyScoresPage: React.FC = () => {
   const [isAbandonDialogOpen, setIsAbandonDialogOpen] = useState(false);
   const [abandonInput, setAbandonInput] = useState('');
   const [isAbandoning, setIsAbandoning] = useState(false);
+
+  // 路由提示只读取一次，并清除历史状态，刷新后不再重复出现。
+  useEffect(() => {
+    if (!routeNotice) return;
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.pathname, navigate, routeNotice]);
 
   useEffect(() => {
     if (canShowPagePet && !pagePetReady) {
@@ -361,7 +370,7 @@ const MyScoresPage: React.FC = () => {
   const handleOpen = useCallback(
     (id: string) => {
       loadMyScore(id);
-      navigate(`/edit/${id}`);
+      navigate(myScorePath(id));
     },
     [loadMyScore, navigate]
   );
@@ -374,13 +383,13 @@ const MyScoresPage: React.FC = () => {
       setBackupMessage('这首曲谱还有解析错误，修正后再分享');
       return;
     }
-    setShareScore(parsed.score);
+    setShareCard({ score: parsed.score, title: shareTarget.title });
   }, [shareTarget]);
 
   // ---- 新建 ----
   const handleNew = useCallback(() => {
     newScore();
-    navigate('/edit', { state: { openEditor: true } });
+    navigate(scoreNewPath(), { state: { openEditor: true } });
   }, [newScore, navigate]);
 
   const handleDismissQuickStart = useCallback(() => {
@@ -404,11 +413,9 @@ const MyScoresPage: React.FC = () => {
     requestAnimationFrame(() => tabRefs.current[COMMUNITY_TAB_ID]?.focus());
   }, [selectLibraryTab]);
 
-  const handleOpenCommunity = useCallback((entry: CommunityScore) => {
-    if (!loadSourceAsDraft(entry.source)) return false;
-    navigate('/edit');
-    return true;
-  }, [loadSourceAsDraft, navigate]);
+  const handleOpenCommunity = useCallback((id: string) => {
+    navigate(communityScorePath(id));
+  }, [navigate]);
 
   const handleLibraryTabKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLButtonElement>, id: string) => {
@@ -557,7 +564,7 @@ const MyScoresPage: React.FC = () => {
       setStorageLocation(location);
       setDirectoryPermissionDenied(false);
       const backupError = getFilesystemSyncError();
-      setStorageError(backupError ? `浏览器曲谱已保存，但目录备份失败：${backupError}` : null);
+      setStorageError(backupError ? `浏览器曲谱已保存，但本地文件夹备份失败：${backupError}` : null);
     } catch (e) {
       const err = e as Error;
       if (err.name === 'AbortError') {
@@ -594,8 +601,8 @@ const MyScoresPage: React.FC = () => {
   }, [abandonInput, refreshMyScores]);
 
   const handleLoadLibraryScore = useCallback((categoryId: string, scoreId: string) => {
-    if (loadLibraryScore(categoryId, scoreId)) navigate('/edit');
-  }, [loadLibraryScore, navigate]);
+    navigate(libraryScorePath(categoryId, scoreId));
+  }, [navigate]);
 
   return (
     <div className="flex h-dvh flex-col bg-canvas">
@@ -605,6 +612,18 @@ const MyScoresPage: React.FC = () => {
         {/* 黑猫固定在右下角（≥640px）；练习记录贴近视口底部，长列表在它上方滚动。 */}
         {canShowPagePet && pagePetReady && <Suspense fallback={null}><PagePetLayer /></Suspense>}
         <div data-page-pet-content className="pointer-events-none relative z-10 mx-auto max-w-3xl space-y-6 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [&>*]:pointer-events-auto">
+          {routeNotice && (
+            <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-divider bg-warning-soft px-4 py-3 text-sm text-error">
+              <span>{routeNotice}</span>
+              <button
+                type="button"
+                onClick={() => setRouteNotice(null)}
+                className="shrink-0 rounded px-2 py-1 text-xs text-secondary hover:bg-control hover:text-ink"
+              >
+                关闭
+              </button>
+            </div>
+          )}
           {/* 首次使用 / 快速开始 */}
           {isQuickStartVisible && (
             <section
@@ -636,7 +655,7 @@ const MyScoresPage: React.FC = () => {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => handleLoadLibraryScore('examples', 'twinkle')}
+                    onClick={() => handleLoadLibraryScore('examples', 'l_mxpsrp0s4c7f')}
                     className="primary-action rounded-md px-3 py-2 text-xs font-medium"
                   >
                     试试小星星
@@ -1262,9 +1281,10 @@ const MyScoresPage: React.FC = () => {
         </Suspense>
       )}
 
-      {shareScore && (
-        <Suspense fallback={<LoadingDialog onClose={() => setShareScore(null)} />}>
-          <ShareCardModal isOpen onClose={() => setShareScore(null)} score={shareScore} />
+      {shareCard && (
+        <Suspense fallback={<LoadingDialog onClose={() => setShareCard(null)} />}>
+          <ShareCardModal isOpen onClose={() => setShareCard(null)} score={shareCard.score}
+            variant="postcard" fallbackTitle={shareCard.title} />
         </Suspense>
       )}
     </div>

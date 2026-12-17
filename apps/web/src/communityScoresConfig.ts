@@ -8,7 +8,7 @@ export const communityText = {
   share: '分享曲谱',
   shareTip: '分享到社区',
   shareToCommunity: '分享到社区',
-  practiceCard: '生成练习卡',
+  practiceCard: '分享练习卡',
   publicNotice: '发布后，任何人都可以查看完整曲谱源码，包括歌词、署名和注释。',
   invalidScore: '这首曲谱未通过解析，请修正后再分享。',
   invalidTitle: '请输入 1 至 120 个字符的曲名，曲名须为单行。',

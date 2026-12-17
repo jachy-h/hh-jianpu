@@ -1,11 +1,12 @@
 import React, { Suspense, lazy, useEffect } from 'react';
-import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import MyScoresPage from './pages/MyScoresPage';
 import WebUpdatePrompt from './components/WebUpdate/WebUpdatePrompt';
 import LoadingState from './components/ui/LoadingState';
 import { useStore } from './store/useStore';
 import { sweepTimbreCache } from './services/timbreCache';
 import { reconcileStorageOnStartup } from './services/myScores';
+import { legacyEditPathToScore } from './services/scoreRoutes';
 import { scheduleIdleAfterPaint } from './utils/scheduleAfterPaint';
 
 const EditorPage = lazy(() => import('./pages/EditorPage'));
@@ -16,6 +17,8 @@ const MagneticArcMenuDemo = lazy(() => import('./components/MagneticArcMenu/Magn
 const RecognitionLabPage = lazy(() => import('./pages/RecognitionLabPage'));
 const InstrumentFollowPage = lazy(() => import('./pages/InstrumentFollowPage'));
 const TransposeLabPage = lazy(() => import('./pages/TransposeLabPage'));
+const RecordingResultLabPage = lazy(() => import('./pages/RecordingResultLabPage'));
+const ArtworkStudioLabPage = lazy(() => import('./pages/ArtworkStudioLabPage'));
 const LayoutLabPage = lazy(() => import('./pages/LayoutLabPage'));
 const BeatVisualizerLabPage = lazy(() => import('./pages/BeatVisualizerLabPage'));
 const TimbreLabPage = lazy(() => import('./pages/TimbreLabPage'));
@@ -25,6 +28,13 @@ const editorRoute = (
     <EditorPage />
   </Suspense>
 );
+
+/** 旧 /edit 链接统一重定向到 /score，保留打开状态与查询参数。 */
+const LegacyEditRedirect: React.FC = () => {
+  const location = useLocation();
+  const target = legacyEditPathToScore(location.pathname) ?? '/';
+  return <Navigate to={{ pathname: target, search: location.search }} replace state={location.state} />;
+};
 
 const App: React.FC = () => {
   useEffect(() => scheduleIdleAfterPaint(() => {
@@ -41,9 +51,11 @@ const App: React.FC = () => {
         {/* 首页：我的谱子列表 */}
         <Route path="/" element={<MyScoresPage />} />
 
-        {/* 编辑器：新建 or 打开指定曲谱 */}
-        <Route path="/edit" element={editorRoute} />
-        <Route path="/edit/:id" element={editorRoute} />
+        {/* 编辑器：新建、我的谱子、曲谱库与社区直达链接 */}
+        <Route path="/score" element={editorRoute} />
+        <Route path="/score/*" element={editorRoute} />
+        <Route path="/edit" element={<LegacyEditRedirect />} />
+        <Route path="/edit/*" element={<LegacyEditRedirect />} />
 
         <Route path="/labs" element={<Suspense fallback={<div role="status">加载中…</div>}><LabsPage /></Suspense>} />
         <Route path="/labs/timbres" element={<Suspense fallback={<div>加载中…</div>}><TimbreLabPage /></Suspense>} />
@@ -51,6 +63,8 @@ const App: React.FC = () => {
         <Route path="/labs/harmonica" element={<Navigate to="/labs/instruments" replace />} />
         <Route path="/labs/instruments" element={<Suspense fallback={<div>加载中…</div>}><InstrumentFollowPage /></Suspense>} />
         <Route path="/labs/transpose" element={<Suspense fallback={<div>加载中…</div>}><TransposeLabPage /></Suspense>} />
+        <Route path="/labs/recording-result" element={<Suspense fallback={<div role="status">加载中…</div>}><RecordingResultLabPage /></Suspense>} />
+        <Route path="/labs/artwork-studio" element={<Suspense fallback={<div role="status">加载中…</div>}><ArtworkStudioLabPage /></Suspense>} />
         <Route path="/labs/layout" element={<Suspense fallback={<div>加载中…</div>}><LayoutLabPage /></Suspense>} />
         <Route path="/lab/beat-visualizer" element={<Navigate to="/labs/beat-visualizer" replace />} />
         <Route path="/lab/magnetic-arc-menu" element={<Navigate to="/labs/magnetic-arc-menu" replace />} />

@@ -10,6 +10,7 @@
 
 import { parse as parseJsonc, printParseErrorCode } from 'jsonc-parser';
 import type { ParseError } from 'jsonc-parser';
+import { createTimedScoreId } from '@hh-jianpu/score-library';
 import {
   getActiveDirectoryHandle,
   getSavedDirectoryHandle,
@@ -123,7 +124,7 @@ function savePendingDeletions(deletions: Readonly<Record<string, ManifestDeletio
 /** 行内动作按钮的文字；提示文案与按钮共用，避免两处不一致。 */
 export const REAUTHORIZE_LABEL = '重新授权';
 /** 目录未授权时的统一提示；界面把“重新授权”渲染成可直接点击的按钮。 */
-const DIRECTORY_PERMISSION_HINT = `所选目录需要授权，请点${REAUTHORIZE_LABEL}，或到「我的谱子 → 更改存储位置」重新选择该目录`;
+const DIRECTORY_PERMISSION_HINT = `所选本地文件夹需要授权，请点${REAUTHORIZE_LABEL}，或到「我的谱子 → 更改存储位置」重新选择该文件夹`;
 let filesystemSyncQueue: Promise<void> = Promise.resolve();
 let lastFilesystemSyncError: string | null = null;
 export type FilesystemSyncStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -249,8 +250,12 @@ export interface FilesystemScanResult {
 // 工具函数
 // ============================================================
 
-function generateId(): string {
-  return `score-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+function generateId(existingIds?: ReadonlySet<string>): string {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const id = createTimedScoreId('m');
+    if (!existingIds?.has(id)) return id;
+  }
+  throw new Error('无法生成唯一的曲谱 ID，请重试。');
 }
 
 /**
@@ -363,7 +368,7 @@ export function importScoreFile(text: string): { imported: number; skipped: numb
     } else {
       const duplicate: MyScore = {
         ...item,
-        id: generateId(),
+        id: generateId(new Set(byId.keys())),
         title: `${item.title}（导入副本）`,
         createdAt: Date.now(),
         updatedAt: Date.now(),
@@ -607,7 +612,7 @@ async function syncToFileSystem(): Promise<void> {
     lastFilesystemSyncError = null;
     setFilesystemSyncState({ status: 'saved', error: null, lastSavedAt: Date.now(), permissionDenied: false });
    } catch (error) {
-    lastFilesystemSyncError = error instanceof Error ? error.message : '目录备份写入失败';
+    lastFilesystemSyncError = error instanceof Error ? error.message : '本地文件夹备份写入失败';
     setFilesystemSyncState({
       status: 'error',
       error: lastFilesystemSyncError,
@@ -632,7 +637,7 @@ export function createMyScore(source: string, title: string): MyScore {
   const scores = readWritableScoreLibrary();
   const now = Date.now();
   const score: MyScore = {
-    id: generateId(),
+    id: generateId(new Set(scores.map(item => item.id))),
     title: title || '未命名曲谱',
     source,
     createdAt: now,
@@ -857,7 +862,7 @@ function mergeScannedScores(
       const now = Date.now();
       const conflictCopy: MyScore = {
         ...stale,
-        id: generateId(),
+        id: generateId(new Set(mergeMap.keys())),
         title: `${stale.title}（冲突副本）`,
         createdAt: now,
         updatedAt: now,

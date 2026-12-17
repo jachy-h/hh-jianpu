@@ -1,7 +1,10 @@
 .moonlit-result {
-  --moonlit-paper: #ceced8;
-  --moonlit-ink: #193246;
-  --moonlit-accent: #a83b2b;
+  --moonlit-paper: #111b2e;
+  --moonlit-ink: #fff1d8;
+  --moonlit-accent: #ffb08a;
+  --moonlit-score: #ffe2a8;
+  --moonlit-legend: #f3e6cf;
+  --moonlit-scrim: none;
   --moonlit-serif: "Songti SC", "Noto Serif CJK SC", SimSun, Georgia, serif;
   position: relative;
   isolation: isolate;
@@ -10,14 +13,23 @@
   min-height: 133.333cqw;
   overflow: hidden;
   border-radius: 0.6rem;
-  background: #d5d5de;
+  background: var(--moonlit-paper);
   color: var(--moonlit-ink);
   box-shadow: 0 1rem 3rem #0005;
 }
 
-.moonlit-result-artwork {
+.moonlit-result::before {
+  content: '';
   position: absolute;
   z-index: -1;
+  inset: 0;
+  background: var(--moonlit-scrim);
+  pointer-events: none;
+}
+
+.moonlit-result-artwork {
+  position: absolute;
+  z-index: -2;
   inset: 0 0 auto;
   width: 100%;
   height: auto;
@@ -48,7 +60,7 @@
 
 .moonlit-result-number {
   margin-top: 3cqw;
-  color: #325a74;
+  color: var(--moonlit-score);
   font: 400 22cqw/0.94 Georgia, serif;
   letter-spacing: -0.06em;
   white-space: nowrap;
@@ -98,7 +110,7 @@
 
 .moonlit-result-line figcaption {
   margin-top: 0.6cqw;
-  color: #344756;
+  color: var(--moonlit-legend);
   font-size: max(0.625rem, 2.9cqw);
   text-align: right;
 }
@@ -130,10 +142,150 @@
   margin-inline: 0.15em;
 }
 
+.moonlit-result-content footer .moonlit-result-brand {
+  margin-left: auto;
+}
+
+.moonlit-result[data-artwork-layout="gallery"] {
+  justify-content: flex-end;
+}
+
+.moonlit-result[data-artwork-layout="gallery"] .moonlit-result-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4cqw;
+  min-height: 0;
+  padding: 0 7.7cqw;
+  margin-bottom: 2.3cqw;
+}
+
+.moonlit-result-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.moonlit-result[data-artwork-layout="gallery"] .moonlit-result-header h2 {
+  display: block;
+  max-width: 100%;
+  margin-top: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 700 4.4cqw/1.16 var(--moonlit-serif);
+  -webkit-line-clamp: unset;
+}
+
+.moonlit-result-summary {
+  flex: none;
+  text-align: right;
+}
+
+.moonlit-result[data-artwork-layout="gallery"] .moonlit-result-number {
+  margin-top: 0;
+  font-size: 14cqw;
+  line-height: 1;
+}
+
+.moonlit-result[data-artwork-layout="gallery"] .moonlit-result-number span {
+  margin-left: 0.8cqw;
+  font-size: 3.6cqw;
+}
+
+.moonlit-result[data-artwork-layout="gallery"] .moonlit-result-grade {
+  max-width: none;
+  margin-top: 1.2cqw;
+  font-size: 2.6cqw;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+}
+
+.moonlit-result[data-artwork-layout="gallery"] .moonlit-result-content {
+  flex: none;
+  gap: 0;
+  padding: 0 7.7cqw 4.2cqw;
+}
+
+.moonlit-result[data-artwork-layout="gallery"] .moonlit-result-line {
+  position: relative;
+}
+
+.moonlit-result[data-artwork-layout="gallery"] .moonlit-result-line figcaption {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: none;
+  margin: 0;
+  padding: 0.35cqw 1.1cqw;
+  border-radius: 999px;
+  background: rgba(6, 11, 21, 0.78);
+  color: var(--moonlit-legend);
+  font-size: max(0.6rem, 2.55cqw);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.moonlit-result[data-artwork-layout="gallery"] .moonlit-result-line:hover figcaption {
+  display: block;
+}
+
+.moonlit-result[data-artwork-layout="gallery"] .moonlit-result-content blockquote {
+  margin: 2.2cqw 0 0;
+  font: 600 4.1cqw/1.2 var(--moonlit-serif);
+}
+
+.moonlit-result[data-artwork-layout="gallery"] .moonlit-result-content blockquote p {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.moonlit-result-quote-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2cqw;
+  margin-top: 1.8cqw;
+  font-size: max(0.6rem, 2.55cqw);
+  line-height: 1.2;
+}
+
+.moonlit-result-quote-foot p {
+  margin: 0;
+}
+
+.moonlit-result-foot-right {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 1.8cqw;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.moonlit-result-foot-right time {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.moonlit-result-foot-right p {
+  margin: 0;
+}
+
+.moonlit-result-quote-en {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 400 max(0.6rem, 2.55cqw)/1.2 ui-sans-serif, system-ui, sans-serif;
+}
+
 .moonlit-result[data-instrument="harmonica"] {
   --moonlit-paper: #24385a;
   --moonlit-ink: #fff0c9;
   --moonlit-accent: #ff806e;
+  --moonlit-score: #fff0c9;
+  --moonlit-legend: #fff0c9;
   background: var(--moonlit-paper);
 }
 
@@ -143,11 +295,6 @@
 
 .moonlit-result[data-instrument="harmonica"] .moonlit-result-header h2 {
   max-width: 58cqw;
-}
-
-.moonlit-result[data-instrument="harmonica"] .moonlit-result-number,
-.moonlit-result[data-instrument="harmonica"] .moonlit-result-line figcaption {
-  color: var(--moonlit-ink);
 }
 
 .moonlit-result[data-instrument="harmonica"] .moonlit-result-content {

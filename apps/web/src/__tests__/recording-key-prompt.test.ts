@@ -4,10 +4,12 @@ import {
   forgetKeyPromptSkip,
   localDateKey,
   needsKeyChange,
+  readEffectiveInstrumentKey,
   readLastInstrumentKey,
   readTodayKeyPromptSkip,
   rememberInstrumentKey,
   rememberKeyPromptSkip,
+  saveInstrumentKeyChoice,
   withScoreKey,
 } from '../services/recordingKeyPrompt';
 import { TestStorage } from './test-storage';
@@ -69,5 +71,45 @@ describe('录音调号确认', () => {
     rememberInstrumentKey('G');
     expect(readLastInstrumentKey()).toBe('G');
     expect(localDateKey(today)).toBe('2026-12-08');
+  });
+
+  it('当前乐器调号优先取当天匹配的跳过记录，其次最近调号，最后回退曲谱调号', () => {
+    const today = new Date(2026, 11, 8, 10);
+    expect(readEffectiveInstrumentKey('C', 'score-a', today)).toBe('C');
+    expect(readEffectiveInstrumentKey(undefined, null, today)).toBe('C');
+
+    rememberInstrumentKey('G');
+    expect(readEffectiveInstrumentKey('C', 'score-a', today)).toBe('G');
+
+    rememberKeyPromptSkip('score-a', 'D', 'C', today);
+    expect(readEffectiveInstrumentKey('C', 'score-a', today)).toBe('D');
+    // 曲谱调号变化后旧的跳过记录不再匹配，回退到最近确认的乐器调号。
+    expect(readEffectiveInstrumentKey('F', 'score-a', today)).toBe('G');
+    expect(readEffectiveInstrumentKey('C', 'score-b', today)).toBe('G');
+    expect(readEffectiveInstrumentKey('C', 'score-a', new Date(2026, 11, 9, 10))).toBe('G');
+  });
+
+  it('保存调号选择时同步最近调号，并按勾选状态写入或清除当天跳过记录', () => {
+    const today = new Date(2026, 11, 8, 10);
+    saveInstrumentKeyChoice(null, 'C', 'D', true, today);
+    expect(readLastInstrumentKey()).toBe('D');
+
+    // 不勾选“今天不再提示”：只记住最近调号，不写跳过记录。
+    saveInstrumentKeyChoice('score-a', 'C', 'G', false, today);
+    expect(readLastInstrumentKey()).toBe('G');
+    expect(readTodayKeyPromptSkip('score-a', today)).toBeNull();
+
+    // 勾选后写入跳过记录；再次确认新调号会更新其中的乐器调号。
+    saveInstrumentKeyChoice('score-a', 'C', 'G', true, today);
+    expect(readTodayKeyPromptSkip('score-a', today)).toEqual({ date: '2026-12-08', instrumentKey: 'G', scoreKey: 'C' });
+    saveInstrumentKeyChoice('score-a', 'C', 'A', true, today);
+    expect(readEffectiveInstrumentKey('C', 'score-a', today)).toBe('A');
+    expect(readTodayKeyPromptSkip('score-a', today)?.instrumentKey).toBe('A');
+
+    // 取消勾选后清除当天跳过记录，但保留刚选择的乐器调号。
+    saveInstrumentKeyChoice('score-a', 'C', 'F', false, today);
+    expect(readTodayKeyPromptSkip('score-a', today)).toBeNull();
+    expect(readLastInstrumentKey()).toBe('F');
+    expect(readEffectiveInstrumentKey('C', 'score-a', today)).toBe('F');
   });
 });

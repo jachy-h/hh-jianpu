@@ -654,7 +654,7 @@ describe('公共曲谱模板加载', () => {
   it('示例和静态竹笛曲谱复用安全模板入口，未知曲目返回 false', async () => {
     const { useStore, library } = await setup();
     const { getLibraryScore } = await import('../services/scoreLibrary');
-    const practice = getLibraryScore('bamboo', 'bamboo-practice-1')!;
+    const practice = getLibraryScore('bamboo', 'l_mxpsrp0r9hl2')!;
     expect(practice).toBeDefined();
     expect(useStore.getState().loadLibraryScore('bamboo', 'missing')).toBe(false);
     expect(useStore.getState().loadLibraryScore('examples', 'missing')).toBe(false);
@@ -664,7 +664,7 @@ describe('公共曲谱模板加载', () => {
     expect(useStore.getState().parseErrors).toEqual([]);
     expect(useStore.getState().currentScoreId).toBeNull();
     expect(library.loadMyScores()).toHaveLength(0);
-    expect(useStore.getState().loadLibraryScore('examples', 'twinkle')).toBe(true);
+    expect(useStore.getState().loadLibraryScore('examples', 'l_mxpsrp0s4c7f')).toBe(true);
     expect(useStore.getState().currentScoreId).toBeNull();
     expect(library.loadMyScores()).toHaveLength(0);
   });

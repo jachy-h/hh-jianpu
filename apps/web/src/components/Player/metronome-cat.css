@@ -9,9 +9,9 @@
 .cat-ear { fill:none; stroke:var(--hh-text-secondary); stroke-width:1.5; }
 .cat-eye,.cat-muzzle,.cat-paw,.cat-chest { fill:var(--hh-surface); }
 .cat-nose { fill:var(--hh-accent); }
-.cat-laptop { fill:var(--hh-beat-active); }
-.cat-keyboard { fill:var(--hh-primary-soft); }
-.cat-laptop-logo { fill:var(--hh-surface); }
+.cat-laptop { fill:#bc8bd7; }
+.cat-keyboard { fill:#d6b8e7; }
+.cat-laptop-logo { fill:#f4e6fa; }
 .cat-led { fill:var(--hh-beat-active); stroke:var(--hh-focus); }
 .cat-led.downbeat { stroke-width:1.8; }
 .cat-typing.tap-left .cat-paw-left,.cat-typing.tap-right .cat-paw-right { animation-name:cat-key-tap; animation-duration:inherit; animation-timing-function:ease-out; }
