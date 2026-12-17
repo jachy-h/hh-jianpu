@@ -8,6 +8,9 @@ export const PRACTICE_CARD_STAMP_LABEL = '月下练谱';
 export const PRACTICE_CARD_TITLE = '分享练习卡';
 export const PRACTICE_CARD_DESCRIPTION = '本地生成，包含完整曲谱，不会上传曲谱。';
 export const PRACTICE_CARD_UNAVAILABLE = '这首曲谱无法排入练习卡，请检查是否有过宽的小节。';
+export const PRACTICE_CARD_NO_ARTWORK = '当前没有可用插画，请稍后再试。';
+export const PRACTICE_CARD_ARTWORK_TITLE = '选择插画';
+export const PRACTICE_CARD_ARTWORK_HINT = '点击切换邮票上的插画';
 
 export const SHARE_CARD_FORMATS: readonly { id: ShareCardFormat; label: string; hint: string }[] = [
   { id: 'portrait', label: '3:4', hint: '小红书 / 朋友圈' },

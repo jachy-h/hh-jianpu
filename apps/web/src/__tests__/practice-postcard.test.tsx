@@ -3,12 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { parse } from '@hh-jianpu/core';
 import { wrapPostcardTitle } from '../components/Postcard/postcardText';
+import { PracticeArtworkPicker } from '../components/ShareCard/PracticeArtworkPicker';
 import { PracticePostcard } from '../components/ShareCard/PracticePostcardView';
 import {
-  createPracticePostcardPages, formatPracticePostcardCaption, getPracticePostcardFooterLeft,
-  resolvePracticePostcardTitle,
+  DEFAULT_PRACTICE_CARD_ARTWORK_ID, createPracticePostcardPages, formatPracticePostcardCaption,
+  getPracticePostcardFooterLeft, resolvePracticeCardArtwork, resolvePracticePostcardTitle,
 } from '../components/ShareCard/practicePostcard';
-import { PRACTICE_CARD_TITLE, practiceCardFileName } from '../components/ShareCard/share-card-utils';
+import {
+  PRACTICE_CARD_ARTWORK_HINT, PRACTICE_CARD_ARTWORK_TITLE, PRACTICE_CARD_STAMP_LABEL,
+  PRACTICE_CARD_TITLE, practiceCardFileName,
+} from '../components/ShareCard/share-card-utils';
+import { XIAO_ARTWORKS } from '../components/Player/result-templates/xiaoArtworks';
 import { communityText } from '../communityScoresConfig';
 
 const FOUR_MEASURES = '1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 - |';
@@ -122,5 +127,43 @@ describe('分享练习卡', () => {
     expect(practiceCardFileName('小星星', 2, 3)).toBe('小星星-练习卡-3.png');
     expect(practiceCardFileName('   ')).toBe('未命名曲谱-练习卡.png');
     expect(practiceCardFileName('a/b:c*?"<>|')).toBe('a_b_c______-练习卡.png');
+  });
+
+  it('默认插画保持月下箫声，支持选择插画池任意插画并回退未知 id', () => {
+    expect(DEFAULT_PRACTICE_CARD_ARTWORK_ID).toBe('xiao-08-moonlit-roof');
+    expect(resolvePracticeCardArtwork().id).toBe(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
+    expect(resolvePracticeCardArtwork('')).toEqual(resolvePracticeCardArtwork());
+    for (const artwork of XIAO_ARTWORKS) {
+      expect(resolvePracticeCardArtwork(artwork.id)).toBe(artwork);
+    }
+    expect(resolvePracticeCardArtwork('not-exist').id).toBe(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
+  });
+
+  it('插画选择器展示插画池全部插画并标记当前选中项', () => {
+    const html = renderToStaticMarkup(
+      <PracticeArtworkPicker selectedId={DEFAULT_PRACTICE_CARD_ARTWORK_ID} onSelect={() => {}} />,
+    );
+    expect(html).toContain(PRACTICE_CARD_ARTWORK_TITLE);
+    expect(html).toContain(PRACTICE_CARD_ARTWORK_HINT);
+    for (const artwork of XIAO_ARTWORKS) {
+      expect(html).toContain(`aria-label="选择插画：${artwork.label}"`);
+    }
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(html).toMatch(new RegExp(`aria-pressed="true"[^>]*aria-label="选择插画：${XIAO_ARTWORKS.find(item => item.id === DEFAULT_PRACTICE_CARD_ARTWORK_ID)?.label}"`));
+
+    const chosen = XIAO_ARTWORKS[2];
+    const selectedHtml = renderToStaticMarkup(
+      <PracticeArtworkPicker selectedId={chosen.id} onSelect={() => {}} />,
+    );
+    expect(selectedHtml).toMatch(new RegExp(`aria-pressed="true"[^>]*aria-label="选择插画：${chosen.label}"`));
+  });
+
+  it('练习卡邮票渲染所选插画并保留月下练谱印章文字', () => {
+    const score = parseScore(`Q ${FOUR_MEASURES}`);
+    const pages = createPracticePostcardPages(score, { createdAt: new Date(2026, 11, 17).getTime() });
+    const chosen = resolvePracticeCardArtwork(XIAO_ARTWORKS[2].id);
+    const html = renderToStaticMarkup(<PracticePostcard data={pages[0]} artwork={chosen.source} />);
+    expect(html).toContain(`href="${chosen.source}"`);
+    expect(html).toContain(PRACTICE_CARD_STAMP_LABEL);
   });
 });

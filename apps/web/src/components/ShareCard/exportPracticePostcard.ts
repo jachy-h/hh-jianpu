@@ -2,12 +2,13 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import type { Score } from '@hh-jianpu/core';
-import artworkUrl from '../Player/result-templates/moonlit-roof.jpg';
 import { POSTCARD_EXPORT_SCALE } from '../Player/result-templates/postcardGeometry';
 import { resultCanvasToBlob } from '../Player/result-templates/exportMoonlitResult';
 import { artworkToDataUrl, decodePostcardSvg, loadPostcardImage } from '../Postcard/postcardExport';
 import { PracticePostcard } from './PracticePostcardView';
-import { createPracticePostcardPages, type PracticePostcardOptions } from './practicePostcard';
+import {
+  createPracticePostcardPages, resolvePracticeCardArtwork, type PracticePostcardOptions,
+} from './practicePostcard';
 import { PRACTICE_CARD_UNAVAILABLE, practiceCardFileName } from './share-card-utils';
 
 export interface PracticePostcardBlobPage {
@@ -22,6 +23,24 @@ async function waitForFonts(): Promise<void> {
     document.fonts.ready,
     new Promise<void>(resolve => { window.setTimeout(resolve, 3000); }),
   ]);
+}
+
+const artworkDataUrlCache = new Map<string, Promise<string>>();
+
+/** 同一插画在多页/重复切换时只解码转换一次；失败不缓存以便重试。 */
+function loadArtworkDataUrl(artworkId: string, source: string): Promise<string> {
+  const cached = artworkDataUrlCache.get(artworkId);
+  if (cached) return cached;
+  const pending = loadPostcardImage(source).then(artworkToDataUrl);
+  artworkDataUrlCache.set(artworkId, pending);
+  pending.catch(() => {
+    if (artworkDataUrlCache.get(artworkId) === pending) artworkDataUrlCache.delete(artworkId);
+  });
+  return pending;
+}
+
+export function clearPracticePostcardArtworkCacheForTests(): void {
+  artworkDataUrlCache.clear();
 }
 
 function renderPageSvg(data: ReturnType<typeof createPracticePostcardPages>[number], artwork: string): { svg: SVGSVGElement; unmount: () => void } {
@@ -45,8 +64,9 @@ export async function createPracticePostcardBlobs(
 ): Promise<PracticePostcardBlobPage[]> {
   const pages = createPracticePostcardPages(score, options);
   if (!pages.length) throw new Error(PRACTICE_CARD_UNAVAILABLE);
+  const selectedArtwork = resolvePracticeCardArtwork(options.artworkId);
   await waitForFonts();
-  const artwork = artworkToDataUrl(await loadPostcardImage(artworkUrl));
+  const artwork = await loadArtworkDataUrl(selectedArtwork.id, selectedArtwork.source);
   const results: PracticePostcardBlobPage[] = [];
   for (const data of pages) {
     const { svg, unmount } = renderPageSvg(data, artwork);

@@ -8,7 +8,9 @@ import {
   PRACTICE_CARD_DESCRIPTION, PRACTICE_CARD_TITLE,
   SHARE_CARD_BRAND, SHARE_CARD_FORMATS, SHARE_CARD_SITE_URL, SHARE_CARD_TAGLINE, shareCardFileName,
 } from './share-card-utils';
+import { PracticeArtworkPicker } from './PracticeArtworkPicker';
 import { createPracticePostcardBlobs } from './exportPracticePostcard';
+import { DEFAULT_PRACTICE_CARD_ARTWORK_ID } from './practicePostcard';
 
 type ShareCardStatus = 'generating' | 'ready' | 'error';
 
@@ -36,6 +38,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   const isOpenRef = useRef(isOpen);
   const [status, setStatus] = useState<ShareCardStatus>('generating');
   const [format, setFormat] = useState<ShareCardFormat>('portrait');
+  const [artworkId, setArtworkId] = useState(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
   const [pages, setPages] = useState<readonly ShareCardPage[]>([]);
   const [pageIndex, setPageIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +58,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     setNotice('');
     try {
       if (isPostcard) {
-        const blobs = await createPracticePostcardBlobs(score, { title: fallbackTitle });
+        const blobs = await createPracticePostcardBlobs(score, { title: fallbackTitle, artworkId });
         if (generation !== generationRef.current || !isOpenRef.current) return;
         setPages(blobs.map(page => ({
           blob: page.blob,
@@ -84,7 +87,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       setStatus('error');
       setError(cause instanceof Error ? cause.message : '生成失败，请重试');
     }
-  }, [fallbackTitle, format, isPostcard, score]);
+  }, [artworkId, fallbackTitle, format, isPostcard, score]);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -103,6 +106,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     if (!isOpen) {
       setPages([]);
       setPageIndex(0);
+      setArtworkId(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
     }
   }, [isOpen]);
 
@@ -220,6 +224,9 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       </div>
 
       <div className="min-h-[240px] flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+        {isPostcard && (
+          <PracticeArtworkPicker selectedId={artworkId} onSelect={setArtworkId} />
+        )}
         {!isPostcard && (
           <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="分享卡尺寸">
             {SHARE_CARD_FORMATS.map(item => (
