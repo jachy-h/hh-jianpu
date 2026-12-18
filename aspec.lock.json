@@ -4,6 +4,13 @@
   "source": "/Users/jachy/.aspec",
   "sourceVersion": "0.3.0",
   "units": {
+    "rule:configuration": {
+      "id": "configuration",
+      "mode": "copy",
+      "sha256": "797f509270f033e8515b41fd9d4a196bdf258fb987defa09e0d8e2d114b235d6",
+      "target": "AGENTS.md",
+      "type": "rules"
+    },
     "rule:documentation": {
       "id": "documentation",
       "mode": "copy",

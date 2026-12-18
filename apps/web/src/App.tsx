@@ -23,6 +23,7 @@ const LayoutLabPage = lazy(() => import('./pages/LayoutLabPage'));
 const BeatVisualizerLabPage = lazy(() => import('./pages/BeatVisualizerLabPage'));
 const TimbreLabPage = lazy(() => import('./pages/TimbreLabPage'));
 const MusicSymbolLabPage = lazy(() => import('./pages/MusicSymbolLabPage'));
+const StaffLabPage = lazy(() => import('./pages/StaffLabPage'));
 const editorRoute = (
   <Suspense fallback={<LoadingState label="正在打开曲谱…" overlay />}>
     <EditorPage />
@@ -58,6 +59,7 @@ const App: React.FC = () => {
         <Route path="/edit/*" element={<LegacyEditRedirect />} />
 
         <Route path="/labs" element={<Suspense fallback={<div role="status">加载中…</div>}><LabsPage /></Suspense>} />
+        <Route path="/labs/staff" element={<Suspense fallback={<LoadingState label="正在打开五线谱…" />}><StaffLabPage /></Suspense>} />
         <Route path="/labs/timbres" element={<Suspense fallback={<div>加载中…</div>}><TimbreLabPage /></Suspense>} />
         <Route path="/labs/recognition" element={<Suspense fallback={<div>加载中…</div>}><RecognitionLabPage /></Suspense>} />
         <Route path="/labs/harmonica" element={<Navigate to="/labs/instruments" replace />} />

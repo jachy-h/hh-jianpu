@@ -59,8 +59,7 @@ export interface ScoreChartPoint {
   readonly yPercent: number;
 }
 
-/** 评分下限：全错的录音也有 40 分，图表纵轴从 40 开始，避免浪费下半段空间。 */
-export const SCORE_CHART_MIN = 40;
+export const SCORE_CHART_MIN = 0;
 export const SCORE_CHART_MAX = 100;
 /** 绘图区左右各留出点位半径（百分比），避免首尾点贴边被裁切。 */
 const SCORE_CHART_X_INSET = 5;
@@ -153,7 +152,7 @@ function clampScore(total: number): number {
 
 /**
  * 生成评分趋势图的坐标点：只保留有评分的录音，按录制时间从早到晚排列；
- * 横轴均分，纵轴把 40–100 分映射到 0–100%。
+ * 横轴均分，纵轴将 0–100 分从下到上排列。
  */
 export function buildScoreChartPoints(
   items: readonly ScoreChartSourceItem[],

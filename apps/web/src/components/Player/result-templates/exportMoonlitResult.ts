@@ -1,8 +1,9 @@
+import { RESULT_CONFIG_COPY } from '../recordingResultConfig';
 import { DEFAULT_RESULT_HIDDEN_PARTS, type ResultInstrument } from '../recordingResultPreference';
 import { getArtworkPlacement, MOONLIT_HEIGHT, MOONLIT_WIDTH, POSTCARD_EXPORT_SCALE, type ArtworkFit } from './postcardGeometry';
 import { GALLERY_THEME, POSTER_THEMES, type GradientStop, type PosterTheme } from './posterTheme';
 import type { ResultArtworkLayout } from './artwork';
-import { formatResultDate, getResultChart } from './resultChart';
+import { CHART_STYLE, formatResultDate, getResultChart } from './resultChart';
 import type { RecordingResultTemplateProps } from './types';
 
 const SERIF = '"Songti SC", "Noto Serif CJK SC", SimSun, Georgia, serif';
@@ -77,15 +78,15 @@ function drawChart(
   theme: PosterThemeWithLayout,
   showLegend = true,
 ) {
-  const { latest, prior, change, positions } = getResultChart(points);
+  const { first, positions } = getResultChart(points);
   context.save();
   context.translate(28, theme.chartTop);
-  context.scale(304 / 310, 304 / 310);
+  context.scale(304 / CHART_STYLE.width, 304 / CHART_STYLE.width);
   context.strokeStyle = theme.ink;
   context.lineWidth = 1.7;
   context.lineJoin = 'round';
 
-  if (prior) {
+  if (!first) {
     context.beginPath();
     positions.forEach(({ x, y }, index) => {
       if (index === 0) context.moveTo(x, y);
@@ -94,28 +95,36 @@ function drawChart(
     context.stroke();
   }
 
-  context.font = `11px ${SANS}`;
-  context.textAlign = 'center';
+  context.textAlign = first ? 'left' : 'center';
   for (const point of positions) {
-    const current = point.id === latest.id;
-    const color = current ? theme.accent : theme.ink;
+    const { x, y, current } = point;
+    const color = current ? theme.accent : point.average ? theme.averageInk : theme.ink;
+    if (current) {
+      context.save();
+      context.globalAlpha = CHART_STYLE.haloOpacity;
+      context.beginPath();
+      context.arc(x, y, CHART_STYLE.haloRadius, 0, Math.PI * 2);
+      context.fillStyle = color;
+      context.fill();
+      context.restore();
+    }
     context.beginPath();
-    context.arc(point.x, point.y, current ? 5 : 3, 0, Math.PI * 2);
-    context.fillStyle = point.partial ? theme.paper : color;
+    context.arc(x, y, point.radius, 0, Math.PI * 2);
+    context.fillStyle = point.hollow ? theme.paper : color;
     context.fill();
     context.strokeStyle = color;
-    context.lineWidth = 1.6;
+    context.lineWidth = CHART_STYLE.strokeWidth;
     context.stroke();
-    if (prior) {
-      context.fillStyle = theme.ink;
-      context.fillText(String(point.total), point.x, 55);
+    context.fillStyle = color;
+    if (point.average) {
+      context.beginPath();
+      context.arc(x, y, CHART_STYLE.averageCenterRadius, 0, Math.PI * 2);
+      context.fill();
     }
+    context.font = `${current && !first ? 650 : 400} 11px ${SANS}`;
+    if (first) context.fillText(RESULT_CONFIG_COPY.firstResult, x + 12, y + 3);
+    else context.fillText(String(point.total), x, CHART_STYLE.labelY);
   }
-
-  const last = positions[positions.length - 1];
-  context.fillStyle = theme.accent;
-  context.textAlign = prior ? 'right' : 'left';
-  context.fillText(prior ? change : '首次', prior ? 296 : 156, last.y + (prior ? -8 : 3));
   context.restore();
 
   if (showLegend) {
@@ -187,16 +196,13 @@ function paintGalleryPoster(
 
   context.font = `9.5px ${SANS}`;
   context.fillStyle = theme.ink;
-  const brand = '哈哈简谱';
-  const brandWidth = context.measureText(brand).width;
   const dateText = formatResultDate(new Date(createdAt)).replace(/-/g, '.');
-  const dateWidth = context.measureText(dateText).width;
-  const dateRight = right - brandWidth - 7;
+  const footer = `${dateText} · 哈哈简谱`;
+  const footerWidth = context.measureText(footer).width;
   context.textAlign = 'right';
-  context.fillText(dateText, dateRight, bottomY);
-  context.fillText(brand, right, bottomY);
+  context.fillText(footer, right, bottomY);
   context.textAlign = 'left';
-  const englishWidth = Math.max(40, dateRight - dateWidth - 10 - paddingX);
+  const englishWidth = Math.max(40, right - footerWidth - 10 - paddingX);
   context.fillText(truncateLine(context, quote[1], englishWidth), paddingX, bottomY);
 }
 

@@ -13,8 +13,8 @@ import { resolveScoreAlias } from './scoreAliases';
 export const TREND_SLOT_PX = 6;
 /** 柱子宽度，左右各留 1px 间隙。 */
 export const TREND_BAR_PX = 4;
-/** 纵轴分数下限：全错的录音也有 40 分，用 0 会浪费下半段空间。 */
-export const TREND_MIN_SCORE = 40;
+/** 纵轴分数下限。 */
+export const TREND_MIN_SCORE = 0;
 /** 纵轴分数上限。 */
 export const TREND_MAX_SCORE = 100;
 /** 最高柱占行高的比例（百分比），上半部分留给标题和时间。 */

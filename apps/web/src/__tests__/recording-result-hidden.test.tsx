@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RESULT_HIDDEN_PARTS, type ResultHiddenParts, type ResultInstrument } from '../components/Player/recordingResultPreference';
 import { paintMoonlitPoster } from '../components/Player/result-templates/exportMoonlitResult';
+import { CHART_STYLE, getResultChart } from '../components/Player/result-templates/resultChart';
 import { MoonlitResult } from '../components/Player/result-templates/MoonlitResult';
 import type { RecordingResultTemplateProps } from '../components/Player/result-templates/types';
 
@@ -27,14 +28,18 @@ function renderPoster(hidden?: ResultHiddenParts, instrument: ResultInstrument =
 
 function createContext() {
   const texts: string[] = [];
+  const strokes: number[] = [];
+  const radii: number[] = [];
   const context = {
     fillStyle: '', strokeStyle: '', font: '', textAlign: 'left', lineWidth: 1, lineJoin: 'round',
     fillText(text: string) { texts.push(text); },
     measureText(text: string) { return { width: String(text).length * 10, actualBoundingBoxDescent: 16 }; },
     save() {}, restore() {}, translate() {}, scale() {},
-    beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {}, fill() {},
+    beginPath() {}, moveTo() {}, lineTo() {}, fill() {},
+    stroke() { strokes.push(this.lineWidth); },
+    arc(_x: number, _y: number, radius: number) { radii.push(radius); },
   };
-  return { context: context as unknown as CanvasRenderingContext2D, texts };
+  return { context: context as unknown as CanvasRenderingContext2D, texts, strokes, radii };
 }
 
 describe('结算海报隐藏分数内容', () => {
@@ -122,5 +127,52 @@ describe('结算海报隐藏分数内容', () => {
     }, 'harmonica');
     expect(harmonicaHidden.texts).not.toContain('哈哈简谱');
     expect(harmonicaHidden.texts).toEqual(expect.arrayContaining(['小星星', '同一小节，每次都不同。']));
+  });
+});
+
+describe('结算折线预览与导出', () => {
+  it('预览和导出都用带中心点的空心圆表示均分，页面节点说明类型', () => {
+    const points = [
+      { ...props.points[0], partial: true, average: { count: 6, partialCount: 2 } },
+      ...props.points.slice(1),
+    ];
+    const html = renderToStaticMarkup(<MoonlitResult {...props} points={points} instrument="xiao" artwork="" />);
+    expect(html).toContain('共 15 次，依次为6 次（全曲 4 次，片段 2 次）平均 68 分');
+    const averageGroup = html.match(/<g class="moonlit-result-average">.*?<\/g>/)?.[0];
+    expect(averageGroup?.match(/<circle /g)).toHaveLength(2);
+    expect(averageGroup).toContain('fill="var(--moonlit-paper)"');
+    expect(averageGroup).toContain(`r="${CHART_STYLE.averageCenterRadius}" fill="currentColor"`);
+    expect(html).not.toContain('<line ');
+    expect(html).toContain('aria-label="6 次平均值，68 分"');
+    expect(html).toContain('aria-label="全曲，73 分"');
+    expect(html).toContain('aria-label="片段，70 分"');
+    expect(html.match(/class="moonlit-result-point"/g)).toHaveLength(10);
+    expect(html.match(/<text /g)).toHaveLength(10);
+    expect(html).toMatch(/moonlit-result-latest[^>]*>.*>92<\/text>/);
+    expect(html).not.toContain('+6');
+    const { context, texts, strokes, radii } = createContext();
+    paintMoonlitPoster(context, { ...props, points }, 'xiao');
+    expect(strokes).toHaveLength(11);
+    expect(radii.filter(radius => radius === CHART_STYLE.averageCenterRadius)).toHaveLength(1);
+    expect(radii).toContain(CHART_STYLE.haloRadius);
+    expect(texts).not.toContain('+6');
+    expect(texts).toEqual(expect.arrayContaining(points.map(point => String(point.total))));
+  });
+
+  it('保留首次提示，纯全曲均分也使用空心外圈', () => {
+    const points = props.points.slice(-1);
+    const html = renderToStaticMarkup(<MoonlitResult {...props} points={points} instrument="harmonica" artwork="" />);
+    expect(html).toContain('>首次</text>');
+    expect(html).toContain('aria-label="全曲，92 分"');
+    const { context, texts } = createContext();
+    paintMoonlitPoster(context, { ...props, points }, 'harmonica');
+    expect(texts).toContain('首次');
+    const { positions } = getResultChart([
+      { ...props.points[0], total: 40, average: { count: 2, partialCount: 0 } },
+      { ...props.points[1], total: 100 },
+    ]);
+    expect(positions[0].hollow).toBe(true);
+    expect(positions[0].y + positions[0].radius + CHART_STYLE.strokeWidth / 2).toBeLessThan(CHART_STYLE.labelY - 11);
+    expect(positions[1].y).toBeGreaterThan(CHART_STYLE.haloRadius);
   });
 });

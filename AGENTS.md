@@ -112,4 +112,11 @@ For every document you write:
 2. Never produce `.txt`, `.docx`, `.pdf`, `.xlsx`, or other word-processor/office formats unless the user explicitly asks for that format by name.
 3. Keep prose plain and skimmable: headings, short paragraphs, lists, and tables where they help. No screenshots of text, no images of tables.
 4. Put project documents under `docs/` with a descriptive filename in the project's existing style; update the existing file instead of creating a near-duplicate.
+
+## Configuration
+When a tool or project needs to store global (per-user) configuration:
+
+1. Store it under `~/.config/{project}`, where `{project}` is the lowercase project name (for example `~/.config/aspec/`).
+2. Do not put user-level config directly in `~/` as `~/.{project}rc` or `~/.{project}/`; follow the XDG config layout so it is discoverable and easy to back up.
+3. Keep project-specific settings inside the repository (e.g. `aspec.json`, `.pi/settings.json`); `~/.config/{project}` is only for global, machine-local state that must not be committed.
 <!-- aspec:end -->

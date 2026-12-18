@@ -1,7 +1,7 @@
 import { execFile as execFileCallback, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import { access, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { access, copyFile, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -15,17 +15,29 @@ const here = dirname(fileURLToPath(import.meta.url));
 const WORKSPACE_ROOT = join(here, '..', '..', '..', '..');
 export const DEFAULT_BATCH_ROOT = join(WORKSPACE_ROOT, 'docs', '宣传', 'result-artwork');
 export const DEFAULT_ARTWORKS_DIR = join(WORKSPACE_ROOT, 'apps', 'web', 'src', 'components', 'Player', 'result-templates', 'artworks');
-export const DEFAULT_MANIFEST_FILE = join(WORKSPACE_ROOT, 'apps', 'web', 'src', 'components', 'Player', 'result-templates', 'xiaoArtworks.ts');
+const DEFAULT_RESULT_TEMPLATES_DIR = join(WORKSPACE_ROOT, 'apps', 'web', 'src', 'components', 'Player', 'result-templates');
+export const DEFAULT_MANIFEST_FILE = join(DEFAULT_RESULT_TEMPLATES_DIR, 'xiaoArtworks.ts');
+export const DEFAULT_HARMONICA_MANIFEST_FILE = join(DEFAULT_RESULT_TEMPLATES_DIR, 'harmonicaArtworks.ts');
+export const DEFAULT_PIANO_MANIFEST_FILE = join(DEFAULT_RESULT_TEMPLATES_DIR, 'pianoArtworks.ts');
 export const DEFAULT_IMPORT_SCRIPT = join(WORKSPACE_ROOT, 'scripts', 'import-result-artwork.mjs');
 export const DEFAULT_GATEWAY_URL = process.env.ARTWORK_STUDIO_GATEWAY_URL || 'http://127.0.0.1:8001';
 
 const API_PREFIX = '/__artwork-studio';
 const MAX_BODY = 1024 * 1024;
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const MAX_UPLOAD_BODY = Math.ceil(MAX_UPLOAD_BYTES * 4 / 3) + 1024 * 1024;
+const UPLOAD_DATA_URL_PATTERN = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/;
 const LOOPBACK_PEERS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const LOOPBACK_HOST = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i;
 const BATCH_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const ARTWORK_ID_PATTERN = /^xiao-\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const ARTWORK_ID_PATTERN = /^(?:xiao|harmonica|piano)-\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const ARTWORK_INSTRUMENT_LABELS = {
+  xiao: '箫',
+  harmonica: '口琴',
+  piano: '钢琴',
+};
+const ARTWORK_INSTRUMENTS = Object.keys(ARTWORK_INSTRUMENT_LABELS);
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 const FILE_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\.png$/;
 const IMPORT_MARKER = '// __ARTWORK_STUDIO_IMPORTS__';
@@ -82,7 +94,7 @@ function artworkVariableName(id) {
 export function registerXiaoArtwork(source, entry) {
   const id = typeof entry?.id === 'string' ? entry.id.trim() : '';
   if (!ARTWORK_ID_PATTERN.test(id)) {
-    throw new ArtworkStudioRequestError('资源 ID 需形如 xiao-09-style（小写字母、数字与短横线）。');
+    throw new ArtworkStudioRequestError('资源 ID 需形如 乐器-09-style（乐器前缀 xiao / harmonica / piano，编号至少两位，小写字母、数字与短横线）。');
   }
   const label = typeof entry?.label === 'string' ? entry.label.trim() : '';
   if (!label || label.length > 40 || /[\r\n\t\x00-\x1f]/.test(label)) {
@@ -145,6 +157,13 @@ function validatePrompt(value, field) {
   return validateText(value, field, 4000);
 }
 
+function validateArtworkPrompt(value, field = '提示词', { required = false } = {}) {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (required && !text) throw new ArtworkStudioRequestError(`${field}不能为空。`);
+  if (text.length > 8000) throw new ArtworkStudioRequestError(`${field}不能超过 8000 个字符。`);
+  return text;
+}
+
 function normalizeEdgeColors(value) {
   if (!Array.isArray(value) || value.length !== 2) {
     throw new ArtworkStudioRequestError('明信片边缘色需要提供上、下两个十六进制颜色。');
@@ -156,10 +175,20 @@ function normalizeEdgeColors(value) {
   });
 }
 
-function validateArtworkId(value) {
+function validateInstrument(value) {
+  if (value === undefined || value === null) return 'xiao';
+  if (typeof value !== 'string' || !Object.hasOwn(ARTWORK_INSTRUMENT_LABELS, value)) {
+    throw new ArtworkStudioRequestError('目标乐器只能是 xiao、harmonica 或 piano。');
+  }
+  return value;
+}
+
+function validateArtworkId(value, instrument = 'xiao') {
   const id = typeof value === 'string' ? value.trim() : '';
-  if (!ARTWORK_ID_PATTERN.test(id) || id.length > 80) {
-    throw new ArtworkStudioRequestError('资源 ID 需形如 xiao-09-ink（xiao-两位以上数字-小写标识）。');
+  const prefix = ARTWORK_INSTRUMENTS.includes(instrument) ? instrument : 'xiao';
+  const pattern = new RegExp(`^${prefix}-\\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*$`);
+  if (!pattern.test(id) || id.length > 80) {
+    throw new ArtworkStudioRequestError(`资源 ID 需形如 ${prefix}-09-upload（${prefix}-两位以上数字-小写标识）。`);
   }
   return id;
 }
@@ -207,12 +236,12 @@ function sendJson(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, maxBytes = MAX_BODY) {
   let size = 0;
   const chunks = [];
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new ArtworkStudioRequestError('请求内容过大。', 413);
+    if (size > maxBytes) throw new ArtworkStudioRequestError('请求内容过大。', 413);
     chunks.push(chunk);
   }
   if (!size) throw new ArtworkStudioRequestError('请求内容为空。', 400);
@@ -345,9 +374,11 @@ function parseExistingArtworkIds(source) {
   return ids;
 }
 
-function nextArtworkNumberFromManifest(source) {
+function nextArtworkNumberFromManifest(source, instrument = 'xiao') {
+  const prefix = ARTWORK_INSTRUMENTS.includes(instrument) ? instrument : 'xiao';
   let max = 0;
-  for (const match of source.matchAll(/\bid:\s*'xiao-(\d+)-/g)) {
+  const pattern = new RegExp(`\\bid:\\s*'${prefix}-(\\d+)-`, 'g');
+  for (const match of String(source).matchAll(pattern)) {
     const value = Number.parseInt(match[1], 10);
     if (Number.isSafeInteger(value) && value > max) max = value;
   }
@@ -358,7 +389,7 @@ async function readManifest(manifestPath) {
   try {
     return await readFile(manifestPath, 'utf8');
   } catch (error) {
-    if (error?.code === 'ENOENT') throw new ArtworkStudioRequestError('找不到插画清单 xiaoArtworks.ts。', 500);
+    if (error?.code === 'ENOENT') throw new ArtworkStudioRequestError('找不到插画清单文件。', 500);
     throw error;
   }
 }
@@ -384,7 +415,9 @@ export function parseManifestHistory(source) {
 }
 
 /** 构造给本地 Pi CLI 的风格构思提示词。 */
-export function buildIdeationPrompt(history, brief, count) {
+export function buildIdeationPrompt(history, brief, count, instrument = 'xiao') {
+  const instrumentKey = ARTWORK_INSTRUMENTS.includes(instrument) ? instrument : 'xiao';
+  const instrumentLabel = ARTWORK_INSTRUMENT_LABELS[instrumentKey];
   const existing = history.length
     ? history.map(entry => {
       const excerpt = entry.prompt.replace(/\s+/g, ' ').slice(0, 110);
@@ -393,10 +426,10 @@ export function buildIdeationPrompt(history, brief, count) {
     : '- 暂无历史风格记录';
   const direction = brief.trim()
     || '没有特别指定。请覆盖不同绘画媒介、年代、情绪与文化意象，兼顾东方传统与现代表现，并适合作为竖版人物插画。';
-  return `你是「哈哈简谱」结算页的插画创意策划。现有箫主题历史插画风格如下（请避免与这些方向重复）：
+  return `你是「哈哈简谱」插画工坊的创意策划。当前目标乐器是「${instrumentLabel}」，现有${instrumentLabel}主题历史插画风格如下（请避免与这些方向重复）：
 ${existing}
 
-请围绕下面的创作方向，构思 ${count} 个全新的插画风格方向：
+请围绕下面的创作方向，构思 ${count} 个全新的插画风格方向（适用于${instrumentLabel}插画）：
 ${direction}
 
 只输出一个严格可解析的 JSON 数组，不要 Markdown 代码块、不要解释文字。数组中每个元素包含四个字段：
@@ -404,7 +437,7 @@ ${direction}
 要求：
 - slug 只能使用小写字母、数字和连字符，短小且互不相同，例如 moonlit-watercolor；
 - name 为 2–6 个中文字符的风格名，简洁好认，不能与历史风格重名；
-- prompt 为 80–180 字的中文风格提示词，描述绘画媒介、笔触质感、配色、光影和画面氛围；不要重复写「竖吹竹箫」「不是横笛」「3:4」「无文字」「无水印」「无边框」（系统会自动追加统一题材）；不要要求画面出现文字、水印或边框；
+- prompt 为 80–180 字的中文风格提示词，描述绘画媒介、笔触质感、配色、光影和画面氛围；不要重复写「${instrumentLabel}」的演奏动作、角度或「不是横笛」，也不要写「3:4」「无文字」「无水印」「无边框」（系统会自动追加统一题材）；不要要求画面出现文字、水印或边框；
 - rationale 用一句话说明为什么适合结算页插画，不超过 40 字。`;
 }
 
@@ -432,7 +465,7 @@ export function parseIdeationIdeas(text, { count, history = [] } = {}) {
   }
   if (!parsed) throw new ArtworkStudioRequestError('本地 Pi 返回的风格建议不是有效 JSON，请重试。', 502);
   const existingLabels = new Set(history.map(entry => entry.label.trim()));
-  const existingSlugs = new Set(history.map(entry => entry.id.replace(/^xiao-\d+-/, '')));
+  const existingSlugs = new Set(history.map(entry => entry.id.replace(/^(?:xiao|harmonica|piano)-\d+-/, '')));
   const slugs = new Set();
   const names = new Set();
   const ideas = [];
@@ -566,6 +599,28 @@ function createPreviewFilename(batchId, slug) {
   return `studio-${batchId}-${slug}-${Date.now().toString(36)}`;
 }
 
+async function fileExists(target) {
+  try {
+    await access(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function parseUploadDataUrl(dataUrl) {
+  const text = typeof dataUrl === 'string' ? dataUrl.trim() : '';
+  const match = UPLOAD_DATA_URL_PATTERN.exec(text);
+  if (!match) throw new ArtworkStudioRequestError('请选择有效的 PNG、JPEG 或 WebP 图片文件。');
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length === 0) throw new ArtworkStudioRequestError('图片内容为空，请重新选择文件。');
+  if (buffer.length > MAX_UPLOAD_BYTES) throw new ArtworkStudioRequestError('图片不能超过 25 MB。', 413);
+  return {
+    buffer,
+    extension: match[1] === 'jpeg' ? 'jpg' : match[1],
+  };
+}
+
 async function generatePreview({ batchId, basePrompt, style, batchDir, gatewayUrl, fetchImpl, nowIso }) {
   const body = {
     backend: 'openai',
@@ -595,6 +650,18 @@ async function generatePreview({ batchId, basePrompt, style, batchDir, gatewayUr
   };
 }
 
+async function resolveGatewayWorkspaceDir(fetchImpl, gatewayUrl) {
+  const result = await requestGatewayJson(fetchImpl, `${gatewayUrl}/api/workspace`, {
+    method: 'GET',
+    signal: AbortSignal.timeout(10_000),
+  }, '读取 MediaKit 工作目录');
+  const dir = typeof result?.dir === 'string' ? result.dir.trim() : '';
+  if (!dir || !isAbsolute(dir)) {
+    throw new ArtworkStudioRequestError('高清放大失败：无法确认 MediaKit 工作目录，请确认 MiniMax Design 已启动并登录。', 503);
+  }
+  return dir;
+}
+
 async function enhanceArtwork({ batchId, slug, batchDir, gatewayUrl, fetchImpl, nowIso }) {
   const previewPath = join(batchDir, 'preview', `${slug}.png`);
   try {
@@ -602,32 +669,50 @@ async function enhanceArtwork({ batchId, slug, batchDir, gatewayUrl, fetchImpl, 
   } catch {
     throw new ArtworkStudioRequestError('找不到预览图，请先生成预览。');
   }
-  const body = {
-    image_path: previewPath,
-    filename: createPreviewFilename(batchId, slug),
-    tool_version: 'professional',
-    target_width: TARGET_WIDTH,
-    target_height: TARGET_HEIGHT,
-  };
-  const result = await requestGatewayJson(fetchImpl, `${gatewayUrl}/api/edit/enhance-image`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(300_000),
-  }, '高清放大');
-  if (!result?.ok || typeof result.path !== 'string') {
-    throw new ArtworkStudioRequestError('高清放大失败：网关未返回图片路径。', 502);
+  // MediaKit 的 enhance-image 只接受其输出目录内的相对路径；先把预览复制进
+  // 工作目录下的临时位置，调用结束后立即清理，避免 Path traversal 拒绝。
+  const gatewayWorkspaceDir = await resolveGatewayWorkspaceDir(fetchImpl, gatewayUrl);
+  const stagedDir = join(gatewayWorkspaceDir, '.artwork-studio');
+  const stagedName = `enhance-${batchId}-${slug}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.png`;
+  const stagedPath = join(stagedDir, stagedName);
+  const stagedRelativePath = ['.artwork-studio', stagedName].join('/');
+  try {
+    await mkdir(stagedDir, { recursive: true });
+    await copyFile(previewPath, stagedPath);
+  } catch {
+    await rm(stagedPath, { force: true }).catch(() => undefined);
+    throw new ArtworkStudioRequestError('高清放大失败：无法写入 MediaKit 临时输入目录，请确认 MiniMax Design 的输出目录可写。', 503);
   }
-  const bytes = await downloadGatewayFile(fetchImpl, gatewayUrl, result.path);
-  const masterDir = join(batchDir, 'masters');
-  await mkdir(masterDir, { recursive: true });
-  await writeFile(join(masterDir, `${slug}.png`), bytes);
-  return {
-    file: `${slug}.png`,
-    width: Number.isFinite(result.width) ? result.width : TARGET_WIDTH,
-    height: Number.isFinite(result.height) ? result.height : TARGET_HEIGHT,
-    generatedAt: nowIso,
-  };
+  try {
+    const body = {
+      image_path: stagedRelativePath,
+      filename: createPreviewFilename(batchId, slug),
+      tool_version: 'professional',
+      target_width: TARGET_WIDTH,
+      target_height: TARGET_HEIGHT,
+    };
+    const result = await requestGatewayJson(fetchImpl, `${gatewayUrl}/api/edit/enhance-image`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(300_000),
+    }, '高清放大');
+    if (!result?.ok || typeof result.path !== 'string') {
+      throw new ArtworkStudioRequestError('高清放大失败：网关未返回图片路径。', 502);
+    }
+    const bytes = await downloadGatewayFile(fetchImpl, gatewayUrl, result.path);
+    const masterDir = join(batchDir, 'masters');
+    await mkdir(masterDir, { recursive: true });
+    await writeFile(join(masterDir, `${slug}.png`), bytes);
+    return {
+      file: `${slug}.png`,
+      width: Number.isFinite(result.width) ? result.width : TARGET_WIDTH,
+      height: Number.isFinite(result.height) ? result.height : TARGET_HEIGHT,
+      generatedAt: nowIso,
+    };
+  } finally {
+    await rm(stagedPath, { force: true }).catch(() => undefined);
+  }
 }
 
 async function defaultRunImport({ importScript, source, id, outputDir, workspaceRoot }) {
@@ -665,6 +750,8 @@ export function createArtworkStudioMiddleware({
   batchRoot = DEFAULT_BATCH_ROOT,
   artworksDir = DEFAULT_ARTWORKS_DIR,
   manifestPath = DEFAULT_MANIFEST_FILE,
+  harmonicaManifestPath = DEFAULT_HARMONICA_MANIFEST_FILE,
+  pianoManifestPath = DEFAULT_PIANO_MANIFEST_FILE,
   importScript = DEFAULT_IMPORT_SCRIPT,
   workspaceRoot = WORKSPACE_ROOT,
   gatewayUrl = DEFAULT_GATEWAY_URL,
@@ -676,6 +763,11 @@ export function createArtworkStudioMiddleware({
   onArtworkImported,
   now = () => new Date(),
 } = {}) {
+  const manifestPaths = {
+    xiao: manifestPath,
+    harmonica: harmonicaManifestPath,
+    piano: pianoManifestPath,
+  };
   let mutationQueue = Promise.resolve();
   function serialize(task) {
     const next = mutationQueue.then(task, task);
@@ -693,17 +785,26 @@ export function createArtworkStudioMiddleware({
         return { available: false, error: error instanceof Error ? error.message : '无法检查本地 Pi。' };
       }
     };
-    const [gateway, manifest, latestBatchId, pi] = await Promise.all([
+    const [gateway, manifests, latestBatchId, pi] = await Promise.all([
       readWalletStatus(fetchImpl, gatewayUrl),
-      readManifest(manifestPath).catch(() => ''),
+      Promise.all(ARTWORK_INSTRUMENTS.map(async instrument => [
+        instrument,
+        await readManifest(manifestPaths[instrument]).catch(() => ''),
+      ])),
       findLatestBatchId(batchRoot).catch(() => null),
       probe(),
     ]);
+    const manifestByInstrument = Object.fromEntries(manifests);
+    const nextArtworkNumbers = Object.fromEntries(ARTWORK_INSTRUMENTS.map(instrument => [
+      instrument,
+      nextArtworkNumberFromManifest(manifestByInstrument[instrument] ?? '', instrument),
+    ]));
     return {
       gateway,
       pi,
       latestBatchId,
-      nextArtworkNumber: nextArtworkNumberFromManifest(manifest),
+      nextArtworkNumber: nextArtworkNumbers.xiao,
+      nextArtworkNumbers,
       batchRoot: 'docs/宣传/result-artwork',
     };
   }
@@ -761,26 +862,102 @@ export function createArtworkStudioMiddleware({
     }
     const brief = typeof body.brief === 'string' ? body.brief.trim() : '';
     if (brief.length > 1000) throw new ArtworkStudioRequestError('创作方向不能超过 1000 个字符。');
-    const manifestSource = await readManifest(manifestPath).catch(() => '');
+    const instrument = validateInstrument(body.instrument);
+    const manifestSource = await readManifest(manifestPaths[instrument]).catch(() => '');
     const history = parseManifestHistory(manifestSource);
-    const prompt = buildIdeationPrompt(history, brief, count);
+    const prompt = buildIdeationPrompt(history, brief, count, instrument);
     const raw = await runPi(prompt, { piBin });
     const ideas = parseIdeationIdeas(raw, { count, history });
     return { ideas, historyCount: history.length };
   }
 
+  async function importArtworkAsset({ sourcePath, artworkId, label, edgeColors, prompt, nowIso, instrument = 'xiao' }) {
+    const targetManifestPath = manifestPaths[instrument] ?? manifestPath;
+    const currentManifest = await readManifest(targetManifestPath);
+    const existingIds = parseExistingArtworkIds(currentManifest);
+    if (existingIds.has(artworkId)) throw new ArtworkStudioRequestError(`资源 ID 已存在：${artworkId}`);
+    const outputPath = join(artworksDir, `${artworkId}.jpg`);
+    if (await fileExists(outputPath)) throw new ArtworkStudioRequestError(`目标插画文件已存在：${artworkId}.jpg`);
+    await mkdir(artworksDir, { recursive: true });
+    try {
+      await runImport({ importScript, source: sourcePath, id: artworkId, outputDir: artworksDir, workspaceRoot });
+      await access(outputPath);
+      const nextManifest = registerXiaoArtwork(currentManifest, { id: artworkId, label, edgeColors, prompt });
+      await writeTextAtomic(targetManifestPath, nextManifest);
+      return {
+        imported: {
+          artworkId,
+          label,
+          edgeColors,
+          file: `${artworkId}.jpg`,
+          importedAt: nowIso,
+        },
+        manifestSource: nextManifest,
+      };
+    } catch (error) {
+      await rm(outputPath, { force: true }).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  async function handleUpload(body) {
+    return serialize(async () => {
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        throw new ArtworkStudioRequestError('请求格式有误。');
+      }
+      const instrument = validateInstrument(body.instrument);
+      const artworkId = validateArtworkId(body.artworkId, instrument);
+      const label = validateStyleName(body.label);
+      const prompt = validateArtworkPrompt(body.prompt, '提示词', { required: true });
+      const edgeColors = normalizeEdgeColors(body.edgeColors);
+      const { buffer, extension } = parseUploadDataUrl(body.dataUrl);
+      const manifestSource = await readManifest(manifestPaths[instrument]);
+      const existingIds = parseExistingArtworkIds(manifestSource);
+      if (existingIds.has(artworkId)) throw new ArtworkStudioRequestError(`资源 ID 已存在：${artworkId}`);
+      const outputPath = join(artworksDir, `${artworkId}.jpg`);
+      if (await fileExists(outputPath)) throw new ArtworkStudioRequestError(`目标插画文件已存在：${artworkId}.jpg`);
+      const uploadDir = join(batchRoot, 'uploads');
+      await mkdir(uploadDir, { recursive: true });
+      const timestamp = now().toISOString();
+      const sourcePath = join(uploadDir, `${artworkId}-${Date.now()}.${extension}`);
+      await writeFile(sourcePath, buffer);
+      try {
+        const result = await importArtworkAsset({ sourcePath, artworkId, label, edgeColors, prompt, nowIso: timestamp, instrument });
+        onArtworkImported?.({ batchId: null, ids: [artworkId] });
+        return {
+          ok: true,
+          instrument,
+          imported: { ...result.imported, prompt },
+          nextArtworkNumber: nextArtworkNumberFromManifest(result.manifestSource, instrument),
+        };
+      } catch (error) {
+        await rm(sourcePath, { force: true }).catch(() => undefined);
+        throw error;
+      }
+    });
+  }
+
   async function handlePreview(body) {
     return serialize(async () => {
       const { batchId, basePrompt, styles } = validateBatchStyles(body);
+      const instrument = validateInstrument(body.instrument);
       const existing = await readBatch(batchRoot, batchId);
+      const existingInstrument = existing ? validateInstrument(existing.instrument) : instrument;
+      if (existing && existingInstrument !== instrument) {
+        throw new ArtworkStudioRequestError(
+          `该批次已有${ARTWORK_INSTRUMENT_LABELS[existingInstrument]}内容，不能改为${ARTWORK_INSTRUMENT_LABELS[instrument]}；请新建批次后再切换乐器。`,
+        );
+      }
       const timestamp = now().toISOString();
       const batch = existing ?? {
         batchId,
         createdAt: timestamp,
         updatedAt: timestamp,
         basePrompt,
+        instrument,
         items: [],
       };
+      batch.instrument = instrument;
       batch.basePrompt = basePrompt;
       const bySlug = new Map(batch.items.map(item => [item.slug, item]));
       for (const style of styles) {
@@ -911,8 +1088,9 @@ export function createArtworkStudioMiddleware({
       }
       const batch = await readBatch(batchRoot, batchId);
       if (!batch) throw new ArtworkStudioRequestError('找不到该批次，请先生成并放大插画。', 404);
+      const instrument = validateInstrument(batch.instrument);
       const bySlug = new Map(batch.items.map(item => [item.slug, item]));
-      let manifestSource = await readManifest(manifestPath);
+      const manifestSource = await readManifest(manifestPaths[instrument]);
       const existingIds = parseExistingArtworkIds(manifestSource);
       const seenIds = new Set();
       const inputs = body.items.map(raw => {
@@ -922,7 +1100,7 @@ export function createArtworkStudioMiddleware({
         if (!item) throw new ArtworkStudioRequestError(`找不到风格：${slug}`);
         if (!item.master) throw new ArtworkStudioRequestError(`风格「${item.name}」尚未完成高清放大。`);
         if (item.imported) throw new ArtworkStudioRequestError(`风格「${item.name}」已导入为 ${item.imported.artworkId}。`);
-        const artworkId = validateArtworkId(raw.artworkId);
+        const artworkId = validateArtworkId(raw.artworkId, instrument);
         if (existingIds.has(artworkId) || seenIds.has(artworkId)) throw new ArtworkStudioRequestError(`资源 ID 已存在：${artworkId}`);
         seenIds.add(artworkId);
         const label = validateStyleName(raw.label);
@@ -935,35 +1113,24 @@ export function createArtworkStudioMiddleware({
       for (const input of inputs) {
         const { slug, item, artworkId, label, edgeColors } = input;
         const masterPath = join(batchDir, 'masters', `${slug}.png`);
-        const outputPath = join(artworksDir, `${artworkId}.jpg`);
         try {
           await access(masterPath);
           if (existingIds.has(artworkId)) throw new ArtworkStudioRequestError(`资源 ID 已存在：${artworkId}`);
-          await mkdir(artworksDir, { recursive: true });
-          await runImport({ importScript, source: masterPath, id: artworkId, outputDir: artworksDir, workspaceRoot });
-          await access(outputPath);
-          let nextManifest;
-          try {
-            const currentManifest = await readManifest(manifestPath);
-            const effectivePrompt = batch.basePrompt?.trim()
-              ? composePreviewPrompt(batch.basePrompt, item.prompt)
-              : item.prompt;
-            nextManifest = registerXiaoArtwork(currentManifest, { id: artworkId, label, edgeColors, prompt: effectivePrompt });
-            await writeTextAtomic(manifestPath, nextManifest);
-            manifestSource = nextManifest;
-          } catch (error) {
-            await rm(outputPath, { force: true }).catch(() => undefined);
-            throw error;
-          }
-          existingIds.add(artworkId);
-          item.imported = {
+          const effectivePrompt = batch.basePrompt?.trim()
+            ? composePreviewPrompt(batch.basePrompt, item.prompt)
+            : item.prompt;
+          const { imported } = await importArtworkAsset({
+            sourcePath: masterPath,
             artworkId,
             label,
             edgeColors,
-            file: `${artworkId}.jpg`,
-            importedAt: timestamp,
-          };
-          results.push({ slug, ok: true, imported: item.imported });
+            prompt: effectivePrompt,
+            nowIso: timestamp,
+            instrument,
+          });
+          existingIds.add(artworkId);
+          item.imported = imported;
+          results.push({ slug, ok: true, imported });
         } catch (error) {
           const message = error instanceof ArtworkStudioRequestError ? error.message : '导入插画失败。';
           results.push({ slug, ok: false, error: message });
@@ -1047,6 +1214,9 @@ export function createArtworkStudioMiddleware({
       }
       if (request.method === 'POST' && path === `${API_PREFIX}/ideate`) {
         return sendJson(response, 200, await handleIdeate(await readJsonBody(request)));
+      }
+      if (request.method === 'POST' && path === `${API_PREFIX}/upload`) {
+        return sendJson(response, 200, await handleUpload(await readJsonBody(request, MAX_UPLOAD_BODY)));
       }
       return sendJson(response, 404, { error: '插画工坊接口不存在。' });
     } catch (error) {

@@ -1,3 +1,5 @@
+import type { ArtworkInstrument } from '../../components/Player/result-templates/artwork';
+
 export const ARTWORK_STUDIO_PATH = '/labs/artwork-studio';
 export const ARTWORK_STUDIO_TITLE = '插画工坊';
 export const ARTWORK_STUDIO_DESCRIPTION = '低成本生成风格预览、确认、高清放大，并导入结算页箫插画池。';
@@ -6,12 +8,16 @@ export const ARTWORK_STUDIO_API_BASE = '/__artwork-studio';
 export const COST_PREVIEW_PER_IMAGE = 16;
 export const COST_ENHANCE_PER_IMAGE = 8;
 export const MAX_STYLES = 9;
+export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+export const MAX_ARTWORK_PROMPT_LENGTH = 8000;
+export const MIN_UPLOAD_LONG_EDGE = 1920;
 export const TARGET_MASTER_SIZE = { width: 2160, height: 2880 } as const;
 export const DEFAULT_EDGE_COLORS = ['#1b2333', '#0f131b'] as const;
+export const STUDIO_STEP_LABELS = ['风格预览', '风格确认', '高清放大', '导入资源'] as const;
 
 export const BATCH_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const ARTWORK_ID_PATTERN = /^xiao-\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const ARTWORK_ID_PATTERN = /^(?:xiao|harmonica|piano)-\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
 export interface ArtworkStyleInput {
@@ -20,7 +26,59 @@ export interface ArtworkStyleInput {
   readonly prompt: string;
 }
 
-export const DEFAULT_BASE_PROMPT = '月夜场景中竖吹竹箫，人物姿态自然，3:4 竖构图，无文字、无水印、无边框。箫为竖吹的长箫，不是横笛。';
+export interface ArtworkInstrumentOption {
+  readonly id: ArtworkInstrument;
+  readonly label: string;
+  readonly basePrompt: string;
+  readonly manifestFile: string;
+}
+
+export const ARTWORK_INSTRUMENT_OPTIONS: readonly ArtworkInstrumentOption[] = [
+  {
+    id: 'xiao',
+    label: '箫',
+    manifestFile: 'xiaoArtworks.ts',
+    basePrompt: '月夜场景中竖吹竹箫，人物姿态自然，3:4 竖构图，无文字、无水印、无边框。箫为竖吹的长箫，不是横笛。',
+  },
+  {
+    id: 'harmonica',
+    label: '口琴',
+    manifestFile: 'harmonicaArtworks.ts',
+    basePrompt: '月夜场景中吹奏口琴，人物姿态自然，3:4 竖构图，无文字、无水印、无边框。人物双手横持一把口琴贴近嘴唇演奏，口琴是小型长方形乐器。',
+  },
+  {
+    id: 'piano',
+    label: '钢琴',
+    manifestFile: 'pianoArtworks.ts',
+    basePrompt: '月夜场景中弹奏钢琴，人物姿态自然，3:4 竖构图，无文字、无水印、无边框。人物坐在钢琴前，双手在黑白琴键上弹奏。',
+  },
+];
+
+export const DEFAULT_BASE_PROMPT = ARTWORK_INSTRUMENT_OPTIONS[0].basePrompt;
+
+export function getArtworkInstrumentOption(instrument: ArtworkInstrument): ArtworkInstrumentOption {
+  return ARTWORK_INSTRUMENT_OPTIONS.find(option => option.id === instrument) ?? ARTWORK_INSTRUMENT_OPTIONS[0];
+}
+
+export function getArtworkInstrumentLabel(instrument: ArtworkInstrument): string {
+  return getArtworkInstrumentOption(instrument).label;
+}
+
+export function defaultBasePromptFor(instrument: ArtworkInstrument): string {
+  return getArtworkInstrumentOption(instrument).basePrompt;
+}
+
+export function defaultBatchIdFor(instrument: ArtworkInstrument, date = new Date()): string {
+  return `${formatBatchDate(date)}-${instrument}`;
+}
+
+export function artworkIdPatternFor(instrument: ArtworkInstrument): RegExp {
+  return new RegExp(`^${instrument}-\\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*$`);
+}
+
+export function isArtworkIdForInstrument(id: string, instrument: ArtworkInstrument): boolean {
+  return artworkIdPatternFor(instrument).test(id.trim());
+}
 
 export const SAMPLE_STYLES: readonly ArtworkStyleInput[] = [
   {
@@ -60,8 +118,15 @@ export function formatBatchDate(date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export function suggestArtworkId(number: number, slug: string): string {
-  return `xiao-${String(Math.max(1, number)).padStart(2, '0')}-${slug}`;
+export function suggestArtworkId(number: number, slug: string, instrument: ArtworkInstrument = 'xiao'): string {
+  return `${instrument}-${String(Math.max(1, number)).padStart(2, '0')}-${slug}`;
+}
+
+export function nextNumberForStatus(
+  status: { readonly nextArtworkNumber: number; readonly nextArtworkNumbers?: Partial<Record<ArtworkInstrument, number>> } | null,
+  instrument: ArtworkInstrument,
+): number {
+  return status?.nextArtworkNumbers?.[instrument] ?? (instrument === 'xiao' ? status?.nextArtworkNumber : undefined) ?? 1;
 }
 
 export const ARTWORK_STUDIO_COPY = {
@@ -74,7 +139,34 @@ export const ARTWORK_STUDIO_COPY = {
   gatewayConnected: (planName: string, credits: number) => `MiniMax Design 已连接${planName ? ` · ${planName}` : ''} · 剩余 ${credits} 积分`,
   gatewayDisconnected: (error: string) => `MiniMax Design 未就绪：${error}`,
   viewStudio: '插画制作',
+  viewUpload: '直接上传',
   viewHistory: '历史插画',
+  instrumentLabel: '目标乐器',
+  instrumentChanged: (label: string) => `已切换目标乐器为「${label}」，已开始新的制作草稿。`,
+  historyInstrumentAll: '全部',
+  stepsAriaLabel: '插画制作步骤',
+  stepNextImport: '下一步：导入结算页资源',
+  step3NextHint: '放大完成后可进入下一步，把插画登记到结算页随机池。',
+  uploadTitle: '直接上传插画与提示词',
+  uploadDescription: '已有 3:4 竖版插画？直接上传图片并填写提示词，系统会转为 Web 资源、登记到结算页随机池，并保留提示词到历史插画。',
+  uploadFileLabel: '选择插画图片',
+  uploadFileHint: '支持 PNG / JPEG / WebP，3:4 竖构图，长边至少 1920px，不超过 25MB；转换后会生成 1440×1920 JPEG。',
+  uploadNoFile: '还没有选择图片',
+  uploadFileSelected: (name: string, width: number, height: number) => `${name} · ${width}×${height}`,
+  uploadPromptLabel: '提示词',
+  uploadPromptPlaceholder: '粘贴生成这张插画时使用的完整提示词…',
+  uploadPromptHint: '提示词必填，不超过 8000 字；导入后可在「历史插画」中查看。',
+  uploadIdHint: (instrumentLabel: string) => `资源 ID 默认按${instrumentLabel}的现有编号生成（前缀随乐器变化），可自行修改；仅支持小写字母、数字与短横线。`,
+  uploadImportHint: '上传后会保存原图到本地批次目录，并生成 1440×1920 JPEG 写入结算页插画清单。',
+  uploadSubmit: '上传并导入结算页',
+  uploadSubmitting: '正在上传并导入…',
+  uploadSampling: '正在采样边缘色…',
+  uploadSuccess: (id: string) => `已导入为 ${id}，提示词与图片已写入结算页插画池。`,
+  uploadTypeError: '仅支持 PNG、JPEG 或 WebP 图片。',
+  uploadSizeError: '图片不能超过 25 MB。',
+  uploadRatioError: '仅支持 3:4 竖构图插画（宽度 : 高度 = 3 : 4）。',
+  uploadDimensionError: '插画长边至少需要 1920px，请上传更高清的图片。',
+  uploadFileError: '无法读取这张图片，请重试。',
   piChecking: '正在检查本地 Pi…',
   piReady: (version: string) => `本地 Pi 已就绪${version ? ` · v${version}` : ''}`,
   piUnavailable: (error: string) => `本地 Pi 未就绪：${error}`,
@@ -95,8 +187,10 @@ export const ARTWORK_STUDIO_COPY = {
   noStylesYet: '还没有风格：可以让本地 Pi 构思、填入示例风格，或手动添加。',
   historyTitle: '历史插画与提示词',
   historyDescription: '浏览结算页当前插画池与本地历史生成批次，查看每张插画对应的提示词。',
-  historyPoolTitle: '当前结算插画池',
-  historyPoolHint: (count: number) => `共 ${count} 张 · 随机出现在箫结算页`,
+  historyPoolTitle: '插画池',
+  historyPoolHint: (count: number) => `共 ${count} 张`,
+  historyPoolEmpty: (label: string) => `${label}插画池暂无插画。`,
+  historyFilterEmpty: (label: string) => `${label}暂无本地生成批次。`,
   historyBatchesTitle: '本地生成批次',
   historyBatchesRefresh: '刷新批次',
   historyBatchesLoading: '正在读取本地批次…',
@@ -170,7 +264,7 @@ export const ARTWORK_STUDIO_COPY = {
   imported: '已导入',
   openResultLab: '去结算展示 Lab ↗',
   importedLink: '去结算展示 Lab 预览新插画 ↗',
-  importSnippetHint: '导入完成后会写入 result-templates/artworks/ 与 xiaoArtworks.ts，并自动出现在结算随机池和 Lab 插画选项中。',
+  importSnippetHint: (manifestFile: string) => `导入完成后会写入 result-templates/artworks/ 与 ${manifestFile}，并自动进入该乐器的插画池与历史插画。`,
   waitingService: '等待本地服务…',
   retryStatus: '重新检查本地服务',
   readingBatch: '正在读取最近批次…',
@@ -184,10 +278,15 @@ export const ARTWORK_STUDIO_COPY = {
     duplicateSlug: '风格标识不能重复。',
     stylePrompt: '请填写风格提示词。',
     basePrompt: '请填写统一题材提示词。',
-    artworkId: '资源 ID 需形如 xiao-09-ink。',
+    artworkId: '资源 ID 需形如 xiao-09-ink（前缀随乐器变化）。',
+    artworkIdEmpty: '请填写资源 ID。',
+    artworkIdRequiredFor: (instrument: string) => `请填写资源 ID，例如 ${instrument}-09-upload。`,
+    artworkIdInvalid: (value: string) => `资源 ID「${value}」格式不正确：需形如 乐器-09-标识（至少两位编号 + 小写字母、数字与短横线）。`,
+    artworkIdInvalidFor: (value: string, instrument: string) => `资源 ID「${value}」格式不正确：${instrument} 需形如 ${instrument}-09-upload（${instrument}-至少两位编号-小写字母、数字与短横线）。`,
     duplicateArtworkId: '资源 ID 不能重复。',
     label: '请填写展示名称（不超过 40 个字符）。',
     edgeColorsInvalid: '明信片边缘色需为 #rrggbb 格式。',
+    prompt: '请填写提示词（不超过 8000 个字符）。',
   },
   fallbackError: '操作失败，请稍后重试。',
   resultsSummary: (successCount: number, total: number) => `完成 ${successCount} / ${total}`,

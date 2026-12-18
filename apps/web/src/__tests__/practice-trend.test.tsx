@@ -41,8 +41,9 @@ describe('练习趋势数据', () => {
   });
 
   it('分数映射到行高的一半，最低分也留可见高度，越界值截断', () => {
-    expect(trendBarHeight(40)).toBe(6);
-    expect(trendBarHeight(70)).toBe(28);
+    expect(trendBarHeight(0)).toBe(6);
+    expect(trendBarHeight(20)).toBeCloseTo(14.8);
+    expect(trendBarHeight(50)).toBe(28);
     expect(trendBarHeight(100)).toBe(50);
     expect(trendBarHeight(120)).toBe(50);
   });

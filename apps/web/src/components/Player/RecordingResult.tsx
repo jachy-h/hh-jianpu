@@ -3,6 +3,8 @@ import confetti from 'canvas-confetti';
 import { readDesignColor } from '@hh-jianpu/score-view';
 import { playRecordingResultSound } from '../../adapters/audio/recording-result-sound';
 import { getPracticeQuote } from '../../practiceQuotes';
+import { isPartialRecording } from '../../services/recordingScore';
+import { RECORDING_COMPLETENESS_RULE, RECORDING_SCORE_RULE, recordingCompletenessLabel } from '../../services/recordingScoreConfig';
 import Modal from '../ui/Modal';
 import RecordingScoreTip from './RecordingScoreTip';
 
@@ -77,7 +79,10 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
     })
     : null, [result, withPostcard, desktop, selectedMeasure, defaults]);
   const [downloadState, setDownloadState] = useState<{ clipId: string; phase: 'pending' | 'failed' } | null>(null);
-  const points = useMemo(() => getRecordingResultHistory(result, clips), [result, clips]);
+  const points = useMemo(
+    () => hidden.chart ? [] : getRecordingResultHistory(result, clips),
+    [hidden.chart, result, clips],
+  );
   const resultClipId = result.clipId;
 
   useEffect(() => {
@@ -106,7 +111,7 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
   const measureCount = result.scoreSnapshot.measures.length;
   const canSelectMeasure = withPostcard && measureCount > 1 && postcard?.count !== measureCount;
   const startMeasure = selectedMeasure ?? postcard?.start ?? getPracticedMeasureIndex(result.scoreSnapshot, result.firstPracticedNote);
-  const partial = score.practicedNoteCount < score.totalNoteCount;
+  const partial = isPartialRecording(score);
 
   const applyStyle = (nextStyle: ResultStyle) => {
     setStyle(nextStyle);
@@ -240,11 +245,12 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
           <div className="practice-result-links">
             <RecordingScoreTip key={clipId}>
               <p>{partial && score.grade === 'keep-going' ? '这一段已经留下记录，下次再试试。' : score.message}</p>
-              <p>{partial
-                ? `片段 · ${score.practicedNoteCount} / ${score.totalNoteCount} 音`
-                : `全曲 · ${score.totalNoteCount} 音`}</p>
-              <p>偏差半个音以内计为优秀，半个音到 1.5 个半音计为良好，超过 1.5 个半音计为偏差。总分按优秀 100 分、良好 70 分、偏差 40 分加权。</p>
-              <p>折线包含本曲最近 10 次有效成绩。历史录音按本次曲谱重新评分，改谱会影响分数，删除的录音会从折线移除。</p>
+              <p>{partial ? '片段' : '全曲'} · {score.completeness === undefined
+                ? `覆盖 ${score.practicedNoteCount}/${score.totalNoteCount} 个音`
+                : recordingCompletenessLabel(score.completeness)}</p>
+              <p>{RECORDING_SCORE_RULE}</p>
+              <p>{RECORDING_COMPLETENESS_RULE}</p>
+              <p>{RESULT_CONFIG_COPY.chartHint}</p>
             </RecordingScoreTip>
             <button type="button" className="practice-result-download" onClick={handleDownload} disabled={downloadPhase === 'pending' || (withPostcard && !postcard)}
               aria-describedby={postcard ? 'practice-result-download-hint' : undefined}>

@@ -1,3 +1,4 @@
+import type { RecordingResultPoint } from './recordingResultHistory';
 import { RESULT_LAYOUT_LIMITS, type RecordingResultDefaults } from './recordingResultDefaults';
 import type { ResultHiddenPart } from './recordingResultPreference';
 
@@ -9,7 +10,26 @@ export const RESULT_CONFIG_COPY = {
   resetLayout: '恢复默认',
   autoSaveHint: '修改会自动记住，下次结算继续沿用。',
   hiddenLabel: '隐藏内容',
+  firstResult: '首次',
+  chartHint: '折线最多显示 10 个点。实心圆是全曲，空心圆是片段，带中心点的圆是多次练习的平均分。历史录音按本次曲谱重新评分，改谱会影响分数，删除的录音会从折线移除。',
 } as const;
+
+export function resultPointLabel({ average, partial }: RecordingResultPoint): string {
+  if (average) return `${average.count} 次平均值`;
+  return partial ? '片段' : '全曲';
+}
+
+/** 为读屏用户区分单次成绩和历史均分。 */
+export function describeResultChart(points: readonly RecordingResultPoint[]): string {
+  const count = points.reduce((sum, point) => sum + (point.average?.count ?? 1), 0);
+  const scores = points.map(point => {
+    const { total, average } = point;
+    if (!average) return `${resultPointLabel(point)} ${total} 分`;
+    const full = average.count - average.partialCount;
+    return `${average.count} 次（全曲 ${full} 次，片段 ${average.partialCount} 次）平均 ${total} 分`;
+  });
+  return count === 1 ? `首次记录，${scores[0]}。` : `共 ${count} 次，依次为${scores.join('、')}。`;
+}
 
 export interface RecordingResultHiddenOption {
   readonly field: ResultHiddenPart;

@@ -123,12 +123,12 @@ describe('buildScoreChartPoints', () => {
       { id: 'c', orderNo: 3, createdAt: 3000, total: 70, grade: 'good' },
       { id: 'a', orderNo: 1, createdAt: 1000, total: 100, grade: 'perfect' },
       { id: 'b', orderNo: 2, createdAt: 2000, total: null, grade: null },
-      { id: 'd', orderNo: 4, createdAt: 4000, total: 40, grade: 'keep-going' },
+      { id: 'd', orderNo: 4, createdAt: 4000, total: 20, grade: 'keep-going' },
     ]);
 
     expect(points.map(point => point.id)).toEqual(['a', 'c', 'd']);
     expect(points.map(point => point.xPercent)).toEqual([0, 50, 100]);
-    expect(points.map(point => point.yPercent)).toEqual([0, 50, 100]);
+    expect(points.map(point => point.yPercent)).toEqual([0, 30, 80]);
   });
 
   it('只有一条评分时居中显示', () => {
@@ -137,13 +137,13 @@ describe('buildScoreChartPoints', () => {
     ]);
     expect(points).toHaveLength(1);
     expect(points[0].xPercent).toBe(50);
-    expect(points[0].yPercent).toBeCloseTo(25);
+    expect(points[0].yPercent).toBeCloseTo(15);
   });
 
   it('越界分数截断到纵轴上下限', () => {
     const points = buildScoreChartPoints([
       { id: 'high', orderNo: 1, createdAt: 1000, total: 120, grade: 'perfect' },
-      { id: 'low', orderNo: 2, createdAt: 2000, total: 10, grade: 'keep-going' },
+      { id: 'low', orderNo: 2, createdAt: 2000, total: -10, grade: 'keep-going' },
     ]);
     expect(points[0].yPercent).toBe(0);
     expect(points[1].yPercent).toBe(100);

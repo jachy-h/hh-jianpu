@@ -13,15 +13,14 @@ interface PracticeScoreChartProps {
   readonly points: readonly ScoreChartPoint[];
 }
 
-const Y_TICKS = [SCORE_CHART_MAX, 70, SCORE_CHART_MIN] as const;
-const MID_TICK = 70;
+const Y_TICKS = [SCORE_CHART_MAX, 50, SCORE_CHART_MIN] as const;
 function tickTopPercent(value: number): number {
   return ((SCORE_CHART_MAX - value) / (SCORE_CHART_MAX - SCORE_CHART_MIN)) * 100;
 }
 
 /**
  * 单首曲谱的评分趋势图。
- * 纵轴为录音总分（40–100），横轴按「第 N 条」录音顺序均分；
+ * 纵轴为录音总分（0–100），横轴按「第 N 条」录音顺序均分；
  * 鼠标在绘图区内移动时自动对齐最近的节点并显示竖线与详情，无需悬停在点上。
  */
 const PracticeScoreChart: React.FC<PracticeScoreChartProps> = ({ points }) => {
@@ -81,7 +80,7 @@ const PracticeScoreChart: React.FC<PracticeScoreChartProps> = ({ points }) => {
               <span
                 key={tick}
                 className="absolute right-0 -translate-y-1/2"
-                style={{ top: `${tick === MID_TICK ? 50 : tickTopPercent(tick)}%` }}
+                style={{ top: `${tickTopPercent(tick)}%` }}
               >
                 {tick}
               </span>
@@ -97,7 +96,7 @@ const PracticeScoreChart: React.FC<PracticeScoreChartProps> = ({ points }) => {
               onPointerLeave={handlePointerLeave}
               onPointerCancel={handlePointerLeave}
             >
-              {/* 横向参考线：100 / 70 / 40 分。 */}
+              {/* 横向参考线：100 / 50 / 0 分。 */}
               <div className="pointer-events-none absolute inset-x-0 top-0 border-t border-divider/70" aria-hidden="true" />
               <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-divider/70" aria-hidden="true" />
               <div className="pointer-events-none absolute inset-x-0 bottom-0 border-t border-divider/70" aria-hidden="true" />

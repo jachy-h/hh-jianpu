@@ -1,3 +1,4 @@
+import type { ArtworkInstrument } from '../../components/Player/result-templates/artwork';
 import { ARTWORK_STUDIO_API_BASE, ARTWORK_STUDIO_COPY, type ArtworkStyleInput } from './config';
 
 export interface StudioGatewayStatus {
@@ -18,6 +19,7 @@ export interface StudioStatus {
   readonly pi: StudioPiStatus;
   readonly latestBatchId: string | null;
   readonly nextArtworkNumber: number;
+  readonly nextArtworkNumbers?: Readonly<Partial<Record<ArtworkInstrument, number>>>;
   readonly batchRoot: string;
 }
 
@@ -43,6 +45,23 @@ export interface StudioImportInfo {
   readonly importedAt: string;
 }
 
+export interface StudioUploadInput {
+  readonly filename: string;
+  readonly dataUrl: string;
+  readonly artworkId: string;
+  readonly label: string;
+  readonly prompt: string;
+  readonly edgeColors: readonly [string, string];
+  readonly instrument?: ArtworkInstrument;
+}
+
+export interface StudioUploadResponse {
+  readonly ok: true;
+  readonly instrument?: ArtworkInstrument;
+  readonly imported: StudioImportInfo & { readonly prompt: string };
+  readonly nextArtworkNumber: number;
+}
+
 export interface StudioItem {
   readonly slug: string;
   readonly name: string;
@@ -60,6 +79,7 @@ export interface StudioBatch {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly basePrompt: string;
+  readonly instrument?: ArtworkInstrument;
   readonly items: readonly StudioItem[];
 }
 
@@ -131,7 +151,11 @@ export function fetchStudioHistory(): Promise<{ readonly batches: readonly Studi
   return requestJson('/history');
 }
 
-export function ideateStudioStyles(input: { readonly brief?: string; readonly count?: number }): Promise<{
+export function ideateStudioStyles(input: {
+  readonly brief?: string;
+  readonly count?: number;
+  readonly instrument?: ArtworkInstrument;
+}): Promise<{
   readonly ideas: readonly StudioIdea[];
   readonly historyCount: number;
 }> {
@@ -142,6 +166,7 @@ export function generateStudioPreviews(input: {
   readonly batchId: string;
   readonly basePrompt: string;
   readonly styles: readonly ArtworkStyleInput[];
+  readonly instrument?: ArtworkInstrument;
 }): Promise<StudioBatchResponse> {
   return postJson('/preview', input);
 }
@@ -163,6 +188,10 @@ export interface StudioImportInput {
 
 export function importStudioArtworks(batchId: string, items: readonly StudioImportInput[]): Promise<StudioBatchResponse> {
   return postJson('/import', { batchId, items });
+}
+
+export function uploadStudioArtwork(input: StudioUploadInput): Promise<StudioUploadResponse> {
+  return postJson('/upload', input);
 }
 
 export function studioFileUrl(batchId: string, kind: StudioFileKind, slug: string, version?: string): string {

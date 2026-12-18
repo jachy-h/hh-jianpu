@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from '@hh-jianpu/core';
-import { scoreRecording } from '../services/recordingScore';
+import { isPartialRecording, scoreRecording } from '../services/recordingScore';
 import type { PitchSample } from '@hh-jianpu/score-view';
 
 const score = parse('---\n标题：评分测试\n调号：C\n拍号：4/4\n速度：120\n---\nQ 1 2 3 4 |').score!;
@@ -65,13 +65,29 @@ describe('录音评分', () => {
     expect(wrong.grade).toBe('keep-going');
   });
 
-  it('中途停止只按已经练习的音计算，不把后半段计入分母', () => {
-    // 曲谱有 4 个音，只练了前 2 个；两个都准，应得到满分而不是 50%。
+  it('旧录音缺少进度时沿用音准分', () => {
     const result = scoreRecording(score, [sample(0, 60), sample(1, 62)])!;
     expect(result.practicedNoteCount).toBe(2);
     expect(result.totalNoteCount).toBe(4);
     expect(result.excellentPercent).toBe(100);
     expect(result.total).toBe(100);
+    expect(result.completeness).toBeUndefined();
+  });
+
+  it('按录音进度折算音准分，三档比例仍反映有效采样', () => {
+    const result = scoreRecording(score, [sample(0, 60), sample(1, 62)], 0.2)!;
+    expect(result).toMatchObject({ total: 20, completeness: 0.2, excellentPercent: 100, grade: 'keep-going' });
+    expect(isPartialRecording(result)).toBe(true);
+    const full = scoreRecording(score, [sample(0, 60), sample(1, 62)], 1)!;
+    expect(full.total).toBe(100);
+    expect(isPartialRecording(full)).toBe(false);
+  });
+
+  it('音准加权后先乘进度，再取整一次', () => {
+    const samples = [sample(0, 60), sample(1, 62), sample(2, 64), sample(3, 66)];
+    expect(scoreRecording(score, samples, 0.8)?.total).toBe(74);
+    expect(scoreRecording(score, samples, 0)?.total).toBe(0);
+    expect(scoreRecording(score, samples, 2)?.total).toBe(93);
   });
 
   it('没有有效音高采样或双声部时不返回评分', () => {

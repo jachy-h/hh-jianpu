@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { RESULT_LAB_DESCRIPTION, RESULT_LAB_PATH, RESULT_LAB_TITLE } from '../features/recording-result-lab/config';
 import { ARTWORK_STUDIO_DESCRIPTION, ARTWORK_STUDIO_PATH, ARTWORK_STUDIO_TITLE } from '../features/artwork-studio/config';
+import { STAFF_LAB_DESCRIPTION, STAFF_LAB_PATH, STAFF_LAB_TITLE } from '../features/staff-lab/config';
 import './labs.css';
 
 interface Experiment {
@@ -15,6 +16,7 @@ interface Experiment {
 }
 
 const experiments: readonly Experiment[] = [
+  { path: STAFF_LAB_PATH, number: '13', title: STAFF_LAB_TITLE, description: STAFF_LAB_DESCRIPTION, tag: 'NOTATION' },
   { path: ARTWORK_STUDIO_PATH, number: '12', title: ARTWORK_STUDIO_TITLE, description: ARTWORK_STUDIO_DESCRIPTION, tag: 'DESIGN' },
   { path: RESULT_LAB_PATH, number: '11', title: RESULT_LAB_TITLE, description: RESULT_LAB_DESCRIPTION, tag: 'LAYOUT' },
   { path: '/labs/instruments', number: '10', title: '乐器跟谱', description: '跟着简谱试听、看指法，用麦克风练习口琴和洞箫的音准。', tag: 'MUSIC' },

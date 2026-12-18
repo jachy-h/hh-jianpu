@@ -1,6 +1,6 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -36,15 +36,41 @@ export const XIAO_ARTWORKS: readonly XiaoArtwork[] = [
 ];
 `;
 
+const harmonicaManifestFixture = `import harmonicaArtwork from './moonlit-harmonica.jpg';
+// __ARTWORK_STUDIO_IMPORTS__
+
+export const HARMONICA_ARTWORKS: readonly unknown[] = [
+  {
+    id: 'harmonica',
+    label: '月下口琴',
+    source: harmonicaArtwork,
+    edgeColors: ['#1a2e53', '#10202b'],
+    layout: 'classic',
+  },
+  // __ARTWORK_STUDIO_ENTRIES__
+];
+`;
+
+const pianoManifestFixture = `// __ARTWORK_STUDIO_IMPORTS__
+
+export const PIANO_ARTWORKS: readonly unknown[] = [
+  // __ARTWORK_STUDIO_ENTRIES__
+];
+`;
+
 async function makeWorkspace() {
   const root = await mkdtemp(join(tmpdir(), 'hh-artwork-studio-'));
   temporaryDirectories.push(root);
   const batchRoot = join(root, 'docs', '宣传', 'result-artwork');
   const artworksDir = join(root, 'artworks');
   const manifestPath = join(root, 'xiaoArtworks.ts');
+  const harmonicaManifestPath = join(root, 'harmonicaArtworks.ts');
+  const pianoManifestPath = join(root, 'pianoArtworks.ts');
   await mkdir(artworksDir, { recursive: true });
   await writeFile(manifestPath, manifestFixture, 'utf8');
-  return { root, batchRoot, artworksDir, manifestPath };
+  await writeFile(harmonicaManifestPath, harmonicaManifestFixture, 'utf8');
+  await writeFile(pianoManifestPath, pianoManifestFixture, 'utf8');
+  return { root, batchRoot, artworksDir, manifestPath, harmonicaManifestPath, pianoManifestPath };
 }
 
 function jsonResponse(data, status = 200) {
@@ -79,6 +105,9 @@ function createGatewayMock(overrides = {}) {
     }
     if (target.endsWith('/api/edit/enhance-image')) {
       return jsonResponse({ ok: true, path: 'out-enhanced.png', width: 2160, height: 2880 });
+    }
+    if (target.endsWith('/api/workspace')) {
+      return jsonResponse({ dir: overrides.workspaceDir ?? join(tmpdir(), 'hh-artwork-studio-gateway') });
     }
     if (target.endsWith('/api/v1/credit/wallet')) {
       return jsonResponse({ wallets: [{ plan_name: 'Design Starter 年会员', total_credit: '7260' }] });
@@ -135,8 +164,13 @@ function jsonRequest(method, url, body) {
 }
 
 function makeMiddleware(options) {
+  const derived = options.manifestPath ? {
+    harmonicaManifestPath: join(dirname(options.manifestPath), 'harmonicaArtworks.ts'),
+    pianoManifestPath: join(dirname(options.manifestPath), 'pianoArtworks.ts'),
+  } : {};
   return createArtworkStudioMiddleware({
     probePi: async () => ({ available: true, version: '1.10.0' }),
+    ...derived,
     ...options,
   });
 }
@@ -233,6 +267,7 @@ describe('插画工坊开发中间件', () => {
       pi: { available: true, version: '1.10.0' },
       latestBatchId: null,
       nextArtworkNumber: 9,
+      nextArtworkNumbers: { xiao: 9, harmonica: 1, piano: 1 },
     });
   });
 
@@ -383,7 +418,20 @@ describe('插画工坊开发中间件', () => {
 
   it('confirm 与 enhance 写入确认状态并生成 2160×2880 放大稿', async () => {
     const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
-    const gateway = createGatewayMock();
+    const workspaceDir = join(root, 'gateway-output');
+    const stagedInputs = [];
+    const gateway = createGatewayMock({
+      workspaceDir,
+      fetch: async (target, init) => {
+        if (!target.endsWith('/api/edit/enhance-image')) return undefined;
+        const body = JSON.parse(init.body);
+        stagedInputs.push({
+          imagePath: body.image_path,
+          contents: await readFile(join(workspaceDir, body.image_path), 'utf8'),
+        });
+        return undefined;
+      },
+    });
     const middleware = makeMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
     await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/preview', {
       batchId: '2026-12-17', basePrompt: '竖吹竹箫',
@@ -411,12 +459,43 @@ describe('插画工坊开发中间件', () => {
     const enhanceCall = gateway.calls.find(call => call.url.endsWith('/api/edit/enhance-image'));
     const body = JSON.parse(enhanceCall.init.body);
     expect(body).toMatchObject({ tool_version: 'professional', target_width: 2160, target_height: 2880 });
-    expect(body.image_path).toContain(join(batchRoot, '2026-12-17', 'preview', 'ink.png'));
+    expect(body.image_path).toMatch(/^\.artwork-studio\/enhance-2026-12-17-ink-[^/]+\.png$/);
+    expect(stagedInputs).toEqual([{ imagePath: body.image_path, contents: 'preview-bytes' }]);
+    expect(await readdir(join(workspaceDir, '.artwork-studio'))).toEqual([]);
+  });
+
+  it('enhance 失败时清理 MediaKit 临时输入并记录可重试错误', async () => {
+    const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
+    const workspaceDir = join(root, 'gateway-output');
+    const gateway = createGatewayMock({
+      workspaceDir,
+      fetch: async (target) => {
+        if (!target.endsWith('/api/edit/enhance-image')) return undefined;
+        return jsonResponse({ ok: false, error: '模拟放大失败' }, 502);
+      },
+    });
+    const middleware = makeMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
+    await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/preview', {
+      batchId: '2026-12-17', basePrompt: '竖吹竹箫',
+      styles: [{ slug: 'ink', name: '水墨写意', prompt: '水墨' }],
+    }));
+    await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/confirm', {
+      batchId: '2026-12-17', confirmedSlugs: ['ink'],
+    }));
+    const enhanced = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/enhance', {
+      batchId: '2026-12-17', slugs: ['ink'],
+    }));
+    expect(enhanced.status).toBe(200);
+    expect(enhanced.json.results[0]).toMatchObject({ slug: 'ink', ok: false });
+    expect(enhanced.json.results[0].error).toContain('模拟放大失败');
+    expect(enhanced.json.batch.items[0].master).toBeNull();
+    expect(enhanced.json.batch.items[0].masterError).toContain('模拟放大失败');
+    expect(await readdir(join(workspaceDir, '.artwork-studio'))).toEqual([]);
   });
 
   it('import 调用转换脚本、登记清单并更新批次记录', async () => {
     const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
-    const gateway = createGatewayMock();
+    const gateway = createGatewayMock({ workspaceDir: join(root, 'gateway-output') });
     const importedCallbacks = [];
     const importCalls = [];
     const runImport = async (options) => {
@@ -492,5 +571,239 @@ describe('插画工坊开发中间件', () => {
     expect(badBatch.status).toBe(422);
     const missing = await callMiddleware(middleware, { url: '/__artwork-studio/file/2026-12-17/preview/missing.png' });
     expect(missing.status).toBe(404);
+  });
+});
+
+describe('直接上传插画与提示词', () => {
+  it('upload 保存原图、转换成果图、登记清单与提示词并返回下一个编号', async () => {
+    const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
+    const gateway = createGatewayMock();
+    const importCalls = [];
+    const callbacks = [];
+    const runImport = async options => {
+      importCalls.push(options);
+      await writeFile(join(options.outputDir, `${options.id}.jpg`), 'converted-jpeg');
+      return { stdout: '', stderr: '' };
+    };
+    const middleware = makeMiddleware({
+      workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl,
+      runImport, onArtworkImported: payload => callbacks.push(payload), now: fixedNow,
+    });
+    const dataUrl = `data:image/png;base64,${Buffer.from('fake-png-bytes').toString('base64')}`;
+    const result = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/upload', {
+      filename: 'cover.png',
+      dataUrl,
+      artworkId: 'xiao-09-upload',
+      label: '手绘新图',
+      prompt: "线条\n与'色彩'",
+      edgeColors: ['#AABBCC', '#112233'],
+    }));
+    expect(result.status).toBe(200);
+    expect(result.json).toMatchObject({
+      ok: true,
+      imported: {
+        artworkId: 'xiao-09-upload',
+        label: '手绘新图',
+        prompt: "线条\n与'色彩'",
+        edgeColors: ['#aabbcc', '#112233'],
+        file: 'xiao-09-upload.jpg',
+      },
+      nextArtworkNumber: 10,
+    });
+    expect(importCalls).toHaveLength(1);
+    expect(importCalls[0].source).toContain(join(batchRoot, 'uploads'));
+    const uploaded = await readdir(join(batchRoot, 'uploads'));
+    expect(uploaded).toHaveLength(1);
+    expect(uploaded[0]).toMatch(/^xiao-09-upload-\d+\.png$/);
+    expect(await readFile(join(artworksDir, 'xiao-09-upload.jpg'), 'utf8')).toBe('converted-jpeg');
+    const manifest = await readFile(manifestPath, 'utf8');
+    expect(manifest).toContain("import xiao09Upload from './artworks/xiao-09-upload.jpg';");
+    expect(manifest).toContain("id: 'xiao-09-upload', label: '手绘新图'");
+    expect(manifest).toContain("prompt: '线条\\n与\\'色彩\\''");
+    expect(callbacks).toEqual([{ batchId: null, ids: ['xiao-09-upload'] }]);
+  });
+
+  it('upload 校验 data URL、提示词与重复 ID', async () => {
+    const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
+    const gateway = createGatewayMock();
+    const middleware = makeMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
+    const validData = `data:image/jpeg;base64,${Buffer.from('fake-jpg').toString('base64')}`;
+    const base = {
+      filename: 'cover.jpg', dataUrl: validData, artworkId: 'xiao-09-upload', label: '手绘新图',
+      prompt: '完整提示词', edgeColors: ['#aabbcc', '#112233'],
+    };
+    const badData = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/upload', { ...base, dataUrl: 'data:text/plain;base64,AAAA' }));
+    expect(badData.status).toBe(422);
+    expect(badData.json.error).toContain('PNG、JPEG 或 WebP');
+    const noPrompt = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/upload', { ...base, prompt: '  ' }));
+    expect(noPrompt.status).toBe(422);
+    expect(noPrompt.json.error).toContain('提示词不能为空');
+    const duplicate = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/upload', { ...base, artworkId: 'xiao-01-ink' }));
+    expect(duplicate.status).toBe(422);
+    expect(duplicate.json.error).toContain('资源 ID 已存在');
+  });
+
+  it('upload 转换失败时清理残留文件并保持清单不变', async () => {
+    const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
+    const gateway = createGatewayMock();
+    const runImport = async () => {
+      throw new ArtworkStudioRequestError('转换插画失败：比例需为 3:4', 422);
+    };
+    const middleware = makeMiddleware({
+      workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl,
+      runImport, now: fixedNow,
+    });
+    const dataUrl = `data:image/png;base64,${Buffer.from('bad-ratio').toString('base64')}`;
+    const before = await readFile(manifestPath, 'utf8');
+    const result = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/upload', {
+      filename: 'bad.png', dataUrl, artworkId: 'xiao-09-bad', label: '坏图', prompt: '提示词', edgeColors: ['#aabbcc', '#112233'],
+    }));
+    expect(result.status).toBe(422);
+    expect(result.json.error).toContain('比例需为 3:4');
+    expect(await readFile(manifestPath, 'utf8')).toBe(before);
+    await expect(readFile(join(artworksDir, 'xiao-09-bad.jpg'), 'utf8')).rejects.toThrow();
+    expect(await readdir(join(batchRoot, 'uploads'))).toEqual([]);
+  });
+
+  it('口琴/钢琴直接上传写入各自清单并校验前缀，不影响箫清单', async () => {
+    const { root, batchRoot, artworksDir, manifestPath, harmonicaManifestPath, pianoManifestPath } = await makeWorkspace();
+    const beforeXiao = await readFile(manifestPath, 'utf8');
+    const beforePiano = await readFile(pianoManifestPath, 'utf8');
+    const gateway = createGatewayMock();
+    const runImport = async options => {
+      await writeFile(join(options.outputDir, `${options.id}.jpg`), 'converted-jpeg');
+      return { stdout: '', stderr: '' };
+    };
+    const middleware = makeMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, runImport, now: fixedNow });
+    const dataUrl = `data:image/png;base64,${Buffer.from('harmonica-upload').toString('base64')}`;
+    const result = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/upload', {
+      filename: 'harmonica.png', dataUrl, instrument: 'harmonica', artworkId: 'harmonica-01-upload',
+      label: '月下口琴手绘', prompt: '口琴历史提示词', edgeColors: ['#aabbcc', '#112233'],
+    }));
+    expect(result.status).toBe(200);
+    expect(result.json).toMatchObject({
+      ok: true,
+      instrument: 'harmonica',
+      imported: { artworkId: 'harmonica-01-upload', label: '月下口琴手绘', prompt: '口琴历史提示词' },
+      nextArtworkNumber: 2,
+    });
+    const harmonicaManifest = await readFile(harmonicaManifestPath, 'utf8');
+    expect(harmonicaManifest).toContain("import harmonica01Upload from './artworks/harmonica-01-upload.jpg';");
+    expect(harmonicaManifest).toContain("id: 'harmonica-01-upload', label: '月下口琴手绘'");
+    expect(harmonicaManifest).toContain("prompt: '口琴历史提示词'");
+    expect(await readFile(manifestPath, 'utf8')).toBe(beforeXiao);
+    expect(await readFile(pianoManifestPath, 'utf8')).toBe(beforePiano);
+
+    const mismatch = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/upload', {
+      filename: 'wrong.png', dataUrl, instrument: 'piano', artworkId: 'harmonica-02-wrong',
+      label: '错前缀', prompt: '提示词', edgeColors: ['#aabbcc', '#112233'],
+    }));
+    expect(mismatch.status).toBe(422);
+    expect(mismatch.json.error).toContain('piano-');
+    expect(await readFile(pianoManifestPath, 'utf8')).toBe(beforePiano);
+  });
+
+  it('preview 记录乐器并拒绝同一批次跨乐器混写', async () => {
+    const { root, batchRoot, artworksDir, manifestPath } = await makeWorkspace();
+    const gateway = createGatewayMock();
+    const middleware = makeMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, now: fixedNow });
+    const harmonica = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/preview', {
+      batchId: '2026-12-17-harmonica', instrument: 'harmonica', basePrompt: '口琴题材',
+      styles: [{ slug: 'ink', name: '水墨', prompt: '水墨' }],
+    }));
+    expect(harmonica.status).toBe(200);
+    expect(harmonica.json.batch.instrument).toBe('harmonica');
+    const stored = JSON.parse(await readFile(join(batchRoot, '2026-12-17-harmonica', 'batch.json'), 'utf8'));
+    expect(stored.instrument).toBe('harmonica');
+    const previewCall = gateway.calls.find(call => call.url.endsWith('/api/generate/image'));
+    expect(JSON.parse(previewCall.init.body).prompt).toBe('水墨\n口琴题材');
+
+    const conflict = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/preview', {
+      batchId: '2026-12-17-harmonica', instrument: 'xiao', basePrompt: '箫题材',
+      styles: [{ slug: 'ink', name: '水墨', prompt: '水墨' }],
+    }));
+    expect(conflict.status).toBe(422);
+    expect(conflict.json.error).toContain('口琴');
+    expect(conflict.json.error).toContain('箫');
+
+    const piano = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/preview', {
+      batchId: '2026-12-17-piano', instrument: 'piano', basePrompt: '钢琴题材',
+      styles: [{ slug: 'ink', name: '水墨', prompt: '水墨' }],
+    }));
+    expect(piano.status).toBe(200);
+    expect(piano.json.batch.instrument).toBe('piano');
+
+    const invalid = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/preview', {
+      batchId: '2026-12-17-guitar', instrument: 'guitar', basePrompt: '吉他题材',
+      styles: [{ slug: 'ink', name: '水墨', prompt: '水墨' }],
+    }));
+    expect(invalid.status).toBe(422);
+    expect(invalid.json.error).toContain('目标乐器');
+  });
+
+  it('ideate 按乐器读取对应历史清单并在提示词中说明目标乐器', async () => {
+    const { root, batchRoot, artworksDir, manifestPath, pianoManifestPath } = await makeWorkspace();
+    await writeFile(pianoManifestPath, `// __ARTWORK_STUDIO_IMPORTS__
+
+export const PIANO_ARTWORKS: readonly unknown[] = [
+  { id: 'piano-01-starry', label: '星夜琴键', source: image, edgeColors: ['#000000', '#ffffff'], layout: 'gallery', prompt: '历史钢琴提示词' },
+  // __ARTWORK_STUDIO_ENTRIES__
+];
+`, 'utf8');
+    const gateway = createGatewayMock();
+    const piPrompts = [];
+    const middleware = makeMiddleware({
+      workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl,
+      runPi: async prompt => {
+        piPrompts.push(prompt);
+        return '[{"slug":"nocturne-keys","name":"夜曲琴键","prompt":"蓝调夜色钢琴插画","rationale":"静谧"}]';
+      },
+      now: fixedNow,
+    });
+    const result = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/ideate', {
+      instrument: 'piano', brief: '偏冷色调', count: 1,
+    }));
+    expect(result.status).toBe(200);
+    expect(result.json.ideas[0]).toMatchObject({ slug: 'nocturne-keys', name: '夜曲琴键' });
+    expect(piPrompts[0]).toContain('钢琴');
+    expect(piPrompts[0]).toContain('历史钢琴提示词');
+    expect(piPrompts[0]).not.toContain('历史水墨提示词');
+    const invalid = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/ideate', { instrument: 'violin', count: 1 }));
+    expect(invalid.status).toBe(422);
+  });
+
+  it('口琴批次导入写入口琴清单并拒绝错误前缀', async () => {
+    const { root, batchRoot, artworksDir, manifestPath, harmonicaManifestPath } = await makeWorkspace();
+    const gateway = createGatewayMock();
+    const runImport = async options => {
+      await writeFile(join(options.outputDir, `${options.id}.jpg`), 'converted-jpeg');
+      return { stdout: '', stderr: '' };
+    };
+    const middleware = makeMiddleware({ workspaceRoot: root, batchRoot, artworksDir, manifestPath, fetchImpl: gateway.fetchImpl, runImport, now: fixedNow });
+    const batchId = '2026-12-17-harmonica';
+    await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/preview', {
+      batchId, instrument: 'harmonica', basePrompt: '口琴题材', styles: [{ slug: 'ink', name: '夜色口琴', prompt: '水墨' }],
+    }));
+    await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/confirm', {
+      batchId, confirmedSlugs: ['ink'],
+    }));
+    await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/enhance', {
+      batchId, slugs: ['ink'],
+    }));
+    const wrong = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/import', {
+      batchId, items: [{ slug: 'ink', artworkId: 'xiao-09-ink', label: '夜色口琴', edgeColors: ['#aabbcc', '#112233'] }],
+    }));
+    expect(wrong.status).toBe(422);
+    expect(wrong.json.error).toContain('harmonica-');
+    const result = await callMiddleware(middleware, jsonRequest('POST', '/__artwork-studio/import', {
+      batchId, items: [{ slug: 'ink', artworkId: 'harmonica-01-ink', label: '夜色口琴', edgeColors: ['#aabbcc', '#112233'] }],
+    }));
+    expect(result.status).toBe(200);
+    expect(result.json.results[0]).toMatchObject({ slug: 'ink', ok: true });
+    const harmonicaManifest = await readFile(harmonicaManifestPath, 'utf8');
+    expect(harmonicaManifest).toContain("import harmonica01Ink from './artworks/harmonica-01-ink.jpg';");
+    expect(harmonicaManifest).toContain("prompt: '水墨\\n口琴题材'");
+    expect(await readFile(manifestPath, 'utf8')).toContain("id: 'xiao-08-moonlit-roof'");
+    expect(await readFile(manifestPath, 'utf8')).not.toContain('harmonica-01-ink');
   });
 });

@@ -105,7 +105,7 @@ describe('结算页箫插画池', () => {
     expect(html).toContain('moonlit-result-line');
     expect(html).toContain('moonlit-result-quote-foot');
     expect(html).toContain('moonlit-result-quote-en');
-    expect(html).toMatch(/moonlit-result-foot-right[\s\S]*2026\.12\.15[\s\S]*哈哈简谱/);
+    expect(html).toMatch(/moonlit-result-foot-right[\s\S]*2026\.12\.15[\s\S]*·[\s\S]*哈哈简谱/);
     expect(html).toContain('同一小节，每次都不同。');
     expect(html).toContain('No bar is ever played twice.');
     expect(html).toContain('哈哈简谱');
@@ -126,7 +126,7 @@ describe('结算页箫插画池', () => {
       beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {}, fill() {},
     } as unknown as CanvasRenderingContext2D;
     paintMoonlitPoster(context, props, 'xiao', GALLERY_THEME, 'gallery');
-    expect(texts).toEqual(expect.arrayContaining(['小星星', '92', '分', 'GREAT · 很棒', '2026.12.15', '哈哈简谱', '同一小节，每次都不同。', 'No bar is ever played twice.']));
+    expect(texts).toEqual(expect.arrayContaining(['小星星', '92', '分', 'GREAT · 很棒', '2026.12.15 · 哈哈简谱', '同一小节，每次都不同。', 'No bar is ever played twice.']));
     expect(texts).not.toContain('● 全曲   ○ 片段');
     expect(texts.some(text => text.includes('% 优秀'))).toBe(false);
   });

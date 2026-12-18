@@ -111,3 +111,28 @@ src/player/synth.ts(52,7): error TS2353: Object literal may only specify known p
 使用带重载的第三方 API 时先读安装版本的 `.d.ts` 构造签名，再选择对象形式，避免参考错误重载。
 
 ---
+
+## [ERR-20261218-001] 插画工坊高清放大被 MediaKit 判定 Path traversal
+
+**记录时间**: 2026-12-18T12:45:00+08:00
+**记录者**: opencode
+**优先级**: high
+**状态**: resolved
+
+### 摘要
+插画工坊调用本机 MediaKit `/api/edit/enhance-image` 时传入批次预览图的绝对路径，被网关拒绝为 `Path traversal detected`。
+
+### 错误信息
+```text
+MediaKit enhance-image failed: Path traversal detected: /Users/.../docs/宣传/result-artwork/2026-12-18/preview/pastel-impression.png
+```
+
+### 上下文
+- 网关 `EnhanceImageMediaKitService.prepareEnhanceInput` 在输入无需预缩放（`scale === 1`）时原样返回传入的 `imagePath`，随后上传压缩链路调用 `storage.safeResolve`，只允许其 `output_files` 工作目录内的相对路径。
+- 界面中间件改为先 `GET /api/workspace` 获取网关工作目录，把预览复制到 `.artwork-studio/` 下唯一命名的临时文件，以相对 `image_path` 调用 `enhance-image`，并在 `finally` 中删除临时文件。
+- 回归测试覆盖成功调用时临时文件存在且随后清理、放大失败时也清理并保留 `masterError`。
+
+### 建议修复
+调用 MediaKit 的文件路径参数一律使用其工作目录内的相对路径，不要传入仓库内绝对路径；跨目录输入先复制到工作目录临时位置并在结束后清理。
+
+---

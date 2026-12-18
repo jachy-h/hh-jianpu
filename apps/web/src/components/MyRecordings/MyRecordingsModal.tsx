@@ -7,6 +7,7 @@ import Tooltip from '../ui/Tooltip';
 import { formatRecordingDuration, formatRecordingTime } from '../../services/recording';
 import { deleteRecordingClip, loadAllRecordingClips } from '../../services/recordings';
 import { scoreRecording, totalGrade, type RecordingGrade, type RecordingScore } from '../../services/recordingScore';
+import { recordingScoreSummary } from '../../services/recordingScoreConfig';
 import { getDerivedPractice } from '../../services/practiceSessions';
 import { withScoreKey } from '../../services/recordingKeyPrompt';
 import { ensureScoresReconciled } from '../../services/myScores';
@@ -34,6 +35,7 @@ interface RecordingEntry {
   readonly createdAt: number;
   readonly pitchTrack: readonly PitchSample[];
   readonly scoreKey?: KeyName;
+  readonly completeness?: number;
 }
 
 /** 每个曲谱默认只展示最新的几条录音，其余点「查看更多」展开。 */
@@ -155,7 +157,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
         parsed = parse(scoreRecord.source).score;
         parsedScores.set(entry.scoreId, parsed);
       }
-      const rating = scoreRecording(parsed ? withScoreKey(parsed, entry.scoreKey) : null, entry.pitchTrack);
+      const rating = scoreRecording(parsed ? withScoreKey(parsed, entry.scoreKey) : null, entry.pitchTrack, entry.completeness);
       if (rating) result.set(entry.id, rating);
     }
     return result;
@@ -243,6 +245,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
         createdAt: record.createdAt,
         pitchTrack: record.pitchTrack,
         ...(record.scoreKey ? { scoreKey: record.scoreKey } : {}),
+        ...(record.completeness !== undefined ? { completeness: record.completeness } : {}),
       }));
       urlsRef.current = next.map(entry => entry.url);
       setEntries(next);
@@ -614,7 +617,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
 
                           {rating ? (
                             <Tooltip
-                              content={`音准 ${rating.total} 分 · ${rating.gradeLabel} · 优秀 ${rating.excellentPercent}% · 良好 ${rating.goodPercent}% · 偏差 ${rating.wrongPercent}% · 覆盖 ${rating.practicedNoteCount}/${rating.totalNoteCount} 个音`}
+                              content={recordingScoreSummary(rating)}
                               placement="top"
                             >
                               <span className="flex shrink-0 items-center gap-1 text-[11px] leading-4">

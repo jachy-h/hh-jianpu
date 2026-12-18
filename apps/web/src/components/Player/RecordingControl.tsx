@@ -8,6 +8,7 @@ import Modal from '../ui/Modal';
 import Tooltip from '../ui/Tooltip';
 import { formatRecordingDuration, formatRecordingTime } from '../../services/recording';
 import { scoreRecording } from '../../services/recordingScore';
+import { recordingScoreSummary } from '../../services/recordingScoreConfig';
 import {
   KEY_OPTIONS,
   needsKeyChange,
@@ -76,7 +77,7 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
     () => (score ? withScoreKey(score, clip.scoreKey) : null),
     [score, clip.scoreKey],
   );
-  const rating = useMemo(() => scoreRecording(ratedScore, clip.pitchTrack), [ratedScore, clip.pitchTrack]);
+  const rating = useMemo(() => scoreRecording(ratedScore, clip.pitchTrack, clip.completeness), [ratedScore, clip.pitchTrack, clip.completeness]);
 
   useEffect(() => () => { audioRef.current?.pause(); }, []);
 
@@ -223,7 +224,7 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
           <>
             <p>{hasPitch ? (active ? '当前显示的录音' : '点击切换音高对照') : '这条录音没有音高数据，无法显示音高对照'}</p>
             {rating && (
-              <p>{`总分 ${rating.total} 分 · 优秀 ${rating.excellentPercent}% · 良好 ${rating.goodPercent}% · 偏差 ${rating.wrongPercent}% · 覆盖 ${rating.practicedNoteCount}/${rating.totalNoteCount} 个音`}</p>
+              <p>{recordingScoreSummary(rating)}</p>
             )}
           </>
         )}

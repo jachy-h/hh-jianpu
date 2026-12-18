@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { describeResultChart, RESULT_CONFIG_COPY, resultPointLabel } from '../recordingResultConfig';
 import type { RecordingResultPoint } from '../recordingResultHistory';
 import type { RecordingResultTemplateProps } from './types';
 import { DEFAULT_RESULT_HIDDEN_PARTS, type ResultInstrument } from '../recordingResultPreference';
@@ -10,31 +11,46 @@ import type { ResultArtworkLayout } from './artwork';
 import Tooltip from '../../ui/Tooltip';
 import './MoonlitResult.css';
 
-import { formatResultDate, getResultChart } from './resultChart';
+import { CHART_STYLE, formatResultDate, getResultChart } from './resultChart';
 
-function PracticeLine({ points }: { readonly points: readonly RecordingResultPoint[] }) {
-  const { latest, prior, positions, change } = getResultChart(points);
-  const description = points.map(point => `${point.partial ? '片段' : '全曲'} ${point.total} 分`).join('、');
+interface PracticeLineProps {
+  readonly points: readonly RecordingResultPoint[];
+  readonly showLegend?: boolean;
+}
+
+function PracticeLine({ points, showLegend = true }: PracticeLineProps) {
+  const { first, positions } = getResultChart(points);
   return (
     <figure className="moonlit-result-line">
-      <svg viewBox="0 0 310 59" role="img"
-        aria-label={prior ? `最近 ${points.length} 次，依次为${description}。本次较上次 ${change} 分。` : `首次记录，${description}。`}>
-        {prior && <polyline points={positions.map(({ x, y }) => `${x},${y}`).join(' ')}
-          fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />}
-        {positions.map(({ id, x, y, partial }) => (
-          <circle key={id} cx={x} cy={y} r={id === latest.id ? 5 : 3}
-            className={id === latest.id ? 'moonlit-result-latest' : undefined}
-            strokeWidth="1.6" fill={partial ? 'var(--moonlit-paper)' : 'currentColor'} stroke="currentColor" />
-        ))}
-        {prior && positions.map(({ id, x, total }) => (
-          <text key={id} x={x} y="55" textAnchor="middle">{total}</text>
-        ))}
-        <text className="moonlit-result-latest" x={prior ? 296 : 156} y={prior ? positions[positions.length - 1].y - 8 : positions[0].y + 3}
-          textAnchor={prior ? 'end' : 'start'}>
-          {prior ? change : '首次'}
-        </text>
-      </svg>
-      <figcaption>● 全曲 <span>○ 片段</span></figcaption>
+      <div className="moonlit-result-plot">
+        <svg viewBox={`0 0 ${CHART_STYLE.width} ${CHART_STYLE.height}`} role="img" aria-label={describeResultChart(points)}>
+          {!first && <polyline points={positions.map(({ x, y }) => `${x},${y}`).join(' ')}
+            fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />}
+          {positions.map(({ id, x, y, current, hollow, total, average, radius }) => (
+            <g key={id} className={current ? 'moonlit-result-latest' : average ? 'moonlit-result-average' : undefined}>
+              {current && <circle cx={x} cy={y} r={CHART_STYLE.haloRadius}
+                fill="currentColor" opacity={CHART_STYLE.haloOpacity} />}
+              <circle cx={x} cy={y} r={radius} strokeWidth={CHART_STYLE.strokeWidth}
+                fill={hollow ? 'var(--moonlit-paper)' : 'currentColor'} stroke="currentColor" />
+              {average && <circle cx={x} cy={y} r={CHART_STYLE.averageCenterRadius} fill="currentColor" />}
+              {first
+                ? <text x={x + 12} y={y + 3}>{RESULT_CONFIG_COPY.firstResult}</text>
+                : <text x={x} y={CHART_STYLE.labelY} textAnchor="middle">{total}</text>}
+            </g>
+          ))}
+        </svg>
+        {positions.map(point => {
+          const label = resultPointLabel(point);
+          return (
+            <Tooltip key={point.id} content={label} trigger="click" tone="light" placement="top">
+              <button type="button" className="moonlit-result-point"
+                aria-label={`${label}，${point.total} 分`}
+                style={{ left: `${point.x / CHART_STYLE.width * 100}%`, top: `${point.y / CHART_STYLE.height * 100}%` }} />
+            </Tooltip>
+          );
+        })}
+      </div>
+      {showLegend && <figcaption>● 全曲 <span>○ 片段</span></figcaption>}
     </figure>
   );
 }
@@ -59,6 +75,7 @@ export const MoonlitResult: React.FC<MoonlitResultProps> = ({
   const style = {
     '--moonlit-paper': resolvedTheme.paper,
     '--moonlit-ink': resolvedTheme.ink,
+    '--moonlit-average': resolvedTheme.averageInk,
     '--moonlit-accent': resolvedTheme.accent,
     '--moonlit-score': resolvedTheme.score,
     '--moonlit-legend': resolvedTheme.legend,
@@ -83,7 +100,7 @@ export const MoonlitResult: React.FC<MoonlitResultProps> = ({
             </div>
           </header>
           <div className="moonlit-result-content">
-            {!hidden.chart && <PracticeLine points={points} />}
+            {!hidden.chart && <PracticeLine points={points} showLegend={false} />}
             <blockquote>
               <p>{quote[0]}</p>
             </blockquote>
@@ -91,7 +108,12 @@ export const MoonlitResult: React.FC<MoonlitResultProps> = ({
               <p className="moonlit-result-quote-en" lang="en">{quote[1]}</p>
               <div className="moonlit-result-foot-right">
                 <time dateTime={date.toISOString()}>{dateText}</time>
-                {!harmonica && <p className="moonlit-result-brand">哈哈简谱</p>}
+                {!harmonica && (
+                  <>
+                    <span className="moonlit-result-foot-sep" aria-hidden="true">·</span>
+                    <p className="moonlit-result-brand">哈哈简谱</p>
+                  </>
+                )}
               </div>
             </div>
           </div>

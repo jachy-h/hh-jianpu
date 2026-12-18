@@ -8,6 +8,7 @@ import xiaoAnime from './artworks/xiao-04-anime.jpg';
 import xiaoWoodblock from './artworks/xiao-05-woodblock.jpg';
 import xiaoImpasto from './artworks/xiao-06-impasto.jpg';
 import xiaoDunhuang from './artworks/xiao-07-dunhuang.jpg';
+import xiao09PastelImpression from './artworks/xiao-09-pastel-impression.jpg';
 // __ARTWORK_STUDIO_IMPORTS__
 
 export interface XiaoArtwork {
@@ -30,7 +31,8 @@ export const XIAO_ARTWORKS: readonly XiaoArtwork[] = [
   { id: 'xiao-05-woodblock', label: '套色木刻', source: xiaoWoodblock, edgeColors: ['#203d4d', '#0c0e15'], layout: 'gallery', prompt: '复古套色木刻版画风格海报，粗犷刀刻线条与色块套印质感，限色配色：靛蓝、朱红、米黄与墨黑，纸面肌理，装饰性云纹与几何化满月。中式飞檐屋脊上，一位人物剪影侧身站立，双手竖持细长竹箫，箫管竖直向下，吹口在顶端抵唇；远处山峦层叠，松枝横斜，一轮巨大圆月占据画面。强烈平面构成与版画肌理，无文字、无水印、无边框。箫为竖吹，不是横笛。' },
   { id: 'xiao-06-impasto', label: '厚涂油画', source: xiaoImpasto, edgeColors: ['#112a4a', '#0c1018'], layout: 'gallery', prompt: '厚涂数字油画插画，印象派笔触与丰富肌理，浓郁宝石蓝夜空与金色月光，色彩层次饱满。古风奇幻场景：一位身披暗红斗篷的年轻旅人站在残破石塔顶端，侧身吹奏一支细长的竖直竹箫，箫管向下，吹口抵在唇边；巨大金色满月贴近地平线，云海翻涌，远处悬浮山影与飞鸟，风起衣袂。史诗氛围，光影戏剧化，无文字、无水印、无边框。箫为竖吹，不是横笛。' },
   { id: 'xiao-07-dunhuang', label: '敦煌岩彩', source: xiaoDunhuang, edgeColors: ['#645136', '#0e1015'], layout: 'gallery', prompt: '敦煌壁画岩彩风格插画，矿物颜料质感，赭石、石青、石绿、朱砂与金箔点缀，斑驳壁画肌理。月夜古建筑高台上，一位带飘带的年轻伎乐天侧身而立，双手竖持细长竹箫，箫管竖直向下，吹口在顶端抵唇，闭眼吹奏；身后一轮金色满月与卷草流云纹样，飞天飘带随风舒展。庄严华美，装饰性强，无文字、无水印、无边框。箫为竖吹，不是横笛。' },
-  // __ARTWORK_STUDIO_ENTRIES__
+    { id: 'xiao-09-pastel-impression', label: '粉彩印象', source: xiao09PastelImpression, edgeColors: ['#8b8390', '#b48d8c'], layout: 'gallery', prompt: '西方印象派粉彩画风格插画，干性色粉在粗纹纸面轻轻擦揉，笔触松软颗粒可见，色彩透明柔和，蜜桃粉、雾紫、奶油黄与灰蓝交织，黄昏逆光晕染出毛茸茸的暖边，空气感强，明暗过渡朦胧，竖幅构图，氛围梦幻治愈、像一首轻柔的黄昏诗。\n月夜场景中竖吹竹箫，人物姿态自然，3:4 竖构图，无文字、无水印、无边框。箫为竖吹的长箫，不是横笛。' },
+// __ARTWORK_STUDIO_ENTRIES__
   {
     id: 'xiao-08-moonlit-roof',
     label: '月下箫声',

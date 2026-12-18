@@ -1,5 +1,6 @@
 export interface PosterTheme {
   readonly ink: string;
+  readonly averageInk: string;
   readonly accent: string;
   readonly paper: string;
   readonly score: string;
@@ -14,6 +15,7 @@ export interface GradientStop {
 /** 箫插画池统一使用深色画廊主题：暗靛蓝上下遮罩 + 米白文字。 */
 export const GALLERY_THEME: PosterTheme = {
   ink: '#fff1d8',
+  averageInk: '#c5bdb3',
   accent: '#ffb08a',
   paper: '#111b2e',
   score: '#ffe2a8',
@@ -22,6 +24,7 @@ export const GALLERY_THEME: PosterTheme = {
 
 export const HARMONICA_THEME: PosterTheme = {
   ink: '#fff0c9',
+  averageInk: '#c8c2ae',
   accent: '#ff806e',
   paper: '#24385a',
   score: '#fff0c9',
@@ -31,6 +34,7 @@ export const HARMONICA_THEME: PosterTheme = {
 /** 原有月下箫声插画（moonlit-roof.jpg）保留浅底深字主题。 */
 export const LEGACY_XIAO_THEME: PosterTheme = {
   ink: '#193246',
+  averageInk: '#465768',
   accent: '#a83b2b',
   paper: '#ceced8',
   score: '#325a74',

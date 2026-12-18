@@ -42,6 +42,7 @@ export interface RecordingClip {
   readonly pitchTrack: readonly PitchSample[];
   /** 录制时实际使用的调号；旧录音没有此字段时按当前曲谱调号解释。 */
   readonly scoreKey?: KeyName;
+  readonly completeness?: number;
 }
 
 export type RecordingPhase = 'idle' | 'arming' | 'recording' | 'paused';
@@ -62,6 +63,7 @@ interface RecordingSession {
   startedAt: number | null;
   /** 已累计的有效录音时长（毫秒），不含暂停时间。 */
   accumulatedMs: number;
+  completeness: number | undefined;
   canceled: boolean;
   /** 已调用 stop，等待 onstop 完成收尾。 */
   stopping: boolean;
@@ -210,6 +212,7 @@ export function useRecording(): RecordingController {
       createdAt: record.createdAt,
       pitchTrack: record.pitchTrack,
       ...(record.scoreKey ? { scoreKey: record.scoreKey } : {}),
+      ...(record.completeness !== undefined ? { completeness: record.completeness } : {}),
     }));
     replaceClips([
       ...loaded,
@@ -238,7 +241,8 @@ export function useRecording(): RecordingController {
     const id = createClipId();
     const createdAt = Date.now();
     const canonicalScoreId = resolveScoreId(session.scoreId);
-    const result = scoreRecording(session.score, session.pitchTrack);
+    const result = scoreRecording(session.score, session.pitchTrack, session.completeness);
+    const progress = session.completeness === undefined ? {} : { completeness: session.completeness };
     // 一次录音的播放会话已在开始时计作练习，这里不再重复计数。
     // 若录制期间已切换到别的曲谱，只保存文件，不把片段塞进当前曲谱列表。
     if (useStore.getState().currentScoreId === canonicalScoreId) {
@@ -251,6 +255,7 @@ export function useRecording(): RecordingController {
         createdAt,
         pitchTrack: session.pitchTrack,
         ...(session.scoreKey ? { scoreKey: session.scoreKey } : {}),
+        ...progress,
       }, ...clipsRef.current]);
       if (session.pitchTrack.length > 0) {
         setActiveClip(id);
@@ -278,6 +283,7 @@ export function useRecording(): RecordingController {
       blob,
       pitchTrack: session.pitchTrack,
       ...(session.scoreKey ? { scoreKey: session.scoreKey } : {}),
+      ...progress,
     }).then(result => {
       if (result.warning) setError(result.warning);
     }).catch(saveError => {
@@ -301,6 +307,7 @@ export function useRecording(): RecordingController {
     if (session.stopping) return;
     session.stopping = true;
     session.canceled = canceled;
+    if (!canceled) session.completeness = useStore.getState().player.getPlaybackProgress();
     session.sampler?.stop();
     session.sampler = null;
     if (canceled) {
@@ -467,6 +474,7 @@ export function useRecording(): RecordingController {
         sampler: null,
         startedAt: null,
         accumulatedMs: 0,
+        completeness: undefined,
         canceled: false,
         stopping: false,
         finalized: false,
@@ -610,6 +618,7 @@ export function useRecording(): RecordingController {
         createdAt: record.createdAt,
         pitchTrack: record.pitchTrack,
         ...(record.scoreKey ? { scoreKey: record.scoreKey } : {}),
+        ...(record.completeness !== undefined ? { completeness: record.completeness } : {}),
       }));
       replaceClips([...loaded, ...clipsRef.current.filter(clip => !loaded.some(item => item.id === clip.id))]);
     }).catch(() => undefined);
