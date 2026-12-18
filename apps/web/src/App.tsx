@@ -24,6 +24,7 @@ const BeatVisualizerLabPage = lazy(() => import('./pages/BeatVisualizerLabPage')
 const TimbreLabPage = lazy(() => import('./pages/TimbreLabPage'));
 const MusicSymbolLabPage = lazy(() => import('./pages/MusicSymbolLabPage'));
 const StaffLabPage = lazy(() => import('./pages/StaffLabPage'));
+const DifficultyLabPage = lazy(() => import('./pages/DifficultyLabPage'));
 const editorRoute = (
   <Suspense fallback={<LoadingState label="正在打开曲谱…" overlay />}>
     <EditorPage />
@@ -65,6 +66,7 @@ const App: React.FC = () => {
         <Route path="/labs/harmonica" element={<Navigate to="/labs/instruments" replace />} />
         <Route path="/labs/instruments" element={<Suspense fallback={<div>加载中…</div>}><InstrumentFollowPage /></Suspense>} />
         <Route path="/labs/transpose" element={<Suspense fallback={<div>加载中…</div>}><TransposeLabPage /></Suspense>} />
+        <Route path="/labs/difficulty" element={<Suspense fallback={<LoadingState label="正在打开曲谱难度…" />}><DifficultyLabPage /></Suspense>} />
         <Route path="/labs/recording-result" element={<Suspense fallback={<div role="status">加载中…</div>}><RecordingResultLabPage /></Suspense>} />
         <Route path="/labs/artwork-studio" element={<Suspense fallback={<div role="status">加载中…</div>}><ArtworkStudioLabPage /></Suspense>} />
         <Route path="/labs/layout" element={<Suspense fallback={<div>加载中…</div>}><LayoutLabPage /></Suspense>} />

@@ -1,0 +1,23 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('react-router-dom', () => ({
+  Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode } & Record<string, unknown>) => (
+    <a href={to} {...rest}>{children}</a>
+  ),
+}));
+
+import LabsPage from '../pages/LabsPage';
+
+describe('实验室画廊', () => {
+  it('以网格画廊展示全部实验并为每项提供装饰封面', () => {
+    const html = renderToStaticMarkup(<LabsPage />);
+    expect(html).toContain('labs-gallery-page');
+    expect(html).toContain('class="labs-list labs-gallery"');
+    expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(12);
+    expect((html.match(/class="labs-cover labs-cover--/g) ?? [])).toHaveLength(12);
+    expect(html).toContain('href="/labs/difficulty"');
+    expect(html).toContain('href="/labs/staff"');
+  });
+});

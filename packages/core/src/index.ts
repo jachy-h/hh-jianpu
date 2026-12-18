@@ -34,3 +34,30 @@ export type { TimeCursor } from './renderer/time-cursor.js';
 export type { PlaybackPosition } from './player/position.js';
 
 export { calculateNoteBoundingBox } from './renderer/bounding-box.js';
+export {
+  calculateDifficulty,
+  calculateDifficultyWithProfile,
+  extractDifficulty,
+  DIFFICULTY_DIMENSIONS,
+  DIFFICULTY_INSTRUMENTS,
+  DIFFICULTY_LEVEL_STARS,
+  DIFFICULTY_LEVEL_THRESHOLDS,
+  DIFFICULTY_MAX_STARS,
+  DIFFICULTY_PROFILES,
+  DIFFICULTY_VERSION,
+  resolveDifficultyLevel,
+  resolveDifficultyStars,
+} from './difficulty/index.js';
+export type {
+  DifficultyBreakdownItem,
+  DifficultyDimension,
+  DifficultyFeatures,
+  DifficultyFlag,
+  DifficultyInstrument,
+  DifficultyLevel,
+  DifficultyProfile,
+  DifficultyScoreInput,
+  ExtractedDifficulty,
+  ExtractedDifficultyDimension,
+  ScoreDifficulty,
+} from './difficulty/index.js';

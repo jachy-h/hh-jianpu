@@ -1,0 +1,619 @@
+.difficulty-lab-content {
+  width: min(100%, 1120px);
+}
+
+.difficulty-lab-intro {
+  margin-bottom: 34px;
+}
+
+.difficulty-lab button,
+.difficulty-lab select,
+.difficulty-lab textarea,
+.difficulty-lab table {
+  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+.difficulty-lab-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 0;
+  border-top: 1px solid var(--hh-border);
+  border-bottom: 1px solid var(--hh-border);
+}
+
+.difficulty-lab-select-label {
+  display: grid;
+  gap: 8px;
+  min-width: min(100%, 340px);
+  font-size: 13px;
+  color: var(--hh-text-secondary);
+}
+
+.difficulty-lab select,
+.difficulty-lab textarea {
+  border: 1px solid var(--hh-control-border);
+  border-radius: 6px;
+  background: var(--hh-surface);
+  color: var(--hh-text-primary);
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.difficulty-lab select {
+  min-height: 44px;
+  min-width: min(100%, 260px);
+}
+
+.difficulty-lab select:focus-visible,
+.difficulty-lab textarea:focus-visible,
+.difficulty-lab button:focus-visible {
+  outline: 2px solid var(--hh-focus);
+  outline-offset: 2px;
+}
+
+.difficulty-lab-select-note,
+.difficulty-lab-hint {
+  margin: 0;
+  color: var(--hh-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.difficulty-lab-custom {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.difficulty-lab-custom label {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--hh-text-secondary);
+}
+
+.difficulty-lab-custom textarea {
+  width: 100%;
+  resize: vertical;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.difficulty-lab-skipped,
+.difficulty-lab-error {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.difficulty-lab-skipped {
+  background: var(--hh-primary-soft);
+  color: var(--hh-text-secondary);
+}
+
+.difficulty-lab-error {
+  background: var(--hh-error-soft);
+  color: var(--hh-error-text);
+}
+
+.difficulty-lab-detail {
+  margin-top: 28px;
+}
+
+.difficulty-lab-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px 28px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--hh-border);
+}
+
+.difficulty-lab-detail-title {
+  min-width: 0;
+}
+
+.difficulty-lab-eyebrow {
+  margin: 0 0 6px;
+  color: var(--hh-link);
+  font-family: system-ui, -apple-system, 'PingFang SC', sans-serif;
+  font-size: 11px;
+  letter-spacing: .12em;
+}
+
+.difficulty-lab-detail-title h2 {
+  margin: 0;
+  font-size: clamp(26px, 3.4vw, 38px);
+  font-weight: 400;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.difficulty-lab-summary {
+  margin: 10px 0 0;
+  color: var(--hh-text-secondary);
+  font-family: system-ui, -apple-system, 'PingFang SC', sans-serif;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.difficulty-lab-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.difficulty-lab-flag {
+  padding: 3px 9px;
+  border: 1px solid var(--hh-border);
+  border-radius: 999px;
+  color: var(--hh-link);
+  font-family: system-ui, -apple-system, 'PingFang SC', sans-serif;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.difficulty-lab-flag.is-muted {
+  color: var(--hh-text-secondary);
+}
+
+.difficulty-lab-section-head {
+  display: grid;
+  gap: 6px;
+  margin: 22px 0 12px;
+}
+
+.difficulty-lab-section-head h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.difficulty-lab-section-head p {
+  margin: 0;
+  color: var(--hh-text-secondary);
+  font-family: system-ui, -apple-system, 'PingFang SC', sans-serif;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.difficulty-lab-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.difficulty-lab-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--hh-border);
+  border-radius: 8px;
+  background: var(--hh-surface);
+  color: var(--hh-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+
+.difficulty-lab-card:hover {
+  border-color: var(--hh-link);
+}
+
+.difficulty-lab-card.is-active {
+  border-color: var(--hh-link);
+  background: var(--hh-primary-soft);
+}
+
+.difficulty-lab-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--hh-text-secondary);
+}
+
+.difficulty-lab-card-level {
+  color: var(--hh-link);
+}
+
+.difficulty-lab-card-score {
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: 46px;
+  line-height: 1;
+  letter-spacing: -.03em;
+}
+
+.difficulty-lab-card-score small {
+  margin-left: 4px;
+  color: var(--hh-text-secondary);
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.difficulty-lab-track {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--hh-border);
+}
+
+.difficulty-lab-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hh-link);
+}
+
+.difficulty-lab-card-stars {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.difficulty-lab-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  border-radius: 2px;
+  cursor: help;
+  font-family: system-ui, -apple-system, 'PingFang SC', sans-serif;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.difficulty-lab-stars:focus-visible {
+  outline: 2px solid var(--hh-focus);
+  outline-offset: 2px;
+}
+
+.difficulty-lab-star {
+  position: relative;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+}
+
+.difficulty-lab-star-base,
+.difficulty-lab-star-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1;
+  text-align: left;
+}
+
+.difficulty-lab-star-base {
+  width: 100%;
+  color: var(--hh-control-border);
+  opacity: .45;
+}
+
+.difficulty-lab-star-fill {
+  width: 0;
+  color: #d19a2a;
+}
+
+.difficulty-lab-stars-value {
+  color: var(--hh-text-secondary);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.difficulty-lab-card-foot {
+  color: var(--hh-text-secondary);
+  font-size: 11px;
+}
+
+.difficulty-lab-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--hh-border);
+  border-radius: 8px;
+  background: var(--hh-surface);
+}
+
+.difficulty-lab-breakdown-table,
+.difficulty-lab-library-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.difficulty-lab-breakdown-table th,
+.difficulty-lab-breakdown-table td,
+.difficulty-lab-library-table th,
+.difficulty-lab-library-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--hh-border);
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.5;
+}
+
+.difficulty-lab-breakdown-table thead th,
+.difficulty-lab-library-table thead th {
+  color: var(--hh-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  background: var(--hh-background);
+}
+
+.difficulty-lab-breakdown-table tbody th,
+.difficulty-lab-library-table tbody th {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.difficulty-lab-breakdown-table tfoot th,
+.difficulty-lab-breakdown-table tfoot td {
+  border-bottom: 0;
+  background: var(--hh-background);
+  font-weight: 600;
+}
+
+.difficulty-lab-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--hh-text-secondary);
+  font-size: 11px;
+}
+
+.difficulty-lab-feature strong {
+  color: var(--hh-text-primary);
+  font-weight: 500;
+}
+
+.difficulty-lab-dimension-score {
+  display: grid;
+  gap: 5px;
+  min-width: 96px;
+}
+
+.difficulty-lab-dimension-score .difficulty-lab-track {
+  height: 4px;
+}
+
+.difficulty-lab-number {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.difficulty-lab-library {
+  margin-top: 42px;
+}
+
+.difficulty-lab-title-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.difficulty-lab-title-cell .difficulty-lab-stars {
+  font-size: 13px;
+}
+
+.difficulty-lab-library-table {
+  min-width: 760px;
+}
+
+.difficulty-lab-library-table tbody tr.is-selected {
+  background: var(--hh-primary-soft);
+}
+
+.difficulty-lab-library-table tbody tr:last-child td,
+.difficulty-lab-library-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.difficulty-lab-sort,
+.difficulty-lab-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.difficulty-lab-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--hh-text-secondary);
+  font-size: 11px;
+  letter-spacing: .04em;
+}
+
+.difficulty-lab-sort:hover,
+.difficulty-lab-sort:focus-visible,
+.difficulty-lab-link:hover,
+.difficulty-lab-link:focus-visible {
+  color: var(--hh-link);
+  text-decoration: underline;
+}
+
+.difficulty-lab-link {
+  color: var(--hh-text-primary);
+  font-weight: 500;
+  text-align: left;
+}
+
+.difficulty-lab-link[aria-pressed='true'] {
+  color: var(--hh-link);
+}
+
+.difficulty-lab-result-cell {
+  display: inline-grid;
+  gap: 3px;
+  justify-items: start;
+}
+
+.difficulty-lab-result-main {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.difficulty-lab-total {
+  display: inline-block;
+  min-width: 28px;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.difficulty-lab-level {
+  margin-left: 5px;
+  color: var(--hh-text-secondary);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.difficulty-lab-result-cell .difficulty-lab-level {
+  margin-left: 0;
+}
+
+.difficulty-lab-total.is-medium,
+.difficulty-lab-total.is-hard,
+.difficulty-lab-total.is-expert {
+  color: var(--hh-link);
+}
+
+.difficulty-lab-total.is-hard {
+  color: var(--hh-warning-text, #9a5b13);
+}
+
+.difficulty-lab-total.is-expert {
+  color: var(--hh-error-text);
+}
+
+.difficulty-lab-empty {
+  margin: 18px 0 0;
+  color: var(--hh-text-secondary);
+  font-size: 13px;
+}
+
+.difficulty-radar-tip {
+  width: 300px;
+  max-width: calc(100vw - 36px);
+}
+
+.difficulty-radar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 2px 2px 5px;
+  border-bottom: 1px solid var(--hh-border);
+  font-size: 12px;
+}
+
+.difficulty-radar-head strong {
+  font-size: 13px;
+}
+
+.difficulty-radar-head span {
+  color: var(--hh-text-secondary);
+  white-space: nowrap;
+}
+
+.difficulty-radar {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 2px;
+}
+
+.difficulty-radar-grid,
+.difficulty-radar-axis {
+  fill: none;
+  stroke: var(--hh-border);
+  stroke-width: 1;
+}
+
+.difficulty-radar-area {
+  fill: var(--hh-link);
+  fill-opacity: .18;
+  stroke: var(--hh-link);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.difficulty-radar-dot {
+  fill: var(--hh-link);
+  stroke: var(--hh-surface);
+  stroke-width: 1.2;
+}
+
+.difficulty-radar-label {
+  fill: var(--hh-text-secondary);
+  font-family: system-ui, -apple-system, 'PingFang SC', sans-serif;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.difficulty-radar-value {
+  fill: var(--hh-link);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.difficulty-radar-hint {
+  margin: 2px 0 0;
+  color: var(--hh-text-secondary);
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .difficulty-lab-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .difficulty-lab-card-score {
+    font-size: 40px;
+  }
+
+  .difficulty-lab-detail-title h2 {
+    font-size: 28px;
+  }
+}
+
+@media (max-width: 520px) {
+  .difficulty-lab-controls {
+    align-items: stretch;
+  }
+
+  .difficulty-lab-select-label,
+  .difficulty-lab select {
+    width: 100%;
+  }
+
+  .difficulty-lab-breakdown-table th,
+  .difficulty-lab-breakdown-table td {
+    padding: 9px 8px;
+  }
+}
