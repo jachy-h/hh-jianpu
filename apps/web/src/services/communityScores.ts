@@ -25,6 +25,8 @@ export interface CommunityScoreSummary {
   readonly version: number;
   readonly updated_at: string;
   readonly nickname?: string | null;
+  /** 社区列表用于本地计算难度星；读取接口兼容旧数据时可缺省。 */
+  readonly source?: string;
 }
 
 export interface CommunityScore extends CommunityScoreSummary {
@@ -79,7 +81,7 @@ export function prepareCommunityScore(source: string, rawTitle: string): Prepare
 export async function listCommunityScores(cursor?: CommunityScoreSummary, signal?: AbortSignal) {
   const client = await getCommunityClient();
   let query = client.from('community_score_feed')
-    .select('id,short_id,title,version,updated_at,nickname', cursor ? undefined : { count: 'exact' })
+    .select('id,short_id,title,version,updated_at,nickname,source', cursor ? undefined : { count: 'exact' })
     .order('updated_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(COMMUNITY_PAGE_SIZE + 1);

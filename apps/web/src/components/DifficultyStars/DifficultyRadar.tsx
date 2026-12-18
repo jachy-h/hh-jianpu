@@ -3,7 +3,7 @@ import { DIFFICULTY_DIMENSIONS, type DifficultyDimension, type ScoreDifficulty }
 import {
   DIFFICULTY_DIMENSION_RADAR_LABELS,
   DIFFICULTY_INSTRUMENT_LABELS,
-  DIFFICULTY_LAB_COPY as COPY,
+  DIFFICULTY_STARS_COPY as COPY,
 } from './config';
 
 const VIEW_WIDTH = 320;
@@ -36,7 +36,7 @@ function scoreFor(result: ScoreDifficulty, dimension: DifficultyDimension): numb
   return result.breakdown.find(item => item.dimension === dimension)?.dimensionScore ?? 0;
 }
 
-/** 六维难度雷达图，供星数悬浮提示展示。 */
+/** 六维难度雷达图，供难度星悬浮提示展示。 */
 export const DifficultyRadar: React.FC<{ readonly result: ScoreDifficulty }> = ({ result }) => {
   const points: RadarPoint[] = DIFFICULTY_DIMENSIONS.map((dimension, index) => ({
     dimension,
@@ -53,8 +53,11 @@ export const DifficultyRadar: React.FC<{ readonly result: ScoreDifficulty }> = (
   return (
     <div className="difficulty-radar-tip">
       <div className="difficulty-radar-head">
-        <strong>{DIFFICULTY_INSTRUMENT_LABELS[result.instrument]}</strong>
-        <span>{COPY.radarSubtitle(result.total, result.stars)}</span>
+        <div className="difficulty-radar-head-name">
+          <strong>{DIFFICULTY_INSTRUMENT_LABELS[result.instrument]}</strong>
+          <span className="difficulty-radar-switch-hint">{COPY.radarSwitchHint}</span>
+        </div>
+        <span className="difficulty-radar-score">{COPY.radarSubtitle(result.total, result.stars)}</span>
       </div>
       <svg
         className="difficulty-radar"
@@ -118,7 +121,6 @@ export const DifficultyRadar: React.FC<{ readonly result: ScoreDifficulty }> = (
           );
         })}
       </svg>
-      <p className="difficulty-radar-hint">{COPY.radarHint}</p>
     </div>
   );
 };

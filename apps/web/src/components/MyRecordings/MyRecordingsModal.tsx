@@ -14,6 +14,9 @@ import { withScoreKey } from '../../services/recordingKeyPrompt';
 import { ensureScoresReconciled } from '../../services/myScores';
 import { myScorePath } from '../../services/scoreRoutes';
 import { useStore } from '../../store/useStore';
+import { usePracticeInstrument } from '../../hooks/usePracticeInstrument';
+import { PRACTICE_INSTRUMENT_COPY, PRACTICE_INSTRUMENT_OPTIONS } from '../../practiceInstrumentConfig';
+import { DIFFICULTY_INSTRUMENT_LABELS } from '../DifficultyStars/config';
 import { RECORDING_GRADE_DOT_CLASS } from './recordingGradeStyle';
 import PracticeScoreChart from './PracticeScoreChart';
 import {
@@ -120,6 +123,7 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, unit, grade }) => (
 const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) => {
   const navigate = useNavigate();
   const myScores = useStore(state => state.myScores);
+  const [practiceInstrument, setPracticeInstrument] = usePracticeInstrument();
 
   const [entries, setEntries] = useState<RecordingEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -366,16 +370,45 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="关闭我的练习"
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-secondary transition-colors hover:bg-paper hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          <div className="flex items-center gap-1.5">
+            <Tooltip content={PRACTICE_INSTRUMENT_COPY.hint} placement="bottom">
+              <span className="hidden text-[10px] text-secondary sm:inline">{PRACTICE_INSTRUMENT_COPY.label}</span>
+            </Tooltip>
+            <div
+              role="group"
+              aria-label={PRACTICE_INSTRUMENT_COPY.label}
+              className="flex items-center rounded-full bg-control p-0.5 ring-1 ring-inset ring-divider"
+            >
+              {PRACTICE_INSTRUMENT_OPTIONS.map(option => {
+                const selected = practiceInstrument === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setPracticeInstrument(option.id)}
+                    className={`rounded-full px-2 py-1 text-[11px] leading-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
+                      selected ? 'bg-selection text-link' : 'text-secondary hover:text-ink'
+                    }`}
+                  >
+                    {DIFFICULTY_INSTRUMENT_LABELS[option.id]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭我的练习"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-secondary transition-colors hover:bg-paper hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {loading ? (

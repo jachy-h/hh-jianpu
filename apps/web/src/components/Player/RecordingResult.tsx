@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { readDesignColor } from '@hh-jianpu/score-view';
 import { playRecordingResultSound } from '../../adapters/audio/recording-result-sound';
+import { getPlaybackArea } from '../../services/playbackFocus';
 import { getPracticeQuote } from '../../practiceQuotes';
 import { isPartialRecording } from '../../services/recordingScore';
 import { RECORDING_COMPLETENESS_RULE, RECORDING_SCORE_RULE, recordingCompletenessLabel } from '../../services/recordingScoreConfig';
@@ -189,6 +190,7 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
       onConfirm={onClose}
       labelledBy="recording-result-title"
       closeOnBackdrop={false}
+      returnFocus={getPlaybackArea}
       className={`z-[70] bg-dark-base/95 ${postcard ? 'practice-result-postcard-overlay' : ''}`}
     >
       <div className={`practice-result${postcard ? ' practice-result-with-postcard' : ''}`}

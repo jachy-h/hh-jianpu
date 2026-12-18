@@ -1,4 +1,11 @@
-import { DIFFICULTY_MAX_STARS, type DifficultyDimension, type DifficultyFlag, type DifficultyInstrument, type DifficultyLevel } from '@hh-jianpu/core';
+import type { DifficultyDimension, DifficultyFlag, DifficultyLevel } from '@hh-jianpu/core';
+import {
+  DIFFICULTY_DIMENSION_RADAR_LABELS,
+  DIFFICULTY_INSTRUMENT_LABELS,
+  formatDifficultyStars,
+} from '../../components/DifficultyStars/config';
+
+export { DIFFICULTY_DIMENSION_RADAR_LABELS, DIFFICULTY_INSTRUMENT_LABELS, formatDifficultyStars };
 
 export const DIFFICULTY_LAB_PATH = '/labs/difficulty';
 export const DIFFICULTY_LAB_TITLE = '曲谱难度';
@@ -21,21 +28,6 @@ export const DIFFICULTY_DIMENSION_LABELS: Readonly<Record<DifficultyDimension, s
   structure: '结构与篇幅',
 };
 
-/** 雷达图轴标签使用的短名称。 */
-export const DIFFICULTY_DIMENSION_RADAR_LABELS: Readonly<Record<DifficultyDimension, string>> = {
-  rhythm: '节奏',
-  pitch: '音域',
-  chromatic: '变化音',
-  technique: '技巧',
-  phrasing: '气息',
-  structure: '结构',
-};
-
-export const DIFFICULTY_INSTRUMENT_LABELS: Readonly<Record<DifficultyInstrument, string>> = {
-  xiao: '洞箫',
-  harmonica: '口琴',
-};
-
 export const DIFFICULTY_LEVEL_LABELS: Readonly<Record<DifficultyLevel, string>> = {
   beginner: '入门',
   easy: '简单',
@@ -53,11 +45,6 @@ export const DIFFICULTY_FLAG_LABELS: Readonly<Record<DifficultyFlag, string>> = 
   'long-phrase': '含长乐句',
   'time-signature-change': '含变拍号',
 };
-
-/** 将星数格式化为整数或一位小数（如 2、2.5）。 */
-export function formatDifficultyStars(stars: number): string {
-  return Number.isInteger(stars) ? String(stars) : stars.toFixed(1);
-}
 
 export type FeatureFormat =
   | 'number'
@@ -160,11 +147,6 @@ export const DIFFICULTY_LAB_COPY = {
   version: (version: string) => `算法版本 ${version}`,
   totalSuffix: '/ 100',
   levelPrefix: '等级',
-  starsLabel: (stars: number) => `${formatDifficultyStars(stars)} / ${DIFFICULTY_MAX_STARS} 星`,
-  starsSuffix: `/ ${DIFFICULTY_MAX_STARS}`,
-  radarSubtitle: (total: number, stars: number) => `${total} 分 · ${formatDifficultyStars(stars)} 星`,
-  radarAriaLabel: (summary: string) => `维度分数雷达图：${summary}`,
-  radarHint: '六个维度的归一化得分（0–100）',
   emptyLibrary: '曲谱库暂无可计分曲谱。',
   sampleLabel: '曲谱库',
   customSubmitHint: '删除或修改文本后会实时重新计算。',

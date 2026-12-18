@@ -1,4 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import type { ScoreDifficulty } from '@hh-jianpu/core';
+import DifficultyStars from '../DifficultyStars/DifficultyStars';
+import { usePracticeInstrument } from '../../hooks/usePracticeInstrument';
+import { evaluateDifficultySource } from '../../features/difficulty-lab/model';
 import { communityText as copy } from '../../communityScoresConfig';
 import {
   communityConfigured, getCommunityNickname, listCommunityScores,
@@ -13,6 +17,7 @@ interface CommunityScoreListProps {
 }
 
 const CommunityScoreList: React.FC<CommunityScoreListProps> = ({ onOpen }) => {
+  const [practiceInstrument] = usePracticeInstrument();
   const [entries, setEntries] = useState<readonly CommunityScoreSummary[]>([]);
   const [nextPage, setNextPage] = useState<CommunityScoreSummary>();
   const [request, setRequest] = useState<{ cursor?: CommunityScoreSummary }>({});
@@ -57,6 +62,18 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({ onOpen }) => {
     setRequest({ cursor });
   };
 
+  const difficulties = useMemo(() => {
+    const map = new Map<string, ScoreDifficulty>();
+    for (const entry of entries) {
+      if (!entry.source) continue;
+      const evaluation = evaluateDifficultySource(entry.source);
+      if (evaluation.status === 'ok') {
+        map.set(entry.id, evaluation.results[practiceInstrument]);
+      }
+    }
+    return map;
+  }, [entries, practiceInstrument]);
+
   if (!communityConfigured) return <p className="text-sm text-secondary">{copy.unavailable}</p>;
 
   return (
@@ -73,18 +90,24 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({ onOpen }) => {
         </ButtonTip>
       </div>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {entries.map(entry => (
-          <li key={entry.id}>
-            <ButtonTip tipContent={entry.title}
-              onClick={() => onOpen(entry.short_id)}
-              className="flex w-full flex-col items-start rounded-lg border border-divider bg-score-paper px-4 py-3 text-left">
-              <span className="w-full truncate text-ink">{entry.title}</span>
-              <span className="w-full truncate text-xs text-secondary">
-                {entry.nickname && `${entry.nickname} · `}{new Date(entry.updated_at).toLocaleString()}
-              </span>
-            </ButtonTip>
-          </li>
-        ))}
+        {entries.map(entry => {
+          const difficulty = difficulties.get(entry.id);
+          return (
+            <li key={entry.id}>
+              <ButtonTip tipContent={entry.title}
+                onClick={() => onOpen(entry.short_id)}
+                className="flex w-full flex-col items-start rounded-lg border border-divider bg-score-paper px-4 py-3 text-left">
+                <span className="flex w-full min-w-0 items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate text-ink">{entry.title}</span>
+                  {difficulty && <DifficultyStars result={difficulty} size="sm" includeInstrument />}
+                </span>
+                <span className="w-full truncate text-xs text-secondary">
+                  {entry.nickname && `${entry.nickname} · `}{new Date(entry.updated_at).toLocaleString()}
+                </span>
+              </ButtonTip>
+            </li>
+          );
+        })}
         {loading && Array.from(
           { length: entries.length === 0 ? COMMUNITY_SKELETON_COUNT : 3 },
           (_, index) => (

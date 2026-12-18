@@ -129,6 +129,10 @@ button {
   animation: hh-tooltip-fade 120ms ease-out;
 }
 
+.hh-tooltip.hh-tooltip-interactive {
+  pointer-events: auto;
+}
+
 .hh-tooltip[data-tone='default'] {
   background-color: var(--hh-tooltip-background);
   color: var(--hh-tooltip-foreground);

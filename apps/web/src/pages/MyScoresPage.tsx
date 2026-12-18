@@ -1,8 +1,7 @@
 import React, { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
-import { parse } from '@hh-jianpu/core';
-import type { Score } from '@hh-jianpu/core';
+import { parse, type Score, type ScoreDifficulty } from '@hh-jianpu/core';
 import { useStore } from '../store/useStore';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { DEFAULT_INSTRUMENT_ID } from '../services/timbres';
@@ -15,9 +14,12 @@ import LoadingDialog from '../components/ui/LoadingDialog';
 import Modal from '../components/ui/Modal';
 import PracticeHeatmap from '../components/MyScores/PracticeHeatmap';
 import PracticeTrend from '../components/MyScores/PracticeTrend';
+import DifficultyStars from '../components/DifficultyStars/DifficultyStars';
+import { evaluateDifficultySource } from '../features/difficulty-lab/model';
 import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from '../components/CommunityScores/CommunityScoreSkeleton';
 import SiteViewCount from '../components/SiteViews/SiteViewCount';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { usePracticeInstrument } from '../hooks/usePracticeInstrument';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 import { buildPracticeHeatmap, clearPracticeLog, loadPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
 import { loadPracticeSessions } from '../services/practiceSessions';
@@ -65,6 +67,7 @@ function formatTime(ts: number): string {
 const MyScoresPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [practiceInstrument] = usePracticeInstrument();
   const [routeNotice, setRouteNotice] = useState<string | null>(() => {
     const notice = (location.state as { notice?: unknown } | null)?.notice;
     return typeof notice === 'string' && notice ? notice : null;
@@ -136,6 +139,29 @@ const MyScoresPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [myScores],
   );
+  // 常规曲谱列表的难度星：按曲谱源码实时计算默认画像结果，解析失败的曲谱不显示。
+  const myScoreDifficulties = useMemo(() => {
+    const map = new Map<string, ScoreDifficulty>();
+    for (const score of myScores) {
+      const evaluation = evaluateDifficultySource(score.source);
+      if (evaluation.status === 'ok') {
+        map.set(score.id, evaluation.results[practiceInstrument]);
+      }
+    }
+    return map;
+  }, [myScores, practiceInstrument]);
+  const libraryDifficulties = useMemo(() => {
+    const map = new Map<string, ScoreDifficulty>();
+    for (const category of SCORE_CATEGORIES) {
+      for (const score of category.scores) {
+        const evaluation = evaluateDifficultySource(score.source);
+        if (evaluation.status === 'ok') {
+          map.set(`${category.id}:${score.id}`, evaluation.results[practiceInstrument]);
+        }
+      }
+    }
+    return map;
+  }, [practiceInstrument]);
   // 背景趋势图按固定像素一格排列，整个列表共用一个观察者换算格子数。
   const listRef = useRef<HTMLUListElement>(null);
   const [trendSlotCount, setTrendSlotCount] = useState(0);
@@ -767,19 +793,23 @@ const MyScoresPage: React.FC = () => {
                       <div>
                         <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-secondary">我的谱子</p>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                          {visibleScores.map((score) => (
-                            <ButtonTip
-                              key={score.id}
-                              tipContent={`打开我的谱子：${score.title}`}
-                              position="top"
-                              onClick={() => handleOpen(score.id)}
-                              variant="ghost"
-                              className="flex w-full items-center gap-2 rounded-lg border border-divider bg-score-paper px-4 py-3 text-left text-sm transition-colors hover:border-link/40 hover:bg-link-soft"
-                            >
-                              <span className="text-base">🎼</span>
-                              <span className="min-w-0 flex-1 truncate text-ink">{score.title}</span>
-                            </ButtonTip>
-                          ))}
+                          {visibleScores.map((score) => {
+                            const difficulty = myScoreDifficulties.get(score.id);
+                            return (
+                              <ButtonTip
+                                key={score.id}
+                                tipContent={`打开我的谱子：${score.title}`}
+                                position="top"
+                                onClick={() => handleOpen(score.id)}
+                                variant="ghost"
+                                className="flex w-full items-center gap-2 rounded-lg border border-divider bg-score-paper px-4 py-3 text-left text-sm transition-colors hover:border-link/40 hover:bg-link-soft"
+                              >
+                                <span className="text-base">🎼</span>
+                                <span className="min-w-0 flex-1 truncate text-ink">{score.title}</span>
+                                {difficulty && <DifficultyStars result={difficulty} size="sm" includeInstrument />}
+                              </ButtonTip>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -789,20 +819,24 @@ const MyScoresPage: React.FC = () => {
                           <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-secondary">公共曲谱</p>
                         )}
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                          {libraryMatches.map(({ category, score }) => (
-                            <ButtonTip
-                              key={`${category.id}-${score.id}`}
-                              tipContent={`加载${category.name}：${score.name}${score.attribution ? `（${score.attribution}）` : ''}`}
-                              position="top"
-                              onClick={() => handleLoadLibraryScore(category.id, score.id)}
-                              variant="ghost"
-                              className="flex w-full items-center gap-2 rounded-lg border border-divider bg-score-paper px-4 py-3 text-left text-sm transition-colors hover:border-link/40 hover:bg-link-soft"
-                            >
-                              <span className="text-base">🎵</span>
-                              <span className="min-w-0 flex-1 truncate text-ink">{score.name}</span>
-                              <span className="shrink-0 text-[10px] text-secondary">{category.name}</span>
-                            </ButtonTip>
-                          ))}
+                          {libraryMatches.map(({ category, score }) => {
+                            const difficulty = libraryDifficulties.get(`${category.id}:${score.id}`);
+                            return (
+                              <ButtonTip
+                                key={`${category.id}-${score.id}`}
+                                tipContent={`加载${category.name}：${score.name}${score.attribution ? `（${score.attribution}）` : ''}`}
+                                position="top"
+                                onClick={() => handleLoadLibraryScore(category.id, score.id)}
+                                variant="ghost"
+                                className="flex w-full items-center gap-2 rounded-lg border border-divider bg-score-paper px-4 py-3 text-left text-sm transition-colors hover:border-link/40 hover:bg-link-soft"
+                              >
+                                <span className="text-base">🎵</span>
+                                <span className="min-w-0 flex-1 truncate text-ink">{score.name}</span>
+                                {difficulty && <DifficultyStars result={difficulty} size="sm" includeInstrument />}
+                                <span className="shrink-0 text-[10px] text-secondary">{category.name}</span>
+                              </ButtonTip>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -828,19 +862,23 @@ const MyScoresPage: React.FC = () => {
                         <span className="text-xs text-secondary">共 {category.scores.length} 首</span>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {category.scores.map(score => (
-                          <ButtonTip
-                            key={score.id}
-                            tipContent={`加载${category.name}：${score.name}${score.attribution ? `（${score.attribution}）` : ''}`}
-                            position="top"
-                            onClick={() => handleLoadLibraryScore(category.id, score.id)}
-                            variant="ghost"
-                            className="flex items-center gap-2 px-4 py-3 bg-score-paper border border-divider rounded-lg hover:border-link/40 hover:bg-link-soft transition-colors text-sm text-left w-full"
-                          >
-                            <span className="text-base">🎵</span>
-                            <span className="text-ink truncate">{score.name}</span>
-                          </ButtonTip>
-                        ))}
+                        {category.scores.map(score => {
+                          const difficulty = libraryDifficulties.get(`${category.id}:${score.id}`);
+                          return (
+                            <ButtonTip
+                              key={score.id}
+                              tipContent={`加载${category.name}：${score.name}${score.attribution ? `（${score.attribution}）` : ''}`}
+                              position="top"
+                              onClick={() => handleLoadLibraryScore(category.id, score.id)}
+                              variant="ghost"
+                              className="flex items-center gap-2 px-4 py-3 bg-score-paper border border-divider rounded-lg hover:border-link/40 hover:bg-link-soft transition-colors text-sm text-left w-full"
+                            >
+                              <span className="text-base">🎵</span>
+                              <span className="min-w-0 flex-1 text-ink truncate">{score.name}</span>
+                              {difficulty && <DifficultyStars result={difficulty} size="sm" includeInstrument />}
+                            </ButtonTip>
+                          );
+                        })}
                       </div>
                     </>
                   )}
@@ -1007,6 +1045,7 @@ const MyScoresPage: React.FC = () => {
                     const isRenaming = renamingId === score.id;
                     const isConfirmingDelete = deleteConfirmId === score.id;
                     const activity = activityMarkers.get(score.id) ?? null;
+                    const difficulty = myScoreDifficulties.get(score.id);
                     const practicedAt = score.lastPracticedAt ?? 0;
                     const practiceIsLatest = practicedAt > score.updatedAt;
                     const latestAt = practiceIsLatest ? practicedAt : score.updatedAt;
@@ -1049,6 +1088,9 @@ const MyScoresPage: React.FC = () => {
                                     {score.title}
                                   </p>
                                 </Tooltip>
+                                {difficulty && (
+                                  <DifficultyStars result={difficulty} size="sm" focusable includeInstrument />
+                                )}
                                 {activity && (
                                   <span className="shrink-0 rounded-full bg-link-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-link">
                                     {activity.label}

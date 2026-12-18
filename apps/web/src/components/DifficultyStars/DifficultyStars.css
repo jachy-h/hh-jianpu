@@ -1,0 +1,152 @@
+.difficulty-stars {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  border-radius: 2px;
+  cursor: help;
+  font-family: system-ui, -apple-system, 'PingFang SC', sans-serif;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.difficulty-stars--md {
+  font-size: 16px;
+}
+
+.difficulty-stars--sm {
+  font-size: 13px;
+}
+
+.difficulty-stars:focus-visible {
+  outline: 2px solid var(--hh-focus);
+  outline-offset: 2px;
+}
+
+.difficulty-stars-glyphs {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.difficulty-star {
+  position: relative;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+}
+
+.difficulty-star-base,
+.difficulty-star-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1;
+  text-align: left;
+}
+
+.difficulty-star-base {
+  width: 100%;
+  color: var(--hh-control-border);
+  opacity: .45;
+}
+
+.difficulty-star-fill {
+  width: 0;
+  color: #d19a2a;
+}
+
+.difficulty-stars-value {
+  color: var(--hh-text-secondary);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.difficulty-radar-tip {
+  width: 300px;
+  max-width: calc(100vw - 36px);
+}
+
+.difficulty-radar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 2px 2px 5px;
+  border-bottom: 1px solid var(--hh-border);
+  font-size: 12px;
+}
+
+.difficulty-radar-head-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+}
+
+.difficulty-radar-head strong {
+  font-size: 13px;
+}
+
+.difficulty-radar-switch-hint,
+.difficulty-radar-score {
+  color: var(--hh-text-secondary);
+  white-space: nowrap;
+}
+
+.difficulty-radar-switch-hint {
+  font-size: 9.5px;
+  font-weight: 400;
+}
+
+.difficulty-radar-score {
+  font-size: 11px;
+}
+
+.difficulty-radar {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 2px;
+}
+
+.difficulty-radar-grid,
+.difficulty-radar-axis {
+  fill: none;
+  stroke: var(--hh-border);
+  stroke-width: 1;
+}
+
+.difficulty-radar-area {
+  fill: var(--hh-link);
+  fill-opacity: .18;
+  stroke: var(--hh-link);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.difficulty-radar-dot {
+  fill: var(--hh-link);
+  stroke: var(--hh-surface);
+  stroke-width: 1.2;
+}
+
+.difficulty-radar-label {
+  fill: var(--hh-text-secondary);
+  font-family: system-ui, -apple-system, 'PingFang SC', sans-serif;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.difficulty-radar-value {
+  fill: var(--hh-link);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

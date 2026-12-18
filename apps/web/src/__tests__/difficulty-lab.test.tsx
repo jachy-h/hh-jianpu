@@ -16,7 +16,9 @@ import {
   sortDifficultyEntries,
 } from '../features/difficulty-lab/model';
 import { DIFFICULTY_LAB_CUSTOM_SAMPLE } from '../features/difficulty-lab/config';
-import DifficultyRadar from '../features/difficulty-lab/DifficultyRadar';
+import DifficultyRadar from '../components/DifficultyStars/DifficultyRadar';
+import DifficultyStars from '../components/DifficultyStars/DifficultyStars';
+import { formatDifficultyStars } from '../components/DifficultyStars/config';
 import DifficultyLabPage from '../pages/DifficultyLabPage';
 
 describe('曲谱难度实验室数据', () => {
@@ -100,6 +102,8 @@ describe('曲谱难度实验室数据', () => {
     expect(html).toContain('viewBox="0 0 320 260"');
     expect(html).toContain('洞箫');
     expect(html).toContain('维度分数雷达图：');
+    expect(html).toContain('可在「我的练习」中切换常用乐器');
+    expect(html).not.toContain('六个维度的归一化得分');
     expect(html).toContain('节奏');
     expect(html).toContain('音域');
     expect(html).toContain('变化音');
@@ -111,6 +115,23 @@ describe('曲谱难度实验室数据', () => {
     expect(html).toContain(result.breakdown[0].dimensionScore.toFixed(1));
   });
 
+  it('难度星组件支持半星、数值与乐器无障碍标签', () => {
+    const evaluation = evaluateDifficultySource(DIFFICULTY_LAB_CUSTOM_SAMPLE);
+    expect(evaluation.status).toBe('ok');
+    if (evaluation.status !== 'ok') return;
+    const result = evaluation.results.harmonica;
+    const html = renderToStaticMarkup(
+      <DifficultyStars result={result} showValue includeInstrument size="sm" focusable />,
+    );
+    expect(html).toContain('difficulty-stars difficulty-stars--sm');
+    expect(html).toContain(`aria-label="口琴 ${formatDifficultyStars(result.stars)} / 5 星"`);
+    expect(html).toContain('tabindex="0"');
+    expect(html).toContain('difficulty-stars-value');
+    expect(html).toContain('difficulty-star-fill');
+    expect(html).toContain('☆');
+    expect(html).toContain('★');
+  });
+
   it('渲染实验室主结构与双画像入口', () => {
     const html = renderToStaticMarkup(<DifficultyLabPage />);
     expect(html).toContain('曲谱难度');
@@ -120,11 +141,11 @@ describe('曲谱难度实验室数据', () => {
     expect(html).toContain('口琴');
     expect(html).toContain('曲谱库一览');
     expect(html).toContain('自定义简谱');
-    expect(html).toContain('difficulty-lab-stars');
+    expect(html).toContain('difficulty-stars');
     expect(html).toContain('aria-label="2.5 / 5 星"');
     expect(html).toContain('difficulty-lab-title-cell');
     expect(html).toContain('aria-label="洞箫 2.5 / 5 星"');
-    expect(html).toContain('difficulty-lab-star-fill');
+    expect(html).toContain('difficulty-star-fill');
     expect(html).toContain('width:50%');
     expect(html).toContain('★');
     expect(html).toContain('☆');

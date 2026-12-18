@@ -37,6 +37,8 @@ export interface TooltipProps {
   tone?: TooltipTone;
   /** hover：仅悬浮/聚焦显示；click：额外支持点击与触屏切换 */
   trigger?: TooltipTrigger;
+  /** 指针可移入气泡内容并停留；移出触发器和气泡后才延迟关闭 */
+  interactive?: boolean;
   /** 为 true 时不显示提示 */
   disabled?: boolean;
 }
@@ -88,6 +90,9 @@ interface TooltipLayerProps {
   readonly tone: TooltipTone;
   readonly id: string;
   readonly portalTarget: HTMLElement;
+  readonly interactive: boolean;
+  readonly onPointerEnter: React.PointerEventHandler<HTMLDivElement>;
+  readonly onPointerLeave: React.PointerEventHandler<HTMLDivElement>;
 }
 
 const TooltipLayer: React.FC<TooltipLayerProps> = ({
@@ -97,6 +102,9 @@ const TooltipLayer: React.FC<TooltipLayerProps> = ({
   tone,
   id,
   portalTarget,
+  interactive,
+  onPointerEnter,
+  onPointerLeave,
 }) => {
   const arrowRef = useRef<HTMLDivElement>(null);
   const {
@@ -134,8 +142,10 @@ const TooltipLayer: React.FC<TooltipLayerProps> = ({
       id={id}
       role="tooltip"
       data-tone={tone}
-      className="hh-tooltip"
+      className={`hh-tooltip${interactive ? ' hh-tooltip-interactive' : ''}`}
       style={{ position: strategy, top: y ?? 0, left: x ?? 0 }}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
     >
       {content}
       <div ref={arrowRef} className="hh-tooltip-arrow" style={arrowStyle} aria-hidden="true" />
@@ -156,25 +166,55 @@ export const Tooltip: React.FC<TooltipProps> = ({
   placement = 'top',
   tone = 'default',
   trigger = 'hover',
+  interactive = false,
   disabled = false,
 }) => {
   const [open, setOpen] = useState(false);
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const tooltipId = useId();
+  const closeTimerRef = useRef<number | null>(null);
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = null;
+  }, []);
 
   const close = useCallback(() => {
+    clearCloseTimer();
     setOpen(false);
     setPortalTarget(null);
-  }, []);
+  }, [clearCloseTimer]);
 
   const show = useCallback(() => {
     if (disabled) return;
     const target = resolvePortalTarget(triggerRef.current);
     if (!target) return;
+    clearCloseTimer();
     setPortalTarget(target);
     setOpen(true);
-  }, [disabled]);
+  }, [disabled, clearCloseTimer]);
+
+  const scheduleClose = useCallback(() => {
+    if (!interactive) {
+      close();
+      return;
+    }
+    clearCloseTimer();
+    if (typeof window === 'undefined') {
+      close();
+      return;
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      setOpen(false);
+      setPortalTarget(null);
+    }, 180);
+  }, [interactive, close, clearCloseTimer]);
+
+  useEffect(() => () => clearCloseTimer(), [clearCloseTimer]);
 
   // 关闭时清理；禁用状态变化时也立刻收起。
   useEffect(() => {
@@ -197,6 +237,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
     if (!open) return;
     const handleOutsidePointer = (event: PointerEvent) => {
       if (triggerRef.current?.contains(event.target as Node)) return;
+      if (interactive && event.target instanceof Element && event.target.closest('.hh-tooltip-interactive')) return;
       close();
     };
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -210,7 +251,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
       document.removeEventListener('pointerdown', handleOutsidePointer, true);
       document.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [open, close]);
+  }, [open, close, interactive]);
 
   if (!isValidElement(children)) return children;
 
@@ -233,7 +274,18 @@ export const Tooltip: React.FC<TooltipProps> = ({
 
   const handlePointerLeave: React.PointerEventHandler<HTMLElement> = (event) => {
     childProps.onPointerLeave?.(event);
-    if (event.pointerType === 'mouse') close();
+    if (event.pointerType === 'mouse') {
+      if (interactive) scheduleClose();
+      else close();
+    }
+  };
+
+  const handleLayerPointerEnter: React.PointerEventHandler<HTMLDivElement> = (event) => {
+    if (interactive && event.pointerType === 'mouse') clearCloseTimer();
+  };
+
+  const handleLayerPointerLeave: React.PointerEventHandler<HTMLDivElement> = (event) => {
+    if (interactive && trigger === 'hover' && event.pointerType === 'mouse') scheduleClose();
   };
 
   const handlePointerDown: React.PointerEventHandler<HTMLElement> = (event) => {
@@ -293,6 +345,9 @@ export const Tooltip: React.FC<TooltipProps> = ({
           tone={tone}
           id={tooltipId}
           portalTarget={portalTarget}
+          interactive={interactive}
+          onPointerEnter={handleLayerPointerEnter}
+          onPointerLeave={handleLayerPointerLeave}
         />
       )}
     </>

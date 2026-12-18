@@ -1,9 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { DIFFICULTY_MAX_STARS, type DifficultyInstrument, type ScoreDifficulty } from '@hh-jianpu/core';
+import type { DifficultyInstrument } from '@hh-jianpu/core';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
-import Tooltip from '../components/ui/Tooltip';
-import DifficultyRadar from '../features/difficulty-lab/DifficultyRadar';
+import DifficultyStars from '../components/DifficultyStars/DifficultyStars';
 import {
   DIFFICULTY_DIMENSION_LABELS,
   DIFFICULTY_FEATURE_DISPLAYS,
@@ -15,7 +14,6 @@ import {
   DIFFICULTY_LAB_TITLE,
   DIFFICULTY_LAB_UNITS,
   DIFFICULTY_LEVEL_LABELS,
-  formatDifficultyStars,
 } from '../features/difficulty-lab/config';
 import {
   buildDifficultyLibrary,
@@ -31,45 +29,6 @@ import './labs.css';
 import './difficulty-lab.css';
 
 const INSTRUMENTS: readonly DifficultyInstrument[] = ['xiao', 'harmonica'];
-
-const DifficultyStars: React.FC<{
-  readonly stars: number;
-  readonly radar?: ScoreDifficulty;
-  readonly focusable?: boolean;
-  readonly instrument?: DifficultyInstrument;
-}> = ({ stars, radar, focusable = false, instrument }) => {
-  const label = instrument
-    ? `${DIFFICULTY_INSTRUMENT_LABELS[instrument]} ${COPY.starsLabel(stars)}`
-    : COPY.starsLabel(stars);
-  const rating = (
-    <span
-      className="difficulty-lab-stars"
-      role="img"
-      aria-label={label}
-      tabIndex={focusable ? 0 : undefined}
-    >
-      {Array.from({ length: DIFFICULTY_MAX_STARS }, (_, index) => {
-        const fill = Math.max(0, Math.min(1, stars - index));
-        return (
-          <span className="difficulty-lab-star" key={index} aria-hidden="true">
-            <span className="difficulty-lab-star-base">☆</span>
-            {fill > 0 && (
-              <span className="difficulty-lab-star-fill" style={{ width: `${fill * 100}%` }}>
-                ★
-              </span>
-            )}
-          </span>
-        );
-      })}
-    </span>
-  );
-  if (!radar) return rating;
-  return (
-    <Tooltip content={<DifficultyRadar result={radar} />} tone="light" placement="top">
-      {rating}
-    </Tooltip>
-  );
-};
 
 const formatSummary = (entry: DifficultyLabEntry): string => [
   COPY.summary.key(entry.summary.key),
@@ -214,12 +173,7 @@ const DifficultyLabPage: React.FC = () => {
                       <span className="difficulty-lab-card-score">
                         {result.total}<small>{COPY.totalSuffix}</small>
                       </span>
-                      <span className="difficulty-lab-card-stars">
-                        <DifficultyStars stars={result.stars} radar={result} />
-                        <span className="difficulty-lab-stars-value" aria-hidden="true">
-                          {formatDifficultyStars(result.stars)} {COPY.starsSuffix}
-                        </span>
-                      </span>
+                      <DifficultyStars result={result} showValue />
                       <span className="difficulty-lab-track" aria-hidden="true">
                         <span style={{ width: `${result.total}%` }} />
                       </span>
@@ -335,10 +289,10 @@ const DifficultyLabPage: React.FC = () => {
                             {entry.title}
                           </button>
                           <DifficultyStars
-                            stars={entry.results[activeInstrument].stars}
-                            radar={entry.results[activeInstrument]}
+                            result={entry.results[activeInstrument]}
+                            size="sm"
                             focusable
-                            instrument={activeInstrument}
+                            includeInstrument
                           />
                         </span>
                       </th>
@@ -354,7 +308,7 @@ const DifficultyLabPage: React.FC = () => {
                                 <span className={`difficulty-lab-total is-${result.level}`}>{result.total}</span>
                                 <span className="difficulty-lab-level">{DIFFICULTY_LEVEL_LABELS[result.level]}</span>
                               </span>
-                              <DifficultyStars stars={result.stars} radar={result} focusable />
+                              <DifficultyStars result={result} size="sm" focusable />
                             </span>
                           </td>
                         );
