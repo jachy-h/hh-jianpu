@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
-import { describeResultChart, RESULT_CONFIG_COPY, resultPointLabel } from '../recordingResultConfig';
+import { describeResultChart, RESULT_CONFIG_COPY, resultPointAriaLabel } from '../recordingResultConfig';
 import type { RecordingResultPoint } from '../recordingResultHistory';
+import { ResultPointReceipt } from './ResultPointReceipt';
 import type { RecordingResultTemplateProps } from './types';
 import { DEFAULT_RESULT_HIDDEN_PARTS, type ResultInstrument } from '../recordingResultPreference';
 import {
@@ -39,16 +40,13 @@ function PracticeLine({ points, showLegend = true }: PracticeLineProps) {
             </g>
           ))}
         </svg>
-        {positions.map(point => {
-          const label = resultPointLabel(point);
-          return (
-            <Tooltip key={point.id} content={label} trigger="click" tone="light" placement="top">
-              <button type="button" className="moonlit-result-point"
-                aria-label={`${label}，${point.total} 分`}
-                style={{ left: `${point.x / CHART_STYLE.width * 100}%`, top: `${point.y / CHART_STYLE.height * 100}%` }} />
-            </Tooltip>
-          );
-        })}
+        {positions.map(point => (
+          <Tooltip key={point.id} content={<ResultPointReceipt point={point} />} trigger="click" tone="light" placement="top">
+            <button type="button" className="moonlit-result-point"
+              aria-label={resultPointAriaLabel(point)}
+              style={{ left: `${point.x / CHART_STYLE.width * 100}%`, top: `${point.y / CHART_STYLE.height * 100}%` }} />
+          </Tooltip>
+        ))}
       </div>
       {showLegend && <figcaption>● 全曲 <span>○ 片段</span></figcaption>}
     </figure>

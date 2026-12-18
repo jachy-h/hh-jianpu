@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { activeNoteIndices, scheduleNotes } from '@hh-jianpu/core';
-import { STAFF_SAMPLES } from './config';
+import { STAFF_SAMPLES } from '../staff-lab/config';
 import { readStaffSource } from './model';
 
 describe('staff lab conversion', () => {

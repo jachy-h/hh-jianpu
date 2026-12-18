@@ -46,9 +46,20 @@
   display:none
 }
 
+.score-canvas {
+  position:relative;
+  margin:0 auto
+}
+
 .score-svg {
   display:block;
-  margin:0 auto
+  margin:0
+}
+
+.score-system-overlay {
+  position:absolute;
+  inset:0;
+  pointer-events:none
 }
 
 .score-follow {

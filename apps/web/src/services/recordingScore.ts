@@ -21,6 +21,8 @@ export function totalGrade(total: number): RecordingGrade {
 export interface RecordingScore {
   /** 0–100 的总分。 */
   readonly total: number;
+  /** 0–100 的音准分（三档加权后取整，不乘完成度）。 */
+  readonly pitchScore: number;
   /** 录音进度占整曲的比例；旧录音可以缺少进度。 */
   readonly completeness?: number;
   readonly excellentPercent: number;
@@ -124,6 +126,7 @@ export function scoreRecording(score: Score | null, samples: readonly PitchSampl
   const grade: RecordingGrade = totalGrade(total);
   return {
     total,
+    pitchScore: Math.round(pitchScore),
     ...(progress !== undefined ? { completeness: progress } : {}),
     excellentPercent,
     goodPercent,

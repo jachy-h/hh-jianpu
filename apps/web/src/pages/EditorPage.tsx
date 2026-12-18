@@ -1,6 +1,6 @@
 import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
 import { getScoreVoices } from '@hh-jianpu/core';
-import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
 import ScoreView from '../components/ScoreView/ScoreView';
@@ -20,7 +20,9 @@ import LoadingDialog from '../components/ui/LoadingDialog';
 import LoadingState from '../components/ui/LoadingState';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { loadFollowMode, saveFollowMode, type FollowMode } from '../services/playbackPreferences';
+import { loadFollowMode, loadSheetMode, saveFollowMode, saveSheetMode, type FollowMode, type SheetMode } from '../services/playbackPreferences';
+import { readStaffModel, type StaffModel } from '../features/staff-view/model';
+import { STAFF_SHEET_COPY } from '../features/staff-view/formal';
 import { getLibraryScore } from '../services/scoreLibrary';
 import { getCommunityScore } from '../services/communityScores';
 import { parseScoreRoute } from '../services/scoreRoutes';
@@ -56,6 +58,26 @@ type RouteStatus =
   | { readonly phase: 'ready' }
   | { readonly phase: 'loading' }
   | { readonly phase: 'error'; readonly message: string; readonly retryable: boolean };
+
+/** 五线谱组件或 VexFlow 分包加载失败时回退到简谱，不中断整页。 */
+class StaffLoadBoundary extends React.Component<
+  { readonly onError: () => void; readonly children: React.ReactNode },
+  { readonly failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 function initialRouteStatus(pathname: string): RouteStatus {
   const route = parseScoreRoute(pathname);
@@ -141,6 +163,20 @@ const EditorPage: React.FC = () => {
   const sync = useScoreSourceSync(score, source);
   const [respectSourceLineBreaks, setRespectSourceLineBreaks] = useState(true);
   const [layoutMode, setLayoutMode] = useState<'natural' | 'aligned' | 'time'>('natural');
+  const [sheetMode, setSheetMode] = useState<SheetMode>(loadSheetMode);
+  const [staffCompare, setStaffCompare] = useState(false);
+  const [staffReadyModel, setStaffReadyModel] = useState<StaffModel | null>(null);
+  const [staffFailedModel, setStaffFailedModel] = useState<StaffModel | null>(null);
+  const [staffAttempt, setStaffAttempt] = useState(0);
+  const [browseMeasure, setBrowseMeasure] = useState<number | null>(null);
+  const [sheetLocate, setSheetLocate] = useState<{ measure: number; token: number } | null>(null);
+  const locateTokenRef = useRef(0);
+  const previousEditorScroll = useRef<number | undefined>(undefined);
+  const StaffPlaybackView = useMemo(() => {
+    // 重试时创建新的 lazy 实例，避免复用已缓存的加载失败结果。
+    void staffAttempt;
+    return lazy(() => import('../features/staff-view/StaffPlaybackView'));
+  }, [staffAttempt]);
 
   const [filesystemSync, setFilesystemSync] = useState<FilesystemSyncState>(getFilesystemSyncState());
   const playButtonRef = useRef<HTMLButtonElement>(null);
@@ -252,6 +288,11 @@ const EditorPage: React.FC = () => {
     };
   }, [location.pathname, routeReloadToken, navigate]);
 
+  useEffect(() => {
+    setBrowseMeasure(null);
+    setSheetLocate(null);
+  }, [location.pathname]);
+
   useEffect(() => () => { useStore.getState().stop(); }, []);
 
   useEffect(() => {
@@ -323,6 +364,85 @@ const EditorPage: React.FC = () => {
     startLoopAt(measureNumber);
   };
 
+  const staffConversion = useMemo(() => {
+    if (!score) return null;
+    if (parseErrors.length > 0) return { problem: STAFF_SHEET_COPY.parseErrorReason };
+    return readStaffModel(score);
+  }, [score, parseErrors]);
+  const staffModel = staffConversion?.model ?? null;
+  const staffCompatible = Boolean(staffModel);
+  const staffReady = staffModel !== null && staffReadyModel === staffModel;
+  const staffFailed = staffModel !== null && staffFailedModel === staffModel;
+  const staffModelRef = useRef<StaffModel | null>(staffModel);
+  staffModelRef.current = staffModel;
+  const isStaffSheet = sheetMode === 'staff' || sheetMode === 'both';
+  const showStaff = isStaffSheet && staffCompatible && !staffFailed;
+
+  useEffect(() => {
+    if (sync.scrollToMeasure === previousEditorScroll.current) return;
+    previousEditorScroll.current = sync.scrollToMeasure;
+    if (sync.scrollToMeasure !== undefined) setSheetLocate(null);
+  }, [sync.scrollToMeasure]);
+
+  const currentAnchorMeasure = (): number => {
+    if (playbackStatus !== 'idle') {
+      const position = readPlaybackPosition();
+      if (position) return position.measureNumber;
+    }
+    return browseMeasure ?? (currentMeasure > 0 ? currentMeasure : 1);
+  };
+
+  const locateAt = (measure: number) => {
+    locateTokenRef.current += 1;
+    setSheetLocate({ measure, token: locateTokenRef.current });
+  };
+
+  const handleSheetModeChange = (next: SheetMode) => {
+    if (next === sheetMode) return;
+    const anchor = currentAnchorMeasure();
+    setSheetMode(next);
+    saveSheetMode(next);
+    setStaffReadyModel(null);
+    setStaffFailedModel(null);
+    locateAt(anchor);
+  };
+
+  const handleStaffCompareChange = (value: boolean) => {
+    if (sheetMode === 'both' || value === staffCompare) return;
+    locateAt(currentAnchorMeasure());
+    setStaffCompare(value);
+  };
+
+  const handleStaffRetry = () => {
+    locateAt(currentAnchorMeasure());
+    setStaffReadyModel(null);
+    setStaffFailedModel(null);
+    setStaffAttempt(attempt => attempt + 1);
+  };
+
+  const handleStaffReady = useCallback((model: StaffModel, ready: boolean) => {
+    if (staffModelRef.current !== model) return;
+    if (ready) {
+      setStaffReadyModel(model);
+      setStaffFailedModel(current => current === model ? null : current);
+    } else {
+      setStaffReadyModel(current => current === model ? null : current);
+    }
+  }, []);
+  const handleStaffError = useCallback((model: StaffModel) => {
+    if (staffModelRef.current !== model) return;
+    setStaffFailedModel(model);
+    setStaffReadyModel(current => current === model ? null : current);
+  }, []);
+  const handleVisibleMeasureChange = useCallback((measureNumber: number) => {
+    setBrowseMeasure(measureNumber);
+  }, []);
+  const handlePreviewScroll = useCallback((number: number, voiceId?: 'upper' | 'lower') => {
+    setBrowseMeasure(number);
+    setSheetLocate(null);
+    sync.handlePreviewScroll(number, voiceId);
+  }, [sync]);
+
   const totalMeasures = score
     ? Math.max(score.measures.length, score.secondaryVoice?.measures.length ?? 0)
     : 0;
@@ -389,47 +509,135 @@ const EditorPage: React.FC = () => {
               ))}
             </div>
           )}
-          {/* 曲谱预览 */}
+          {/* 曲谱预览：五线谱按需加载，准备或失败期间保留简谱。 */}
           <div className="min-h-0 flex-1 overflow-hidden">
-            <ScoreView
-              score={score}
-              currentNoteIndex={currentNoteIndex}
-              activeNoteIndices={activeNoteIndices}
-              noteFontSize={noteFontSize}
-              scrollToMeasure={sync.scrollToMeasure}
-              selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
-              onSourceRangeSelect={isMobile ? undefined : sync.handleSourceRangeSelect}
-              onClearSourceRange={isMobile ? undefined : sync.clearSourceRange}
-              onScrollMeasure={sync.handlePreviewScroll}
-              onPlaybackMeasureChange={isMobile ? setCurrentMeasure : undefined}
-              loopSelection={loopSelection}
-              onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined}
-              onMeasureLongPress={isMobile ? handleMeasureLongPress : undefined}
-              isPlaying={playbackStatus === 'playing'}
-              countInTotal={isMetronomeActive ? Math.max(playDelay, countdownValue) : 0}
-              countInRemaining={isMetronomeActive ? countdownValue : 0}
-              playbackStatus={playbackStatus}
-              readPlaybackPosition={readPlaybackPosition}
-              followResumeDelayMs={2000}
-              followMode={isMobile ? followMode : 'smooth'}
-              edgeFade={isMobile && playbackStatus === 'playing'}
-              focusCurrentLine={isMobile}
-              respectSourceLineBreaks={respectSourceLineBreaks}
-              layoutMode={layoutMode}
-              compactHeader={isMobile}
-              pitchOverlay={pitchOverlay}
-              viewportProps={{
-                className: 'focus:outline-none',
-                role: 'region',
-                'aria-label': '播放区',
-                'aria-keyshortcuts': 'Space Enter',
-                'data-playback-area': 'true',
-                onClick: handlePlaybackAreaClick,
-                onFocus: event => setIsPlaybackFocused(event.target === event.currentTarget),
-                onBlur: () => setIsPlaybackFocused(false),
-                onKeyDown: handlePlaybackAreaKeyDown,
-              }}
-            />
+            <div className="relative h-full min-h-0">
+              {(!showStaff || !staffReady) && (
+                <div className="absolute inset-0 min-h-0 overflow-hidden">
+                  <ScoreView
+                  score={score}
+                  currentNoteIndex={currentNoteIndex}
+                  activeNoteIndices={activeNoteIndices}
+                  noteFontSize={noteFontSize}
+                  scrollToMeasure={sheetLocate?.measure ?? sync.scrollToMeasure}
+                  selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
+                  onSourceRangeSelect={isMobile ? undefined : sync.handleSourceRangeSelect}
+                  onClearSourceRange={isMobile ? undefined : sync.clearSourceRange}
+                  onScrollMeasure={handlePreviewScroll}
+                  onVisibleMeasureChange={handleVisibleMeasureChange}
+                  onPlaybackMeasureChange={isMobile ? setCurrentMeasure : undefined}
+                  loopSelection={loopSelection}
+                  onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined}
+                  onMeasureLongPress={isMobile ? handleMeasureLongPress : undefined}
+                  isPlaying={playbackStatus === 'playing'}
+                  countInTotal={isMetronomeActive ? Math.max(playDelay, countdownValue) : 0}
+                  countInRemaining={isMetronomeActive ? countdownValue : 0}
+                  playbackStatus={playbackStatus}
+                  readPlaybackPosition={readPlaybackPosition}
+                  followResumeDelayMs={2000}
+                  followMode={isMobile ? followMode : 'smooth'}
+                  edgeFade={isMobile && playbackStatus === 'playing'}
+                  focusCurrentLine={isMobile}
+                  respectSourceLineBreaks={respectSourceLineBreaks}
+                  layoutMode={layoutMode}
+                  compactHeader={isMobile}
+                  pitchOverlay={pitchOverlay}
+                  viewportProps={{
+                    className: 'focus:outline-none',
+                    role: 'region',
+                    'aria-label': '播放区',
+                    'aria-keyshortcuts': 'Space Enter',
+                    'data-playback-area': 'true',
+                    onClick: handlePlaybackAreaClick,
+                    onFocus: event => setIsPlaybackFocused(event.target === event.currentTarget),
+                    onBlur: () => setIsPlaybackFocused(false),
+                    onKeyDown: handlePlaybackAreaKeyDown,
+                  }}
+                />
+                </div>
+              )}
+              {showStaff && staffModel && (
+                <div
+                  className="absolute inset-0 min-h-0 overflow-hidden"
+                  style={{ visibility: staffReady ? 'visible' : 'hidden' }}
+                  aria-hidden={staffReady ? undefined : true}
+                >
+                  <StaffLoadBoundary key={staffAttempt} onError={() => handleStaffError(staffModel)}>
+                    <Suspense fallback={null}>
+                      <StaffPlaybackView
+                        key={staffAttempt}
+                        score={score}
+                        staffModel={staffModel}
+                        mode={sheetMode === 'both' ? 'both' : 'staff'}
+                        compare={staffCompare}
+                        currentNoteIndex={currentNoteIndex}
+                        activeNoteIndices={activeNoteIndices}
+                        noteFontSize={noteFontSize}
+                        scrollToMeasure={sheetLocate?.measure ?? sync.scrollToMeasure}
+                        selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
+                        onSourceRangeSelect={isMobile ? undefined : sync.handleSourceRangeSelect}
+                        onClearSourceRange={isMobile ? undefined : sync.clearSourceRange}
+                        onScrollMeasure={handlePreviewScroll}
+                        onVisibleMeasureChange={handleVisibleMeasureChange}
+                        onPlaybackMeasureChange={isMobile ? setCurrentMeasure : undefined}
+                        loopSelection={loopSelection}
+                        onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined}
+                        onMeasureLongPress={isMobile ? handleMeasureLongPress : undefined}
+                        isPlaying={playbackStatus === 'playing'}
+                        countInTotal={isMetronomeActive ? Math.max(playDelay, countdownValue) : 0}
+                        countInRemaining={isMetronomeActive ? countdownValue : 0}
+                        playbackStatus={playbackStatus}
+                        readPlaybackPosition={readPlaybackPosition}
+                        followResumeDelayMs={2000}
+                        followMode={isMobile ? followMode : 'smooth'}
+                        edgeFade={isMobile && playbackStatus === 'playing'}
+                        focusCurrentLine={isMobile}
+                        respectSourceLineBreaks={respectSourceLineBreaks}
+                        compactHeader={isMobile}
+                        pitchOverlay={pitchOverlay}
+                        onStaffReady={ready => handleStaffReady(staffModel, ready)}
+                        onStaffError={() => handleStaffError(staffModel)}
+                        onSwitchToJianpu={() => handleSheetModeChange('jianpu')}
+                        viewportProps={{
+                          className: 'focus:outline-none',
+                          role: 'region',
+                          'aria-label': '播放区',
+                          'aria-keyshortcuts': 'Space Enter',
+                          'data-playback-area': 'true',
+                          onClick: handlePlaybackAreaClick,
+                          onFocus: event => setIsPlaybackFocused(event.target === event.currentTarget),
+                          onBlur: () => setIsPlaybackFocused(false),
+                          onKeyDown: handlePlaybackAreaKeyDown,
+                        }}
+                      />
+                    </Suspense>
+                  </StaffLoadBoundary>
+                </div>
+              )}
+              {isStaffSheet && staffCompatible && !staffReady && !staffFailed && (
+                <div
+                  className="pointer-events-none absolute right-3 top-3 z-10 rounded-full border border-divider bg-paper/90 px-3 py-1 text-[11px] text-played shadow-sm"
+                  role="status"
+                >
+                  {STAFF_SHEET_COPY.loadingNotice}
+                </div>
+              )}
+              {isStaffSheet && staffFailed && (
+                <div
+                  className="absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-3 rounded-lg border border-divider bg-warning-soft px-3 py-2 text-xs text-warning shadow-sm"
+                  role="alert"
+                >
+                  <span>{STAFF_SHEET_COPY.fallbackNotice}</span>
+                  <button
+                    type="button"
+                    onClick={handleStaffRetry}
+                    className="rounded border border-divider bg-paper px-2 py-1 font-semibold text-link"
+                  >
+                    {STAFF_SHEET_COPY.retry}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </>
       ) : (
@@ -655,6 +863,12 @@ const EditorPage: React.FC = () => {
             layoutMode={layoutMode}
             onLayoutModeChange={setLayoutMode}
             onRespectSourceLineBreaksChange={setRespectSourceLineBreaks}
+            sheetMode={sheetMode}
+            onSheetModeChange={handleSheetModeChange}
+            staffCompatible={staffCompatible}
+            staffProblem={staffConversion?.problem}
+            staffCompare={staffCompare}
+            onStaffCompareChange={handleStaffCompareChange}
             collapsed={isEditorFocused}
             pinned={isControlPinned}
             onNoteFontSizeChange={setNoteFontSize}

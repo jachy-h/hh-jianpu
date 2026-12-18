@@ -25,8 +25,9 @@ import {
 import { createPitchSampler, type PitchSampler } from '../../services/pitch';
 import { getPitchOverlayStore } from '../../services/pitchOverlay';
 import { scoreRecording, type RecordingScore } from '../../services/recordingScore';
+import { isRecordingTooShort } from '../../services/recordingScoreConfig';
 import { withScoreKey } from '../../services/recordingKeyPrompt';
-import { attachPracticeScore } from '../../services/practiceSessions';
+import { attachPracticeScore, clearPracticeScoreForRecording } from '../../services/practiceSessions';
 import type { PitchOverlaySource, PitchSample } from '@hh-jianpu/score-view';
 import type { KeyName, Score } from '@hh-jianpu/core';
 
@@ -87,6 +88,8 @@ export interface RecordingController {
   readonly elapsedSec: number;
   /** 最近一次录音的评分结果，用于评分动效。 */
   readonly lastResult: RecordingResultState | null;
+  /** 完成度低于最低线时本次录音的完成度，用于提示弹窗。 */
+  readonly tooShortCompleteness: number | null;
   readonly error: string | null;
   /** 需要先选择本地存储位置时弹出引导。 */
   readonly storagePromptOpen: boolean;
@@ -101,9 +104,11 @@ export interface RecordingController {
   dismissStoragePrompt: () => void;
   showClipPitch: (clip: RecordingClip, playing: boolean, currentTime: number) => void;
   selectClip: (clip: RecordingClip) => void;
-  deleteClip: (id: string) => void;
+  /** 删除录音；`deleteScore` 为 true 时在录音删除成功后清除对应练习分数。 */
+  deleteClip: (id: string, deleteScore?: boolean) => void;
   dismissError: () => void;
   dismissResult: () => void;
+  dismissTooShort: () => void;
 }
 
 const RECORD_TIMESLICE_MS = 250;
@@ -146,6 +151,7 @@ export function useRecording(): RecordingController {
   const [activeClipId, setActiveClipId] = useState<string | null>(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [lastResult, setLastResult] = useState<RecordingResultState | null>(null);
+  const [tooShortCompleteness, setTooShortCompleteness] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [storagePromptOpen, setStoragePromptOpen] = useState(false);
   const [savedDirectory, setSavedDirectory] = useState<FileSystemDirectoryHandle | null>(null);
@@ -233,6 +239,10 @@ export function useRecording(): RecordingController {
       setError('没有录到声音，请检查麦克风后重试');
       return;
     }
+    if (isRecordingTooShort(session.completeness)) {
+      setTooShortCompleteness(session.completeness ?? null);
+      return;
+    }
     if (shouldDiscardRecordingWithoutPitch(session.score, session.pitchTrack)) {
       setError('没有检测到音高，本次录音未保存。请检查麦克风或环境噪音后重试');
       return;
@@ -272,7 +282,7 @@ export function useRecording(): RecordingController {
       }
     }
     // 起播时已经记过一次练习，这里只把本次录音的评分补到那次会话上。
-    if (result) attachPracticeScore(canonicalScoreId, result.total, createdAt);
+    if (result) attachPracticeScore(canonicalScoreId, result.total, createdAt, id);
 
     const saveTask = saveRecordingClip({
       id,
@@ -401,6 +411,7 @@ export function useRecording(): RecordingController {
     if (store.playbackStatus !== 'idle' || store.isMetronomeActive) store.stop();
     setError(null);
     setLastResult(null);
+    setTooShortCompleteness(null);
     setActiveClip(null);
     pitchOverlay.reset();
     setPhase('arming');
@@ -538,13 +549,14 @@ export function useRecording(): RecordingController {
     }
   }, [beginRecording, finishRecording]);
 
-  const deleteClip = useCallback((id: string) => {
+  const deleteClip = useCallback((id: string, deleteScore = false) => {
     const target = clipsRef.current.find(clip => clip.id === id);
     if (!target) return;
     const pendingSave = pendingSavesRef.current.get(id);
     void (pendingSave ? pendingSave.catch(() => undefined) : Promise.resolve())
       .then(() => deleteRecordingClip(target.storageScoreId, id))
       .then(() => {
+        if (deleteScore) clearPracticeScoreForRecording(target.scoreId, target.createdAt, id);
         replaceClips(clipsRef.current.filter(clip => clip.id !== id));
         if (activePitchClipIdRef.current === id) {
           setActiveClip(null);
@@ -599,6 +611,7 @@ export function useRecording(): RecordingController {
 
   const dismissError = useCallback(() => setError(null), []);
   const dismissResult = useCallback(() => setLastResult(null), []);
+  const dismissTooShort = useCallback(() => setTooShortCompleteness(null), []);
 
   // 切换曲谱时加载对应录音；离开页面时释放试听地址。
   useEffect(() => {
@@ -745,6 +758,7 @@ export function useRecording(): RecordingController {
     activeClipId,
     elapsedSec,
     lastResult,
+    tooShortCompleteness,
     error,
     storagePromptOpen,
     needsDirectoryPermission,
@@ -758,5 +772,6 @@ export function useRecording(): RecordingController {
     deleteClip,
     dismissError,
     dismissResult,
+    dismissTooShort,
   };
 }

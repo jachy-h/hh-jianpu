@@ -2,7 +2,13 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { RecordingResultLayoutControl } from '../components/Player/RecordingResultLayoutControl';
-import { resetRecordingResultLayout } from '../components/Player/recordingResultConfig';
+import {
+  RESULT_RECEIPT_COPY,
+  resetRecordingResultLayout,
+  resultPointAriaLabel,
+  resultPointReceiptRows,
+} from '../components/Player/recordingResultConfig';
+import { ResultPointReceipt } from '../components/Player/result-templates/ResultPointReceipt';
 import { DEFAULT_RECORDING_RESULT, type RecordingResultDefaults } from '../components/Player/recordingResultDefaults';
 import {
   DEFAULT_RESULT_HIDDEN_PARTS, createResultStyle, getResultInstrument, isPostcardResultStyle,
@@ -84,6 +90,51 @@ describe('结算页配置', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('结算折线节点小票逐行展示完成度、音准和总分', () => {
+    const point = { id: 'p1', total: 74, pitchScore: 93, completeness: 0.8, partial: true };
+    const html = renderToStaticMarkup(<ResultPointReceipt point={point} />);
+    expect(html).toContain(RESULT_RECEIPT_COPY.title);
+    expect(html).not.toContain('片段');
+    expect(html).not.toContain(RESULT_RECEIPT_COPY.averageTitle);
+    expect(html).not.toContain('次数');
+    expect(html).not.toContain('moonlit-receipt-type');
+    expect(html).toContain('完成度');
+    expect(html).toContain('80%');
+    expect(html).toContain('音准');
+    expect(html).toContain('93');
+    expect(html).toContain('总分');
+    expect(html).toContain('74');
+    expect(html).not.toContain('93 分');
+    expect(html).not.toContain('74 分');
+    expect(html).toContain('moonlit-receipt-rule');
+    expect(html).not.toContain('moonlit-receipt-total');
+    expect(resultPointReceiptRows(point)).toEqual([
+      { label: '完成度', value: '80%' },
+      { label: '音准', value: '93' },
+      { label: '总分', value: '74' },
+    ]);
+    expect(resultPointAriaLabel(point)).toBe('片段，完成度 80%，音准 93 分，总分 74 分');
+
+    const average = { id: 'g1', total: 53, pitchScore: 93, completeness: 0.6, partial: true, average: { count: 2, partialCount: 1 } };
+    const averageHtml = renderToStaticMarkup(<ResultPointReceipt point={average} />);
+    expect(averageHtml).toContain(RESULT_RECEIPT_COPY.averageTitle);
+    expect(averageHtml).not.toContain(RESULT_RECEIPT_COPY.title);
+    expect(averageHtml).toContain('次数');
+    expect(averageHtml).toContain('>2<');
+    expect(averageHtml).not.toContain('2 次平均值');
+    expect(resultPointReceiptRows(average)).toEqual([
+      { label: '次数', value: '2' },
+      { label: '完成度', value: '60%' },
+      { label: '音准', value: '93' },
+      { label: '总分', value: '53' },
+    ]);
+    expect(resultPointAriaLabel(average)).toBe('2 次平均值，完成度 60%，音准 93 分，总分 53 分');
+
+    const legacy = { id: 'old', total: 88, partial: false };
+    expect(renderToStaticMarkup(<ResultPointReceipt point={legacy} />)).toContain(RESULT_RECEIPT_COPY.missing);
+    expect(resultPointAriaLabel(legacy)).toBe('全曲，完成度未记录，音准未记录，总分 88 分');
   });
 
   it('旧版海报样式偏好继续可读', () => {

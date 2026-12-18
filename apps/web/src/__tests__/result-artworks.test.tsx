@@ -16,12 +16,15 @@ const props: RecordingResultTemplateProps = {
   title: '小星星',
   createdAt: new Date(2026, 11, 15).getTime(),
   score: {
-    total: 92, grade: 'great', headline: 'GREAT', gradeLabel: '很棒', message: '练习示例',
+    total: 92, pitchScore: 92, completeness: 1, grade: 'great', headline: 'GREAT', gradeLabel: '很棒', message: '练习示例',
     excellentPercent: 79, goodPercent: 16, wrongPercent: 5,
     excellentCount: 79, goodCount: 16, wrongCount: 5, evaluatedCount: 100,
     practicedNoteCount: 42, totalNoteCount: 42,
   },
-  points: [68, 73, 70, 81, 78, 84, 83, 89, 86, 92].map((total, index) => ({ id: String(index), total, partial: index === 2 })),
+  points: [68, 73, 70, 81, 78, 84, 83, 89, 86, 92].map((total, index) => {
+    const pitchScore = index === 2 ? 100 : Math.min(100, total + 6);
+    return { id: String(index), total, pitchScore, completeness: index === 2 ? 0.7 : total / pitchScore, partial: index === 2 };
+  }),
   quote: ['同一小节，每次都不同。', 'No bar is ever played twice.'],
 };
 

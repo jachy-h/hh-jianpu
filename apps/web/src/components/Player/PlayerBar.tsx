@@ -9,6 +9,8 @@ import { PLAYBACK_INSTRUMENTS, DEFAULT_INSTRUMENT_ID } from '../../services/timb
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { getPlaybackArea } from '../../services/playbackFocus';
+import type { SheetMode } from '../../services/playbackPreferences';
+import { STAFF_SHEET_COPY } from '../../features/staff-view/formal';
 
 const DELAY_BEATS = [0, 4, 8, 16] as const;
 const LAYOUT_OPTIONS = [
@@ -48,6 +50,12 @@ interface PlayerBarProps {
   layoutMode: 'natural' | 'aligned' | 'time';
   onLayoutModeChange: (mode: 'natural' | 'aligned' | 'time') => void;
   onRespectSourceLineBreaksChange: (value: boolean) => void;
+  sheetMode: SheetMode;
+  onSheetModeChange: (mode: SheetMode) => void;
+  staffCompatible: boolean;
+  staffProblem?: string;
+  staffCompare: boolean;
+  onStaffCompareChange: (value: boolean) => void;
   collapsed?: boolean;
   pinned?: boolean;
   onNoteFontSizeChange: (size: number) => void;
@@ -101,6 +109,12 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   layoutMode,
   onLayoutModeChange,
   onRespectSourceLineBreaksChange,
+  sheetMode,
+  onSheetModeChange,
+  staffCompatible,
+  staffProblem,
+  staffCompare,
+  onStaffCompareChange,
   collapsed = false,
   pinned = true,
   onNoteFontSizeChange,
@@ -133,6 +147,10 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   const instrumentLabel = isUsingFallbackInstrument
     ? '临时合成音'
     : PLAYBACK_INSTRUMENTS.find(instrument => instrument.id === instrumentId)?.label ?? '';
+  const staffActive = (sheetMode === 'staff' || sheetMode === 'both') && staffCompatible;
+  const settingsSummary = staffActive
+    ? `${sheetMode === 'both' ? STAFF_SHEET_COPY.both : STAFF_SHEET_COPY.staff}·${STAFF_SHEET_COPY.time}`
+    : LAYOUT_LABELS[layoutMode];
 
   if (isMobile) {
     return (
@@ -156,6 +174,12 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         layoutMode={layoutMode}
         onLayoutModeChange={onLayoutModeChange}
         onRespectSourceLineBreaksChange={onRespectSourceLineBreaksChange}
+        sheetMode={sheetMode}
+        onSheetModeChange={onSheetModeChange}
+        staffCompatible={staffCompatible}
+        staffProblem={staffProblem}
+        staffCompare={staffCompare}
+        onStaffCompareChange={onStaffCompareChange}
         onNoteFontSizeChange={onNoteFontSizeChange}
         onPlay={onPlay}
         onPause={onPause}
@@ -232,7 +256,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         </Tooltip>
 
         <Tooltip
-          content={instrumentProgress !== null ? `音色准备中 ${instrumentProgress}%` : isLoading ? "音色准备中" : isMetronomeActive ? "点击取消倒计时" : status === "playing" ? "暂停" : "播放"}
+          content={instrumentProgress !== null ? `音色准备中 ${instrumentProgress}%` : isLoading ? "音色准备中" : isMetronomeActive ? "取消倒计时（空格）" : status === "playing" ? "暂停（空格）" : "播放（空格）"}
           placement="top"
           disabled={isLoading}
         >
@@ -311,9 +335,9 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
           </button>)}
 
           <Tooltip content="播放与排版设置" placement="top">
-            <button type="button" aria-label={`播放与排版设置：${LAYOUT_LABELS[layoutMode]}`} onClick={() => setSettingsOpen(true)}
+            <button type="button" aria-label={`播放与排版设置：${settingsSummary}`} onClick={() => setSettingsOpen(true)}
               className="rounded-lg secondary-control px-3 py-2 text-xs font-semibold">
-              {LAYOUT_LABELS[layoutMode]}
+              {settingsSummary}
             </button>
           </Tooltip>
         </div>}
@@ -334,7 +358,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            aria-label={`播放与排版设置：${LAYOUT_LABELS[layoutMode]}`}
+            aria-label={`播放与排版设置：${settingsSummary}`}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-lg secondary-control"
           >
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -378,6 +402,34 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
           <div className="space-y-5">
             <fieldset>
+              <legend className="mb-2 text-sm font-semibold">{STAFF_SHEET_COPY.label}</legend>
+              <div className="grid grid-cols-3 gap-2 sm:max-w-md">
+                {(['jianpu', 'staff', 'both'] as const).map(mode => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={sheetMode === mode}
+                    onClick={() => onSheetModeChange(mode)}
+                    className={optionButtonClass(sheetMode === mode)}
+                  >
+                    {mode === 'jianpu' ? STAFF_SHEET_COPY.jianpu : mode === 'staff' ? STAFF_SHEET_COPY.staff : STAFF_SHEET_COPY.both}
+                  </button>
+                ))}
+              </div>
+              {sheetMode === 'jianpu' ? (
+                <p className="mt-2 text-xs leading-5 text-played">{STAFF_SHEET_COPY.compatibleHint}</p>
+              ) : !staffCompatible ? (
+                <p className="mt-2 rounded-lg border border-divider bg-warning-soft px-3 py-2 text-xs leading-5 text-warning" role="status">
+                  {STAFF_SHEET_COPY.unsupportedPrefix}{staffProblem ?? STAFF_SHEET_COPY.parseErrorReason}
+                </p>
+              ) : sheetMode === 'both' ? (
+                <p className="mt-2 text-xs leading-5 text-played">{STAFF_SHEET_COPY.combinedHint}</p>
+              ) : (
+                <p className="mt-2 text-xs leading-5 text-played">{STAFF_SHEET_COPY.verifyHint}</p>
+              )}
+            </fieldset>
+
+            <fieldset>
               <legend className="mb-2 text-sm font-semibold">音色</legend>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {PLAYBACK_INSTRUMENTS.map(instrument => (
@@ -414,27 +466,29 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                   </div>
                 </fieldset>
 
-                <fieldset>
-                  <legend className="mb-2 text-sm font-semibold">字号</legend>
-                  <div className="grid grid-cols-4 gap-2">
-                    {FONT_SIZES.map(size => (
-                      <button
-                        key={size.value}
-                        type="button"
-                        aria-pressed={noteFontSize === size.value}
-                        onClick={() => onNoteFontSizeChange(size.value)}
-                        className={optionButtonClass(noteFontSize === size.value)}
-                      >
-                        {size.label}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
+                {!staffActive && (
+                  <fieldset>
+                    <legend className="mb-2 text-sm font-semibold">字号</legend>
+                    <div className="grid grid-cols-4 gap-2">
+                      {FONT_SIZES.map(size => (
+                        <button
+                          key={size.value}
+                          type="button"
+                          aria-pressed={noteFontSize === size.value}
+                          onClick={() => onNoteFontSizeChange(size.value)}
+                          className={optionButtonClass(noteFontSize === size.value)}
+                        >
+                          {size.label}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
 
                 {voices?.length ? (
                   <fieldset>
                     <legend className="mb-2 text-sm font-semibold">声部</legend>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-3 gap-2">
                       {voices.map(voice => {
                         const muted = mutedVoices.includes(voice.id);
                         return (
@@ -455,21 +509,52 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
               </div>
 
               <div className="space-y-5">
-                <fieldset>
-                  <legend className="mb-2 text-sm font-semibold">排版模式</legend>
-                  <div className="grid gap-2">
-                    {LAYOUT_OPTIONS.map(option =>
-                      <label key={option.value} className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-1.5 ${layoutMode === option.value ? 'border-select-border bg-selection hover:bg-selection-hover' : 'border-control-border bg-control hover:bg-selection'}`}>
-                        <input type="radio" name="layout-mode" value={option.value} checked={layoutMode === option.value} onChange={() => onLayoutModeChange(option.value)} className="mt-0.5 accent-link" />
-                        <span className="min-w-0"><span className="block text-sm font-medium">{option.label}</span><span className="mt-0.5 block text-[11px] leading-4 text-played">{option.description}</span></span>
-                      </label>)}
-                  </div>
-                </fieldset>
+                {!staffActive ? (
+                  <>
+                    <fieldset>
+                      <legend className="mb-2 text-sm font-semibold">排版模式</legend>
+                      <div className="grid gap-2">
+                        {LAYOUT_OPTIONS.map(option =>
+                          <label key={option.value} className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-1.5 ${layoutMode === option.value ? 'border-select-border bg-selection hover:bg-selection-hover' : 'border-control-border bg-control hover:bg-selection'}`}>
+                            <input type="radio" name="layout-mode" value={option.value} checked={layoutMode === option.value} onChange={() => onLayoutModeChange(option.value)} className="mt-0.5 accent-link" />
+                            <span className="min-w-0"><span className="block text-sm font-medium">{option.label}</span><span className="mt-0.5 block text-[11px] leading-4 text-played">{option.description}</span></span>
+                          </label>)}
+                      </div>
+                    </fieldset>
 
-                <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-divider px-3 py-2">
-                  <span><span className="block text-sm font-medium">按源码换行</span><span className="mt-0.5 block text-xs text-played">保留谱文中指定的换行位置</span></span>
-                  <input type="checkbox" checked={respectSourceLineBreaks} onChange={event => onRespectSourceLineBreaksChange(event.target.checked)} className="h-4 w-4 accent-link" />
-                </label>
+                    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-divider px-3 py-2">
+                      <span><span className="block text-sm font-medium">按源码换行</span><span className="mt-0.5 block text-xs text-played">保留谱文中指定的换行位置</span></span>
+                      <input type="checkbox" checked={respectSourceLineBreaks} onChange={event => onRespectSourceLineBreaksChange(event.target.checked)} className="h-4 w-4 accent-link" />
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <fieldset>
+                      <legend className="mb-2 text-sm font-semibold">
+                        {sheetMode === 'both' ? STAFF_SHEET_COPY.combinedLayoutLabel : STAFF_SHEET_COPY.staffLayoutLabel}
+                      </legend>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button type="button" disabled className={optionButtonClass(false)}>{STAFF_SHEET_COPY.natural}</button>
+                        <button type="button" aria-pressed="true" className={`${optionButtonClass(true)} cursor-default`}>{STAFF_SHEET_COPY.time}</button>
+                      </div>
+                      <p className="mt-2 text-xs leading-5 text-played">
+                        {sheetMode === 'both' ? STAFF_SHEET_COPY.combinedLayoutLocked : STAFF_SHEET_COPY.staffLayoutLocked}
+                      </p>
+                    </fieldset>
+
+                    {sheetMode === 'staff' && (
+                      <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-divider px-3 py-2">
+                        <span><span className="block text-sm font-medium">{STAFF_SHEET_COPY.compare}</span><span className="mt-0.5 block text-xs text-played">{STAFF_SHEET_COPY.compareDescription}</span></span>
+                        <input type="checkbox" checked={staffCompare} onChange={event => onStaffCompareChange(event.target.checked)} className="h-4 w-4 accent-link" />
+                      </label>
+                    )}
+
+                    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-divider px-3 py-2">
+                      <span><span className="block text-sm font-medium">按源码换行</span><span className="mt-0.5 block text-xs text-played">保留谱文中指定的换行位置</span></span>
+                      <input type="checkbox" checked={respectSourceLineBreaks} onChange={event => onRespectSourceLineBreaksChange(event.target.checked)} className="h-4 w-4 accent-link" />
+                    </label>
+                  </>
+                )}
               </div>
             </div>
           </div>

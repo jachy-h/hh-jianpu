@@ -11,12 +11,15 @@ const props: RecordingResultTemplateProps = {
   title: '小星星',
   createdAt: new Date(2026, 11, 15).getTime(),
   score: {
-    total: 92, grade: 'great', headline: 'GREAT', gradeLabel: '很棒', message: '练习示例',
+    total: 92, pitchScore: 92, completeness: 1, grade: 'great', headline: 'GREAT', gradeLabel: '很棒', message: '练习示例',
     excellentPercent: 79, goodPercent: 16, wrongPercent: 5,
     excellentCount: 79, goodCount: 16, wrongCount: 5, evaluatedCount: 100,
     practicedNoteCount: 42, totalNoteCount: 42,
   },
-  points: [68, 73, 70, 81, 78, 84, 83, 89, 86, 92].map((total, index) => ({ id: String(index), total, partial: index === 2 })),
+  points: [68, 73, 70, 81, 78, 84, 83, 89, 86, 92].map((total, index) => ({
+    id: String(index), total, pitchScore: Math.max(0, total - 5), completeness: index === 2 ? 0.6 : 1,
+    partial: index === 2,
+  })),
   quote: ['同一小节，每次都不同。', 'No bar is ever played twice.'],
 };
 
@@ -143,9 +146,9 @@ describe('结算折线预览与导出', () => {
     expect(averageGroup).toContain('fill="var(--moonlit-paper)"');
     expect(averageGroup).toContain(`r="${CHART_STYLE.averageCenterRadius}" fill="currentColor"`);
     expect(html).not.toContain('<line ');
-    expect(html).toContain('aria-label="6 次平均值，68 分"');
-    expect(html).toContain('aria-label="全曲，73 分"');
-    expect(html).toContain('aria-label="片段，70 分"');
+    expect(html).toContain('aria-label="6 次平均值，完成度 100%，音准 63 分，总分 68 分"');
+    expect(html).toContain('aria-label="全曲，完成度 100%，音准 68 分，总分 73 分"');
+    expect(html).toContain('aria-label="片段，完成度 60%，音准 65 分，总分 70 分"');
     expect(html.match(/class="moonlit-result-point"/g)).toHaveLength(10);
     expect(html.match(/<text /g)).toHaveLength(10);
     expect(html).toMatch(/moonlit-result-latest[^>]*>.*>92<\/text>/);
@@ -163,7 +166,7 @@ describe('结算折线预览与导出', () => {
     const points = props.points.slice(-1);
     const html = renderToStaticMarkup(<MoonlitResult {...props} points={points} instrument="harmonica" artwork="" />);
     expect(html).toContain('>首次</text>');
-    expect(html).toContain('aria-label="全曲，92 分"');
+    expect(html).toContain('aria-label="全曲，完成度 100%，音准 87 分，总分 92 分"');
     const { context, texts } = createContext();
     paintMoonlitPoster(context, { ...props, points }, 'harmonica');
     expect(texts).toContain('首次');

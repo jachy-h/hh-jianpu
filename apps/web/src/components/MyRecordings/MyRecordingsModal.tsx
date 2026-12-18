@@ -8,7 +8,8 @@ import { formatRecordingDuration, formatRecordingTime } from '../../services/rec
 import { deleteRecordingClip, loadAllRecordingClips } from '../../services/recordings';
 import { scoreRecording, totalGrade, type RecordingGrade, type RecordingScore } from '../../services/recordingScore';
 import { recordingScoreSummary } from '../../services/recordingScoreConfig';
-import { getDerivedPractice } from '../../services/practiceSessions';
+import { RECORDING_DELETE_COPY } from '../../services/recordingDeleteConfig';
+import { clearPracticeScoreForRecording, getDerivedPractice } from '../../services/practiceSessions';
 import { withScoreKey } from '../../services/recordingKeyPrompt';
 import { ensureScoresReconciled } from '../../services/myScores';
 import { myScorePath } from '../../services/scoreRoutes';
@@ -126,6 +127,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [currentSec, setCurrentSec] = useState(0);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleteScoreChecked, setDeleteScoreChecked] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [expandedScoreIds, setExpandedScoreIds] = useState<ReadonlySet<string>>(() => new Set());
   const [selectedScoreId, setSelectedScoreId] = useState<string | null>(null);
@@ -271,6 +273,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
       setPlayingId(null);
       setCurrentSec(0);
       setConfirmDeleteId(null);
+      setDeleteScoreChecked(false);
       setExpandedScoreIds(new Set());
       setSelectedScoreId(null);
       revokeUrls();
@@ -305,13 +308,16 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
   const handleDelete = async (entry: RecordingEntry) => {
     if (confirmDeleteId !== entry.id) {
       setConfirmDeleteId(entry.id);
+      setDeleteScoreChecked(false);
       return;
     }
     if (deletingId === entry.id) return;
+    const deleteScore = deleteScoreChecked;
     setDeletingId(entry.id);
     setError(null);
     try {
       await deleteRecordingClip(entry.storageScoreId, entry.id);
+      if (deleteScore) clearPracticeScoreForRecording(entry.scoreId, entry.createdAt, entry.id);
       if (playingId === entry.id) {
         requestedPlayIdRef.current = null;
         audioRef.current?.pause();
@@ -322,6 +328,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
       urlsRef.current = urlsRef.current.filter(url => url !== entry.url);
       setEntries(previous => previous.filter(item => item.id !== entry.id));
       setConfirmDeleteId(null);
+      setDeleteScoreChecked(false);
     } catch (error) {
       setError(error instanceof Error ? error.message : '删除失败，请稍后重试');
     } finally {
@@ -575,7 +582,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                       return (
                         <li
                           key={entry.id}
-                          className={`relative flex items-center gap-2 overflow-hidden px-2.5 py-1.5 transition-colors sm:px-3 ${
+                          className={`relative overflow-hidden px-2.5 py-1.5 transition-colors sm:px-3 ${
                             isPlaying ? 'bg-selection/60' : 'hover:bg-canvas/70'
                           }`}
                         >
@@ -588,80 +595,102 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                             </span>
                           )}
 
-                          <Tooltip content={isPlaying ? '暂停试听' : '试听录音'} placement="top">
-                            <button
-                              type="button"
-                              onClick={() => handleTogglePlay(entry)}
-                              aria-label={isPlaying ? `暂停试听${scoreLabel}${orderLabel}` : `试听${scoreLabel}${orderLabel}，时长 ${formatRecordingDuration(entry.durationSec)}`}
-                              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full shadow-sm transition-colors ${
-                                isPlaying
-                                  ? 'playback-button-active'
-                                  : 'playback-button'
-                              }`}
-                            >
-                              {isPlaying ? <PauseIcon /> : <PlayIcon />}
-                            </button>
-                          </Tooltip>
-
-                          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px] leading-4">
-                            <span className="shrink-0 font-medium tabular-nums text-highlight">{orderLabel}</span>
-                            <span aria-hidden="true" className="h-0.5 w-0.5 shrink-0 rounded-full bg-divider" />
-                            <span className="min-w-0 truncate tabular-nums text-secondary">
-                              {formatRecordingTime(entry.createdAt)}
-                            </span>
-                            <span aria-hidden="true" className="h-0.5 w-0.5 shrink-0 rounded-full bg-divider" />
-                            <span className="shrink-0 tabular-nums text-secondary">
-                              {formatRecordingDuration(entry.durationSec)}
-                            </span>
-                          </div>
-
-                          {rating ? (
-                            <Tooltip
-                              content={recordingScoreSummary(rating)}
-                              placement="top"
-                            >
-                              <span className="flex shrink-0 items-center gap-1 text-[11px] leading-4">
-                                <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${RECORDING_GRADE_DOT_CLASS[rating.grade]}`} />
-                                <span className="font-medium tabular-nums text-secondary">{rating.total} 分</span>
-                                <span className="hidden text-secondary sm:inline">{rating.gradeLabel}</span>
-                              </span>
+                          <div className="flex items-center gap-2">
+                            <Tooltip content={isPlaying ? '暂停试听' : '试听录音'} placement="top">
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePlay(entry)}
+                                aria-label={isPlaying ? `暂停试听${scoreLabel}${orderLabel}` : `试听${scoreLabel}${orderLabel}，时长 ${formatRecordingDuration(entry.durationSec)}`}
+                                className={`grid h-8 w-8 shrink-0 place-items-center rounded-full shadow-sm transition-colors ${
+                                  isPlaying
+                                    ? 'playback-button-active'
+                                    : 'playback-button'
+                                }`}
+                              >
+                                {isPlaying ? <PauseIcon /> : <PlayIcon />}
+                              </button>
                             </Tooltip>
-                          ) : (
-                            <span className="shrink-0 text-[11px] leading-4 text-secondary">无评分</span>
-                          )}
 
-                          <div className="flex shrink-0 items-center gap-0.5">
-                            {isConfirming ? (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => void handleDelete(entry)}
-                                  disabled={deletingId === entry.id}
-                                  className="rounded-full bg-error-soft px-2 py-1 text-[11px] font-medium text-error transition-colors hover:bg-error-soft disabled:opacity-50"
-                                >
-                                  {deletingId === entry.id ? '删除中…' : '删除'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteId(null)}
-                                  className="rounded-full px-2 py-1 text-[11px] text-secondary transition-colors hover:bg-canvas"
-                                >
-                                  取消
-                                </button>
-                              </>
-                            ) : (
-                              <Tooltip content="删除录音" placement="top">
-                                <button
-                                  type="button"
-                                  onClick={() => void handleDelete(entry)}
-                                  aria-label={`删除${scoreLabel}${orderLabel}录音`}
-                                  className="grid h-7 w-7 place-items-center rounded-full text-secondary opacity-70 transition-colors hover:bg-error-soft hover:text-error hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
-                                >
-                                  <TrashIcon />
-                                </button>
+                            <div className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px] leading-4">
+                              <span className="shrink-0 font-medium tabular-nums text-highlight">{orderLabel}</span>
+                              <span aria-hidden="true" className="h-0.5 w-0.5 shrink-0 rounded-full bg-divider" />
+                              <span className="min-w-0 truncate tabular-nums text-secondary">
+                                {formatRecordingTime(entry.createdAt)}
+                              </span>
+                              <span aria-hidden="true" className="h-0.5 w-0.5 shrink-0 rounded-full bg-divider" />
+                              <span className="shrink-0 tabular-nums text-secondary">
+                                {formatRecordingDuration(entry.durationSec)}
+                              </span>
+                            </div>
+
+                            {rating ? (
+                              <Tooltip
+                                content={recordingScoreSummary(rating)}
+                                placement="top"
+                              >
+                                <span className="flex shrink-0 items-center gap-1 text-[11px] leading-4">
+                                  <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${RECORDING_GRADE_DOT_CLASS[rating.grade]}`} />
+                                  <span className="font-medium tabular-nums text-secondary">{rating.total} 分</span>
+                                  <span className="hidden text-secondary sm:inline">{rating.gradeLabel}</span>
+                                </span>
                               </Tooltip>
+                            ) : (
+                              <span className="shrink-0 text-[11px] leading-4 text-secondary">无评分</span>
                             )}
+
+                            <div className="flex shrink-0 items-center gap-0.5">
+                              {isConfirming ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDelete(entry)}
+                                    disabled={deletingId === entry.id}
+                                    className="rounded-full bg-error-soft px-2 py-1 text-[11px] font-medium text-error transition-colors hover:bg-error-soft disabled:opacity-50"
+                                  >
+                                    {deletingId === entry.id ? '删除中…' : '删除'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmDeleteId(null);
+                                      setDeleteScoreChecked(false);
+                                    }}
+                                    className="rounded-full px-2 py-1 text-[11px] text-secondary transition-colors hover:bg-canvas"
+                                  >
+                                    取消
+                                  </button>
+                                </>
+                              ) : (
+                                <Tooltip content="删除录音" placement="top">
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDelete(entry)}
+                                    aria-label={`删除${scoreLabel}${orderLabel}录音`}
+                                    className="grid h-7 w-7 place-items-center rounded-full text-secondary opacity-70 transition-colors hover:bg-error-soft hover:text-error hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
+                                  >
+                                    <TrashIcon />
+                                  </button>
+                                </Tooltip>
+                              )}
+                            </div>
                           </div>
+
+                          {isConfirming && (
+                            <label
+                              htmlFor={`my-practice-delete-score-${entry.id}`}
+                              className="mt-1 flex w-fit cursor-pointer select-none items-center gap-1.5 pl-10 text-[11px] leading-4 text-secondary"
+                            >
+                              <input
+                                id={`my-practice-delete-score-${entry.id}`}
+                                type="checkbox"
+                                checked={deleteScoreChecked}
+                                onChange={event => setDeleteScoreChecked(event.target.checked)}
+                                disabled={deletingId === entry.id}
+                                className="h-3.5 w-3.5 shrink-0 accent-focus disabled:cursor-not-allowed"
+                              />
+                              <span>{RECORDING_DELETE_COPY.deleteScoreLabel}</span>
+                            </label>
+                          )}
                         </li>
                       );
                     })}

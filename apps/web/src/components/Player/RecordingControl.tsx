@@ -8,7 +8,8 @@ import Modal from '../ui/Modal';
 import Tooltip from '../ui/Tooltip';
 import { formatRecordingDuration, formatRecordingTime } from '../../services/recording';
 import { scoreRecording } from '../../services/recordingScore';
-import { recordingScoreSummary } from '../../services/recordingScoreConfig';
+import { RECORDING_DELETE_COPY } from '../../services/recordingDeleteConfig';
+import { RECORDING_TOO_SHORT_COPY, recordingScoreSummary } from '../../services/recordingScoreConfig';
 import {
   KEY_OPTIONS,
   needsKeyChange,
@@ -55,14 +56,14 @@ interface RecordingClipItemProps {
   readonly clip: RecordingClip;
   readonly score: Score | null;
   readonly active: boolean;
-  readonly onDelete: (id: string) => void;
+  readonly onDelete: (id: string, deleteScore?: boolean) => void;
   readonly onSelect: (clip: RecordingClip) => void;
   readonly onPlaybackState: (clip: RecordingClip, playing: boolean, currentTime: number) => void;
 }
 
 /** 删除确认浮层的估算尺寸，用来决定弹在 ✕ 下方还是上方。 */
 const DELETE_MENU_WIDTH = 176;
-const DELETE_MENU_HEIGHT = 86;
+const DELETE_MENU_HEIGHT = 112;
 
 const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, active, onDelete, onSelect, onPlaybackState }) => {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -71,6 +72,7 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [deleteMenu, setDeleteMenu] = useState<{ left: number; top: number } | null>(null);
+  const [deleteScoreChecked, setDeleteScoreChecked] = useState(false);
   const lastReportedTimeRef = useRef(-1);
   const hasPitch = clip.pitchTrack.length > 0;
   const ratedScore = useMemo(
@@ -153,8 +155,10 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
     event.stopPropagation();
     if (deleteMenu) {
       setDeleteMenu(null);
+      setDeleteScoreChecked(false);
       return;
     }
+    setDeleteScoreChecked(false);
     const rect = event.currentTarget.getBoundingClientRect();
     const margin = 8;
     const left = Math.min(
@@ -169,9 +173,11 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
   };
 
   const handleConfirmDelete = () => {
+    const deleteScore = deleteScoreChecked;
     setDeleteMenu(null);
+    setDeleteScoreChecked(false);
     audioRef.current?.pause();
-    onDelete(clip.id);
+    onDelete(clip.id, deleteScore);
   };
 
   return (
@@ -277,7 +283,20 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
           className="fixed z-[80] rounded-xl border border-barline bg-paper p-2 shadow-xl"
           style={{ left: deleteMenu.left, top: deleteMenu.top, width: DELETE_MENU_WIDTH }}
         >
-          <p className="px-1 pb-2 text-xs text-ink">删除这条录音？</p>
+          <p className="px-1 pb-1.5 text-xs text-ink">{RECORDING_DELETE_COPY.prompt}</p>
+          <label
+            htmlFor={`recording-delete-score-${clip.id}`}
+            className="mb-2 flex cursor-pointer select-none items-center gap-1.5 px-1 text-[11px] leading-4 text-played"
+          >
+            <input
+              id={`recording-delete-score-${clip.id}`}
+              type="checkbox"
+              checked={deleteScoreChecked}
+              onChange={event => setDeleteScoreChecked(event.target.checked)}
+              className="h-3.5 w-3.5 shrink-0 accent-focus"
+            />
+            <span>{RECORDING_DELETE_COPY.deleteScoreLabel}</span>
+          </label>
           <div className="flex justify-end gap-1.5">
             <button
               type="button"
@@ -327,6 +346,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
     activeClipId,
     elapsedSec,
     lastResult,
+    tooShortCompleteness,
     error,
     storagePromptOpen,
     needsDirectoryPermission,
@@ -339,6 +359,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
     deleteClip,
     dismissError,
     dismissResult,
+    dismissTooShort,
   } = useRecording();
   const score = useStore(state => state.score);
   const currentScoreId = useStore(state => state.currentScoreId);
@@ -452,7 +473,9 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
 
   useImperativeHandle(controlRef, () => ({
     start() {
-      if (phase === 'idle' && !keyPrompt && !layoutPromptOpen && !storagePromptOpen) handleRecordClick();
+      if (phase === 'idle' && !keyPrompt && !layoutPromptOpen && !storagePromptOpen && tooShortCompleteness === null) {
+        handleRecordClick();
+      }
     },
   }));
 
@@ -569,7 +592,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
           onClick={handleRecordClick}
           aria-pressed={isRecording}
           aria-label={isRecording ? '结束录音' : '录音'}
-          tipContent={isRecording ? '结束录音' : '录音前确认曲谱调号与乐器调号'}
+          tipContent={isRecording ? '结束录音' : '录音（回车）'}
           position="top"
           variant="nude"
           size="sm"
@@ -582,6 +605,34 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
       </div>
 
       <RecordingResult result={lastResult} clips={clips} onClose={dismissResult} />
+
+      <Modal
+        open={tooShortCompleteness !== null}
+        variant="overlay"
+        onClose={dismissTooShort}
+        onConfirm={dismissTooShort}
+        labelledBy="recording-too-short-title"
+        describedBy="recording-too-short-desc"
+        className="z-[70] bg-scrim/45"
+      >
+        <div className="w-[calc(100%-2rem)] max-w-sm rounded-lg border border-divider bg-paper p-5 text-ink shadow-lg">
+          <h2 id="recording-too-short-title" className="text-base font-semibold">{RECORDING_TOO_SHORT_COPY.title}</h2>
+          <div id="recording-too-short-desc" className="mt-2 space-y-1.5 text-sm leading-relaxed text-played">
+            {tooShortCompleteness !== null && <p>{RECORDING_TOO_SHORT_COPY.body(tooShortCompleteness)}</p>}
+            <p>{RECORDING_TOO_SHORT_COPY.detail}</p>
+          </div>
+          <div className="mt-5 flex justify-end">
+            <button
+              type="button"
+              onClick={dismissTooShort}
+              className="primary-action inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold"
+            >
+              {RECORDING_TOO_SHORT_COPY.confirm}
+              <span className="text-[10px] font-normal opacity-75">{RECORDING_TOO_SHORT_COPY.keyHint}</span>
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={keyPrompt !== null}

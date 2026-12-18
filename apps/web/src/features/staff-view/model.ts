@@ -89,8 +89,14 @@ export function readStaffSource(source: string): StaffResult {
     const error = errors[0];
     return { problem: `第 ${error.position.line} 行 · ${error.message}` };
   }
-  if (!score?.measures.length) return { problem: '谱文中还没有可显示的小节。' };
-  if (score.secondaryVoice) return { problem: '当前原型支持单声部，请换一首单声部曲谱。' };
+  if (!score) return { problem: '谱文中还没有可显示的小节。' };
+  return readStaffModel(score);
+}
+
+/** 把已解析的单声部曲谱转换为五线谱模型；正式播放页与实验室共用。 */
+export function readStaffModel(score: Score): StaffResult {
+  if (!score.measures.length) return { problem: '谱文中还没有可显示的小节。' };
+  if (score.secondaryVoice) return { problem: '五线谱暂不支持双声部曲谱，请继续使用简谱。' };
 
   const key = score.metadata.key;
   const meters = getMeasureTimeSignatures(score.measures, score.metadata.timeSignature);
@@ -106,7 +112,7 @@ export function readStaffSource(source: string): StaffResult {
     for (const item of measure.original.notes) {
       const index = sourceIndex++;
       if (item.type === 'note' && (item.isGrace || item.trillType)) {
-        return { problem: `第 ${measure.original.number} 小节含倚音或波音，当前原型暂不支持。` };
+        return { problem: `第 ${measure.original.number} 小节含倚音或波音，五线谱暂不支持。` };
       }
       if (item.type === 'breath') {
         if (item.barlineSide || !segment || segment.measure !== measure) {

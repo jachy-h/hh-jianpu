@@ -20,7 +20,7 @@ function buildClip(id: string, createdAt: number, fields: Partial<RecordingClip>
 
 describe('练习海报折线数据', () => {
   it('第一次仅显示本次成绩', () => {
-    expect(getRecordingResultHistory(RESULT, [])).toEqual([{ id: 'current', total: 100, partial: false }]);
+    expect(getRecordingResultHistory(RESULT, [])).toEqual([{ id: 'current', total: 100, pitchScore: 100, partial: false }]);
   });
 
   it('按录音时间排列，并跳过其他曲谱、未来录音、重复项和无评分录音', () => {
@@ -34,9 +34,9 @@ describe('练习海报折线数据', () => {
       buildClip('first', 1),
       partial,
     ])).toEqual([
-      { id: 'first', total: 100, partial: false },
-      { id: 'partial', total: 40, partial: true },
-      { id: 'current', total: 100, partial: false },
+      { id: 'first', total: 100, pitchScore: 100, partial: false },
+      { id: 'partial', total: 40, pitchScore: 40, partial: true },
+      { id: 'current', total: 100, pitchScore: 100, partial: false },
     ]);
   });
 
@@ -60,21 +60,35 @@ describe('练习海报折线数据', () => {
     expect(points.slice(0, groups.length).map(point => point.average?.count)).toEqual(groups);
     const offset = groups.reduce((sum, size) => sum + size, 0);
     expect(points.slice(groups.length)).toEqual([
-      ...clips.slice(offset).map(({ id }) => ({ id, total: 100, partial: false })),
-      { id: 'current', total: 100, partial: false },
+      ...clips.slice(offset).map(({ id }) => ({ id, total: 100, pitchScore: 100, partial: false })),
+      { id: 'current', total: 100, pitchScore: 100, partial: false },
     ]);
   });
 
   it('每次练习等权，混合组按单次分数求均值并四舍五入，无效和重复记录不占名额', () => {
     const partial = buildClip('partial', 1, { completeness: 0.2 });
-    const full = buildClip('full', 2, { pitchTrack: FULL_PITCH.map((p, i) => i ? p : { ...p, m: 66 }) });
-    // 片段 20 分，全曲 85 分，平均 52.5 分。
+    const full = buildClip('full', 2, { completeness: 1, pitchTrack: FULL_PITCH.map((p, i) => i ? p : { ...p, m: 66 }) });
+    // 片段 20 分（完成度 20%），全曲 85 分（完成度 100%），平均 52.5 分。
     const points = getRecordingResultHistory(RESULT, [
       partial, full, full, buildClip('empty', 0, { pitchTrack: [] }),
       ...Array.from({ length: 8 }, (_, i) => buildClip(String(i), i + 3)),
     ]);
-    expect(points[0]).toMatchObject({ total: 53, partial: true, average: { count: 2, partialCount: 1 } });
+    expect(points[0]).toMatchObject({
+      total: 53, pitchScore: 93, completeness: 0.6, partial: true,
+      average: { count: 2, partialCount: 1 },
+    });
     expect(points[1].id).toBe('0');
+  });
+
+  it('组内包含缺少进度的旧录音时，平均节点不显示平均完成度', () => {
+    const partial = buildClip('partial', 1, { completeness: 0.2 });
+    const old = buildClip('old', 2);
+    const points = getRecordingResultHistory({ ...RESULT, createdAt: 30 }, [
+      partial, old,
+      ...Array.from({ length: 8 }, (_, i) => buildClip(String(i), i + 3)),
+    ]);
+    expect(points[0]).toMatchObject({ id: 'partial', average: { count: 2, partialCount: 1 }, pitchScore: 100, total: 60 });
+    expect(points[0].completeness).toBeUndefined();
   });
 
   it('不能整除时余数给最早的组，分组之间不重叠', () => {
@@ -83,8 +97,8 @@ describe('练习海报折线数据', () => {
     }));
     const points = getRecordingResultHistory(RESULT, clips);
     expect(points.slice(0, 2)).toEqual([
-      { id: '0', total: 40, partial: true, average: { count: 5, partialCount: 5 } },
-      { id: '5', total: 100, partial: false, average: { count: 4, partialCount: 0 } },
+      { id: '0', total: 40, pitchScore: 40, partial: true, average: { count: 5, partialCount: 5 } },
+      { id: '5', total: 100, pitchScore: 100, partial: false, average: { count: 4, partialCount: 0 } },
     ]);
     expect(points[2].id).toBe('9');
   });

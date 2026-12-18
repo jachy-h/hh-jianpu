@@ -122,34 +122,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.staff-systems {
-  position: relative;
-  min-width: 0;
+.staff-lab {
+  --staff-active-color: var(--staff-accent);
+  --staff-active-stroke: var(--staff-accent);
+  --staff-cursor-color: var(--staff-accent);
+}
+
+.staff-lab .staff-systems {
   max-height: min(65vh, 680px);
-  overflow: auto;
-}
-
-.staff-playback-cursor line {
-  stroke: var(--staff-accent);
-  stroke-width: 2;
-}
-
-.staff-system svg {
-  display: block;
-  max-width: none;
-}
-
-.staff-system .staff-active,
-.staff-system .staff-active [fill]:not([fill="none"]) {
-  fill: var(--staff-accent);
-}
-
-.staff-system .staff-active [stroke]:not([stroke="none"]) {
-  stroke: var(--staff-accent);
-}
-
-.staff-message {
-  padding: 28px 12px;
 }
 
 .staff-caption {

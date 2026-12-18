@@ -3,7 +3,7 @@ import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseJsonc } from 'jsonc-parser';
-import { createTimedScoreId } from '../../../../packages/score-library/src/scoreId.ts';
+import { createTimedScoreId } from '@hh-jianpu/score-library';
 
 /**
  * 本机开发环境的公共曲谱写入接口。

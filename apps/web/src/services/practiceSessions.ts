@@ -23,8 +23,12 @@ export interface PracticeSession {
   readonly id: string;
   readonly scoreId: string;
   readonly at: number;
-  /** 本次练习的录音评分 0–100；没有录音时缺省。 */
+  /** 本次练习的录音评分 0–100；没有录音或已删除分数时缺省。 */
   readonly total?: number;
+  /** 产生该评分的录音 ID；旧会话可以缺少。 */
+  readonly clipId?: string;
+  /** 分数被手动删除的时间；存在时不再保留 total，合并时以清除为准。 */
+  readonly scoreClearedAt?: number;
 }
 
 export interface PracticeBaseline {
@@ -54,16 +58,30 @@ let syncQueue: Promise<void> = Promise.resolve();
 
 function sanitizeSession(value: unknown): PracticeSession | null {
   if (typeof value !== 'object' || value === null) return null;
-  const record = value as { id?: unknown; scoreId?: unknown; at?: unknown; total?: unknown };
+  const record = value as {
+    id?: unknown;
+    scoreId?: unknown;
+    at?: unknown;
+    total?: unknown;
+    clipId?: unknown;
+    scoreClearedAt?: unknown;
+  };
   if (typeof record.id !== 'string' || !isSafeStorageSegment(record.id)) return null;
   if (typeof record.scoreId !== 'string' || !isSafeStorageSegment(record.scoreId)) return null;
   if (typeof record.at !== 'number' || !Number.isFinite(record.at) || record.at <= 0) return null;
-  const total = sanitizeScore(record.total);
+  const clipId = typeof record.clipId === 'string' && isSafeStorageSegment(record.clipId)
+    ? record.clipId : undefined;
+  const scoreClearedAt = typeof record.scoreClearedAt === 'number'
+    && Number.isFinite(record.scoreClearedAt) && record.scoreClearedAt > 0
+    ? record.scoreClearedAt : undefined;
+  const total = scoreClearedAt !== undefined ? undefined : sanitizeScore(record.total);
   return {
     id: record.id,
     scoreId: record.scoreId,
     at: record.at,
     ...(total !== undefined ? { total } : {}),
+    ...(clipId !== undefined ? { clipId } : {}),
+    ...(scoreClearedAt !== undefined ? { scoreClearedAt } : {}),
   };
 }
 
@@ -165,6 +183,30 @@ function pickBaseline(base: PracticeBaseline | undefined, incoming: PracticeBase
   };
 }
 
+/** 同一会话合并：已删除分数的清除标记优先于分数，其余情况保留已有评分。 */
+function mergeSession(existing: PracticeSession | undefined, incoming: PracticeSession): PracticeSession {
+  if (!existing) return incoming;
+  const clearedAt = Math.max(existing.scoreClearedAt ?? 0, incoming.scoreClearedAt ?? 0);
+  const clipId = existing.clipId ?? incoming.clipId;
+  if (clearedAt > 0) {
+    return {
+      id: existing.id,
+      scoreId: existing.scoreId,
+      at: existing.at,
+      ...(clipId !== undefined ? { clipId } : {}),
+      scoreClearedAt: clearedAt,
+    };
+  }
+  const scored = existing.total !== undefined ? existing : incoming;
+  return {
+    id: existing.id,
+    scoreId: existing.scoreId,
+    at: existing.at,
+    ...(scored.total !== undefined ? { total: scored.total } : {}),
+    ...(clipId !== undefined ? { clipId } : {}),
+  };
+}
+
 /** 会话按 ID 取并集，基线取较大值，删除记录取并集后过滤。 */
 export function mergePracticeSessions(
   base: PracticeSessionsSnapshot,
@@ -178,10 +220,7 @@ export function mergePracticeSessions(
   const sessions = new Map<string, PracticeSession>();
   for (const session of [...base.sessions, ...incoming.sessions]) {
     if (isDeletedScore(session.scoreId, deleted)) continue;
-    const existing = sessions.get(session.id);
-    // 同一会话两端合并时保留已经算出的评分，避免另一环境写回时把分数冲掉。
-    if (existing?.total !== undefined) continue;
-    sessions.set(session.id, session);
+    sessions.set(session.id, mergeSession(sessions.get(session.id), session));
   }
 
   const baselines: Record<string, PracticeBaseline> = {};
@@ -324,12 +363,13 @@ const ATTACH_WINDOW_MS = 60 * 60 * 1000;
  * 练习在起播时已经计过数，这里只补分数：
  * 找该曲谱 `at` 之前最近的一次会话（容差 60 分钟），已有分数则覆盖为最新一次录音的结果。
  */
-export function attachPracticeScore(scoreId: string, total: number, at = Date.now()): boolean {
+export function attachPracticeScore(scoreId: string, total: number, at = Date.now(), clipId?: string): boolean {
   const score = sanitizeScore(total);
   if (score === undefined || !Number.isFinite(at) || at <= 0) return false;
   const canonical = resolveScoreAlias(scoreId);
   const snapshot = loadPracticeSessions();
   if (snapshot.deleted[canonical] !== undefined) return false;
+  const validClipId = typeof clipId === 'string' && isSafeStorageSegment(clipId) ? clipId : undefined;
 
   let target: PracticeSession | null = null;
   for (const session of snapshot.sessions) {
@@ -337,13 +377,65 @@ export function attachPracticeScore(scoreId: string, total: number, at = Date.no
     if (session.at > at || at - session.at > ATTACH_WINDOW_MS) continue;
     if (!target || session.at > target.at) target = session;
   }
-  if (!target) return false;
+  if (!target || target.scoreClearedAt !== undefined) return false;
   const targetId = target.id;
 
   persistPracticeSessions({
     ...snapshot,
     sessions: snapshot.sessions.map(session =>
-      session.id === targetId ? { ...session, total: score } : session),
+      session.id === targetId
+        ? {
+          ...session,
+          total: score,
+          ...(validClipId !== undefined ? { clipId: validClipId } : {}),
+        }
+        : session),
+  });
+  void syncPracticeSessionsToFileSystem();
+  return true;
+}
+
+/**
+ * 删除一条录音对应的练习分数。
+ *
+ * 保留练习会话本身、练习次数与练习时间；优先按录音 ID 精确匹配，
+ * 旧会话没有 clipId 时沿用补写分数的时间规则。
+ */
+export function clearPracticeScoreForRecording(scoreId: string, createdAt: number, clipId?: string): boolean {
+  if (!Number.isFinite(createdAt) || createdAt <= 0) return false;
+  const canonical = resolveScoreAlias(scoreId);
+  const snapshot = loadPracticeSessions();
+  if (snapshot.deleted[canonical] !== undefined) return false;
+  const validClipId = typeof clipId === 'string' && isSafeStorageSegment(clipId) ? clipId : undefined;
+
+  let target: PracticeSession | null = null;
+  if (validClipId !== undefined) {
+    target = snapshot.sessions.find(session =>
+      session.clipId === validClipId && resolveScoreAlias(session.scoreId) === canonical) ?? null;
+  }
+  if (!target) {
+    for (const session of snapshot.sessions) {
+      if (resolveScoreAlias(session.scoreId) !== canonical) continue;
+      // 已明确属于另一条录音的会话不参与旧数据兜底。
+      if (validClipId !== undefined && session.clipId !== undefined && session.clipId !== validClipId) continue;
+      if (session.at > createdAt || createdAt - session.at > ATTACH_WINDOW_MS) continue;
+      if (session.total === undefined) continue;
+      if (!target || session.at > target.at) target = session;
+    }
+  }
+  if (!target || target.total === undefined) return false;
+  const scoreClearedAt = Math.max(Date.now(), target.at);
+  const cleared: PracticeSession = {
+    id: target.id,
+    scoreId: target.scoreId,
+    at: target.at,
+    ...(target.clipId !== undefined ? { clipId: target.clipId } : {}),
+    scoreClearedAt,
+  };
+
+  persistPracticeSessions({
+    ...snapshot,
+    sessions: snapshot.sessions.map(session => session.id === cleared.id ? cleared : session),
   });
   void syncPracticeSessionsToFileSystem();
   return true;

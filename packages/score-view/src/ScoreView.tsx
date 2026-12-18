@@ -1,7 +1,7 @@
 import './style.css';
 import React, { useMemo, useEffect, useState, useRef, useCallback } from 'react';
 import { createLayout, createNoteMetrics, getMeasureTimeSignatures, getScoreVoices } from '@hh-jianpu/core';
-import type { LayoutConfig, Score, PlaybackPosition, TimeCursor } from '@hh-jianpu/core';
+import type { LayoutConfig, Score, ScoreLayout, PlaybackPosition, TimeCursor } from '@hh-jianpu/core';
 import { PlaybackCursor, RUNNING_CAT_BOTTOM_SPACE } from './PlaybackCursor.js';
 import { CountInIndicator } from './CountInIndicator.js';
 import { countInIndicatorPlacement } from './count-in-placement.js';
@@ -13,7 +13,7 @@ import { createFollowResumeTimer } from './follow-resume.js';
 import { PitchOverlay, type PitchOverlaySource } from './pitch-overlay.js';
 import { SCORE_COLORS } from './score-colors.js';
 
-interface ScoreViewProps {
+export interface ScoreViewProps {
   /** 编辑器选区（UTF-16），与播放高亮独立。 */
   selectedSourceRange?: { from: number; to: number } | null;
   /** 点击音符或小节时返回原文范围，支持键盘确认。 */
@@ -22,6 +22,8 @@ interface ScoreViewProps {
   onClearSourceRange?: () => void;
   /** 手动滚动时报告视口顶部谱行的首小节。 */
   onScrollMeasure?: (number: number, voiceId?: 'upper' | 'lower') => void;
+  /** 任意滚动（含自动跟谱）后报告视口顶部谱行的首小节，用于切换谱式时保留浏览位置。 */
+  onVisibleMeasureChange?: (number: number) => void;
   /** 播放定位到新小节时报告小节编号。 */
   onPlaybackMeasureChange?: (number: number) => void;
   score: Score;
@@ -33,6 +35,8 @@ interface ScoreViewProps {
   layoutMode?: 'natural' | 'aligned' | 'time';
   /** 紧凑播放视图：省略重复标题和扩展说明，只保留调号与拍号。 */
   compactHeader?: boolean;
+  /** 只保留播放游标与预备拍，隐藏简谱本身；用于对齐显示五线谱行的宿主。 */
+  hideNotation?: boolean;
   /** 显式播放状态，区分暂停时仍保留的音符高亮。 */
   isPlaying?: boolean;
   /** 预备拍总拍数；与 countInRemaining 同时提供时在第一个音符左侧显示倒计时动画。 */
@@ -61,6 +65,15 @@ interface ScoreViewProps {
   pitchOverlay?: PitchOverlaySource | null;
   /** 预览/实验室用的布局覆盖；生产调用保持省略。 */
   layoutConfig?: Partial<LayoutConfig>;
+  /** 可选的外部布局变换：在共享布局上增加附加谱行空间（如五线谱+简谱对齐）。 */
+  layoutTransform?: (layout: ScoreLayout) => ScoreLayout;
+  /** 可选叠加层：与曲谱 SVG 共用滚动坐标，用于绘制对齐的附加谱行。 */
+  systemOverlay?: (context: {
+    readonly layout: ScoreLayout;
+    readonly width: number;
+    readonly height: number;
+    readonly scoreOffset: number;
+  }) => React.ReactNode;
   /** 供宿主页接入曲谱滚动区自身的焦点与键盘操作。 */
   viewportProps?: Pick<React.HTMLAttributes<HTMLDivElement>,
     'className' | 'role' | 'aria-label' | 'aria-keyshortcuts' | 'onClick' | 'onFocus' | 'onBlur' | 'onKeyDown'>
@@ -73,6 +86,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   onSourceRangeSelect,
   onClearSourceRange,
   onScrollMeasure,
+  onVisibleMeasureChange,
   onPlaybackMeasureChange,
   currentNoteIndex,
   activeNoteIndices,
@@ -81,6 +95,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   respectSourceLineBreaks,
   layoutMode,
   compactHeader = false,
+  hideNotation = false,
   isPlaying = false,
   countInTotal = 0,
   countInRemaining = 0,
@@ -98,6 +113,8 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   scrollToMeasure,
   pitchOverlay = null,
   layoutConfig,
+  layoutTransform,
+  systemOverlay,
   viewportProps,
 }) => {
   // 响应式：根据预览容器宽度自动调整
@@ -109,6 +126,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   const [viewportHeight, setViewportHeight] = useState(0);
   const userScroll = useRef(false);
   const lastVisibleMeasure = useRef<number>();
+  const lastViewportMeasure = useRef<number>();
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const interactionHeld = useRef(false);
   const previousScroll = useRef<{ layout: ReturnType<typeof createLayout>; line: number; measure: number; height: number } | null>(null);
@@ -171,7 +189,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
 
   const finalWidth = width || containerWidth;
 
-  const layout = useMemo(
+  const baseLayout = useMemo(
     () => createLayout(score, {
       width: finalWidth,
       measuresPerLine,
@@ -182,6 +200,10 @@ const ScoreView: React.FC<ScoreViewProps> = ({
       ...layoutConfig,
     }),
     [score, finalWidth, measuresPerLine, respectSourceLineBreaks, layoutMode, noteFontSize, compactHeader, layoutConfig]
+  );
+  const layout = useMemo(
+    () => layoutTransform ? layoutTransform(baseLayout) : baseLayout,
+    [baseLayout, layoutTransform]
   );
 
   const firstNote = useMemo(
@@ -396,9 +418,14 @@ const ScoreView: React.FC<ScoreViewProps> = ({
         viewportProps?.onClick?.(event);
       }} onPointerDown={() => { userScroll.current = true; }} onScroll={() => {
         const container = containerRef.current;
-        if (!container || !userScroll.current || isPlaying) return;
+        if (!container) return;
         const line = layout.lines.find(item => item.y + item.height > container.scrollTop + 20) ?? layout.lines[layout.lines.length - 1];
         const measure = line?.measures[0];
+        if (measure && lastViewportMeasure.current !== measure.measure.number) {
+          lastViewportMeasure.current = measure.measure.number;
+          onVisibleMeasureChange?.(measure.measure.number);
+        }
+        if (!userScroll.current || isPlaying) return;
         if (measure && lastVisibleMeasure.current !== measure.measure.number) {
           lastVisibleMeasure.current = measure.measure.number;
           onScrollMeasure?.(measure.measure.number, measure.voiceId);
@@ -420,6 +447,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
         userScroll.current = true;
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) setFollowPlayback(false);
       }} tabIndex={0} aria-label={viewportProps?.['aria-label'] ?? '曲谱预览'}>
+      <div className="score-canvas" style={{ width: layout.width, height: canvasHeight }}>
       <svg
         width={layout.width}
         height={canvasHeight}
@@ -456,6 +484,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
         {!compactHeader && renderExtendedMetadata(score, layout.width)}
 
         <g transform={`translate(${scoreOffset}, 0)`}>
+        {!hideNotation && (<>
         {/* 小节 */}
         {layout.lines.map((line, lineIdx) => (
           <g
@@ -532,9 +561,12 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           </g>
         ))}
 
+        </>
+        )}
         {layoutMode === 'time' && readPlaybackPosition && <PlaybackCursor layout={layout} status={playbackStatus}
           readPosition={readPlaybackPosition} onPosition={handleCursorPosition} />}
         {/* 前奏小括号（源码方括号，按行成对渲染） */}
+        {!hideNotation && (<>
         {intros.flatMap((segment) => {
           const current = voiceIndex(segment.voiceId);
           const hasActive = segment.notes.some((note) => note.index === current);
@@ -556,6 +588,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
         {pitchOverlay && !score.secondaryVoice && (
           <PitchOverlay layout={layout} score={score} noteFontSize={noteFontSize} source={pitchOverlay} />
         )}
+        </>)}
         {countInActive && firstNote && (() => {
           const placement = countInIndicatorPlacement(firstNote.x, firstNote.y, noteFontSize);
           return <CountInIndicator key={countInRemaining} x={placement.x} y={placement.y} radius={placement.radius}
@@ -563,6 +596,12 @@ const ScoreView: React.FC<ScoreViewProps> = ({
         })()}
         </g>
       </svg>
+      {systemOverlay && (
+        <div className="score-system-overlay">
+          {systemOverlay({ layout, width: layout.width, height: canvasHeight, scoreOffset })}
+        </div>
+      )}
+      </div>
       </div>
     </div>
   );

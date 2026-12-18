@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import type { PlaybackPosition, PlaybackStatus } from '@hh-jianpu/core';
 import { Player } from '../adapters/audio/synth';
 import { STAFF_LAB_COPY, STAFF_LAB_DESCRIPTION, STAFF_LAB_TITLE, STAFF_SAMPLES } from '../features/staff-lab/config';
-import { readStaffSource } from '../features/staff-lab/model';
-import type { StaffLayoutMode } from '../features/staff-lab/time-layout';
-import StaffScore from '../features/staff-lab/StaffScore';
+import { readStaffSource } from '../features/staff-view/model';
+import type { StaffLayoutMode } from '../features/staff-view/time-layout';
+import StaffScore from '../features/staff-view/StaffScore';
 import './labs.css';
 import './staff-lab.css';
 
@@ -146,7 +146,8 @@ const StaffLabPage: React.FC = () => {
                 <p>1 = {score?.metadata.key}<span aria-hidden="true"> · </span>♩ = {score?.metadata.tempo}</p>
               </header>
               <StaffScore model={result.model} compare={compare} mode={mode} activeIndex={activeIndex}
-                onReady={setReady} status={status} readPosition={readPosition} />
+                onReady={setReady} status={status} readPosition={readPosition}
+                errorMessage={STAFF_LAB_COPY.drawingError} />
             </>
           ) : <p className="staff-message" role="status">{result.problem}</p>}
         </section>
