@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { Button } from './shadcn';
 import Modal from './Modal';
 
 interface LoadingDialogProps {
@@ -12,7 +13,7 @@ const LoadingDialog: React.FC<LoadingDialogProps> = ({ onClose }) => {
     <Modal open onClose={onClose} labelledBy={titleId} className="max-w-sm">
       <div className="flex items-center justify-between gap-4 p-4">
         <p id={titleId} role="status" className="text-sm text-played">加载中…</p>
-        <button type="button" onClick={onClose} className="rounded-md px-3 py-2 text-sm hover:bg-canvas">关闭</button>
+        <Button type="button" variant="ghost" onClick={onClose}>关闭</Button>
       </div>
     </Modal>
   );

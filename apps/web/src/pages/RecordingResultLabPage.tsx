@@ -1,5 +1,6 @@
+import { LabHeader } from '../components/Labs/LabHeader';
+import { Button, Textarea } from '../components/ui/shadcn';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { parse } from '@hh-jianpu/core';
 import { loadRecordingResultDefaults, saveRecordingResultDefaults } from '../components/Player/recordingResultDefaults';
 import { HARMONICA_ARTWORK } from '../components/Player/result-templates';
@@ -165,17 +166,20 @@ export default function RecordingResultLabPage() {
   const status = !canRender ? score ? LAB_COPY.empty : LAB_COPY.invalid : current?.failed ? LAB_COPY.renderError : LAB_COPY.pending;
 
   return (
-    <main className="result-lab">
-      <header className="result-lab-header">
-        <Link to="/labs">← 实验室</Link>
-        <h1>{RESULT_LAB_TITLE}</h1>
-      </header>
+    <main className="lab-shell result-lab">
+      <LabHeader title={RESULT_LAB_TITLE} description="调整练习成绩与谱面的构图，预览并导出明信片。" />
       <div className="result-lab-workspace">
         <section className="result-lab-stage" aria-label={LAB_COPY.preview}>
-          <div className="result-lab-toolbar" role="group" aria-label="对比配置">
+          <div className="result-lab-stage-header">
+            <h2>明信片预览</h2>
+            {current?.url && canRender
+              ? <Button asChild><a download={`${title}-结算实验.png`} href={current.url}>{LAB_COPY.download}</a></Button>
+              : <Button disabled>{LAB_COPY.download}</Button>}
+          </div>
+          <div className="result-lab-toolbar result-lab-modes" role="group" aria-label="对比配置">
             {(['draft', 'baseline', 'saved'] as const).map(value => (
-              <button key={value} aria-pressed={mode === value} disabled={value === 'saved' && !saved}
-                onClick={() => { setMode(value); setMessage(''); setCopyFallback(null); }}>{LAB_COPY[value]}</button>
+              <Button variant={mode === value ? 'default' : 'ghost'} key={value} aria-pressed={mode === value} disabled={value === 'saved' && !saved}
+                onClick={() => { setMode(value); setMessage(''); setCopyFallback(null); }}>{LAB_COPY[value]}</Button>
             ))}
           </div>
           <div className="result-lab-image" style={{
@@ -202,22 +206,19 @@ export default function RecordingResultLabPage() {
             </div>
           )}
           <div className="result-lab-toolbar result-lab-actions">
-            {current?.url && canRender
-              ? <a className="result-lab-download" download={`${title}-结算实验.png`} href={current.url}>{LAB_COPY.download}</a>
-              : <button disabled>{LAB_COPY.download}</button>}
-            <button onClick={() => { setSaved(draft); setMessage('已暂存实验配置'); }} disabled={mode !== 'draft'}>{LAB_COPY.save}</button>
-            <button onClick={() => { void copyConfig(); }}>{LAB_COPY.copy}</button>
+            <Button variant="outline" onClick={() => { setSaved(draft); setMessage('已暂存实验配置'); }} disabled={mode !== 'draft'}>{LAB_COPY.save}</Button>
+            <Button variant="outline" onClick={() => { void copyConfig(); }}>{LAB_COPY.copy}</Button>
             {mode === 'saved' && saved && (
-              <button onClick={() => { setDraft(saved); setMode('draft'); setMessage(''); }}>以这版继续调整</button>
+              <Button variant="outline" onClick={() => { setDraft(saved); setMode('draft'); setMessage(''); }}>以这版继续调整</Button>
             )}
-            <button onClick={resetDraft}>{LAB_COPY.reset}</button>
-            <button onClick={saveDefaults} disabled={mode === 'baseline'} aria-describedby="result-lab-save-defaults-hint">
+            <Button variant="outline" onClick={resetDraft}>{LAB_COPY.reset}</Button>
+            <Button variant="outline" onClick={saveDefaults} disabled={mode === 'baseline'} aria-describedby="result-lab-save-defaults-hint">
               {LAB_COPY.saveDefaults}
-            </button>
+            </Button>
           </div>
           <p id="result-lab-save-defaults-hint" className="result-lab-help">{LAB_COPY.saveDefaultsHint}</p>
           {message && <p className="result-lab-help" role="status">{message}</p>}
-          {copyFallback && <textarea className="result-lab-copy" readOnly rows={6} aria-label={LAB_COPY.copy} value={copyFallback} />}
+          {copyFallback && <Textarea className="result-lab-copy" readOnly rows={6} aria-label={LAB_COPY.copy} value={copyFallback} />}
           {paper && config.sample === 'custom' && parsed.errors.length > 0 && (
             <ul className="result-lab-errors" aria-label="简谱解析提示">
               {parsed.errors.slice(0, 4).map(({ position, message: diagnostic }, index) => (

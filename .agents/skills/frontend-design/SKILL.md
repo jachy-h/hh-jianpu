@@ -8,6 +8,13 @@ This skill guides creation of distinctive, production-grade frontend interfaces 
 
 The user provides frontend requirements: a component, page, application, or interface to build. They may include context about the purpose, audience, or technical constraints.
 
+## 哈哈简谱的界面约定
+
+- 写 UI 优先复用项目的 shadcn/ui 组件。先检查 `apps/web/src/components/ui`，再为确实缺失的通用组件引入对应的库实现。
+- 沿用项目现有视觉风格和语义色板。字号、圆角、按钮高度与间距取自 `ui-tokens.css` 和 `docs/ui-design-system.md`。实验室标题复用 `LabHeader`。
+- 同一工具栏中的按钮与表单控件使用同一尺寸。成对的面板共用标题栏高度和边距，左右边缘对齐页标题。图标按钮保留可读名称、键盘焦点和禁用状态。
+- 在真实预览里检查桌面和窄屏。检查标题及内容边缘、同组控件高度、长标签换行、交互反馈及横向溢出。
+
 ## Design Thinking
 
 Before coding, understand the context and commit to a BOLD aesthetic direction:

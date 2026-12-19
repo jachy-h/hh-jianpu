@@ -1,3 +1,4 @@
+import { LabHeader } from '../components/Labs/LabHeader';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { parse, scheduleNotes } from '@hh-jianpu/core';
@@ -5,7 +6,9 @@ import { Player } from '../adapters/audio/synth';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { getStorageLocation } from '../services/storageLocation';
 import { getFilesystemSyncError, loadMyScores, scanScoresFromFileSystem } from '../services/myScores';
-import { PLAYBACK_INSTRUMENTS, TIMBRE_ASSETS, TIMBRE_CATALOG } from '../services/timbres';
+import { PLAYBACK_INSTRUMENTS, SELECTABLE_TIMBRES, TIMBRE_ASSETS } from '../services/timbres';
+import Select from '../components/ui/Select';
+import { Badge, Button, Card } from '../components/ui/shadcn';
 import './labs.css';
 import './timbre-lab.css';
 
@@ -108,35 +111,36 @@ const TimbreLabPage: React.FC = () => {
   };
 
   return (
-    <main className="labs-page">
-      <header className="labs-header"><Link to="/labs">← 返回实验室</Link><span>HH JIANPU / LABS</span></header>
-      <section className="labs-content timbre-content">
-        <div className="labs-intro">
-          <h1>音色</h1>
-          <div>选择本地曲谱，用不同乐器的实录音色试听。</div>
+    <main className="lab-shell labs-page">
+      <LabHeader title="音色" description="选择曲谱，试听钢琴、古典吉他和小提琴的实录音色。" />
+      <section className="labs-content lab-body">
+        <div className="timbre-score">
+          <label htmlFor="timbre-preview-score">试听曲谱</label>
+          <Select
+            id="timbre-preview-score"
+            value={selected?.id ?? ''}
+            onChange={setSelectedId}
+            disabled={!selected}
+            placeholder="暂无本地曲谱 · 使用示例短句"
+            options={[
+              ...scores.map(score => ({ value: score.id, label: score.title || '未命名曲谱', group: '我的谱子' })),
+              ...LIBRARY_GROUPS.flatMap(group => group.scores.map(score => ({
+                value: score.id, label: score.title, group: group.name,
+              }))),
+            ]}
+          />
         </div>
-        <label className="timbre-score">
-          试听曲谱
-          <select value={selected?.id ?? ''} onChange={event => setSelectedId(event.target.value)} disabled={!selected}>
-            {!selected && <option value="">暂无本地曲谱 · 使用示例短句</option>}
-            {scores.length > 0 && <optgroup label="我的谱子">
-              {scores.map(score => <option key={score.id} value={score.id}>{score.title || '未命名曲谱'}</option>)}
-            </optgroup>}
-            {LIBRARY_GROUPS.map(group => <optgroup key={group.id} label={group.name}>
-              {group.scores.map(score => <option key={score.id} value={score.id}>{score.title}</option>)}
-            </optgroup>)}
-          </select>
-        </label>
         {directoryError && <p role="status">{directoryError} <Link to="/">前往我的谱子检查存储位置</Link></p>}
         <ul className="timbre-grid">
-          {TIMBRE_CATALOG.map(instrument => {
+          {SELECTABLE_TIMBRES.map(instrument => {
             const active = activeId === instrument.voice.id;
             const action = active ? '停止' : '试听';
             return (
-              <li className="timbre-card" key={instrument.voice.id}>
-                <div className="timbre-picture">
-                  <img src={`${TIMBRE_ASSETS}${instrument.image}.jpg`} alt="" width="512" height="512" />
-                  <button
+              <Card asChild key={instrument.voice.id}><li className="timbre-card">
+                <div className={instrument.image ? 'timbre-picture' : 'timbre-picture timbre-picture-plain'}>
+                  {instrument.image && <img src={`${TIMBRE_ASSETS}${instrument.image}.jpg`} alt="" width="512" height="512" />}
+                  <Button
+                    size={null}
                     type="button"
                     className="timbre-preview"
                     aria-label={`${action}${instrument.voice.label}`}
@@ -144,13 +148,13 @@ const TimbreLabPage: React.FC = () => {
                     onClick={() => void handlePreview(instrument.voice.id)}
                   >
                     <span aria-hidden="true">{active ? '■' : '▶'}</span> {action}
-                  </button>
+                  </Button>
                 </div>
                 <div className="timbre-card-caption">
                   <h2>{instrument.voice.label}</h2>
-                  <span className="timbre-card-tuning">{instrument.tuning}</span>
+                  <Badge>{instrument.source}{instrument.detail && ` · ${instrument.detail}`}</Badge>
                 </div>
-              </li>
+              </li></Card>
             );
           })}
         </ul>

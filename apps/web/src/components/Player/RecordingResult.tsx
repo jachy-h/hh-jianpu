@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { readDesignColor } from '@hh-jianpu/score-view';
@@ -226,24 +227,24 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
           <div className="practice-result-config">
             <div className="practice-result-segment" role="group" aria-label={RESULT_CONFIG_COPY.instrumentLabel}>
               {RESULT_INSTRUMENT_OPTIONS.map(option => (
-                <button type="button" key={option.id} aria-pressed={instrument === option.id}
+                <Button variant="unstyled" size={null} type="button" key={option.id} aria-pressed={instrument === option.id}
                   disabled={downloadPhase === 'pending'} onClick={() => handleInstrumentChange(option.id)}>
                   {option.label}
-                </button>
+                </Button>
               ))}
             </div>
             <div className="practice-result-segment" role="group" aria-label={RESULT_CONFIG_COPY.formatLabel}>
               {RESULT_FORMAT_OPTIONS.map(option => (
-                <button type="button" key={option.id} aria-pressed={(withPostcard ? 'postcard' : 'poster') === option.id}
+                <Button variant="unstyled" size={null} type="button" key={option.id} aria-pressed={(withPostcard ? 'postcard' : 'poster') === option.id}
                   disabled={downloadPhase === 'pending'} onClick={() => handleFormatChange(option.id)}>
                   {option.label}
-                </button>
+                </Button>
               ))}
             </div>
-            <button type="button" className="practice-result-adjust" aria-expanded={adjustOpen}
+            <Button variant="unstyled" size={null} type="button" className="practice-result-adjust" aria-expanded={adjustOpen}
               aria-controls="practice-result-settings" onClick={() => setAdjustOpen(open => !open)}>
               {adjustOpen ? RESULT_CONFIG_COPY.collapse : RESULT_CONFIG_COPY.adjust}
-            </button>
+            </Button>
           </div>
           {adjustOpen && (
             <RecordingResultLayoutControl defaults={defaults} hidden={hidden} disabled={downloadPhase === 'pending'}
@@ -266,10 +267,10 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
               )}
             </RecordingResultLayoutControl>
           )}
-          <button type="button" className="practice-result-continue" onClick={onClose}>
+          <Button variant="unstyled" size={null} type="button" className="practice-result-continue" onClick={onClose}>
             <span>继续练习</span>
             <span className="practice-result-continue-keys" aria-hidden="true">回车 / 空格</span>
-          </button>
+          </Button>
           <div className="practice-result-links">
             <RecordingScoreTip key={clipId}>
               <p>{partial && score.grade === 'keep-going' ? '这一段已经留下记录，下次再试试。' : score.message}</p>
@@ -281,10 +282,10 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
               <p>{RECORDING_COMPLETENESS_RULE}</p>
               <p>{RESULT_CONFIG_COPY.chartHint}</p>
             </RecordingScoreTip>
-            <button type="button" className="practice-result-download" onClick={handleDownload} disabled={downloadPhase === 'pending' || (withPostcard && !postcard)}
+            <Button variant="unstyled" size={null} type="button" className="practice-result-download" onClick={handleDownload} disabled={downloadPhase === 'pending' || (withPostcard && !postcard)}
               aria-describedby={postcard ? 'practice-result-download-hint' : undefined}>
               {downloadPhase === 'pending' ? '正在生成…' : '下载图片'}
-            </button>
+            </Button>
           </div>
           {postcard && (
             <p className="practice-result-download-hint" id="practice-result-download-hint">

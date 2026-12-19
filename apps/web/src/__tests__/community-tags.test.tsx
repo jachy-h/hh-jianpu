@@ -14,7 +14,7 @@ import {
 describe('统一标签输入组件', () => {
   it('统一标签组件支持展示、移除与添加按钮', () => {
     const display = renderToStaticMarkup(<Tag tag="流行" />);
-    expect(display).toContain('rounded-[4px]');
+    expect(display).toContain('rounded-sm');
     expect(display).toContain('bg-transparent');
     expect(display).toContain('border-divider');
     expect(display).toContain('text-[11px]');

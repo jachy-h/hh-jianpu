@@ -1,5 +1,7 @@
+import { LabHeader } from '../components/Labs/LabHeader';
+import Select from '../components/ui/Select';
+import { Button, Textarea } from '../components/ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import type { PlaybackPosition, PlaybackStatus } from '@hh-jianpu/core';
 import { Player } from '../adapters/audio/synth';
 import { STAFF_LAB_COPY, STAFF_LAB_DESCRIPTION, STAFF_LAB_TITLE, STAFF_SAMPLES } from '../features/staff-lab/config';
@@ -88,48 +90,43 @@ const StaffLabPage: React.FC = () => {
       : status === 'playing' ? STAFF_LAB_COPY.playing : status === 'paused' ? STAFF_LAB_COPY.paused : '';
 
   return (
-    <main className="labs-page staff-lab">
-      <header className="labs-header"><Link to="/labs">← 返回实验室</Link></header>
+    <main className="lab-shell labs-page staff-lab">
+      <LabHeader title={STAFF_LAB_TITLE} description={STAFF_LAB_DESCRIPTION} />
       <div className="staff-lab-content">
-        <div className="staff-lab-intro">
-          <h1>{STAFF_LAB_TITLE}</h1>
-          <p>{STAFF_LAB_DESCRIPTION}</p>
-        </div>
         <div className="staff-controls">
           <label className="staff-song">
-            <span>曲谱</span>
-            <select value={sampleId} onChange={event => {
-              const nextId = event.currentTarget.value;
+            <span className="staff-field-label">曲谱</span>
+            <Select ariaLabel="曲谱" value={sampleId} className="min-w-36" onChange={nextId => {
               handleSourceChange(STAFF_SAMPLES.find(value => value.id === nextId)?.source ?? customSource);
               setSampleId(nextId);
-            }}>
-              {STAFF_SAMPLES.map(value => <option key={value.id} value={value.id}>{value.name}</option>)}
-              <option value="">{STAFF_LAB_COPY.custom}</option>
-            </select>
+            }} options={[
+              ...STAFF_SAMPLES.map(sample => ({ value: sample.id, label: sample.name })),
+              { value: '', label: STAFF_LAB_COPY.custom },
+            ]} />
           </label>
           <label className="staff-layout">
-            <span>{STAFF_LAB_COPY.layout}</span>
-            <select value={mode} onChange={event => setMode(event.currentTarget.value === 'time' ? 'time' : 'natural')}>
-              <option value="natural">{STAFF_LAB_COPY.natural}</option>
-              <option value="time">{STAFF_LAB_COPY.time}</option>
-            </select>
+            <span className="staff-field-label">{STAFF_LAB_COPY.layout}</span>
+            <Select ariaLabel={STAFF_LAB_COPY.layout} value={mode} onChange={setMode} className="min-w-24" options={[
+              { value: 'natural', label: STAFF_LAB_COPY.natural },
+              { value: 'time', label: STAFF_LAB_COPY.time },
+            ]} />
           </label>
           <label className="staff-compare">
             <input type="checkbox" checked={compare} onChange={event => setCompare(event.currentTarget.checked)} />
             {STAFF_LAB_COPY.compare}
           </label>
           <div className="staff-transport">
-            <button className="staff-play" type="button" disabled={!ready || !score || preparing}
+            <Button variant="default" type="button" disabled={!ready || !score || preparing}
               onClick={() => void handlePlay()}>
               {status === 'playing' ? '暂停' : status === 'paused' ? '继续' : '播放'}
-            </button>
-            <button type="button" disabled={status === 'idle' && !preparing} onClick={handleStop}>停止</button>
+            </Button>
+            <Button variant="outline" type="button" disabled={status === 'idle' && !preparing} onClick={handleStop}>停止</Button>
           </div>
         </div>
         {!sample && (
           <label className="staff-source">
             {STAFF_LAB_COPY.sourceLabel}
-            <textarea rows={6} value={customSource} placeholder={STAFF_LAB_COPY.sourcePlaceholder}
+            <Textarea rows={6} value={customSource} placeholder={STAFF_LAB_COPY.sourcePlaceholder}
               spellCheck={false} onChange={event => {
                 const next = event.currentTarget.value;
                 handleSourceChange(next);

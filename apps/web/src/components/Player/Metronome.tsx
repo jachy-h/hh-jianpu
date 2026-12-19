@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useEffect, useRef, useState } from 'react';
 import type { PlaybackStatus } from '@hh-jianpu/core';
 import { useStore } from '../../store/useStore';
@@ -85,7 +86,7 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
   if (!isDesktop && !mobilePanelOpen) {
     return (
       <Tooltip content="节拍器" placement="top">
-        <button
+        <Button variant="unstyled" size={null}
           type="button"
           onClick={() => setMobilePanelOpen(true)}
           aria-label={`打开节拍器，当前速度 ${tempo} BPM`}
@@ -98,7 +99,7 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
           </svg>
           <span className="font-mono tabular-nums text-highlight">{tempo}</span>
           <span className="text-played">BPM</span>
-        </button>
+        </Button>
       </Tooltip>
     );
   }
@@ -142,25 +143,25 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
       {!isDesktop && (
         <div className="flex items-center gap-2 rounded-full border border-barline bg-paper px-3 py-1.5 text-xs shadow-sm">
           <span className="font-medium text-ink">节拍器</span>
-          <button
+          <Button variant="unstyled" size={null}
             type="button"
             onClick={() => setMobilePanelOpen(false)}
             aria-label="收起节拍器"
             className="rounded-full px-1.5 text-played hover:bg-canvas hover:text-ink"
           >
             ✕
-          </button>
+          </Button>
         </div>
       )}
       {!isDesktop && (
         <div className="flex items-center gap-1 rounded-full border border-barline bg-paper px-2 py-1 text-[11px] shadow-sm" role="group" aria-label="练习倍速">
           <span className="px-1 text-played">倍速</span>
           {PRACTICE_SPEEDS.map(speed => (
-            <button key={speed} type="button" aria-pressed={scoreTempo != null && tempo === Math.round(scoreTempo * speed)}
+            <Button variant="unstyled" size={null} key={speed} type="button" aria-pressed={scoreTempo != null && tempo === Math.round(scoreTempo * speed)}
               onClick={() => { if (scoreTempo) onTempoChange(scoreTempo * practiceSpeed); onPracticeSpeedChange(speed); }}
               className="rounded-md px-2 py-1 text-played hover:bg-canvas aria-pressed:bg-selection aria-pressed:text-link">
               {speed}×
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -168,10 +169,10 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
         <div className="cat-speed-menu" role="group" aria-label="练习倍速">
           <span>练习倍速</span>
           {PRACTICE_SPEEDS.map(speed => (
-            <button key={speed} type="button" aria-pressed={scoreTempo != null && tempo === Math.round(scoreTempo * speed)}
+            <Button variant="unstyled" size={null} key={speed} type="button" aria-pressed={scoreTempo != null && tempo === Math.round(scoreTempo * speed)}
               onClick={() => { if (scoreTempo) onTempoChange(scoreTempo * practiceSpeed); onPracticeSpeedChange(speed); }}>
               {speed}×
-            </button>
+            </Button>
           ))}
         </div>
       )}

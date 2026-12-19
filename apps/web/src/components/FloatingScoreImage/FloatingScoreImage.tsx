@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useEffect, useRef, useState } from 'react';
 import Tooltip from '../ui/Tooltip';
 import './FloatingScoreImage.css';
@@ -82,7 +83,7 @@ export const FloatingScoreImage: React.FC<FloatingScoreImageProps> = ({
           moved.current = false;
         }}>
         <Tooltip content="拖动原图，可用方向键移动" placement="bottom">
-          <button type="button" className="floating-image-grip"
+          <Button variant="unstyled" size={null} type="button" className="floating-image-grip"
             aria-label="移动原图"
             onKeyDown={event => {
               const steps: Record<string, [number, number]> = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] };
@@ -91,16 +92,16 @@ export const FloatingScoreImage: React.FC<FloatingScoreImageProps> = ({
               if (!step || !rect) return;
               event.preventDefault();
               setPosition(clamp(rect.left + step[0], rect.top + step[1]));
-            }}><span aria-hidden="true">⠿</span> 原图</button>
+            }}><span aria-hidden="true">⠿</span> 原图</Button>
         </Tooltip>
         <Tooltip content={name} placement="bottom">
           <span className="floating-image-filename">{name}</span>
         </Tooltip>
-        <button type="button" className="floating-image-action" aria-expanded={!collapsed} onClick={onToggle}>
+        <Button variant="unstyled" size={null} type="button" className="floating-image-action" aria-expanded={!collapsed} onClick={onToggle}>
           {collapsed ? '展开' : '折叠'}
-        </button>
+        </Button>
         {onClose && (
-          <button type="button" className="floating-image-action" aria-label="关闭原图" onClick={onClose}>×</button>
+          <Button variant="unstyled" size={null} type="button" className="floating-image-action" aria-label="关闭原图" onClick={onClose}>×</Button>
         )}
       </div>
       {!collapsed && <div className="floating-image-scroll">

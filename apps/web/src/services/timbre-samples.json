@@ -1,74 +1,34 @@
 {
   "harmonica": {
-    "C4": {
-      "url": "harmonica-f/C4.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
+    "G#4": {
+      "url": "harmonica-freesound/Gs4.wav",
+      "loopStart": 0.12,
+      "loopEnd": 0.77865625
     },
-    "E4": {
-      "url": "harmonica-f/E4.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
-    },
-    "E5": {
-      "url": "harmonica-f/E5.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
-    },
-    "E6": {
-      "url": "harmonica-f/E6.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
-    },
-    "G4": {
-      "url": "harmonica-f/G4.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
-    },
-    "G5": {
-      "url": "harmonica-f/G5.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
-    },
-    "G6": {
-      "url": "harmonica-f/G6.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
-    },
-    "A4": {
-      "url": "harmonica-f/A4.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
-    },
-    "A5": {
-      "url": "harmonica-f/A5.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
+    "B4": {
+      "url": "harmonica-freesound/B4.wav",
+      "loopStart": 0.12,
+      "loopEnd": 0.7849375
     },
     "C5": {
-      "url": "harmonica-f/C5.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
+      "url": "harmonica-freesound/C5.wav",
+      "loopStart": 0.12,
+      "loopEnd": 0.77996875
     },
-    "C6": {
-      "url": "harmonica-f/C6.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
+    "E5": {
+      "url": "harmonica-freesound/E5.wav",
+      "loopStart": 0.1056875,
+      "loopEnd": 0.37209375
     },
-    "C7": {
-      "url": "harmonica-f/C7.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
+    "G#5": {
+      "url": "harmonica-freesound/Gs5.wav",
+      "loopStart": 0.12,
+      "loopEnd": 0.7831875
     },
-    "F4": {
-      "url": "harmonica-f/F4.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
-    },
-    "F5": {
-      "url": "harmonica-f/F5.mp3",
-      "loopStart": 1.25,
-      "loopEnd": 2.5
+    "E6": {
+      "url": "harmonica-freesound/E6.wav",
+      "loopStart": 0.12,
+      "loopEnd": 0.787125
     }
   },
   "harmonica-c": {
@@ -266,6 +226,80 @@
       "url": "violin/G6.mp3",
       "loopStart": 1.25,
       "loopEnd": 2.5
+    }
+  },
+  "xiao": {
+    "C4": {
+      "url": "xiao/C4.wav",
+      "loopStart": 0.12,
+      "loopEnd": 0.54484375
+    },
+    "D4": {
+      "url": "xiao/D4.wav",
+      "loopStart": 0.06615625,
+      "loopEnd": 0.22325
+    },
+    "F4": {
+      "url": "xiao/F4.wav",
+      "loopStart": 0.12,
+      "loopEnd": 0.80078125
+    },
+    "G4": {
+      "url": "xiao/G4.wav",
+      "loopStart": 0.065125,
+      "loopEnd": 0.2209375
+    },
+    "A4": {
+      "url": "xiao/A4.wav",
+      "loopStart": 0.0601875,
+      "loopEnd": 0.20328125
+    },
+    "C5": {
+      "url": "xiao/C5.wav",
+      "loopStart": 0.11253125,
+      "loopEnd": 0.39771875
+    },
+    "F5": {
+      "url": "xiao/F5.wav",
+      "loopStart": 0.07153125,
+      "loopEnd": 0.24615625
+    },
+    "A5": {
+      "url": "xiao/A5.wav",
+      "loopStart": 0.0545625,
+      "loopEnd": 0.18334375
+    }
+  },
+  "dizi": {
+    "A4": {
+      "url": "dizi/A4.wav",
+      "loopStart": 0.0973125,
+      "loopEnd": 0.34103125
+    },
+    "C#5": {
+      "url": "dizi/Cs5.wav",
+      "loopStart": 0.12,
+      "loopEnd": 0.713625
+    },
+    "E5": {
+      "url": "dizi/E5.wav",
+      "loopStart": 0.08978125,
+      "loopEnd": 0.3129375
+    },
+    "F#5": {
+      "url": "dizi/Fs5.wav",
+      "loopStart": 0.09478125,
+      "loopEnd": 0.33209375
+    },
+    "A5": {
+      "url": "dizi/A5.wav",
+      "loopStart": 0.118375,
+      "loopEnd": 0.41946875
+    },
+    "C#6": {
+      "url": "dizi/Cs6.wav",
+      "loopStart": 0.12,
+      "loopEnd": 0.6765625
     }
   }
 }

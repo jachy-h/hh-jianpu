@@ -1,16 +1,8 @@
-.labs-page.instrument-follow-page { padding: 14px clamp(14px, 4vw, 60px); }
-.instrument-follow-page .labs-content { min-width: 0; width: min(100%, 1060px); margin: 10px auto 12px; }
+.instrument-follow-page .labs-content { min-width: 0; width: min(100%, 70rem); margin: 0 auto 12px; }
 .instrument-follow-intro { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .instrument-follow-intro h1 { margin: 0; font-size: clamp(28px, 3.5vw, 36px); line-height: 1.15; font-weight: 400; }
 .instrument-follow-intro p { margin-top: 4px; color: var(--hh-text-secondary); font: 14px/1.5 sans-serif; }
 .instrument-layout-controls { display: none; gap: 4px; font: 14px/1.4 sans-serif; }
-.instrument-layout-controls button,
-.instrument-follow-buttons button { min-height: 44px; padding: 6px 12px; border: 1px solid var(--hh-control-border); border-radius: 8px; white-space: nowrap; }
-.instrument-layout-controls button[aria-pressed="true"],
-.instrument-follow-buttons button:first-child { border-color: var(--hh-focus); background: var(--hh-primary); color: var(--hh-primary-foreground); }
-.instrument-follow-buttons button:disabled { opacity: .5; }
-.instrument-layout-controls button:focus-visible,
-.instrument-follow-buttons button:focus-visible { outline: 2px solid var(--hh-outline); outline-offset: 3px; }
 .instrument-follow-controls { display: grid; gap: 8px; align-items: end; margin-bottom: 8px; font: 14px/1.4 sans-serif; }
 .instrument-field { min-width: 0; display: grid; gap: 3px; }
 .instrument-follow-tuning-note { margin: -4px 0 8px; color: var(--hh-text-secondary); font: 12px/1.45 sans-serif; }
@@ -39,25 +31,47 @@
   .instrument-follow-practice[data-layout="side-by-side"] { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 12px; }
 }
 .harmonica-instrument { margin: 0; }
-.harmonica-legend { display: flex; flex-wrap: wrap; gap: 6px; font: 13px/1.5 sans-serif; }
-.harmonica-legend span { padding: 2px 9px; border-radius: 5px; color: white; }
-.harmonica-graphic { display: block; width: 100%; max-width: 760px; height: auto; margin: 10px auto 0; }
-.harmonica-shell { fill: #e8ede3; stroke: #3c5346; stroke-width: 2; }
-.harmonica-divider { stroke: #b7c5b9; stroke-width: 2; }
-.harmonica-graphic [data-hole] circle { fill: #fffdf5; stroke: #596f62; stroke-width: 2; }
-.harmonica-graphic [data-hole] text { fill: #253a30; font: 600 23px sans-serif; }
-.harmonica-graphic [data-breath] text { fill: white; }
-.harmonica-legend [data-breath="blow"] { background: #18569b; }
-.harmonica-legend [data-breath="draw"] { background: #a23f10; }
-.harmonica-graphic [data-breath="blow"] circle { fill: #18569b; stroke: #103a70; }
-.harmonica-graphic [data-breath="draw"] circle { fill: #a23f10; stroke: #79300f; }
-.harmonica-slide { fill: #e8ede3; stroke: #3c5346; stroke-width: 2; }
-.harmonica-legend [data-slide="pressed"] { background: #633c88; }
-.harmonica-graphic [data-slide="pressed"] { fill: #633c88; stroke: #3e2059; }
+.harmonica-body {
+  max-width: 840px;
+  margin: 8px auto;
+  padding: 4px;
+  border: 3px solid #a5a9ad;
+  border-radius: 18px;
+  background: #d8dade;
+  color: #30343a;
+  font-family: sans-serif;
+}
+.harmonica-chart { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; text-align: center; }
+.harmonica-chart caption { padding: 6px 0 2px; font-size: clamp(13px, 2vw, 18px); font-weight: 700; }
+.harmonica-chart thead { font-size: clamp(10px, 1.35vw, 14px); }
+.harmonica-chart thead th { padding-bottom: 4px; }
+.harmonica-chart th:first-child { width: 3.6em; }
+.harmonica-chart tbody { background: #252829; }
+.harmonica-chart tbody th { padding-inline: 2px; color: var(--harmonica-cell); font-size: clamp(9px, 1.25vw, 13px); }
+.harmonica-chart td { padding: 2px 1px; }
+.harmonica-chart [data-breath="blow"] { --harmonica-cell: #d6f2df; --harmonica-ink: #205f46; }
+.harmonica-chart [data-breath="draw"] { --harmonica-cell: #dbe9fa; --harmonica-ink: #234f82; }
+.harmonica-note {
+  position: relative;
+  display: block;
+  border-radius: 4px;
+  padding: 7px 0;
+  background: var(--harmonica-cell);
+  color: var(--harmonica-ink);
+  font: 700 clamp(10px, 1.6vw, 19px)/1 sans-serif;
+}
+.harmonica-octave { position: absolute; inset-inline: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.harmonica-octave[data-position="above"] { bottom: calc(100% - 6px); }
+.harmonica-octave[data-position="below"] { top: calc(100% - 6px); }
+.harmonica-octave i { width: 2px; height: 2px; border-radius: 50%; background: currentColor; }
+.harmonica-note[data-slide="true"] { color: #633c88; }
+.harmonica-chart .harmonica-note[aria-current="true"] { background: var(--harmonica-ink); color: white; box-shadow: inset 0 0 0 2px #ffdf7a; }
+.harmonica-footer { display: flex; justify-content: flex-end; margin-top: 4px; }
+.harmonica-slide { padding: 2px 9px; border-radius: 7px; background: #f6f6f8; font: 600 12px/1.5 sans-serif; }
+.harmonica-slide[data-pressed="true"] { background: #633c88; color: white; }
 .harmonica-cue { min-height: 2em; text-align: center; font: 15px/1.6 sans-serif; }
 @media (max-width: 420px) {
   .instrument-follow-page { padding-inline: 14px; }
-  .harmonica-graphic [data-hole] text { font-size: 26px; }
 }
 
 .instrument-follow-controls label:not(:first-child) { margin-top: .45rem; }
@@ -119,14 +133,12 @@
 .instrument-mode-controls {
   display: flex;
   gap: 4px;
-  margin-left: auto;
   padding: 3px;
   border: 1px solid var(--hh-border);
-  border-radius: 10px;
-  font: 14px/1.4 sans-serif;
+  border-radius: var(--ui-radius-control);
+  background: var(--hh-surface);
 }
 
-.instrument-mode-controls button,
 .follow-tuner button,
 .xiao-preview button,
 .dizi-preview button {
@@ -138,8 +150,6 @@
   white-space: nowrap;
 }
 
-.instrument-mode-controls button { border-color: transparent; }
-.instrument-mode-controls [aria-pressed="true"],
 .xiao-preview [aria-pressed="true"],
 .dizi-preview [aria-pressed="true"],
 .follow-tuner .follow-tuner-mic {
@@ -149,7 +159,6 @@
 }
 
 .follow-tuner button:disabled { opacity: .5; }
-.instrument-mode-controls button:focus-visible,
 .follow-tuner button:focus-visible,
 .xiao-preview button:focus-visible,
 .dizi-preview button:focus-visible {
@@ -157,7 +166,6 @@
   outline-offset: 2px;
 }
 
-.instrument-mode-controls button:hover:not([aria-pressed="true"]),
 .follow-tuner button:not(:disabled):hover,
 .xiao-preview button:hover:not([aria-pressed="true"]),
 .dizi-preview button:hover:not([aria-pressed="true"]) { border-color: var(--hh-focus); }
@@ -404,4 +412,13 @@
 
 @media (min-width: 680px) and (max-width: 840px) {
   .follow-note-buttons { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+}
+
+.instrument-follow-page .instrument-follow-intro { justify-content: flex-start; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+.instrument-follow-page :is(.instrument-mode-controls, .instrument-layout-controls) button { min-height: var(--ui-height-control); }
+.instrument-follow-page .instrument-layout-controls { padding: 3px; border: 1px solid var(--hh-border); border-radius: var(--ui-radius-control); background: var(--hh-surface); }
+.instrument-follow-page .instrument-follow-controls { margin-bottom: 0.75rem; }
+@media (min-width: 860px) {
+  .instrument-follow-practice[data-layout="side-by-side"] { align-items: stretch; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .instrument-follow-practice[data-layout="side-by-side"] :is(.instrument-follow-card, .instrument-follow-sheet, .follow-tuner) { align-content: start; padding: clamp(12px, 2vw, 20px); }
 }

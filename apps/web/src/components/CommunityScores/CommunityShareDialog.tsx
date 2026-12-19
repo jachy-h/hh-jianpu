@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ButtonTip from '../ui/ButtonTip';
@@ -217,7 +218,7 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
             </Tooltip>
           </div>
           <Tooltip content={copy.close} placement="bottom" disabled={busy || authBusy}>
-            <button
+            <Button variant="unstyled" size={null}
               type="button"
               aria-label={copy.close}
               disabled={busy || authBusy}
@@ -225,12 +226,12 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
               onClick={handleRequestClose}
             >
               <CloseIcon />
-            </button>
+            </Button>
           </Tooltip>
         </header>
 
         <div role="tablist" aria-label={copy.share} className="flex gap-4 border-b border-divider px-5">
-          <button
+          <Button variant="unstyled" size={null}
             type="button"
             role="tab"
             id="community-share-tab-community"
@@ -242,8 +243,8 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
             onClick={() => handleTabChange('community')}
           >
             {copy.shareToCommunity}
-          </button>
-          <button
+          </Button>
+          <Button variant="unstyled" size={null}
             type="button"
             role="tab"
             id="community-share-tab-card"
@@ -255,7 +256,7 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
             onClick={() => handleTabChange('card')}
           >
             {copy.practiceCard}
-          </button>
+          </Button>
         </div>
 
         <div ref={contentRef} className="space-y-4 overflow-y-auto px-5 py-4">

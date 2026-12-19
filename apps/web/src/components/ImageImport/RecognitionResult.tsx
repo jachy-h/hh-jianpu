@@ -2,6 +2,7 @@
  * 识别结果展示组件
  */
 
+import { Button, Textarea } from '../ui/shadcn';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { parse } from '@hh-jianpu/core';
 import { Player } from '../../adapters/audio/synth';
@@ -77,7 +78,7 @@ export const RecognitionResult: React.FC<RecognitionResultProps> = ({
       {/* 识别结果预览 */}
       <div>
         <label htmlFor="ocr-reviewed-source" className="block text-sm font-medium text-ink mb-2">识别结果</label>
-        <textarea
+        <Textarea
           id="ocr-reviewed-source"
           value={source}
           onChange={event => onChange(event.currentTarget.value)}
@@ -132,24 +133,24 @@ export const RecognitionResult: React.FC<RecognitionResultProps> = ({
 
       {/* 操作按钮 */}
       <div className="flex justify-end gap-3 pt-2">
-        <button
+        <Button variant="unstyled" size={null}
           onClick={onCancel}
           className="px-4 py-2 border border-barline text-ink rounded-md hover:bg-canvas transition-colors"
         >
           取消
-        </button>
-        <button
+        </Button>
+        <Button variant="unstyled" size={null}
           onClick={() => onApply('append')}
           className="px-4 py-2 border border-highlight text-highlight rounded-md hover:bg-selection transition-colors"
         >
           {preliminary && busy ? '仅追加旋律草稿' : '追加到末尾'}
-        </button>
-        <button
+        </Button>
+        <Button variant="default" size={null}
           onClick={() => onApply('replace')}
           className="px-4 py-2 primary-action rounded-md"
         >
           {preliminary && busy ? '仅应用旋律草稿' : '替换内容'}
-        </button>
+        </Button>
       </div>
     </div>
   );

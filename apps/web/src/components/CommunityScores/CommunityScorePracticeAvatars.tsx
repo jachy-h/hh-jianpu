@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React from 'react';
 import {
   COMMUNITY_SCORE_PRACTICE_AVATAR_LIMIT,
@@ -58,7 +59,7 @@ export const CommunityScorePracticeAvatars: React.FC<CommunityScorePracticeAvata
       trigger="click"
       interactive
     >
-      <button
+      <Button variant="unstyled" size={null}
         type="button"
         data-community-score-practice-stack=""
         aria-label={`${copy.participantStackAriaLabel(summary.participantCount)}：${receiptText}`}
@@ -81,7 +82,7 @@ export const CommunityScorePracticeAvatars: React.FC<CommunityScorePracticeAvata
             {copy.avatarMore(hiddenCount)}
           </span>
         )}
-      </button>
+      </Button>
     </ReceiptPopover>
   );
 };

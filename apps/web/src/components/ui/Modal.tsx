@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { cn } from './classNames';
 import { createPortal } from 'react-dom';
 
 interface ModalProps {
@@ -13,7 +15,7 @@ interface ModalProps {
   /** 点击遮罩是否关闭，默认 true；需要避免误触时设为 false。 */
   readonly closeOnBackdrop?: boolean;
   /**
-   * dialog：原生 <dialog>（默认，自带焦点约束）；
+   * dialog：Radix Dialog（默认，自带焦点约束）；
    * overlay：自绘遮罩，用于需要与页面层叠配合的动效弹窗（如彩带）。
    */
   readonly variant?: 'dialog' | 'overlay';
@@ -27,14 +29,14 @@ interface ModalProps {
 
 const INTERACTIVE_SELECTOR = 'button, a, input, textarea, select, [contenteditable="true"], [data-modal-enter-ignore]';
 
-const DIALOG_BASE_CLASS = 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col overflow-hidden rounded-lg border border-divider bg-paper p-0 text-ink shadow-sm backdrop:bg-scrim/45 open:flex';
+const DIALOG_BASE_CLASS = 'fixed left-1/2 top-1/2 z-[1000] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-divider bg-paper p-0 text-ink shadow-lg outline-none';
 
 const isInteractiveTarget = (target: EventTarget | null): boolean => (
   target instanceof HTMLElement && Boolean(target.closest(INTERACTIVE_SELECTOR))
 );
 
 /**
- * 统一弹窗：原生 <dialog> 自带焦点约束、Escape 关闭与顶层显示。
+ * 统一弹窗：Radix 管理焦点约束与 Escape 关闭。
  * 确认型弹窗传入 onConfirm 后，回车等同于主操作；
  * overlay 变体因焦点落在弹窗根节点上，空格也可确认。
  * 主按钮可加 data-modal-autofocus，打开时自动聚焦，回车即触发。
@@ -51,7 +53,7 @@ const Modal: React.FC<ModalProps> = ({
   returnFocus,
   children,
 }) => {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const onConfirmRef = useRef(onConfirm);
@@ -66,7 +68,7 @@ const Modal: React.FC<ModalProps> = ({
 
   // 记录打开前的焦点，关闭后恢复；二级弹窗打开时由二级弹窗接管恢复。
   useEffect(() => {
-    if (!open) return;
+    if (!open || variant !== 'overlay') return;
     const active = document.activeElement;
     focusBeforeOpenRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
     return () => {
@@ -96,26 +98,6 @@ const Modal: React.FC<ModalProps> = ({
         previous.focus({ preventScroll: true });
       });
     };
-  }, [open]);
-
-  useEffect(() => {
-    if (variant !== 'dialog') return;
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (!open) {
-      if (dialog.open) dialog.close();
-      return;
-    }
-    if (!dialog.open) dialog.showModal();
-    const active = document.activeElement;
-    const isEditing = active instanceof HTMLElement
-      && dialog.contains(active)
-      && active !== dialog
-      && active.matches('input, textarea, select, [contenteditable="true"]');
-    const autofocus = dialog.querySelector<HTMLElement>('[data-modal-autofocus]');
-    if (autofocus) autofocus.focus();
-    // 输入框已获得焦点时保留（如需要输入确认词），否则聚焦弹窗本身，让回车触发 onConfirm。
-    else if (!isEditing) dialog.focus();
   }, [open, variant]);
 
   useEffect(() => {
@@ -178,23 +160,44 @@ const Modal: React.FC<ModalProps> = ({
     );
   }
 
-  return createPortal(
-    <dialog
-      ref={dialogRef}
-      tabIndex={-1}
-      aria-labelledby={labelledBy}
-      aria-describedby={describedBy}
-      onCancel={event => {
-        event.preventDefault();
-        onCloseRef.current();
-      }}
-      onClick={handleBackdropClick}
-      onKeyDown={handleKeyDown}
-      className={`${DIALOG_BASE_CLASS} ${className}`}
-    >
-      {children}
-    </dialog>,
-    document.body,
+  return (
+    <Dialog.Root open={open} onOpenChange={next => { if (!next) onCloseRef.current(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[1000] bg-scrim/45" />
+        <Dialog.Content
+          ref={dialogRef}
+          aria-labelledby={labelledBy}
+          aria-describedby={describedBy}
+          aria-modal="true"
+          onPointerDownOutside={event => { if (!closeOnBackdrop) event.preventDefault(); }}
+          onOpenAutoFocus={event => {
+            const active = document.activeElement;
+            focusBeforeOpenRef.current = active instanceof HTMLElement ? active : null;
+            const dialog = dialogRef.current;
+            if (!dialog) return;
+            const autofocus = dialog.querySelector<HTMLElement>('[data-modal-autofocus]');
+            if (autofocus || onConfirmRef.current) {
+              event.preventDefault();
+              (autofocus ?? dialog).focus();
+            }
+          }}
+          onCloseAutoFocus={event => {
+            event.preventDefault();
+            const previous = focusBeforeOpenRef.current;
+            focusBeforeOpenRef.current = null;
+            const target = returnFocusRef.current?.() ?? previous;
+            const active = document.activeElement;
+            if (target?.isConnected && !(active instanceof HTMLElement && active !== target && active.closest('[aria-modal="true"]'))) {
+              target.focus({ preventScroll: true });
+            }
+          }}
+          onKeyDown={handleKeyDown}
+          className={cn(DIALOG_BASE_CLASS, className)}
+        >
+          {children}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 };
 

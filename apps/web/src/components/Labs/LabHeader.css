@@ -1,0 +1,68 @@
+.lab-page-heading {
+  flex: none;
+  width: min(100%, 70rem);
+  margin: 0 auto clamp(16px, 3vw, 28px);
+  padding-bottom: clamp(12px, 2vw, 20px);
+  border-bottom: 1px solid var(--hh-border);
+  font-family: var(--ui-font);
+  color: var(--hh-text-primary);
+}
+.lab-page-heading .lab-page-back {
+  display: inline-flex;
+  margin-inline-start: -0.5rem;
+  margin-bottom: 0.75rem;
+  padding-inline: 0.5rem;
+  color: var(--hh-text-secondary);
+}
+.lab-page-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  align-items: end;
+  justify-content: space-between;
+}
+.lab-page-heading-row h1 {
+  margin: 0;
+  font: 600 var(--ui-font-heading)/1.2 var(--ui-font);
+  letter-spacing: -0.025em;
+}
+.lab-page-heading-row p {
+  max-width: 52ch;
+  margin: 0.5rem 0 0;
+  color: var(--hh-text-secondary);
+  font: var(--ui-font-control)/var(--ui-line-body) var(--ui-font);
+}
+.lab-page-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.lab-shell .lab-body { width: min(100%, 70rem); margin-top: 0; }
+.staff-field-label { flex: none; white-space: nowrap; font-size: var(--ui-font-control); font-weight: 500; }
+.staff-song { width: min(100%, 15rem); }
+.staff-layout { width: min(100%, 11rem); }
+.staff-song button, .staff-layout button { min-width: 0; }
+.lab-shell .staff-lab-content { width: min(100%, 70rem); margin-top: 0; }
+.artwork-studio-prompt-fields { display: grid; gap: 1rem; margin-block: 1rem; }
+.artwork-studio-batch-field > input { max-width: 28rem; }
+.artwork-studio-prompt-fields .artwork-studio-field,
+.artwork-studio-ideation-controls .artwork-studio-field { gap: 0.375rem; }
+.artwork-studio-prompt-fields .artwork-studio-help { margin: 0; }
+.artwork-studio-ideation .artwork-studio-ideation-controls { grid-template-columns: minmax(0, 1fr); gap: 0.875rem; align-items: start; }
+.artwork-studio-ideation-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
+.artwork-studio-ideation-actions > .artwork-studio-field { flex: 0 1 11rem; }
+.artwork-studio-prompt-fields :is(input, textarea), .artwork-studio-ideation-controls textarea { background: var(--hh-surface); }
+
+main.lab-shell {
+  padding-inline: clamp(16px, 4vw, 40px);
+  padding-top: clamp(18px, 3vw, 32px);
+}
+.lab-shell.labs-gallery-page .lab-body { margin-top: 0; }
+.lab-shell .staff-controls { gap: 0.75rem 1rem; }
+.lab-shell .components-lab-section,
+.lab-shell .music-symbol-lab-section { width: min(100%, 70rem); margin-inline: auto; }
+@media (max-width: 480px) {
+  .lab-shell .staff-song, .lab-shell .staff-layout { width: 100%; }
+  .lab-shell .staff-field-label { min-width: 2.5rem; }
+}

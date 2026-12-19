@@ -1,4 +1,5 @@
 import React, { type ButtonHTMLAttributes } from 'react';
+import { Button } from './shadcn';
 import Tooltip, { type TooltipPlacement, type TooltipTone } from './Tooltip';
 
 export interface ButtonTipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -42,52 +43,24 @@ const ButtonTip: React.FC<ButtonTipProps> = ({
   size = 'md',
   ...props
 }) => {
-  const buttonClassName = `${baseClassName} ${getVariantClass(variant)} ${getSizeClass(size)} ${className}`.trim();
+  const buttonVariant = {
+    primary: 'default', secondary: 'outline', ghost: 'ghost', danger: 'destructive', nude: 'unstyled',
+  } as const;
 
   return (
     <Tooltip content={tipContent} placement={position} tone={tone} disabled={disabled}>
-      <button
-        className={buttonClassName}
+      <Button
+        variant={buttonVariant[variant]}
+        size={size}
+        className={`${baseClassName} ${className}`}
         disabled={disabled}
         {...props}
         onClick={onClick}
       >
         {children}
-      </button>
+      </Button>
     </Tooltip>
   );
 };
-
-// 辅助函数：获取变体样式
-function getVariantClass(variant: 'primary' | 'secondary' | 'ghost' | 'danger' | 'nude'): string {
-  switch (variant) {
-    case 'primary':
-      return 'primary-action font-medium rounded-md';
-    case 'secondary':
-      return 'secondary-control font-medium rounded-md';
-    case 'ghost':
-      return 'ghost-control rounded-md border-none';
-    case 'danger':
-      return 'danger-action font-medium rounded-md';
-    case 'nude':
-      return '';
-    default:
-      return 'ghost-control rounded-md border-none';
-  }
-}
-
-// 辅助函数：获取尺寸样式
-function getSizeClass(size: 'sm' | 'md' | 'lg'): string {
-  switch (size) {
-    case 'sm':
-      return 'px-2 py-1 text-xs';
-    case 'md':
-      return 'px-3 py-1.5 text-sm';
-    case 'lg':
-      return 'px-4 py-2 text-base';
-    default:
-      return 'px-3 py-1.5 text-sm';
-  }
-}
 
 export default ButtonTip;

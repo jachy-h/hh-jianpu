@@ -1,3 +1,5 @@
+import { LabHeader } from '../components/Labs/LabHeader';
+import { Button } from '../components/ui/shadcn';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Player } from '../adapters/audio/synth';
@@ -6,7 +8,7 @@ import Select from '../components/ui/Select';
 import type { SelectOption } from '../components/ui/Select';
 import { loadMyScores, loadMyScoresForPreview } from '../services/myScores';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
-import { PLAYBACK_INSTRUMENTS } from '../services/timbres';
+import { TIMBRE_CATALOG } from '../services/timbres';
 import { HarmonicaDiagram } from '../components/InstrumentFollow/HarmonicaDiagram';
 import { XiaoDiagram } from '../components/InstrumentFollow/XiaoDiagram';
 import { DiziDiagram } from '../components/InstrumentFollow/DiziDiagram';
@@ -163,7 +165,7 @@ const InstrumentFollowPage: React.FC = () => {
     const request = ++generation.current;
     try {
       const player = playerRef.current ??= instrument === 'harmonica'
-        ? new Player({ instruments: PLAYBACK_INSTRUMENTS, instrumentId: 'harmonica-c' }) : new Player();
+        ? new Player({ instruments: TIMBRE_CATALOG.map(({ voice }) => voice), instrumentId: 'harmonica-c' }) : new Player();
       player.loadScore(score);
       player.setMetronomeEnabled(false);
       player.setVoiceMuted('lower', true);
@@ -220,21 +222,17 @@ const InstrumentFollowPage: React.FC = () => {
     setMode(next);
   };
   return (
-    <main className="labs-page instrument-follow-page">
-      <header className="labs-header"><Link to="/labs">← 返回实验室</Link><span>HH JIANPU / LABS</span></header>
-      <section className="labs-content">
+    <main className="lab-shell labs-page instrument-follow-page">
+      <LabHeader title="乐器跟谱" description="跟着简谱看指法，用麦克风练音准。" />
+      <section className="labs-content lab-body">
         <div className="instrument-follow-intro">
-          <div>
-            <h1>乐器跟谱</h1>
-            <p>跟着简谱看指法，用麦克风练音准。</p>
-          </div>
           <div className="instrument-mode-controls" role="group" aria-label="跟谱模式">
-            <button type="button" aria-pressed={!practicing} onClick={() => handleMode('audition')}>试听</button>
-            <button type="button" aria-pressed={practicing} onClick={() => handleMode('practice')}>练习</button>
+            <Button variant={!practicing ? 'default' : 'ghost'} type="button" aria-pressed={!practicing} onClick={() => handleMode('audition')}>试听</Button>
+            <Button variant={practicing ? 'default' : 'ghost'} type="button" aria-pressed={practicing} onClick={() => handleMode('practice')}>练习</Button>
           </div>
           <div className="instrument-layout-controls" role="group" aria-label="练习布局">
-            <button type="button" aria-pressed={!sideBySide} onClick={() => setSideBySide(false)}>上下布局</button>
-            <button type="button" aria-pressed={sideBySide} onClick={() => setSideBySide(true)}>左右布局</button>
+            <Button variant={!sideBySide ? 'default' : 'ghost'} type="button" aria-pressed={!sideBySide} onClick={() => setSideBySide(false)}>上下布局</Button>
+            <Button variant={sideBySide ? 'default' : 'ghost'} type="button" aria-pressed={sideBySide} onClick={() => setSideBySide(true)}>左右布局</Button>
           </div>
         </div>
 
@@ -276,8 +274,8 @@ const InstrumentFollowPage: React.FC = () => {
             />
           </div>}
           {!practicing && <div className="instrument-follow-buttons" role="group" aria-label="曲谱试听">
-            <button type="button" disabled={busy || !score} onClick={() => void handlePlay()}>播放试听</button>
-            <button type="button" disabled={!busy} onClick={handleStop}>停止</button>
+            <Button variant="default" type="button" disabled={busy || !score} onClick={() => void handlePlay()}>播放试听</Button>
+            <Button variant="outline" type="button" disabled={!busy} onClick={handleStop}>停止</Button>
             <span role="status">{state === 'preparing' ? '正在准备试听…' : state === 'playing' ? '正在播放' : ''}</span>
           </div>}
         </div>

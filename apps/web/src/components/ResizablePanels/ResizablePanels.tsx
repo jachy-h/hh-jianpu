@@ -1,4 +1,6 @@
-import ButtonTip from '../ui/ButtonTip';
+import { Button } from '../ui/shadcn';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import Tooltip from '../ui/Tooltip';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 
 const PANEL_STATE_STORAGE_KEY = 'hh-jianpu:editor-panel-state';
@@ -155,7 +157,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
       )}
       <div className="flex shrink-0 gap-1 border-b border-barline bg-paper p-2 md:hidden" role="tablist" aria-label="编辑与预览">
         {(['editor', 'preview'] as const).map((panel) => (
-          <button
+          <Button variant="unstyled" size={null}
             key={panel}
             type="button"
             role="tab"
@@ -166,17 +168,18 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
             className={`min-w-0 flex-1 truncate rounded-md px-4 py-2.5 text-sm transition-colors ${mobilePanel === panel ? 'bg-ink text-paper shadow-sm' : 'text-played hover:bg-canvas'}`}
           >
             {panel === 'editor' ? '编辑简谱' : '曲谱预览'}
-          </button>
+          </Button>
         ))}
       </div>
       <div className="editor-collapse-toggle absolute left-2 top-2 z-20 hidden md:block">
-        <ButtonTip type="button" variant="secondary" size="sm"
-          tipContent={isCollapsed ? '展开编辑区' : '折叠编辑区'}
-          aria-label={isCollapsed ? '展开编辑区' : '折叠编辑区'}
-          aria-expanded={!isCollapsed} aria-controls="panel-editor"
-          onClick={handleToggleEditor}>
-          {isCollapsed ? '› 编辑' : '‹ 折叠'}
-        </ButtonTip>
+        <Tooltip content={isCollapsed ? '展开编辑区' : '折叠编辑区'}>
+          <Button type="button" variant="ghost" size="icon" className="panel-toolbar-icon"
+            aria-label={isCollapsed ? '展开编辑区' : '折叠编辑区'}
+            aria-expanded={!isCollapsed} aria-controls="panel-editor"
+            onClick={handleToggleEditor}>
+            {isCollapsed ? <PanelLeftOpen size={16} aria-hidden /> : <PanelLeftClose size={16} aria-hidden />}
+          </Button>
+        </Tooltip>
         {isCollapsed && focusedPanel !== undefined && (
           <PanelFocusLight active={focusedPanel === 'preview'} className="absolute left-full top-1/2 ml-2 -translate-y-1/2" />
         )}

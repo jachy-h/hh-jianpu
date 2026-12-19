@@ -1,3 +1,4 @@
+import { Input } from '../ui/shadcn';
 import React, { useRef, useState } from 'react';
 import { communityText as copy } from '../../communityScoresConfig';
 import { registerCommunityAccount, signInToCommunity } from '../../services/communityScores';
@@ -51,19 +52,19 @@ const CommunityAuthForm: React.FC<CommunityAuthFormProps> = ({ onAuthenticated, 
       <fieldset className="space-y-3" disabled={busy}>
         <label className="block space-y-1 text-sm">
           <span>{copy.username}</span>
-          <input required autoComplete="username" autoCapitalize="none" spellCheck={false} className={inputClass}
+          <Input required autoComplete="username" autoCapitalize="none" spellCheck={false} className={inputClass}
             title={copy.usernameHint} pattern="[A-Za-z0-9_]{3,24}" value={username}
             onChange={event => setUsername(event.target.value)} />
         </label>
         <label className="block space-y-1 text-sm">
           <span>{copy.password}</span>
-          <input type="password" required autoComplete={registering ? 'new-password' : 'current-password'} className={inputClass}
+          <Input type="password" required autoComplete={registering ? 'new-password' : 'current-password'} className={inputClass}
             minLength={registering ? 10 : undefined} title={registering ? copy.passwordHint : undefined}
             value={password} onChange={event => setPassword(event.target.value)} />
         </label>
         {registering && <label className="block space-y-1 text-sm">
           <span>{copy.invite}</span>
-          <input required autoComplete="off" autoCapitalize="characters" spellCheck={false} className={inputClass}
+          <Input required autoComplete="off" autoCapitalize="characters" spellCheck={false} className={inputClass}
             pattern="[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{6}" title={copy.inviteHint}
             value={invite} onChange={event => setInvite(event.target.value)} />
         </label>}

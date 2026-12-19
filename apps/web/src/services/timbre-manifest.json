@@ -1,5 +1,5 @@
 {
-  "version": "9db8fe4b0980b5af",
+  "version": "4d679191c08f370c",
   "instruments": {
     "natural-piano": {
       "baseUrl": "audio/piano/",
@@ -159,103 +159,47 @@
     "harmonica": {
       "baseUrl": "labs/timbres/",
       "samples": {
-        "A4": {
-          "url": "harmonica-f/A4.mp3",
-          "bytes": 31705,
-          "sha256": "f4af9edf66fffb76fc7673fdf0dcd1a98d56d8da890adc737aec83e6032e51fc",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
-        },
-        "A5": {
-          "url": "harmonica-f/A5.mp3",
-          "bytes": 31705,
-          "sha256": "a586f855019e1a714eca70a146f2d3b257e7dcd69d4662a77007c6d5bcd77745",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
-        },
-        "C4": {
-          "url": "harmonica-f/C4.mp3",
-          "bytes": 31705,
-          "sha256": "14ac68530e10cee80e629cb174d0597f3f38e05c3319e354233d799918157927",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
+        "B4": {
+          "url": "harmonica-freesound/B4.wav",
+          "bytes": 50284,
+          "sha256": "caccdcc0c95ab18280cf906e55c5651e0c05c53d0f1a8e4c4b9027aaab70f930",
+          "loopStart": 0.12,
+          "loopEnd": 0.7849375
         },
         "C5": {
-          "url": "harmonica-f/C5.mp3",
-          "bytes": 31705,
-          "sha256": "942f38c2b07eea860cd88a65c3e513bdcd6a58eba685f52938544b1368f39f3c",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
-        },
-        "C6": {
-          "url": "harmonica-f/C6.mp3",
-          "bytes": 31705,
-          "sha256": "d1a9bff2c4d3891e09c5de2d95807bb37bc783422b34a4c656594ff28c2620ac",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
-        },
-        "C7": {
-          "url": "harmonica-f/C7.mp3",
-          "bytes": 31705,
-          "sha256": "c28256fef19dfdeb05184d07855b335e568cd7f29d362b3b27396b4793882bf8",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
-        },
-        "E4": {
-          "url": "harmonica-f/E4.mp3",
-          "bytes": 31705,
-          "sha256": "423aa1ac167bde001e81d89e63912b514b641e0983fd05a19a4ab496ce3e50ff",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
+          "url": "harmonica-freesound/C5.wav",
+          "bytes": 49966,
+          "sha256": "4e995d624ae88d12371ab5ca820ee237654581aa40934dba22411e19debaf334",
+          "loopStart": 0.12,
+          "loopEnd": 0.77996875
         },
         "E5": {
-          "url": "harmonica-f/E5.mp3",
-          "bytes": 31705,
-          "sha256": "62b235dc7d8be283ceb56e4ae05fc17f13a1eed2772f17dfa6b9c5ad4c2270ba",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
+          "url": "harmonica-freesound/E5.wav",
+          "bytes": 23862,
+          "sha256": "a69e0897eca3964759d21a734066ad0f462579df09038070819a21b668e4e081",
+          "loopStart": 0.1056875,
+          "loopEnd": 0.37209375
         },
         "E6": {
-          "url": "harmonica-f/E6.mp3",
-          "bytes": 31705,
-          "sha256": "9b5ff555f4923d73c29fa79f7757844cba7a301df5f008716199e8051da78167",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
+          "url": "harmonica-freesound/E6.wav",
+          "bytes": 50424,
+          "sha256": "7c1c776b4b1de74b037bfd06ef1ca5118f203694f83e23ce0ee81177bf5648d7",
+          "loopStart": 0.12,
+          "loopEnd": 0.787125
         },
-        "F4": {
-          "url": "harmonica-f/F4.mp3",
-          "bytes": 31705,
-          "sha256": "5e730a76c86cb82c7915027f2d158460d829c0ca281045cd013eadda1d21f252",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
+        "G#4": {
+          "url": "harmonica-freesound/Gs4.wav",
+          "bytes": 49882,
+          "sha256": "74a69b1f6099368ec63dd02af41812206d0cacac9882f0f4e3113a0b02c1776b",
+          "loopStart": 0.12,
+          "loopEnd": 0.77865625
         },
-        "F5": {
-          "url": "harmonica-f/F5.mp3",
-          "bytes": 31705,
-          "sha256": "ca1a9e7a43fce48192ee87059d4b35b75ebe94d6e87757e9e90fea88512d10e3",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
-        },
-        "G4": {
-          "url": "harmonica-f/G4.mp3",
-          "bytes": 31705,
-          "sha256": "8a82806d00fb18dc858855846b17085f90dddd43e92e70bd9ff2ff7f00af5101",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
-        },
-        "G5": {
-          "url": "harmonica-f/G5.mp3",
-          "bytes": 31705,
-          "sha256": "6c44a15e94a38d38c4087294e58cf1c2e7e4c87693ec5a4f3658bec4bc8a9550",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
-        },
-        "G6": {
-          "url": "harmonica-f/G6.mp3",
-          "bytes": 31705,
-          "sha256": "f10dd2bfd9126543caef7865a2ab6369c855c73995c2b623b1b36e05fe9c4b39",
-          "loopStart": 1.25,
-          "loopEnd": 2.5
+        "G#5": {
+          "url": "harmonica-freesound/Gs5.wav",
+          "bytes": 50172,
+          "sha256": "bb9805ccaa235953e743f3f5f064f7b0d4dede39039842b8e26e794aff510a97",
+          "loopStart": 0.12,
+          "loopEnd": 0.7831875
         }
       }
     },
@@ -552,6 +496,114 @@
           "sha256": "d998b1278d1e32c704cc59ba0969c8447fd37cd67202b6555a6b4d61b1dda9e0",
           "loopStart": 1.25,
           "loopEnd": 2.5
+        }
+      }
+    },
+    "xiao": {
+      "baseUrl": "labs/timbres/",
+      "samples": {
+        "A4": {
+          "url": "xiao/A4.wav",
+          "bytes": 13058,
+          "sha256": "d5d2b6b996ee613dc31ca94855abc16a13c942e00e35eb4b0075f1ad8cd84d69",
+          "loopStart": 0.0601875,
+          "loopEnd": 0.20328125
+        },
+        "A5": {
+          "url": "xiao/A5.wav",
+          "bytes": 11782,
+          "sha256": "0d8e93150cacbe31abf1807abeb70735b36d908d93862a705192f335f1f54834",
+          "loopStart": 0.0545625,
+          "loopEnd": 0.18334375
+        },
+        "C4": {
+          "url": "xiao/C4.wav",
+          "bytes": 34918,
+          "sha256": "365ce470f5d9294d4038c784cb7407e053c1a5d8c933cb97615beda445394a82",
+          "loopStart": 0.12,
+          "loopEnd": 0.54484375
+        },
+        "C5": {
+          "url": "xiao/C5.wav",
+          "bytes": 25502,
+          "sha256": "98b3fa04f45ce37d5332ad341e119e053a6d6200fb8496de211145c95a88fdd5",
+          "loopStart": 0.11253125,
+          "loopEnd": 0.39771875
+        },
+        "D4": {
+          "url": "xiao/D4.wav",
+          "bytes": 14336,
+          "sha256": "6eeeebd335648019273051c9c23640187f79828569c9a7362c299c40d331b18c",
+          "loopStart": 0.06615625,
+          "loopEnd": 0.22325
+        },
+        "F4": {
+          "url": "xiao/F4.wav",
+          "bytes": 51298,
+          "sha256": "4aba5af5674c1ed96b81ff0e7c6754bc01d6fd653c5cd7bb1ab6b5d3be14efb7",
+          "loopStart": 0.12,
+          "loopEnd": 0.80078125
+        },
+        "F5": {
+          "url": "xiao/F5.wav",
+          "bytes": 15802,
+          "sha256": "72ff37d7c433dae93c50c28cf90b45c03308189876d8b06dc05a3e5943e3da3f",
+          "loopStart": 0.07153125,
+          "loopEnd": 0.24615625
+        },
+        "G4": {
+          "url": "xiao/G4.wav",
+          "bytes": 14188,
+          "sha256": "e5e4be80da1dee50c95343b7b993979dd0785fc0d5786cda561e3e45ce029594",
+          "loopStart": 0.065125,
+          "loopEnd": 0.2209375
+        }
+      }
+    },
+    "dizi": {
+      "baseUrl": "labs/timbres/",
+      "samples": {
+        "A4": {
+          "url": "dizi/A4.wav",
+          "bytes": 21874,
+          "sha256": "891d75e8576c54d53f7011dd0e156f76c6d946d0c9f66a517e9d6936f60101e9",
+          "loopStart": 0.0973125,
+          "loopEnd": 0.34103125
+        },
+        "A5": {
+          "url": "dizi/A5.wav",
+          "bytes": 26894,
+          "sha256": "8e8a0128fb56c24965fdc611c0292f711186680292926926a6ef63b3c31d5e3a",
+          "loopStart": 0.118375,
+          "loopEnd": 0.41946875
+        },
+        "C#5": {
+          "url": "dizi/Cs5.wav",
+          "bytes": 45720,
+          "sha256": "1d871485cc326f6ecfb32902183c159011baf4d1ef858192b5fdc185c11946fc",
+          "loopStart": 0.12,
+          "loopEnd": 0.713625
+        },
+        "C#6": {
+          "url": "dizi/Cs6.wav",
+          "bytes": 43348,
+          "sha256": "617f97814f523f8a99f347c0935cc22fd0fed455094f096cdb4cfa9373260d1b",
+          "loopStart": 0.12,
+          "loopEnd": 0.6765625
+        },
+        "E5": {
+          "url": "dizi/E5.wav",
+          "bytes": 20076,
+          "sha256": "3ae3bb7df23b6b133213a2ebde49bd453693af6d9651cc1f8a5b7f2941d0afed",
+          "loopStart": 0.08978125,
+          "loopEnd": 0.3129375
+        },
+        "F#5": {
+          "url": "dizi/Fs5.wav",
+          "bytes": 21302,
+          "sha256": "8db32369105f2862557759eea1873f0d0abbd69947e8328e57b589284da52c41",
+          "loopStart": 0.09478125,
+          "loopEnd": 0.33209375
         }
       }
     }

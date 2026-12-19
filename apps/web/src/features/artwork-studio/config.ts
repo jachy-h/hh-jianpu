@@ -262,7 +262,7 @@ export const ARTWORK_STUDIO_COPY = {
   importing: '正在导入…',
   importButton: '导入到结算页',
   imported: '已导入',
-  openResultLab: '去结算展示 Lab ↗',
+  openResultLab: '打开结算展示',
   importedLink: '去结算展示 Lab 预览新插画 ↗',
   importSnippetHint: (manifestFile: string) => `导入完成后会写入 result-templates/artworks/ 与 ${manifestFile}，并自动进入该乐器的插画池与历史插画。`,
   waitingService: '等待本地服务…',

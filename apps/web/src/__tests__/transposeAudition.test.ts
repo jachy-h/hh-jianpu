@@ -14,9 +14,11 @@ const converted = { section: 'chosen', side: 'converted' } as const;
 
 function fakePlayback() {
   let callback: (status: PlaybackStatus) => void = () => {};
+  let highlight: (index: number, activeIndices?: number[]) => void = () => {};
   const player = {
     setMetronomeEnabled: vi.fn(),
     setStatusChangeCallback: vi.fn((next: typeof callback) => { callback = next; }),
+    setNoteHighlightCallback: vi.fn((next: typeof highlight) => { highlight = next; }),
     loadScore: vi.fn((_score: Score) => { callback('idle'); }),
     stop: vi.fn(() => { callback('idle'); }),
     dispose: vi.fn(() => { callback('idle'); }),
@@ -25,7 +27,7 @@ function fakePlayback() {
   const report = vi.fn<(state: AuditionState) => void>();
   const make = vi.fn(() => player);
   const audience = createTransposeAudition(make, report);
-  return { player, report, make, audience, status: () => callback };
+  return { player, report, make, audience, status: () => callback, highlight: () => highlight };
 }
 
 describe('移调试听', () => {
@@ -60,7 +62,7 @@ describe('移调试听', () => {
     for (const [target, score] of [[example, originalScore], [converted, convertedScore]] as const) {
       await audience.play(target, score);
       expect(player.loadScore).toHaveBeenLastCalledWith(score);
-      expect(report).toHaveBeenLastCalledWith({ stage: 'playing', target });
+      expect(report).toHaveBeenLastCalledWith({ stage: 'playing', target, activeNotes: [] });
     }
     expect(make).toHaveBeenCalledTimes(1);
     expect(player.setMetronomeEnabled).toHaveBeenCalledTimes(1);
@@ -70,21 +72,28 @@ describe('移调试听', () => {
   });
 
   it('准备中停止或切换后，旧异步回调和旧错误不会覆盖新状态', async () => {
-    const { player, report, audience, status } = fakePlayback();
+    const { player, report, audience, status, highlight } = fakePlayback();
     let rejectOld: (error: Error) => void = () => {};
     player.play.mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectOld = reject; }));
     const source = fixture();
     const prior = audience.play(example, source);
     const oldStatus = status();
+    const oldHighlight = highlight();
     expect(report).toHaveBeenLastCalledWith({ stage: 'preparing', target: example });
     audience.stop();
     expect(player.stop).toHaveBeenCalledTimes(1);
     await audience.play(converted, source);
     oldStatus('idle');
     oldStatus('playing');
+    oldHighlight(2);
     rejectOld(new Error('旧请求失败'));
     await prior;
-    expect(report).toHaveBeenLastCalledWith({ stage: 'playing', target: converted });
+    expect(report).toHaveBeenLastCalledWith({ stage: 'playing', target: converted, activeNotes: [] });
+    highlight()(1, [1, 4]);
+    expect(report).toHaveBeenLastCalledWith({ stage: 'playing', target: converted, activeNotes: [1, 4] });
+    status()('idle');
+    highlight()(2);
+    expect(report).toHaveBeenLastCalledWith({ stage: 'idle' });
     audience.dispose();
     expect(player.dispose).toHaveBeenCalledTimes(1);
   });
@@ -96,6 +105,6 @@ describe('移调试听', () => {
     await audience.play(example, source);
     expect(report).toHaveBeenLastCalledWith({ stage: 'error', target: example });
     await audience.play(example, source);
-    expect(report).toHaveBeenLastCalledWith({ stage: 'playing', target: example });
+    expect(report).toHaveBeenLastCalledWith({ stage: 'playing', target: example, activeNotes: [] });
   });
 });

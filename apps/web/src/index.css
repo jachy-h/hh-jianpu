@@ -1,3 +1,5 @@
+@import './ui-tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -11,7 +13,7 @@
   .selected-control,
   .danger-action,
   .ghost-control {
-    @apply transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus;
+    @apply rounded-md transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus;
   }
 
   .primary-action,
@@ -37,7 +39,7 @@
 
 
   .field-control {
-    @apply rounded-md border border-control-border bg-paper text-ink transition-colors hover:border-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:border-divider disabled:bg-disabled disabled:text-muted;
+    @apply rounded-md border border-control-border bg-paper text-ink shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus disabled:border-divider disabled:bg-disabled disabled:text-muted;
   }
 
   .danger-action {
@@ -231,10 +233,10 @@ video {
 /* 编辑工具栏与「折叠」按钮同一行，左侧留出按钮宽度。 */
 @media (min-width: 768px) {
   .editor-page #panel-editor .editor-toolbar {
-    padding-left: 4.5rem;
+    padding-left: 2.75rem;
   }
 
-  /* 折叠按钮在 toolbar 行内垂直居中：24px 内容 + 上下 py-2 + 1px 下边框。 */
+  /* 折叠按钮在源码工具栏内垂直居中。 */
   .editor-page .editor-collapse-toggle {
     top: 0;
     display: flex;
@@ -397,3 +399,6 @@ video {
     background-color: rgb(var(--hh-rgb-border));
   }
 }
+
+.panel-toolbar-icon { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; padding: 0; border-radius: var(--ui-radius-small); }
+.panel-toolbar-action.ui-button-label { min-height: 1.5rem; padding: 0 0.375rem; font-size: var(--ui-font-caption); }

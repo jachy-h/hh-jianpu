@@ -7,7 +7,7 @@
 
 .staff-lab-content {
   width: min(100%, 1040px);
-  margin: clamp(35px, 7vh, 85px) auto 54px;
+  margin: clamp(24px, 4vw, 44px) auto 54px;
 }
 
 .staff-lab-intro {
@@ -15,8 +15,8 @@
 }
 
 .staff-lab-intro h1 {
-  font-size: clamp(38px, 7vw, 70px);
-  letter-spacing: .05em;
+  font-size: var(--ui-font-heading);
+  font-weight: 600;
   line-height: 1.15;
 }
 
@@ -32,8 +32,10 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 12px 24px;
-  padding-block: 12px;
-  border-block: 1px solid var(--hh-border);
+  padding: 12px;
+  border: 1px solid var(--hh-border);
+  border-radius: var(--ui-radius-panel);
+  background: var(--hh-surface);
 }
 
 .staff-song,
@@ -49,7 +51,6 @@
   margin-inline-start: auto;
 }
 
-.staff-controls :is(button, select),
 .staff-source textarea {
   padding: 8px 12px;
   min-height: 42px;
@@ -59,17 +60,10 @@
   color: var(--hh-text-primary);
 }
 
-.staff-controls .staff-play {
-  background: var(--staff-ink);
-  border-color: var(--staff-ink);
-  color: var(--staff-paper);
-  min-width: 72px;
-}
-
 .staff-compare input {
   width: 18px;
   height: 18px;
-  accent-color: var(--staff-accent);
+  accent-color: var(--hh-primary);
 }
 
 .staff-controls button:disabled {

@@ -271,3 +271,27 @@
     border-top: 1px solid var(--hh-border);
   }
 }
+
+.music-symbol-lab-grid, .music-symbol-lab-beamed { gap: 12px; border: 0; }
+.music-symbol-lab .music-symbol-lab-card,
+.music-symbol-lab .music-symbol-lab-beamed-card,
+.music-symbol-lab .music-symbol-lab-size,
+.music-symbol-lab .music-symbol-lab-color,
+.music-symbol-lab .music-symbol-lab-inline {
+  border: 1px solid var(--hh-border);
+  border-radius: var(--ui-radius-panel);
+  background: var(--hh-surface);
+}
+.music-symbol-lab .music-symbol-lab-size,
+.music-symbol-lab .music-symbol-lab-color { min-width: 5rem; padding: 0.75rem; }
+.music-symbol-lab .music-symbol-lab-code { border-radius: var(--ui-radius-panel); overflow-x: auto; }
+
+.music-symbol-lab-row--colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6rem), 1fr));
+  max-width: 39rem;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+.music-symbol-lab .music-symbol-lab-color { min-width: 0; gap: 0.5rem; }
+.music-symbol-lab-color-stage { display: grid; place-items: center; height: 3.5rem; }

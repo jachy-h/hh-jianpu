@@ -11,6 +11,8 @@ import React, {
   type ReactNode,
   type Ref,
 } from 'react';
+import * as TooltipPrimitive from '@radix-ui/react-tooltip';
+import { cn } from './classNames';
 import { createPortal } from 'react-dom';
 import {
   arrow,
@@ -164,7 +166,7 @@ const TooltipLayer: React.FC<TooltipLayerProps> = ({
  * 气泡通过 Portal 挂到最近的弹窗根节点或 document.body，脱离祖先的
  * overflow 裁剪；定位、翻转、避让与箭头统一交给 Floating UI。
  */
-export const Tooltip: React.FC<TooltipProps> = ({
+const InteractiveTooltip: React.FC<TooltipProps> = ({
   content,
   children,
   placement = 'top',
@@ -357,6 +359,37 @@ export const Tooltip: React.FC<TooltipProps> = ({
         />
       )}
     </>
+  );
+};
+
+export const Tooltip: React.FC<TooltipProps> = props => {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  if (props.disabled) return props.children;
+  const triggerProps = props.children.props as TriggerProps;
+  if (props.interactive || props.trigger === 'click' || triggerProps['aria-describedby']) {
+    return <InteractiveTooltip {...props} />;
+  }
+  const dialog = anchor?.closest('dialog[open]');
+  return (
+    <TooltipPrimitive.Provider delayDuration={150}>
+      <TooltipPrimitive.Root>
+        <TooltipPrimitive.Trigger asChild ref={setAnchor}>{props.children}</TooltipPrimitive.Trigger>
+        <TooltipPrimitive.Portal container={dialog ?? undefined}>
+          <TooltipPrimitive.Content
+            side={props.placement ?? 'top'}
+            sideOffset={6}
+            collisionPadding={8}
+            className={cn(
+              'pointer-events-none z-[1200] max-w-xs rounded-md px-3 py-1.5 text-xs leading-relaxed shadow-md',
+              props.tone === 'light' ? 'border border-divider bg-paper text-ink' : 'bg-dark-base text-on-dark',
+              props.className,
+            )}
+          >
+            {props.content}
+          </TooltipPrimitive.Content>
+        </TooltipPrimitive.Portal>
+      </TooltipPrimitive.Root>
+    </TooltipPrimitive.Provider>
   );
 };
 

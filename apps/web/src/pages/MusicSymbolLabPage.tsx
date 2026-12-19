@@ -1,5 +1,6 @@
+import { Card } from '../components/ui/shadcn';
+import { LabHeader } from '../components/Labs/LabHeader';
 import React from 'react';
-import { Link } from 'react-router-dom';
 import {
   BeamedNotes,
   MusicSymbol,
@@ -38,17 +39,8 @@ const BEAMED_EXAMPLES: readonly BeamedExample[] = [
 ];
 
 const MusicSymbolLabPage: React.FC = () => (
-  <main className="music-symbol-lab">
-    <header className="music-symbol-lab-header">
-      <Link to="/labs">← 返回实验室</Link>
-      <span>HH JIANPU / LAB 04</span>
-    </header>
-
-    <section className="music-symbol-lab-intro">
-      <p>NOTATION / SMuFL GLYPHS</p>
-      <h1>音符符号</h1>
-      <div>基于 SMuFL 标准与 Bravura 字体的轻量符号组件。<br />支持单个音符与可配置连音符组，可以自由调整大小、间距与颜色。</div>
-    </section>
+  <main className="lab-shell music-symbol-lab">
+    <LabHeader title="音符符号" description="查看基于 SMuFL 和 Bravura 的独立音符与连音符组。" />
 
     <section className="music-symbol-lab-section">
       <div className="music-symbol-lab-heading">
@@ -59,7 +51,7 @@ const MusicSymbolLabPage: React.FC = () => (
         {TYPES.map(type => {
           const glyph = MUSIC_SYMBOL_GLYPHS[type];
           return (
-            <article className="music-symbol-lab-card" key={type}>
+            <Card asChild key={type}><article className="music-symbol-lab-card">
               <div className="music-symbol-lab-stage">
                 <MusicSymbol type={type} size={64} />
               </div>
@@ -70,7 +62,7 @@ const MusicSymbolLabPage: React.FC = () => (
               <span className="music-symbol-lab-codepoint">
                 U+{glyph.codepoint.toString(16).toUpperCase()}
               </span>
-            </article>
+            </article></Card>
           );
         })}
       </div>
@@ -84,7 +76,7 @@ const MusicSymbolLabPage: React.FC = () => (
       </div>
       <div className="music-symbol-lab-beamed">
         {BEAMED_EXAMPLES.map(example => (
-          <article className="music-symbol-lab-beamed-card" key={example.label}>
+          <Card asChild key={example.label}><article className="music-symbol-lab-beamed-card">
             <div className="music-symbol-lab-stage">
               <BeamedNotes
                 notes={example.notes}
@@ -96,7 +88,7 @@ const MusicSymbolLabPage: React.FC = () => (
               <strong>{example.label}</strong>
               <code>{example.notes.join(' + ')}</code>
             </div>
-          </article>
+          </article></Card>
         ))}
       </div>
       <p className="music-symbol-lab-caption">
@@ -127,18 +119,14 @@ const MusicSymbolLabPage: React.FC = () => (
         <span>COLOR PROP</span>
       </div>
       <div className="music-symbol-lab-row music-symbol-lab-row--colors">
-        {COLORS.map(color => (
-          <div className="music-symbol-lab-color" key={color}>
-            <MusicSymbol type="quarter" size={56} color={color} />
+        {[...COLORS, 'currentColor'].map(color => (
+          <Card key={color} className="music-symbol-lab-color">
+            <div className="music-symbol-lab-color-stage">
+              <MusicSymbol type="quarter" size={56} color={color === 'currentColor' ? undefined : color} />
+            </div>
             <code>{color}</code>
-          </div>
+          </Card>
         ))}
-        <div className="music-symbol-lab-color">
-          <span className="music-symbol-lab-inherit">
-            <MusicSymbol type="quarter" size={56} />
-          </span>
-          <code>currentColor</code>
-        </div>
       </div>
     </section>
 

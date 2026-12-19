@@ -3,7 +3,7 @@
   padding: 32px clamp(24px, 7vw, 100px);
   background: var(--hh-background);
   color: var(--hh-text-primary);
-  font-family: Georgia, 'Songti SC', serif;
+  font-family: var(--ui-font);
 }
 
 .components-lab-header,
@@ -92,7 +92,7 @@
   border: 1px solid var(--hh-border);
   border-radius: 12px;
   background: var(--hh-surface);
-  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--ui-font);
 }
 
 .components-lab-card--form {
@@ -269,7 +269,7 @@
   margin: 0;
   padding: 16px 20px;
   color: var(--hh-text-secondary);
-  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--ui-font);
   font-size: 14px;
   line-height: 1.75;
 }
@@ -281,7 +281,7 @@
   padding: 12px 20px;
   border-top: 1px solid var(--hh-border);
   background: var(--hh-background);
-  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--ui-font);
 }
 
 .components-lab-overlay-panel {
@@ -292,7 +292,7 @@
   background: var(--hh-paper, var(--hh-surface));
   color: var(--hh-text-primary);
   box-shadow: 0 24px 60px -32px rgba(var(--hh-rgb-text-primary), 0.45);
-  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: var(--ui-font);
 }
 
 .components-lab-overlay-panel p {

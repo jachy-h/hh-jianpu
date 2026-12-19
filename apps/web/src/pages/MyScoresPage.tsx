@@ -1,3 +1,5 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/Tabs';
+import { Button, Input } from '../components/ui/shadcn';
 import React, { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
@@ -115,9 +117,7 @@ const MyScoresPage: React.FC = () => {
     }
   });
   const searchRef = useRef<HTMLInputElement>(null);
-  const tablistRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [tabThumb, setTabThumb] = useState<{ left: number; width: number } | null>(null);
   const { isSearching, visibleScores, libraryMatches, activityMarkers } =
     useMemo(() => searchScoreCatalog(myScores, searchQuery), [myScores, searchQuery]);
   // 进入页面时读取一次每日练习记录；播放和录音发生在编辑页，返回本页会重新挂载。
@@ -254,33 +254,6 @@ const MyScoresPage: React.FC = () => {
     }
   }, [libraryTab]);
 
-  // ---- 让选中标识跟随标签宽度和位置（Apple 分段控件式滑块） ----
-  useLayoutEffect(() => {
-    const container = tablistRef.current;
-    if (!container) return;
-    const update = () => {
-      const active = tabRefs.current[libraryTab];
-      if (!active) return;
-      const containerRect = container.getBoundingClientRect();
-      const activeRect = active.getBoundingClientRect();
-      setTabThumb({
-        left: activeRect.left - containerRect.left,
-        width: activeRect.width,
-      });
-    };
-    update();
-    if (typeof ResizeObserver === 'function') {
-      const observer = new ResizeObserver(update);
-      observer.observe(container);
-      for (const element of Object.values(tabRefs.current)) {
-        if (element) observer.observe(element);
-      }
-      return () => observer.disconnect();
-    }
-    window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
-  }, [libraryTab, myScores.length]);
-
   // ---- 背景趋势图：按列表宽度换算格子数（格子宽度固定为 6px） ----
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -305,7 +278,7 @@ const MyScoresPage: React.FC = () => {
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
       const target = event.target as HTMLElement | null;
       if (target && target !== searchRef.current && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-      if (document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
       event.preventDefault();
       searchRef.current?.focus();
       searchRef.current?.select();
@@ -413,30 +386,6 @@ const MyScoresPage: React.FC = () => {
     navigate(communityScorePath(shortId));
   }, [navigate]);
 
-  const handleLibraryTabKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLButtonElement>, id: string) => {
-      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-      const currentIndex = LIBRARY_TABS.findIndex((tab) => tab.id === id);
-      if (currentIndex < 0) return;
-      event.preventDefault();
-      let nextIndex = currentIndex;
-      if (event.key === 'ArrowLeft') {
-        nextIndex = (currentIndex - 1 + LIBRARY_TABS.length) % LIBRARY_TABS.length;
-      } else if (event.key === 'ArrowRight') {
-        nextIndex = (currentIndex + 1) % LIBRARY_TABS.length;
-      } else if (event.key === 'Home') {
-        nextIndex = 0;
-      } else {
-        nextIndex = LIBRARY_TABS.length - 1;
-      }
-      const next = LIBRARY_TABS[nextIndex];
-      if (!next) return;
-      setLibraryTab(next.id);
-      if (isSearching) setSearchQuery('');
-      tabRefs.current[next.id]?.focus();
-    },
-    [isSearching],
-  );
 
   // ---- 存入公共曲谱库（仅本机开发环境） ----
   const handleOpenLibrarySave = useCallback((score: MyScore) => {
@@ -552,13 +501,13 @@ const MyScoresPage: React.FC = () => {
           {routeNotice && (
             <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-divider bg-warning-soft px-4 py-3 text-sm text-error">
               <span>{routeNotice}</span>
-              <button
+              <Button variant="unstyled" size={null}
                 type="button"
                 onClick={() => setRouteNotice(null)}
                 className="shrink-0 rounded px-2 py-1 text-xs text-secondary hover:bg-control hover:text-ink"
               >
                 关闭
-              </button>
+              </Button>
             </div>
           )}
           {/* 首次使用 / 快速开始 */}
@@ -567,7 +516,7 @@ const MyScoresPage: React.FC = () => {
               aria-labelledby="quick-start-heading"
               className="relative rounded-lg border border-divider bg-score-paper px-4 py-4 sm:px-5"
             >
-              <button
+              <Button variant="unstyled" size={null}
                 type="button"
                 onClick={handleDismissQuickStart}
                 aria-label="关闭快速开始"
@@ -576,7 +525,7 @@ const MyScoresPage: React.FC = () => {
                 <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
                 </svg>
-              </button>
+              </Button>
               <div className="flex flex-col gap-3 pr-6 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-start gap-3">
                   <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-accent font-mono text-lg font-bold text-ink">5·</span>
@@ -590,65 +539,43 @@ const MyScoresPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button
+                  <Button variant="default" size={null}
                     type="button"
                     onClick={() => handleLoadLibraryScore('examples', 'l_mxpsrp0s4c7f')}
                     className="primary-action rounded-md px-3 py-2 text-xs font-medium"
                   >
                     试试小星星
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="unstyled" size={null}
                     type="button"
                     onClick={() => navigate('/help')}
                     className="rounded-lg border border-divider bg-control px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-link/40 hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
                   >
                     看帮助
-                  </button>
+                  </Button>
                 </div>
               </div>
             </section>
           )}
 
           {/* 公共曲谱分类（由资源配置生成） */}
+          <Tabs value={libraryTab} onValueChange={selectLibraryTab} asChild>
           <section aria-labelledby="score-library-heading">
             <h2 id="score-library-heading" className="sr-only">曲谱库</h2>
             <div className="mb-3 flex flex-wrap items-center gap-2 sm:gap-3">
-              <div
-                ref={tablistRef}
-                role="tablist"
-                aria-label="曲谱库"
-                className="relative flex w-full min-w-0 items-center rounded-[11px] bg-control p-0.5 ring-1 ring-inset ring-divider sm:w-auto"
-              >
-                {tabThumb && (
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute inset-y-0.5 left-0 rounded-[9px] bg-link-soft ring-1 ring-inset ring-divider transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${
-                      isSearching ? 'opacity-0' : 'opacity-100'
-                    }`}
-                    style={{ width: tabThumb.width, transform: `translateX(${tabThumb.left}px)` }}
-                  />
-                )}
+              <TabsList aria-label="曲谱库" className="w-full min-w-0 sm:w-auto">
                 {libraryTabs.map((tab) => {
                   const selected = !isSearching && libraryTab === tab.id;
                   return (
                     <Tooltip key={tab.id} content="清除搜索并查看该分类" placement="bottom" disabled={!isSearching}>
-                      <button
-                        ref={(node) => {
-                          tabRefs.current[tab.id] = node;
-                        }}
-                        type="button"
-                        role="tab"
-                        id={`library-tab-${tab.id}`}
+                      <TabsTrigger
+                        value={tab.id}
+                        ref={node => { tabRefs.current[tab.id] = node; }}
+                        id={"library-tab-" + tab.id}
                         aria-selected={selected}
-                        aria-controls={isSearching ? undefined : `library-panel-${tab.id}`}
-                        tabIndex={libraryTab === tab.id ? 0 : -1}
-                        onClick={() => selectLibraryTab(tab.id)}
-                        onKeyDown={(event) => handleLibraryTabKeyDown(event, tab.id)}
-                        className={`relative z-10 flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-[8px] px-1 text-xs sm:gap-1.5 sm:text-[13px] font-semibold tracking-[-0.01em] transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus sm:min-w-[116px] sm:flex-none sm:px-4 ${
-                          selected
-                            ? 'text-link'
-                            : 'text-secondary hover:text-ink'
-                        }`}
+                        aria-controls={isSearching ? undefined : "library-panel-" + tab.id}
+                        onClick={() => { if (isSearching && libraryTab === tab.id) selectLibraryTab(tab.id); }}
+                        className="min-w-0 flex-1 sm:min-w-[116px] sm:flex-none sm:px-4"
                       >
                         <span className="truncate">{tab.name}</span>
                         {tab.count > 0 && (
@@ -656,18 +583,18 @@ const MyScoresPage: React.FC = () => {
                             {tab.count}
                           </span>
                         )}
-                      </button>
+                      </TabsTrigger>
                     </Tooltip>
                   );
                 })}
-              </div>
+              </TabsList>
               <label className="relative w-full sm:ml-auto sm:w-60">
                 <span className="sr-only">按标题搜索曲谱</span>
                 <svg aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <circle cx="11" cy="11" r="7" />
                   <path d="m20 20-4-4" strokeLinecap="round" />
                 </svg>
-                <input
+                <Input
                   ref={searchRef}
                   type="text"
                   value={searchQuery}
@@ -710,7 +637,7 @@ const MyScoresPage: React.FC = () => {
                                 key={score.id}
                                 className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-divider bg-score-paper px-4 py-3 text-left text-sm transition-colors hover:border-link/40 hover:bg-link-soft"
                               >
-                                <button
+                                <Button variant="unstyled" size={null}
                                   type="button"
                                   onClick={() => handleOpen(score.id)}
                                   className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -718,7 +645,7 @@ const MyScoresPage: React.FC = () => {
                                 >
                                   <span className="text-base" aria-hidden="true">🎼</span>
                                   <span className="min-w-0 flex-1 truncate text-ink">{score.title}</span>
-                                </button>
+                                </Button>
                               </div>
                             );
                           })}
@@ -737,7 +664,7 @@ const MyScoresPage: React.FC = () => {
                                 key={`${category.id}-${score.id}`}
                                 className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-divider bg-score-paper px-4 py-3 text-left text-sm transition-colors hover:border-link/40 hover:bg-link-soft"
                               >
-                                <button
+                                <Button variant="unstyled" size={null}
                                   type="button"
                                   onClick={() => handleLoadLibraryScore(category.id, score.id)}
                                   className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -745,7 +672,7 @@ const MyScoresPage: React.FC = () => {
                                 >
                                   <span className="text-base" aria-hidden="true">🎵</span>
                                   <span className="min-w-0 flex-1 truncate text-ink">{score.name}</span>
-                                </button>
+                                </Button>
                                 <span className="shrink-0 text-[10px] text-secondary">{category.name}</span>
                               </div>
                             );
@@ -758,9 +685,8 @@ const MyScoresPage: React.FC = () => {
               </div>
             ) : (
               SCORE_CATEGORIES.map(category => (
-                <div
+                <TabsContent forceMount value={category.id}
                   key={category.id}
-                  role="tabpanel"
                   id={`library-panel-${category.id}`}
                   aria-labelledby={`library-tab-${category.id}`}
                   hidden={libraryTab !== category.id}
@@ -780,7 +706,7 @@ const MyScoresPage: React.FC = () => {
                             key={score.id}
                             className="flex w-full flex-wrap items-center gap-2 px-4 py-3 bg-score-paper border border-divider rounded-lg hover:border-link/40 hover:bg-link-soft transition-colors text-sm text-left"
                           >
-                            <button
+                            <Button variant="unstyled" size={null}
                               type="button"
                               onClick={() => handleLoadLibraryScore(category.id, score.id)}
                               className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -788,18 +714,17 @@ const MyScoresPage: React.FC = () => {
                             >
                               <span className="text-base" aria-hidden="true">🎵</span>
                               <span className="min-w-0 flex-1 text-ink truncate">{score.name}</span>
-                            </button>
+                            </Button>
                           </div>
                         ))}
                       </div>
                     </>
                   )}
-                </div>
+                </TabsContent>
               ))
             )}
 
-            <div
-              role="tabpanel"
+            <TabsContent forceMount value={COMMUNITY_TAB_ID}
               id={`library-panel-${COMMUNITY_TAB_ID}`}
               aria-labelledby={`library-tab-${COMMUNITY_TAB_ID}`}
               hidden={isSearching || libraryTab !== COMMUNITY_TAB_ID}
@@ -822,11 +747,10 @@ const MyScoresPage: React.FC = () => {
                   />
                 </Suspense>
               )}
-            </div>
+            </TabsContent>
 
             {/* 我的谱子面板 */}
-            <div
-              role="tabpanel"
+            <TabsContent forceMount value={MY_SCORES_TAB_ID}
               id={`library-panel-${MY_SCORES_TAB_ID}`}
               aria-labelledby={`library-tab-${MY_SCORES_TAB_ID}`}
               hidden={isSearching || libraryTab !== MY_SCORES_TAB_ID}
@@ -838,18 +762,16 @@ const MyScoresPage: React.FC = () => {
                       共 {myScores.length} 首
                     </span>
                   )}
-                  <button
+                  <Button variant="default" size="md"
                     onClick={handleNew}
-                    className="primary-action rounded-md border border-transparent px-2 py-1 text-xs font-medium"
                   >
                     新建曲谱
-                  </button>
+                  </Button>
                   <ButtonTip
                     tipContent="导入 JSON 或 JSONC 曲谱文件，兼容公共曲谱和已有备份"
                     onClick={() => setIsImportOpen(true)}
-                    variant="nude"
-                    size="sm"
-                    className="selected-control whitespace-nowrap rounded-md font-medium"
+                    variant="secondary"
+                    size="md"
                   >
                     导入曲谱
                   </ButtonTip>
@@ -895,7 +817,7 @@ const MyScoresPage: React.FC = () => {
               {backupMessage && <p className="mb-3 text-xs text-secondary" role="status">{backupMessage}</p>}
               {saveError && (
                 <div role="alert" className="mb-3 rounded-lg bg-warning-soft px-3 py-2 text-xs text-error">
-                  {saveError} <button onClick={retrySave} className="underline">重试保存</button>
+                  {saveError} <Button variant="unstyled" size={null} onClick={retrySave} className="underline">重试保存</Button>
                 </div>
               )}
               {duplicateScore && (
@@ -903,7 +825,7 @@ const MyScoresPage: React.FC = () => {
                   <span>
                     检测到与「{duplicateScore.title}」完全相同的谱，本次修改没有保存。内容仍保留在当前编辑器中。
                   </span>
-                  <button onClick={forceSave} className="font-medium underline">保存</button>
+                  <Button variant="unstyled" size={null} onClick={forceSave} className="font-medium underline">保存</Button>
                 </div>
               )}
               {storageError && (
@@ -939,9 +861,9 @@ const MyScoresPage: React.FC = () => {
                     tipContent="创建新曲谱"
                     position="top"
                     onClick={handleNew}
-                    variant="nude"
+                    variant="primary"
                     size="md"
-                    className="primary-action mt-2 rounded-md font-medium"
+                    className="mt-2"
                   >
                     ＋ 新建曲谱
                   </ButtonTip>
@@ -1105,8 +1027,9 @@ const MyScoresPage: React.FC = () => {
                   })}
                 </ul>
               )}
-            </div>
+            </TabsContent>
           </section>
+          </Tabs>
 
           <div className="my-scores-footer sticky bottom-0 z-20 -mx-4 space-y-2 bg-canvas px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-gradient-to-t before:from-canvas before:to-transparent before:content-[''] sm:space-y-3">
             {/* 练习记录：社区分类显示公开汇总，其他分类与搜索保留本机记录 */}
@@ -1153,7 +1076,7 @@ const MyScoresPage: React.FC = () => {
               <label className="text-sm text-secondary">
                 请输入 <span className="font-mono font-bold text-error">DELETE</span> 以确认：
               </label>
-              <input
+              <Input
                 data-modal-autofocus
                 type="text"
                 value={abandonInput}
@@ -1164,19 +1087,19 @@ const MyScoresPage: React.FC = () => {
               />
             </div>
             <div className="flex justify-end gap-2 pt-1">
-              <button
+              <Button variant="unstyled" size={null}
                 onClick={() => { setIsAbandonDialogOpen(false); setAbandonInput(''); }}
                 className="rounded-lg border border-divider px-4 py-2 text-sm text-secondary transition-colors hover:bg-control"
               >
                 取消
-              </button>
-              <button
+              </Button>
+              <Button variant="destructive" size={null}
                 onClick={() => void handleAbandonStorage()}
                 disabled={abandonInput !== 'DELETE' || isAbandoning}
                 className="px-4 py-2 text-sm rounded-lg danger-action"
               >
                 {isAbandoning ? '删除中…' : '确认放弃'}
-              </button>
+              </Button>
             </div>
           </div>
       </Modal>

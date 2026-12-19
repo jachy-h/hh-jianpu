@@ -1,5 +1,6 @@
+import { LabHeader } from '../components/Labs/LabHeader';
+import { Button } from '../components/ui/shadcn';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ButtonTip,
   Modal,
@@ -113,17 +114,8 @@ const ComponentsLabPage: React.FC = () => {
   );
 
   return (
-    <main className="components-lab">
-      <header className="components-lab-header">
-        <Link to="/labs">← 返回实验室</Link>
-        <span>HH JIANPU / LAB 14</span>
-      </header>
-
-      <section className="components-lab-intro">
-        <p>{copy.kicker}</p>
-        <h1>{copy.heading}</h1>
-        <div>{copy.intro}</div>
-      </section>
+    <main className="lab-shell components-lab">
+      <LabHeader title={copy.heading} description={copy.intro} />
 
       <section className="components-lab-section" id="tooltip">
         <div className="components-lab-heading">
@@ -139,38 +131,38 @@ const ComponentsLabPage: React.FC = () => {
                 content={`${sample.label}：统一悬浮提示`}
                 placement={sample.placement}
               >
-                <button type="button" className="components-lab-button secondary-control" onClick={() => recordAction(`悬停查看${sample.label}`)}>
+                <Button variant="outline" size={null} type="button" className="components-lab-button secondary-control" onClick={() => recordAction(`悬停查看${sample.label}`)}>
                   {sample.label}
-                </button>
+                </Button>
               </Tooltip>
             ))}
           </div>
           <div className="components-lab-row">
             <Tooltip trigger="click" content={sections.tooltip.clickContent}>
-              <button type="button" className="components-lab-button secondary-control">
+              <Button variant="outline" size={null} type="button" className="components-lab-button secondary-control">
                 {sections.tooltip.clickLabel}
-              </button>
+              </Button>
             </Tooltip>
             <Tooltip
               interactive
               content={(
                 <span className="components-lab-tooltip-content">
                   <span>{sections.tooltip.interactiveContent}</span>
-                  <button type="button" onClick={() => recordAction('在可移入气泡中点击了操作')}>
+                  <Button variant="unstyled" size={null} type="button" onClick={() => recordAction('在可移入气泡中点击了操作')}>
                     记录一次操作
-                  </button>
+                  </Button>
                 </span>
               )}
             >
-              <button type="button" className="components-lab-button secondary-control">
+              <Button variant="outline" size={null} type="button" className="components-lab-button secondary-control">
                 {sections.tooltip.interactiveLabel}
-              </button>
+              </Button>
             </Tooltip>
             <span className="components-lab-dark-chip">
               <Tooltip tone="light" content={sections.tooltip.lightContent}>
-                <button type="button" className="components-lab-dark-button">
+                <Button variant="unstyled" size={null} type="button" className="components-lab-dark-button">
                   {sections.tooltip.lightLabel}
-                </button>
+                </Button>
               </Tooltip>
             </span>
           </div>
@@ -226,12 +218,12 @@ const ComponentsLabPage: React.FC = () => {
         <p className="components-lab-description">{sections.modal.description}</p>
         <div className="components-lab-card">
           <div className="components-lab-row">
-            <button type="button" className="components-lab-button primary-action" onClick={() => setDialogOpen(true)}>
+            <Button variant="default" size={null} type="button" className="components-lab-button primary-action" onClick={() => setDialogOpen(true)}>
               {sections.modal.dialog.openLabel}
-            </button>
-            <button type="button" className="components-lab-button secondary-control" onClick={() => setOverlayOpen(true)}>
+            </Button>
+            <Button variant="outline" size={null} type="button" className="components-lab-button secondary-control" onClick={() => setOverlayOpen(true)}>
               {sections.modal.overlay.openLabel}
-            </button>
+            </Button>
           </div>
         </div>
       </section>
@@ -356,9 +348,9 @@ const ComponentsLabPage: React.FC = () => {
                   </Receipt>
                 )}
               >
-                <button type="button" className="components-lab-button secondary-control">
+                <Button variant="outline" size={null} type="button" className="components-lab-button secondary-control">
                   {sections.receipt.popoverLabel}
-                </button>
+                </Button>
               </ReceiptPopover>
             </div>
           </div>
@@ -377,12 +369,12 @@ const ComponentsLabPage: React.FC = () => {
               <LoadingState label={sections.loading.panelLabel} />
             </div>
             <div className="components-lab-row">
-              <button type="button" className="components-lab-button secondary-control" onClick={handlePreviewLoadingOverlay}>
+              <Button variant="outline" size={null} type="button" className="components-lab-button secondary-control" onClick={handlePreviewLoadingOverlay}>
                 {sections.loading.overlayAction}
-              </button>
-              <button type="button" className="components-lab-button secondary-control" onClick={() => setLoadingDialogOpen(true)}>
+              </Button>
+              <Button variant="outline" size={null} type="button" className="components-lab-button secondary-control" onClick={() => setLoadingDialogOpen(true)}>
                 {sections.loading.dialogOpenLabel}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -403,21 +395,21 @@ const ComponentsLabPage: React.FC = () => {
         >
           <div className="components-lab-modal-header">
             <h2 id={dialogTitleId}>{sections.modal.dialog.title}</h2>
-            <button type="button" aria-label={sections.modal.dialog.cancelLabel} onClick={() => setDialogOpen(false)}>✕</button>
+            <Button variant="unstyled" size={null} type="button" aria-label={sections.modal.dialog.cancelLabel} onClick={() => setDialogOpen(false)}>✕</Button>
           </div>
           <p className="components-lab-modal-body">{sections.modal.dialog.body}</p>
           <div className="components-lab-modal-footer">
-            <button type="button" className="components-lab-button secondary-control" onClick={() => setDialogOpen(false)}>
+            <Button variant="outline" size={null} type="button" className="components-lab-button secondary-control" onClick={() => setDialogOpen(false)}>
               {sections.modal.dialog.cancelLabel}
-            </button>
-            <button
+            </Button>
+            <Button variant="default" size={null}
               type="button"
               className="components-lab-button primary-action"
               data-modal-autofocus
               onClick={handleConfirmDialog}
             >
               {sections.modal.dialog.confirmLabel}
-            </button>
+            </Button>
           </div>
         </Modal>
       )}
@@ -435,17 +427,17 @@ const ComponentsLabPage: React.FC = () => {
             <h2 id={overlayTitleId}>{sections.modal.overlay.title}</h2>
             <p>{sections.modal.overlay.body}</p>
             <div className="components-lab-modal-footer">
-              <button type="button" className="components-lab-button secondary-control" onClick={handleCloseOverlay}>
+              <Button variant="outline" size={null} type="button" className="components-lab-button secondary-control" onClick={handleCloseOverlay}>
                 {sections.modal.overlay.cancelLabel}
-              </button>
-              <button
+              </Button>
+              <Button variant="default" size={null}
                 type="button"
                 className="components-lab-button primary-action"
                 data-modal-autofocus
                 onClick={handleCloseOverlay}
               >
                 {sections.modal.overlay.confirmLabel}
-              </button>
+              </Button>
             </div>
           </div>
         </Modal>

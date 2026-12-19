@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/shadcn';
 import React, { useRef, useState } from 'react';
 import { parse } from '@hh-jianpu/core';
 import { base64, type LabImage, type RecognitionDraft } from './recognition';
@@ -100,8 +101,8 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
     <section className="recognition-calibration" aria-label="校对样本">
       <form onSubmit={handleSave} noValidate>
         <div className="recognition-row-review recognition-calibration-save">
-          <button type="submit" value="page" className="recognition-action recognition-primary"
-            disabled={!available || busy || saving || !source.trim()}>{saving ? '正在导出…' : '导出整页校对样本'}</button>
+          <Button variant="unstyled" size={null} type="submit" value="page" className="recognition-action recognition-primary"
+            disabled={!available || busy || saving || !source.trim()}>{saving ? '正在导出…' : '导出整页校对样本'}</Button>
           <span className="recognition-hint">{source.trim()
             ? '核对整页后导出样本文件，可用 pnpm omr:import 导入评测。' : '先识别或录入整页简谱。'}</span>
         </div>
@@ -123,7 +124,7 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
             <label>跳过无法录入的小节 <input name="exclusions" placeholder="填预览中的编号，如 12, 14" /></label>
             <label>整页校对用时（分钟）<input name="minutes" inputMode="decimal" placeholder="例如 2.5" /></label>
           </div>
-          <button type="submit" value="draft" className="recognition-action" disabled={!available || busy || saving}>保存待校对素材</button>
+          <Button variant="unstyled" size={null} type="submit" value="draft" className="recognition-action" disabled={!available || busy || saving}>保存待校对素材</Button>
         </details>
         {status && <p className="recognition-hint" role="status">{status}</p>}
       </form>

@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/shadcn';
 import React, { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { Score, ScoreLayout } from '@hh-jianpu/core';
 import { ScoreView } from '@hh-jianpu/score-view';
@@ -85,7 +86,7 @@ const StaffPlaybackView: React.FC<StaffPlaybackViewProps> = (props) => {
       {mode === 'staff' && pitchActive && onSwitchToJianpu && (
         <div className="staff-notice" role="status">
           <span>录音音高线仅在简谱中显示</span>
-          <button type="button" onClick={onSwitchToJianpu}>切回简谱</button>
+          <Button variant="unstyled" size={null} type="button" onClick={onSwitchToJianpu}>切回简谱</Button>
         </div>
       )}
     </div>

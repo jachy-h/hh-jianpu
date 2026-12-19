@@ -1,3 +1,4 @@
+import { Button } from '../../ui/shadcn';
 import type { CSSProperties } from 'react';
 import { describeResultChart, RESULT_CONFIG_COPY, resultPointAriaLabel } from '../recordingResultConfig';
 import type { RecordingResultPoint } from '../recordingResultHistory';
@@ -43,7 +44,7 @@ function PracticeLine({ points, showLegend = true }: PracticeLineProps) {
         </svg>
         {positions.map(point => (
           <ReceiptPopover key={point.id} content={<ResultPointReceipt point={point} />} trigger="click" placement="top">
-            <button type="button" className="moonlit-result-point"
+            <Button variant="unstyled" size={null} type="button" className="moonlit-result-point"
               aria-label={resultPointAriaLabel(point)}
               style={{ left: `${point.x / CHART_STYLE.width * 100}%`, top: `${point.y / CHART_STYLE.height * 100}%` }} />
           </ReceiptPopover>

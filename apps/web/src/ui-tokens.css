@@ -1,0 +1,59 @@
+/* 界面尺寸与字阶。颜色统一取自 score-view 的语义色板。 */
+:root {
+  --ui-font: 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', system-ui, sans-serif;
+  --ui-font-caption: 0.75rem;
+  --ui-font-control: 0.875rem;
+  --ui-font-body: 0.9375rem;
+  --ui-font-heading: clamp(1.75rem, 3vw, 2.5rem);
+  --ui-line-control: 1.4;
+  --ui-line-body: 1.6;
+  --ui-weight-control: 500;
+  --ui-radius-small: 0.25rem;
+  --ui-radius-control: 0.5rem;
+  --ui-radius-panel: 0.75rem;
+  --ui-height-small: 2rem;
+  --ui-height-control: 2.25rem;
+  --ui-height-touch: 2.75rem;
+  --ui-shadow-panel: 0 1px 2px rgba(var(--hh-rgb-text-primary), 0.08);
+}
+
+@layer base {
+  body {
+    font-family: var(--ui-font);
+    font-size: var(--ui-font-body);
+    line-height: var(--ui-line-body);
+  }
+
+  :where(button, input, textarea, select) {
+    font-family: inherit;
+  }
+
+  :where(button, [role='button'], input, textarea, select) {
+    accent-color: var(--hh-primary);
+  }
+
+  :where(button, input, select, textarea):focus-visible {
+    outline: 2px solid var(--hh-outline);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  :where([data-ui-button], select) {
+    border-radius: var(--ui-radius-control);
+    font-size: var(--ui-font-control);
+    line-height: var(--ui-line-control);
+    font-weight: var(--ui-weight-control);
+  }
+
+  :where(select) {
+    background-color: var(--hh-surface);
+    border: 1px solid var(--hh-control-border);
+  }
+
+  .ui-button-label {
+    font-size: var(--ui-font-control);
+    line-height: var(--ui-line-control);
+    font-weight: var(--ui-weight-control);
+  }
+}

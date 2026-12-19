@@ -1,4 +1,5 @@
 import React from 'react';
+import { Badge, Button } from './shadcn';
 
 export type TagTone = 'ink' | 'add';
 
@@ -41,15 +42,15 @@ export const Tag: React.FC<TagProps> = ({
   const isAdd = tone === 'add';
   const symbol = prefix ?? (isAdd ? '+' : '#');
   const rootClass = isAdd
-    ? 'inline-flex min-h-[22px] max-w-full items-stretch overflow-hidden rounded-[4px] border border-dashed border-divider bg-transparent text-secondary transition-colors enabled:hover:border-link/50 enabled:hover:bg-selection enabled:hover:text-link disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
-    : 'inline-flex min-h-[22px] max-w-full items-stretch overflow-hidden rounded-[4px] border border-divider bg-transparent text-secondary';
+    ? 'inline-flex min-h-[22px] max-w-full items-stretch overflow-hidden rounded-sm border border-dashed border-divider bg-transparent text-secondary transition-colors enabled:hover:border-link/50 enabled:hover:bg-selection enabled:hover:text-link disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
+    : 'inline-flex min-h-[22px] max-w-full items-stretch overflow-hidden rounded-sm border border-divider bg-transparent text-secondary';
   const prefixClass = 'inline-flex shrink-0 items-center py-1 pl-2 text-[11px] font-normal leading-none tracking-[0.02em]';
   const labelClass = 'inline-flex min-w-0 items-center break-all py-1 pl-0.5 pr-2 text-[11px] font-normal leading-none tracking-[0.02em]';
   const mergedClass = `${rootClass} ${className}`.trim();
 
   if (onClick) {
     return (
-      <button
+      <Button variant="unstyled" size={null}
         type="button"
         data-tag-suggestion=""
         disabled={disabled}
@@ -60,16 +61,16 @@ export const Tag: React.FC<TagProps> = ({
       >
         <span className={prefixClass} aria-hidden="true">{symbol}</span>
         <span className={labelClass}>{tag}</span>
-      </button>
+      </Button>
     );
   }
 
   return (
-    <span className={mergedClass}>
+    <Badge className={`p-0 ${mergedClass}`}>
       <span className={prefixClass} aria-hidden="true">{symbol}</span>
       <span className={labelClass}>{tag}</span>
       {onRemove && (
-        <button
+        <Button variant="unstyled" size={null}
           type="button"
           disabled={disabled}
           aria-label={removeLabel ?? tag}
@@ -78,9 +79,9 @@ export const Tag: React.FC<TagProps> = ({
           className="inline-flex w-[18px] shrink-0 items-center justify-center border-l border-divider text-secondary/50 transition-colors enabled:hover:bg-error-soft enabled:hover:text-error disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
         >
           <CloseIcon />
-        </button>
+        </Button>
       )}
-    </span>
+    </Badge>
   );
 };
 

@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useState } from 'react';
 import type { MyCommunityScoreSummary } from '../../services/communityScores';
 import {
@@ -147,7 +148,7 @@ const CommunityMyScoresSection: React.FC<CommunityMyScoresSectionProps> = ({
                     <CommunityTagList tags={item.tags} />
                     {!confirming && !editing && onRequestEditTags && (
                       <Tooltip content={hasTags ? copy.editScoreTags : copy.addScoreTags} placement="top">
-                        <button
+                        <Button variant="unstyled" size={null}
                           type="button"
                           aria-label={formatScoreTagsActionLabel(item.title, hasTags)}
                           disabled={deletingId !== null || savingTagsId !== null || confirmingId !== null}
@@ -155,14 +156,14 @@ const CommunityMyScoresSection: React.FC<CommunityMyScoresSectionProps> = ({
                           className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-secondary transition-colors enabled:hover:bg-selection enabled:hover:text-link disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                         >
                           {hasTags ? copy.editScoreTags : copy.addScoreTags}
-                        </button>
+                        </Button>
                       </Tooltip>
                     )}
                   </div>
                 </div>
                 {!confirming && !editing && (
                   <Tooltip content={copy.deleteScore} placement="top">
-                    <button
+                    <Button variant="unstyled" size={null}
                       type="button"
                       aria-label={deleting ? copy.deletingScore : copy.deleteScore}
                       disabled={deletingId !== null || savingTagsId !== null || editingId !== null}
@@ -175,7 +176,7 @@ const CommunityMyScoresSection: React.FC<CommunityMyScoresSectionProps> = ({
                         <path d="M6.5 7l.7 12a2 2 0 0 0 2 1.9h5.6a2 2 0 0 0 2-1.9l.7-12" />
                         <path d="M10 11v6M14 11v6" />
                       </svg>
-                    </button>
+                    </Button>
                   </Tooltip>
                 )}
               </div>
