@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-19
+
 ### Added
 - 社区分享曲谱列表支持按标签筛选：展示按使用次数排序的常用标签（最多 20 个），点击后按该标签分页筛选曲谱并更新当前总数，可随时切回全部。
 - 「社区分享」标签旁显示当前社区曲谱总数，发布或删除后自动刷新。
