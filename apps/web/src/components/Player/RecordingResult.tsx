@@ -5,7 +5,7 @@ import { playRecordingResultSound } from '../../adapters/audio/recording-result-
 import { getPlaybackArea } from '../../services/playbackFocus';
 import { getPracticeQuote } from '../../practiceQuotes';
 import { isPartialRecording } from '../../services/recordingScore';
-import { RECORDING_COMPLETENESS_RULE, RECORDING_SCORE_RULE, recordingCompletenessLabel } from '../../services/recordingScoreConfig';
+import { performanceCoverageLabel, RECORDING_COMPLETENESS_RULE, RECORDING_SCORE_RULE, recordingCompletenessLabel } from '../../services/recordingScoreConfig';
 import Modal from '../ui/Modal';
 import RecordingScoreTip from './RecordingScoreTip';
 
@@ -275,7 +275,8 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
               <p>{partial && score.grade === 'keep-going' ? '这一段已经留下记录，下次再试试。' : score.message}</p>
               <p>{partial ? '片段' : '全曲'} · {score.completeness === undefined
                 ? `覆盖 ${score.practicedNoteCount}/${score.totalNoteCount} 个音`
-                : recordingCompletenessLabel(score.completeness)}</p>
+                : recordingCompletenessLabel(score.completeness)}
+                {score.performanceCoverage !== undefined && ` · ${performanceCoverageLabel(score.performanceCoverage)}`}</p>
               <p>{RECORDING_SCORE_RULE}</p>
               <p>{RECORDING_COMPLETENESS_RULE}</p>
               <p>{RESULT_CONFIG_COPY.chartHint}</p>

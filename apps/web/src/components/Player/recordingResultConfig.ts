@@ -95,7 +95,6 @@ export const RECORDING_RESULT_HIDDEN_OPTIONS: readonly RecordingResultHiddenOpti
   { field: 'total', label: '隐藏总分' },
   { field: 'grade', label: '隐藏评级' },
   { field: 'chart', label: '隐藏成绩折线' },
-  { field: 'breakdown', label: '隐藏三档比例' },
 ];
 
 export type RecordingResultLayoutField = 'columns' | 'noteSize' | 'margin';

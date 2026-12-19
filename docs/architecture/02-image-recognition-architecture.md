@@ -11,6 +11,8 @@
 >
 > 原 `local.py` / `recognition_input.py` 已移植为 TypeScript，离线评测使用 `experiments/jianpu-omr/eval/` 的同源实现。
 
+正式入口和实验室共用浏览器识谱服务。正式导入先提供可试听的旋律草稿，再识别歌词和页眉。手工编辑后的谱文保留在导入窗口，只有谱行完全一致时才提供歌词合并。切换图片或关闭导入会终止旧 Worker。PNG 大图在浏览器支持时用缩小尺寸创建位图，输出保留 6 MP 上限。[浏览器识谱服务](../../apps/web/src/services/ocr) · [离线基准](../../experiments/jianpu-omr/README.md)
+
 ---
 
 ## 一、架构总览

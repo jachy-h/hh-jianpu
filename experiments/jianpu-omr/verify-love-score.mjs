@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { recognize } from './eval/recognize.mjs';
 import { parse } from '../../packages/core/dist/parser/index.js';
 
-const expectedPath = new URL('../../packages/score-library/resources/scores/examples/因为爱情-20261109-210150.jsonc', import.meta.url);
+const expectedPath = new URL('./fixtures/regression/love-score.jsonc', import.meta.url);
 const imagePath = new URL('./因为爱情-简谱.png', import.meta.url);
 const resource = JSON.parse((await readFile(expectedPath, 'utf8')).replace(/^\/\/[^\n]*\n/, ''));
 const expected = parse(resource.source.join('\n'));
 const printedPath = process.argv[2];
 const image = printedPath
-  ? execFileSync(process.env.JIANPU_OMR_PYTHON ?? fileURLToPath(new URL('./.venv/bin/python', import.meta.url)), [
+  ? execFileSync(process.env.JIANPU_OMR_PYTHON ?? 'python3', [
     '-B', '-c',
     'import sys; from PIL import Image, ImageOps; ImageOps.exif_transpose(Image.open(sys.argv[1])).convert("RGB").save(sys.stdout.buffer, "PNG")',
     printedPath,
@@ -82,6 +81,11 @@ function arcSpans(measures) {
 const comparable = actualTones.flat();
 const arches = new Set(comparable.map(note => note.slurGroup).filter(group => group !== undefined));
 const lyrics = matchingLyrics(actual.score, expected.score);
+if (!printedPath) {
+  assert.equal(lyrics.total, 161, 'The reference must include all lyric syllables');
+  assert.ok(lyrics.matched >= 145, 'Exact lyric accuracy must meet the baseline');
+  assert.ok(lyrics.matchedIgnoringPunctuation >= 158, 'Lyric accuracy without punctuation must meet the baseline');
+}
 const result = {
   rows: recognized.rows.length, measures: actualTones.length, elements: comparable.length,
   arches: arches.size, diagnostics: actual.errors.length, lyrics,

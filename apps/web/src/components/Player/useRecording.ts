@@ -24,12 +24,12 @@ import {
 } from '../../services/recording';
 import { createPitchSampler, type PitchSampler } from '../../services/pitch';
 import { getPitchOverlayStore } from '../../services/pitchOverlay';
-import { scoreRecording, type RecordingScore } from '../../services/recordingScore';
-import { isRecordingTooShort } from '../../services/recordingScoreConfig';
+import { measurePerformanceCoverage, scoreRecording, type RecordingScore } from '../../services/recordingScore';
+import { isRecordingTooShort, RECORDING_INSUFFICIENT_COVERAGE } from '../../services/recordingScoreConfig';
 import { withScoreKey } from '../../services/recordingKeyPrompt';
 import { attachPracticeScore, clearPracticeScoreForRecording } from '../../services/practiceSessions';
 import type { PitchOverlaySource, PitchSample } from '@hh-jianpu/score-view';
-import type { KeyName, Score } from '@hh-jianpu/core';
+import type { KeyName, Player, Score } from '@hh-jianpu/core';
 
 export interface RecordingClip {
   readonly id: string;
@@ -44,6 +44,7 @@ export interface RecordingClip {
   /** 录制时实际使用的调号；旧录音没有此字段时按当前曲谱调号解释。 */
   readonly scoreKey?: KeyName;
   readonly completeness?: number;
+  readonly performanceCoverage?: number;
 }
 
 export type RecordingPhase = 'idle' | 'arming' | 'recording' | 'paused';
@@ -65,6 +66,7 @@ interface RecordingSession {
   /** 已累计的有效录音时长（毫秒），不含暂停时间。 */
   accumulatedMs: number;
   completeness: number | undefined;
+  timeline?: ReturnType<Player['getRecordingTimeline']>;
   canceled: boolean;
   /** 已调用 stop，等待 onstop 完成收尾。 */
   stopping: boolean;
@@ -219,6 +221,7 @@ export function useRecording(): RecordingController {
       pitchTrack: record.pitchTrack,
       ...(record.scoreKey ? { scoreKey: record.scoreKey } : {}),
       ...(record.completeness !== undefined ? { completeness: record.completeness } : {}),
+      ...(record.performanceCoverage !== undefined ? { performanceCoverage: record.performanceCoverage } : {}),
     }));
     replaceClips([
       ...loaded,
@@ -251,8 +254,17 @@ export function useRecording(): RecordingController {
     const id = createClipId();
     const createdAt = Date.now();
     const canonicalScoreId = resolveScoreId(session.scoreId);
-    const result = scoreRecording(session.score, session.pitchTrack, session.completeness);
-    const progress = session.completeness === undefined ? {} : { completeness: session.completeness };
+    const coverage = session.score && !session.score.secondaryVoice
+      ? session.timeline && session.completeness !== undefined
+        ? measurePerformanceCoverage(session.timeline.events, session.pitchTrack, session.completeness * session.timeline.totalBeats)
+        : 0
+      : undefined;
+    const result = scoreRecording(session.score, session.pitchTrack, session.completeness, coverage);
+    if (!result && coverage !== undefined) setError(RECORDING_INSUFFICIENT_COVERAGE);
+    const progress = {
+      ...(session.completeness !== undefined ? { completeness: session.completeness } : {}),
+      ...(coverage !== undefined ? { performanceCoverage: coverage } : {}),
+    };
     // 一次录音的播放会话已在开始时计作练习，这里不再重复计数。
     // 若录制期间已切换到别的曲谱，只保存文件，不把片段塞进当前曲谱列表。
     if (useStore.getState().currentScoreId === canonicalScoreId) {
@@ -632,6 +644,7 @@ export function useRecording(): RecordingController {
         pitchTrack: record.pitchTrack,
         ...(record.scoreKey ? { scoreKey: record.scoreKey } : {}),
         ...(record.completeness !== undefined ? { completeness: record.completeness } : {}),
+        ...(record.performanceCoverage !== undefined ? { performanceCoverage: record.performanceCoverage } : {}),
       }));
       replaceClips([...loaded, ...clipsRef.current.filter(clip => !loaded.some(item => item.id === clip.id))]);
     }).catch(() => undefined);
@@ -657,8 +670,10 @@ export function useRecording(): RecordingController {
 
     if (current === 'arming') {
       if (status !== 'playing' || !session) return;
-      // 正式播放开始时静音；预备拍的节拍器在倒计时阶段保持可听。
-      useStore.getState().player.setOutputMuted(true);
+      // 记录实播时序。停止时播放器会清空当前调度。
+      const player = useStore.getState().player;
+      session.timeline = player.getRecordingTimeline();
+      player.setOutputMuted(true);
       try {
         session.recorder.start(RECORD_TIMESLICE_MS);
       } catch {

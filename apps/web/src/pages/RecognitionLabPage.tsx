@@ -13,10 +13,12 @@ import { FloatingScoreImage } from '../components/FloatingScoreImage/FloatingSco
 import { clipboardImageFile } from '../components/ImageImport/clipboardImage';
 import { CalibrationSave } from '../features/recognition-lab/CalibrationSave';
 import {
-  loadLabImage, melodyLines, slashWhitespaceFix, type LabImage, type RecognitionDraft,
+  melodyLines, slashWhitespaceFix,
 } from '../features/recognition-lab/recognition';
-import { recognizeInBrowser } from '../features/recognition-lab/browser-engine';
-import { recordTimingSample } from '../features/recognition-lab/progress';
+import { recognizeInBrowser } from '../services/ocr/browser-engine';
+import { loadRecognitionImage } from '../services/ocr/recognitionImage';
+import type { LabImage, RecognitionDraft } from '../services/ocr/recognitionTypes';
+import { recordTimingSample } from '../services/ocr/timing';
 import { RecognitionWaiting } from '../features/recognition-lab/RecognitionWaiting';
 import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
 import './recognition-lab.css';
@@ -145,7 +147,7 @@ const RecognitionLabPage: React.FC = () => {
     setProgress(null);
     setBusy('loading');
     try {
-      const nextImage = await loadLabImage(file);
+      const nextImage = await loadRecognitionImage(file);
       if (request.signal.aborted) return;
       setImage(nextImage);
       setDraft(null);

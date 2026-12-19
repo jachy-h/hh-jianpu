@@ -37,6 +37,7 @@ interface RecordingEntry {
   readonly pitchTrack: readonly PitchSample[];
   readonly scoreKey?: KeyName;
   readonly completeness?: number;
+  readonly performanceCoverage?: number;
 }
 
 /** 每个曲谱默认只展示最新的几条录音，其余点「查看更多」展开。 */
@@ -159,7 +160,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
         parsed = parse(scoreRecord.source).score;
         parsedScores.set(entry.scoreId, parsed);
       }
-      const rating = scoreRecording(parsed ? withScoreKey(parsed, entry.scoreKey) : null, entry.pitchTrack, entry.completeness);
+      const rating = scoreRecording(parsed ? withScoreKey(parsed, entry.scoreKey) : null, entry.pitchTrack, entry.completeness, entry.performanceCoverage);
       if (rating) result.set(entry.id, rating);
     }
     return result;
@@ -248,6 +249,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
         pitchTrack: record.pitchTrack,
         ...(record.scoreKey ? { scoreKey: record.scoreKey } : {}),
         ...(record.completeness !== undefined ? { completeness: record.completeness } : {}),
+        ...(record.performanceCoverage !== undefined ? { performanceCoverage: record.performanceCoverage } : {}),
       }));
       urlsRef.current = next.map(entry => entry.url);
       setEntries(next);

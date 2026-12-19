@@ -10,7 +10,7 @@ import {
   TIMING_SAMPLES_KEY,
   type RecognitionTimingSample,
   type TimingStorage,
-} from '../features/recognition-lab/progress';
+} from '../services/ocr/timing';
 
 function memoryStorage(): TimingStorage & { readonly value: () => string | null } {
   let value: string | null = null;

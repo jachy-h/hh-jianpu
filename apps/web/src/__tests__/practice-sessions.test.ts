@@ -28,6 +28,35 @@ beforeEach(() => {
 });
 
 describe('共享练习会话', () => {
+  it('超过两万条时归档旧会话，重读与重复导入均保留历史和最新记录', async () => {
+    const practice = await import('../services/practiceSessions');
+    const original = Array.from({ length: 19_999 }, (_, index) => ({
+      id: `s-${String(index).padStart(5, '0')}`, scoreId: 'score-1', at: 1000 + index, durationSec: 3,
+    }));
+    practice.mergePracticeSessionsIntoStorage({ sessions: original });
+    expect(practice.getDerivedPractice('score-1').practiceCount).toBe(19_999);
+    practice.mergePracticeSessionsIntoStorage({ sessions: [{ id: 'at-limit', scoreId: 'score-1', at: 30_000 }] });
+    expect(practice.getDerivedPractice('score-1').practiceCount).toBe(20_000);
+    const directory = new TestDirectory();
+    directoryMock.handle = directory;
+    const latest = practice.recordPracticeSessionWithId('score-1', 40_000);
+    await practice.scanPracticeSessionsFromFileSystem();
+    const disk = JSON.parse(directory.files.get(SESSION_FILE)!);
+    expect(disk.version).toBe(2);
+    expect(disk.sessions).toHaveLength(20_000);
+    expect(disk.archivedSessions[0]).toEqual(['s-00000', 'score-1', 1000, 3]);
+
+    vi.resetModules();
+    const restored = await import('../services/practiceSessions');
+    expect(restored.loadPracticeSessions().sessions[20_000]?.id).toBe(latest.sessionId);
+    expect(Object.values(restored.practiceSessionDays()).reduce((sum, day) => sum + day, 0)).toBe(20_001);
+    const merged = restored.mergePracticeSessionsIntoStorage({ sessions: [original[0]] });
+    expect(merged.sessions).toHaveLength(20_001);
+    expect(merged.sessions[0].durationSec).toBe(3);
+    restored.deletePracticeForScore('score-1');
+    restored.mergePracticeSessionsIntoStorage(disk);
+    expect(restored.getDerivedPractice('score-1').practiceCount).toBe(0);
+  });
   it('慢速目录读取期间更新的时长同时保留在浏览器和目录', async () => {
     const sessions = await import('../services/practiceSessions');
     const directory = new TestDirectory();

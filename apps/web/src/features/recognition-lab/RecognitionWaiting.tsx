@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { OmrProgress, OmrStage } from '@hh-jianpu/omr';
-import { estimateRecognitionMs, formatDuration, readTimingSamples, refineEstimate } from './progress';
+import { estimateRecognitionMs, formatDuration, readTimingSamples, refineEstimate } from '../../services/ocr/timing';
 import './RecognitionWaiting.css';
 
 export type RecognitionPhase = 'loading' | 'recognize';

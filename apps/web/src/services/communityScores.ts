@@ -44,11 +44,18 @@ export interface CommunityScore extends CommunityScoreSummary {
   readonly source: string;
 }
 
-const COMMUNITY_TAG_SEARCH_LIMIT = 8;
+const COMMUNITY_TAG_SEARCH_DEFAULT_LIMIT = 8;
+const COMMUNITY_TAG_SEARCH_MAX_LIMIT = 20;
+
+function clampTagSearchLimit(maxResults: number): number {
+  const limit = Number.isFinite(maxResults) ? Math.trunc(maxResults) : COMMUNITY_TAG_SEARCH_DEFAULT_LIMIT;
+  return Math.min(Math.max(limit, 1), COMMUNITY_TAG_SEARCH_MAX_LIMIT);
+}
 
 /** 解析社区标签搜索 RPC 返回值，容忍空值与重复标签。 */
-export function parseCommunityTagSearchResults(data: unknown): string[] {
+export function parseCommunityTagSearchResults(data: unknown, maxResults = COMMUNITY_TAG_SEARCH_DEFAULT_LIMIT): string[] {
   if (!Array.isArray(data)) return [];
+  const limit = clampTagSearchLimit(maxResults);
   const tags: string[] = [];
   for (const row of data) {
     const raw = typeof row === 'string'
@@ -58,7 +65,7 @@ export function parseCommunityTagSearchResults(data: unknown): string[] {
         : '';
     const tag = raw.trim();
     if (tag && !tags.includes(tag)) tags.push(tag);
-    if (tags.length >= COMMUNITY_TAG_SEARCH_LIMIT) break;
+    if (tags.length >= limit) break;
   }
   return tags;
 }
@@ -66,17 +73,18 @@ export function parseCommunityTagSearchResults(data: unknown): string[] {
 /** 输入时搜索社区已有标签；仅返回匹配标签文本，按使用次数排序。 */
 export async function searchCommunityTags(
   searchQuery: string,
-  maxResults = COMMUNITY_TAG_SEARCH_LIMIT,
+  maxResults = COMMUNITY_TAG_SEARCH_DEFAULT_LIMIT,
   signal?: AbortSignal,
 ): Promise<string[]> {
   const client = await getCommunityClient();
+  const limit = clampTagSearchLimit(maxResults);
   const query = client.rpc('search_community_tags', {
     search_query: searchQuery,
-    max_results: Math.min(Math.max(Math.trunc(maxResults), 1), COMMUNITY_TAG_SEARCH_LIMIT),
+    max_results: limit,
   });
   const { data, error } = await query.abortSignal(signal ?? AbortSignal.timeout(8000));
   if (error) throw error;
-  return parseCommunityTagSearchResults(data);
+  return parseCommunityTagSearchResults(data, limit);
 }
 
 export interface PublishRequest {
@@ -150,10 +158,18 @@ export function prepareCommunityScore(source: string, rawTitle: string): Prepare
   return { title, source };
 }
 
-export async function listCommunityScores(cursor?: CommunityScoreSummary, signal?: AbortSignal) {
+/** 按更新时间分页读取社区曲谱；传入 tag 时仅返回含该标签的曲谱。 */
+export async function listCommunityScores(
+  cursor?: CommunityScoreSummary,
+  signal?: AbortSignal,
+  tag?: string,
+) {
   const client = await getCommunityClient();
+  const tagFilter = typeof tag === 'string' ? tag.trim() : '';
   let query = client.from('community_score_feed')
-    .select('id,short_id,title,version,updated_at,nickname,source,tags,source_hash,created_at', cursor ? undefined : { count: 'exact' })
+    .select('id,short_id,title,version,updated_at,nickname,source,tags,source_hash,created_at', cursor ? undefined : { count: 'exact' });
+  if (tagFilter) query = query.contains('tags', [tagFilter]);
+  query = query
     .order('updated_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(COMMUNITY_PAGE_SIZE + 1);
@@ -167,6 +183,16 @@ export async function listCommunityScores(cursor?: CommunityScoreSummary, signal
     hasMore: data.length > COMMUNITY_PAGE_SIZE,
     total: typeof count === 'number' ? count : undefined,
   };
+}
+
+/** 仅读取社区曲谱总数，不下载曲谱内容；用于列表页标签角标。 */
+export async function countCommunityScores(signal?: AbortSignal): Promise<number | undefined> {
+  const client = await getCommunityClient();
+  const query = client.from('community_score_feed')
+    .select('id', { count: 'exact', head: true });
+  const { count, error } = await (signal ? query.abortSignal(signal) : query);
+  if (error) throw error;
+  return typeof count === 'number' ? count : undefined;
 }
 
 const COMMUNITY_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

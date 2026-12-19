@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { parse } from '@hh-jianpu/core';
-import type { OmrProgress } from '@hh-jianpu/omr';
 import { Player } from '../adapters/audio/synth';
 import { TRIANGLE_INSTRUMENT } from '../adapters/audio/triangle-instrument';
 import type { Score, ParseError, PlaybackStatus } from '@hh-jianpu/core';
@@ -10,16 +9,8 @@ import { AUTO_SAVE_DELAY_MS } from '../config';
 import { loadInstrumentPreference, saveInstrumentPreference } from '../services/playbackInstruments';
 import { DEFAULT_INSTRUMENT_ID, PLAYBACK_INSTRUMENTS } from '../services/timbres';
 import { sweepTimbreCache } from '../services/timbreCache';
-import {
-  validateImage,
-  type OCRStatus,
-  type OCRResult,
-  type OCRError,
-  type ImportMode,
-} from '../services/ocr';
-import { recognizeInBrowser } from '../features/recognition-lab/browser-engine';
-import { loadLabImage } from '../features/recognition-lab/recognition';
-import { recordTimingSample } from '../features/recognition-lab/progress';
+import type { ImportMode } from '../services/ocr';
+import { createRecognitionState, type RecognitionState } from '../services/ocr/recognitionState';
 import { isMobileLayout } from '../hooks/mobileLayout';
 import {
   loadMyScores,
@@ -35,7 +26,8 @@ import {
   type MyScore,
 } from '../services/myScores';
 import { deleteRecordingsForScore } from '../services/recordings';
-import { sanitizeCommunityScoreId, updatePracticeSessionDuration } from '../services/practiceSessions';
+import { sanitizeCommunityScoreId } from '../services/practiceSessions';
+import { createPlaybackPracticeClock } from '../services/playbackPracticeClock';
 import { rememberPracticeAccount } from '../services/practiceAccount';
 import { scoreSourceHash } from '../services/scoreHash';
 import { appendRecognizedScore } from '../services/scoreSource';
@@ -181,7 +173,7 @@ export type RenameScoreResult =
   | { readonly status: 'duplicate'; readonly duplicateTitle: string }
   | { readonly status: 'failed' };
 
-interface AppState {
+interface AppState extends RecognitionState {
   // 源文本
   source: string;
   setSource: (s: string) => void;
@@ -237,15 +229,6 @@ interface AppState {
   // 播放器实例
   player: Player;
 
-  // OCR 相关
-  ocrStatus: OCRStatus;
-  ocrResult: OCRResult | null;
-  ocrError: OCRError | null;
-  /** 当前识别的真实阶段进度，供等待层显示。 */
-  ocrProgress: OmrProgress | null;
-  /** 预处理后的图片像素数，用于估算识别耗时。 */
-  ocrImagePixels: number | null;
-
   // 我的谱子
   myScores: MyScore[];
   currentScoreId: string | null; // 正在编辑的曲谱 ID（null 表示加载自示例或未保存）
@@ -272,9 +255,7 @@ interface AppState {
   loadLibraryScore: (categoryId: string, scoreId: string) => boolean;
 
   // OCR 操作
-  recognizeImage: (file: File) => Promise<{ preview: Blob; name: string } | null>;
-  applyOCRResult: (mode: ImportMode) => void;
-  clearOCRState: () => void;
+  applyOCRResult: (mode: ImportMode, reviewedSource?: string) => void;
 
   // 我的谱子操作
   loadMyScore: (id: string) => void;
@@ -304,6 +285,11 @@ let pendingEdit: { source: string; targetId: string | null; revision: number } |
 let editRevision = 0;
 
 export const useStore = create<AppState>((set, get) => {
+  let parsedCache: { source: string; result: ReturnType<typeof parseSource> } | undefined;
+  const parseEditorSource = (source: string) => {
+    if (parsedCache?.source !== source) parsedCache = { source, result: parseSource(source) };
+    return parsedCache.result;
+  };
   const initialInstrumentId = loadInstrumentPreference();
   const initialMetronomeEnabled = loadMetronomeEnabled();
   const initialNoteFontSize = isMobileLayout()
@@ -324,31 +310,11 @@ export const useStore = create<AppState>((set, get) => {
   });
   player.setMetronomeEnabled(initialMetronomeEnabled);
   let playbackRequest = 0;
+  const recognitionState = createRecognitionState(set);
   let parsedSource = '';
   /** 当前播放会话是否已经计过练习；暂停恢复不重复计入。 */
   let practiceRecordedForPlayback = false;
-  /** 当前播放会话的练习时长计时；暂停时累计，停止或播完后结算。 */
-  let activePracticeSession: { readonly id: string; activeSince: number | null; accumulatedMs: number } | null = null;
-
-  const persistActivePracticeDuration = (): void => {
-    if (!activePracticeSession) return;
-    const durationSec = Math.floor(activePracticeSession.accumulatedMs / 1000);
-    if (durationSec <= 0) return;
-    try {
-      updatePracticeSessionDuration(activePracticeSession.id, durationSec);
-    } catch {
-      // 练习时长写入失败不影响播放或练习次数。
-    }
-  };
-
-  const pauseActivePracticeClock = (): void => {
-    if (!activePracticeSession) return;
-    if (activePracticeSession.activeSince !== null) {
-      activePracticeSession.accumulatedMs += Math.max(0, Date.now() - activePracticeSession.activeSince);
-      activePracticeSession.activeSince = null;
-    }
-    persistActivePracticeDuration();
-  };
+  const practiceClock = createPlaybackPracticeClock();
 
   const startTimedPracticeSession = (scoreId: string): void => {
     const startedAt = Date.now();
@@ -359,15 +325,12 @@ export const useStore = create<AppState>((set, get) => {
         ? state.communityPracticeScoreId
         : undefined;
       const recorded = recordScorePracticeSession(scoreId, startedAt, communityScoreId);
-      if (!recorded) {
-        activePracticeSession = null;
-        return;
-      }
+      if (!recorded) return;
       rememberPracticeAccount(recorded.sessionId);
-      activePracticeSession = { id: recorded.sessionId, activeSince: startedAt, accumulatedMs: 0 };
+      practiceClock.start(recorded.sessionId, startedAt);
       set({ myScores: loadMyScores() });
     } catch {
-      activePracticeSession = null;
+      practiceClock.finish();
     }
   };
 
@@ -392,7 +355,7 @@ export const useStore = create<AppState>((set, get) => {
       }
     }
     try {
-      const { score, parseErrors } = parseSource(edit.source);
+      const { score, parseErrors } = parseEditorSource(edit.source);
       parsedSource = edit.source;
       const title = extractTitle(score, edit.source);
       let saved = edit.targetId ? updateMyScore(edit.targetId, { source: edit.source, title }) : null;
@@ -459,7 +422,7 @@ export const useStore = create<AppState>((set, get) => {
     const updatePreview = () => {
       parseDebounceTimer = null;
       if (edit.revision !== editRevision) return;
-      const parsed = parseSource(s);
+      const parsed = parseEditorSource(s);
       parsedSource = s;
       const scoreTempo = parsed.score?.metadata?.tempo;
       if (scoreTempo) player.setTempo(Math.round(scoreTempo * get().practiceSpeed));
@@ -505,7 +468,7 @@ export const useStore = create<AppState>((set, get) => {
   const libraryIsNewer = initialSavedScore && persisted.sourceUpdatedAt !== undefined
     && initialSavedScore.updatedAt > persisted.sourceUpdatedAt;
   const initialSource = libraryIsNewer ? initialSavedScore.source : persisted.source ?? DEFAULT_SCORE_SOURCE;
-  const initialParse = parseSource(initialSource);
+  const initialParse = parseEditorSource(initialSource);
   // 输入时写入 localStorage 的源码是页面崩溃/刷新后的恢复草稿。
   // 启动时按草稿绑定的曲谱 ID 回写库，避免恢复后再次离开时丢失最新编辑。
   let recoveryFailed = false;
@@ -562,8 +525,7 @@ export const useStore = create<AppState>((set, get) => {
     set({ playbackStatus: status, isUsingFallbackInstrument: player.activeInstrumentId === TRIANGLE_INSTRUMENT.id });
     if (status === 'idle') {
       // 播放结束，结算本次练习时长，下一次起播才算新的一遍练习。
-      pauseActivePracticeClock();
-      activePracticeSession = null;
+      practiceClock.finish();
       practiceRecordedForPlayback = false;
       set({ currentNoteIndex: -1, activeNoteIndices: [] });
       void import('../services/practiceSharing')
@@ -576,12 +538,11 @@ export const useStore = create<AppState>((set, get) => {
         void recordSiteUsageUse();
         const scoreId = get().currentScoreId ?? get().ensureCurrentScoreSaved();
         if (scoreId) startTimedPracticeSession(scoreId);
-        else activePracticeSession = null;
-      } else if (activePracticeSession && activePracticeSession.activeSince === null) {
-        activePracticeSession.activeSince = Date.now();
+      } else {
+        practiceClock.resume();
       }
     } else if (status === 'paused') {
-      pauseActivePracticeClock();
+      practiceClock.pause();
     }
   });
 
@@ -598,7 +559,7 @@ export const useStore = create<AppState>((set, get) => {
         clearTimeout(parseDebounceTimer);
         parseDebounceTimer = null;
       }
-      const { score, parseErrors } = parseSource(s);
+      const { score, parseErrors } = parseEditorSource(s);
       parsedSource = s;
       // 如果曲谱元数据里有速度，同步到 store
       const scoreTempo = score?.metadata?.tempo;
@@ -786,11 +747,7 @@ export const useStore = create<AppState>((set, get) => {
     player,
 
     // OCR 状态初始化
-    ocrStatus: 'idle',
-    ocrResult: null,
-    ocrError: null,
-    ocrProgress: null,
-    ocrImagePixels: null,
+    ...recognitionState,
 
     play: async (scoreOverride?: Score) => {
       if (get().isLoading) return;
@@ -798,7 +755,7 @@ export const useStore = create<AppState>((set, get) => {
       set({ playbackError: null });
       let current = get();
       if (parsedSource !== current.source) {
-        const parsed = parseSource(current.source);
+        const parsed = parseEditorSource(current.source);
         parsedSource = current.source;
         const scoreTempo = parsed.score?.metadata?.tempo;
         if (scoreTempo) current.player.setTempo(Math.round(scoreTempo * get().practiceSpeed));
@@ -899,7 +856,7 @@ export const useStore = create<AppState>((set, get) => {
 
     loadSourceAsDraft: (source: string) => {
       if (!flushPendingEdit()) return false;
-      const { score, parseErrors } = parseSource(source);
+      const { score, parseErrors } = parseEditorSource(source);
       const tempo = score?.metadata?.tempo ?? get().tempo;
       // 先确认恢复状态可写；失败时保持当前文档、绑定和播放状态。
       if (!savePersistedState(buildPersistedState(source, tempo, get().playDelay, null))) {
@@ -939,60 +896,17 @@ export const useStore = create<AppState>((set, get) => {
       return template ? get().loadTemplate(template) : false;
     },
 
-    // OCR 操作实现：图片只在本机浏览器里识别。
-    recognizeImage: async (file: File) => {
-      set({ ocrStatus: 'idle', ocrResult: null, ocrError: null, ocrProgress: null, ocrImagePixels: null });
-      const invalid = validateImage(file);
-      if (invalid) {
-        set({ ocrStatus: 'error', ocrError: invalid });
-        return null;
-      }
+    applyOCRResult: (mode: ImportMode, reviewedSource?: string) => {
+      const { ocrResult, ocrDraft, source } = get();
+      const result = ocrResult ?? ocrDraft;
+      if (!result) return;
 
-      const started = Date.now();
-      try {
-        set({ ocrStatus: 'preprocessing' });
-        const image = await loadLabImage(file);
-        const pixels = image.canvas.width * image.canvas.height;
-        set({ ocrStatus: 'recognizing', ocrImagePixels: pixels });
-        const draft = await recognizeInBrowser(image.preview, {
-          onProgress: (progress) => set({ ocrProgress: progress }),
-        });
-        set({ ocrStatus: 'postprocessing' });
-        recordTimingSample({ pixels, totalMs: Date.now() - started, at: Date.now() });
-        const result: OCRResult = {
-          source: draft.source,
-          warnings: [...draft.issues],
-          duration: Date.now() - started,
-        };
-        set({ ocrStatus: 'done', ocrResult: result, ocrError: null, ocrProgress: null });
-        return { preview: image.preview, name: image.name };
-      } catch (error) {
-        set({
-          ocrStatus: 'error',
-          ocrError: {
-            code: 'API_ERROR',
-            message: error instanceof Error ? error.message : '识别失败，请重试。',
-          } satisfies OCRError,
-          ocrResult: null,
-          ocrProgress: null,
-        });
-        return null;
-      }
-    },
-
-    applyOCRResult: (mode: ImportMode) => {
-      const { ocrResult, source } = get();
-      if (!ocrResult) return;
-
-      const importedSource = mode === 'replace' ? ocrResult.source : appendRecognizedScore(source, ocrResult.source);
+      const recognized = reviewedSource ?? result.source;
+      const importedSource = mode === 'replace' ? recognized : appendRecognizedScore(source, recognized);
       if (importedSource !== source) queueSourceEdit(importedSource, true);
 
       // 应用后清除 OCR 状态
       get().clearOCRState();
-    },
-
-    clearOCRState: () => {
-      set({ ocrStatus: 'idle', ocrResult: null, ocrError: null, ocrProgress: null, ocrImagePixels: null });
     },
 
     // ============================================================
@@ -1093,7 +1007,7 @@ export const useStore = create<AppState>((set, get) => {
       editRevision++;
       const current = get();
       try {
-        const { score, parseErrors } = parseSource(current.source);
+        const { score, parseErrors } = parseEditorSource(current.source);
         parsedSource = current.source;
         let saved = findIdenticalScore(current.source, null);
         if (!saved) {
@@ -1152,7 +1066,7 @@ Q 1 2 3 1 |`;
 
     saveAsNewScore: (source: string, titleSuffix?: string) => {
       if (!flushPendingEdit()) return;
-      const { score: parsedScore } = parseSource(source);
+      const { score: parsedScore } = parseEditorSource(source);
       const baseTitle = extractTitle(parsedScore, source);
       let finalSource = source;
       let title = baseTitle;
@@ -1164,7 +1078,7 @@ Q 1 2 3 1 |`;
           `$1${title}`
         );
       }
-      const { score, parseErrors } = parseSource(finalSource);
+      const { score, parseErrors } = parseEditorSource(finalSource);
       get().stop();
       player.setLoopRange(null);
       parsedSource = finalSource;

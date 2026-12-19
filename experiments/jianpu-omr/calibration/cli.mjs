@@ -101,6 +101,7 @@ async function evaluate() {
   const pending = entries.filter(({ sample }) => sample.reference.scope === 'draft')
     .map(({ sample }) => ({ file: sample.image.name, song: sample.song, origin: sample.origin }));
   const active = entries.filter(({ sample }) => sample.reference.scope !== 'draft');
+  if (active.length === 0) throw new Error(`No reviewed OMR samples in the "${values.split}" split`);
   const dataHash = sha256(JSON.stringify(active.map(({ revision }) => revision).sort()));
   const cases = [];
   const recognized = new Map();

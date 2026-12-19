@@ -9,12 +9,15 @@ import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { PLAYBACK_INSTRUMENTS } from '../services/timbres';
 import { HarmonicaDiagram } from '../components/InstrumentFollow/HarmonicaDiagram';
 import { XiaoDiagram } from '../components/InstrumentFollow/XiaoDiagram';
+import { DiziDiagram } from '../components/InstrumentFollow/DiziDiagram';
 import { InstrumentPractice } from '../components/InstrumentFollow/InstrumentPractice';
 import { PracticeNoteGrid } from '../components/InstrumentFollow/PracticeNoteGrid';
 import { findFollowNote, prepareFollowScore, type FollowNote } from '../utils/instrumentFollow';
-import { INSTRUMENT_PRACTICE, type PracticeResult, type PracticeResults } from '../utils/instrumentPractice';
-import { HARMONICA_EXAMPLE } from '../utils/harmonicaFingering';
-import { XIAO_EXAMPLE } from '../utils/xiaoFingering';
+import { TUNING_PRACTICE, type PracticeResult, type PracticeResults } from '../utils/instrumentPractice';
+import {
+  FOLLOW_INSTRUMENTS, FOLLOW_TUNINGS, formatFollowTuningDetail, getDefaultFollowTuning, getFollowInstrument, getFollowTunings, getFollowTuning,
+  type FollowInstrumentKind, type FollowTuningId,
+} from '../utils/followInstruments';
 import './labs.css';
 import './instrument-follow.css';
 
@@ -25,34 +28,41 @@ const LIBRARY_GROUPS = SCORE_CATEGORIES.map(category => ({
   })),
 }));
 const LIBRARY_SCORES = LIBRARY_GROUPS.flatMap(group => group.scores);
-const EXAMPLES = {
-  harmonica: { title: '认识第 5 孔', data: prepareFollowScore(HARMONICA_EXAMPLE) },
-  xiao: { title: '洞箫基础练习', data: prepareFollowScore(XIAO_EXAMPLE) },
-};
-type InstrumentId = keyof typeof EXAMPLES;
+const EXAMPLES = Object.fromEntries(FOLLOW_TUNINGS.map(tuning => [
+  tuning.id, { title: tuning.exampleTitle, data: prepareFollowScore(tuning.exampleSource) },
+])) as Record<FollowTuningId, { readonly title: string; readonly data: ReturnType<typeof prepareFollowScore> }>;
 
-const INSTRUMENT_OPTIONS: readonly SelectOption<InstrumentId>[] = [
-  { value: 'harmonica', label: 'C 调 · 12 孔半音阶口琴' },
-  { value: 'xiao', label: '八孔 G 调洞箫' },
-];
+const INSTRUMENT_OPTIONS: readonly SelectOption<FollowInstrumentKind>[] = FOLLOW_INSTRUMENTS.map(({ id, label }) => ({
+  value: id, label,
+}));
 
 type AuditionState = 'idle' | 'preparing' | 'playing' | 'error';
 
 interface PracticeProgress {
-  readonly selected: Partial<Record<InstrumentId, number>>;
-  readonly results: Record<InstrumentId, PracticeResults>;
+  readonly selected: Partial<Record<FollowTuningId, number>>;
+  readonly results: Record<FollowTuningId, PracticeResults>;
 }
 
 // 保留同一页面会话内的成绩，浏览器刷新时重新初始化。
-let practiceMemory: PracticeProgress = { selected: {}, results: { harmonica: {}, xiao: {} } };
+let practiceMemory: PracticeProgress = {
+  selected: {},
+  results: { 'harmonica-c': {}, 'xiao-g': {}, 'dizi-small-g': {} },
+};
 
 const InstrumentFollowPage: React.FC = () => {
   const [myScores, setMyScores] = useState(loadMyScores);
   const [directoryError, setDirectoryError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [sideBySide, setSideBySide] = useState(false);
-  const [instrument, setInstrument] = useState<InstrumentId>('harmonica');
-  const example = EXAMPLES[instrument];
+  const [tuningId, setTuningId] = useState<FollowTuningId>(() => getDefaultFollowTuning('harmonica').id);
+  const tuning = getFollowTuning(tuningId);
+  const instrument = tuning.instrument;
+  const instrumentConfig = getFollowInstrument(instrument);
+  const example = EXAMPLES[tuningId];
+  const tuningOptions = useMemo<readonly SelectOption<FollowTuningId>[]>(
+    () => getFollowTunings(instrument).map(({ id, label }) => ({ value: id, label })),
+    [instrument],
+  );
   const localScores = useMemo(() => myScores.map(score => ({
     id: `local:${score.id}`, title: score.title || '未命名曲谱', source: score.source,
   })), [myScores]);
@@ -70,8 +80,8 @@ const InstrumentFollowPage: React.FC = () => {
   const { score, frames } = chosen?.score ? chosen : example.data;
   const [mode, setMode] = useState<'audition' | 'practice'>('audition');
   const [practiceProgress, setPracticeProgress] = useState(practiceMemory);
-  const practice = INSTRUMENT_PRACTICE[instrument];
-  const practiceTarget = practice.notes.find(item => item.midi === practiceProgress.selected[instrument]) ?? practice.notes[0];
+  const practice = TUNING_PRACTICE[tuningId];
+  const practiceTarget = practice.notes.find(item => item.midi === practiceProgress.selected[tuningId]) ?? practice.notes[0];
   const practicing = mode === 'practice';
 
   useLayoutEffect(() => {
@@ -80,15 +90,15 @@ const InstrumentFollowPage: React.FC = () => {
 
   const handlePracticeResult = useCallback((midi: number, result: PracticeResult) => {
     setPracticeProgress(previous => {
-      const instrumentResults = previous.results[instrument];
-      const saved = instrumentResults[midi];
+      const tuningResults = previous.results[tuningId];
+      const saved = tuningResults[midi];
       if (saved?.grade === result.grade && saved.cents === result.cents) return previous;
       return {
         ...previous,
-        results: { ...previous.results, [instrument]: { ...instrumentResults, [midi]: result } },
+        results: { ...previous.results, [tuningId]: { ...tuningResults, [midi]: result } },
       };
     });
-  }, [instrument]);
+  }, [tuningId]);
   const [state, setState] = useState<AuditionState>('idle');
   const [note, setNote] = useState<FollowNote | null>(null);
   const playerRef = useRef<Player>();
@@ -121,7 +131,7 @@ const InstrumentFollowPage: React.FC = () => {
     playerRef.current?.stop();
     setNote(null);
     setState('idle');
-  }, [instrument, score, selectedId]);
+  }, [tuningId, score, selectedId]);
 
   useLayoutEffect(() => () => {
     generation.current++;
@@ -188,12 +198,18 @@ const InstrumentFollowPage: React.FC = () => {
     setState('idle');
   };
 
-  const handleInstrument = (next: InstrumentId) => {
+  const handleInstrument = (next: FollowInstrumentKind) => {
     if (next === instrument) return;
     handleStop();
     playerRef.current?.dispose();
     playerRef.current = undefined;
-    setInstrument(next);
+    setTuningId(getDefaultFollowTuning(next).id);
+  };
+
+  const handleTuning = (next: FollowTuningId) => {
+    if (next === tuningId) return;
+    handleStop();
+    setTuningId(next);
   };
 
   const busy = state === 'preparing' || state === 'playing';
@@ -234,7 +250,18 @@ const InstrumentFollowPage: React.FC = () => {
               onChange={handleInstrument}
             />
           </div>
-          {!practicing && <div className="instrument-field">
+          <div className="instrument-field">
+            <label htmlFor="instrument-tuning-select">选择调</label>
+            <Select
+              id="instrument-tuning-select"
+              ariaLabel="选择调"
+              className="w-full min-w-0"
+              value={tuningId}
+              options={tuningOptions}
+              onChange={handleTuning}
+            />
+          </div>
+          {!practicing && <div className="instrument-field instrument-field-score">
             <label htmlFor="instrument-score-select">选择曲谱</label>
             <Select
               id="instrument-score-select"
@@ -254,6 +281,7 @@ const InstrumentFollowPage: React.FC = () => {
             <span role="status">{state === 'preparing' ? '正在准备试听…' : state === 'playing' ? '正在播放' : ''}</span>
           </div>}
         </div>
+        <p className="instrument-follow-tuning-note">{formatFollowTuningDetail(tuning)}</p>
         {!practicing && <div className="instrument-follow-notices">
           {directoryError && <p role="status">{directoryError} <Link to="/">我的谱子</Link></p>}
           {selectedId && !chosen?.score && <p role="alert">{chosen?.error ?? '所选曲谱已不可用。'} 已显示内置练习。</p>}
@@ -262,27 +290,29 @@ const InstrumentFollowPage: React.FC = () => {
 
         <div className="instrument-follow-practice" data-practice={practicing} data-layout={sideBySide ? 'side-by-side' : 'stacked'}>
           {practicing && <>
-            <InstrumentPractice key={instrument} instrument={instrument} target={practiceTarget}
+            <InstrumentPractice key={tuningId} instrument={instrument} target={practiceTarget}
               instrumentKey={practice.key} onResult={handlePracticeResult} />
-            <PracticeNoteGrid groups={practice.groups} activeMidi={practiceTarget.midi} results={practiceProgress.results[instrument]}
+            <PracticeNoteGrid groups={practice.groups} activeMidi={practiceTarget.midi} results={practiceProgress.results[tuningId]}
               onSelect={midi => setPracticeProgress(previous => ({
-                ...previous, selected: { ...previous.selected, [instrument]: midi },
+                ...previous, selected: { ...previous.selected, [tuningId]: midi },
               }))} />
           </>}
           {!practicing && <section className="instrument-follow-sheet" aria-labelledby="instrument-follow-title">
             <h2 id="instrument-follow-title">{chosen?.score ? selected?.title : example.title}</h2>
             {score?.secondaryVoice && <p className="instrument-follow-note">这份曲谱有双声部，试听和指法跟随上声部。</p>}
             {score && <div className="instrument-follow-score">
-              <ScoreView key={selectedId || instrument} score={score} currentNoteIndex={note?.index ?? -1} measuresPerLine={2} compactHeader isPlaying={state === 'playing'} followResumeDelayMs={1800} />
+              <ScoreView key={`${tuningId}:${selectedId}`} score={score} currentNoteIndex={note?.index ?? -1} measuresPerLine={2} compactHeader isPlaying={state === 'playing'} followResumeDelayMs={1800} />
             </div>}
           </section>}
 
           <section className="instrument-follow-card" aria-labelledby="instrument-diagram-title">
-            <h2 id="instrument-diagram-title">{instrument === 'harmonica' ? '口琴吹吸' : '洞箫指法'}</h2>
+            <h2 id="instrument-diagram-title">{instrumentConfig.cardTitle}</h2>
             {instrument === 'harmonica' ? (
               <HarmonicaDiagram note={activeNote} playing={state === 'playing'} />
+            ) : instrument === 'xiao' ? (
+              <XiaoDiagram key={`${tuningId}:${selectedId}`} tuning={tuning} note={activeNote} playing={state === 'playing'} busy={busy || practicing} practicing={practicing} />
             ) : (
-              <XiaoDiagram key={selectedId} note={activeNote} playing={state === 'playing'} busy={busy || practicing} practicing={practicing} />
+              <DiziDiagram key={`${tuningId}:${selectedId}`} tuning={tuning} note={activeNote} playing={state === 'playing'} busy={busy || practicing} practicing={practicing} />
             )}
           </section>
         </div>

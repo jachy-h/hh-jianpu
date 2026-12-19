@@ -619,6 +619,12 @@ export class Player {
     return Math.min(1, played / progress.totalBeats);
   }
 
+  /** 录音起播时读取当前调度，用于区分休止、反复和循环。 */
+  getRecordingTimeline(): { readonly events: readonly ScheduledNote[]; readonly totalBeats: number } | null {
+    if (!this.playbackProgress) return null;
+    return { events: this.activePlaybackNotes, totalBeats: this.playbackProgress.totalBeats };
+  }
+
   /** 获取与当前播放会话关联的原谱拍点；无播放会话时返回 null。 */
   getPlaybackPosition(): PlaybackPosition | null {
     if (!this.runtime || this._status === 'idle') return null;

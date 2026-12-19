@@ -1,33 +1,30 @@
-import { useState, type FC } from 'react';
-import { followNotation, followOctaveLabel, type FollowPitch } from '../../utils/instrumentFollow';
+import { useMemo, useState, type FC } from 'react';
+import type { FollowTuning } from '../../utils/followInstruments';
+import { createPreviewGroups } from '../../utils/instrumentPractice';
+import type { FollowPitch } from '../../utils/instrumentFollow';
 import { getXiaoFingering, XIAO_PREVIEW_NOTES } from '../../utils/xiaoFingering';
 import { JianpuNote } from './JianpuNote';
 
 const FRONT_HOLES = [7, 6, 5, 4, 3, 2, 1];
-const XIAO_LOOKUP_KEY = 'G';
-const PREVIEW_GROUPS = [...new Set(XIAO_PREVIEW_NOTES.map(midi => followNotation(midi, XIAO_LOOKUP_KEY).octave))]
-  .map(octave => ({
-    label: followOctaveLabel(octave),
-    notes: XIAO_PREVIEW_NOTES.flatMap(midi => {
-      const notation = followNotation(midi, XIAO_LOOKUP_KEY);
-      if (notation.octave !== octave) return [];
-      return [{ midi, notation: (midi - 70) % 12 === 0 ? { ...notation, pitch: 3, accidental: 'flat' as const } : notation }];
-    }),
-  }));
-const PREVIEW_NOTATION = new Map(PREVIEW_GROUPS.flatMap(group => group.notes.map(({ midi, notation }) => [midi, notation])));
 
 interface XiaoDiagramProps {
   readonly note: FollowPitch | null;
   readonly playing: boolean;
   readonly busy: boolean;
   readonly practicing?: boolean;
+  readonly tuning: FollowTuning;
 }
 
-export const XiaoDiagram: FC<XiaoDiagramProps> = ({ note, playing, busy, practicing = false }) => {
+export const XiaoDiagram: FC<XiaoDiagramProps> = ({ note, playing, busy, practicing = false, tuning }) => {
   const [previewMidi, setPreviewMidi] = useState(62);
+  const previewGroups = useMemo(() => createPreviewGroups(tuning.key, XIAO_PREVIEW_NOTES), [tuning.key]);
+  const previewNotation = useMemo(
+    () => new Map(previewGroups.flatMap(group => group.notes.map(({ midi, notation }) => [midi, notation]))),
+    [previewGroups],
+  );
   const midi = busy ? note?.midi : previewMidi;
   const fingering = midi === undefined ? null : getXiaoFingering(midi);
-  const notation = busy ? note?.notation : PREVIEW_NOTATION.get(previewMidi);
+  const notation = busy ? note?.notation : previewNotation.get(previewMidi);
   const holeState = (hole: number) => !fingering ? 'idle' : fingering.openHoles.includes(hole) ? 'open' : 'closed';
   return (
     <figure className="xiao-instrument">
@@ -52,8 +49,8 @@ export const XiaoDiagram: FC<XiaoDiagramProps> = ({ note, playing, busy, practic
         </svg>
       </div>
       <figcaption className="xiao-details">
-        <strong>八孔 G 调洞箫</strong>
-        <p>筒音作 5。8 孔在背面。</p>
+        <strong>{tuning.diagramName ?? '八孔洞箫'}</strong>
+        <p>{tuning.detail}。8 孔在背面。</p>
         <div className="xiao-legend" aria-label="指法图例">
           <span><i aria-hidden="true" data-hole-state="closed" />按住</span>
           <span><i aria-hidden="true" data-hole-state="open" />打开</span>
@@ -68,8 +65,8 @@ export const XiaoDiagram: FC<XiaoDiagramProps> = ({ note, playing, busy, practic
         {!practicing && <p className="xiao-footnote">试听为合成音。</p>}
       </figcaption>
       {!busy && <div className="xiao-preview" role="group" aria-label="单独查看指法">
-        <p>单独查看指法 · 1=G</p>
-        {PREVIEW_GROUPS.map(group => (
+        <p>单独查看指法 · 1={tuning.key}</p>
+        {previewGroups.map(group => (
           <div className="xiao-preview-row" key={group.label} role="group" aria-label={group.label}>
             <span>{group.label}</span>
             <div className="xiao-preview-buttons">

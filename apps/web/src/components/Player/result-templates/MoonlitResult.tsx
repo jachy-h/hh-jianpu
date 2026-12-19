@@ -133,12 +133,9 @@ export const MoonlitResult: React.FC<MoonlitResultProps> = ({
               <p>{quote[0]}</p>
               <p lang="en">{quote[1]}</p>
             </blockquote>
-            {(!hidden.breakdown || !harmonica) && (
+            {!harmonica && (
               <footer>
-                {!hidden.breakdown && (
-                  <p>{score.excellentPercent}% 优秀 <span aria-hidden="true">│</span> {score.goodPercent}% 良好 <span aria-hidden="true">│</span> {score.wrongPercent}% 偏差</p>
-                )}
-                {!harmonica && <p className="moonlit-result-brand">哈哈简谱</p>}
+                <p className="moonlit-result-brand">哈哈简谱</p>
               </footer>
             )}
           </div>

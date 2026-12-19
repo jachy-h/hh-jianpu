@@ -44,7 +44,7 @@ describe('结算页配置', () => {
     expect(resetRecordingResultLayout(current)).toEqual({ ...DEFAULT_RECORDING_RESULT, instrument: 'harmonica' });
   });
 
-  it('调整面板列出三个谱面滑杆、四个隐藏内容开关、自动保存提示和恢复默认', () => {
+  it('调整面板列出三个谱面滑杆、三个隐藏内容开关、自动保存提示和恢复默认', () => {
     const html = renderToStaticMarkup(
       <RecordingResultLayoutControl defaults={DEFAULT_RECORDING_RESULT} hidden={DEFAULT_RESULT_HIDDEN_PARTS}
         disabled={false} onChange={() => {}} onHiddenChange={() => {}} onReset={() => {}} />,
@@ -56,16 +56,16 @@ describe('结算页配置', () => {
     expect(html).toContain('隐藏总分');
     expect(html).toContain('隐藏评级');
     expect(html).toContain('隐藏成绩折线');
-    expect(html).toContain('隐藏三档比例');
+    expect(html).not.toContain('隐藏三档比例');
     expect(html).toContain('恢复默认');
     expect(html).toContain('修改会自动记住，下次结算继续沿用。');
     expect(html.match(/type="range"/g)).toHaveLength(3);
-    expect(html.match(/type="checkbox"/g)).toHaveLength(4);
+    expect(html.match(/type="checkbox"/g)).toHaveLength(3);
     expect(html).not.toContain('checked');
   });
 
-  it('四个隐藏项可独立勾选', () => {
-    const hidden: ResultHiddenParts = { total: true, grade: false, chart: true, breakdown: false };
+  it('三个隐藏项可独立勾选', () => {
+    const hidden: ResultHiddenParts = { total: true, grade: false, chart: true };
     const html = renderToStaticMarkup(
       <RecordingResultLayoutControl defaults={DEFAULT_RECORDING_RESULT} hidden={hidden}
         disabled={false} onChange={() => {}} onHiddenChange={() => {}} onReset={() => {}} />,
@@ -73,7 +73,7 @@ describe('结算页配置', () => {
     expect(html.match(/checked=""/g)).toHaveLength(2);
   });
 
-  it('逐项保存隐藏内容偏好，缺省和非法值回退为显示', () => {
+  it('逐项保存隐藏内容偏好，缺省和非法值回退为显示，旧版三档比例开关被忽略', () => {
     const entries = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (key: string) => entries.get(key) ?? null,
@@ -81,11 +81,11 @@ describe('结算页配置', () => {
     });
     try {
       expect(loadResultHiddenParts()).toEqual(DEFAULT_RESULT_HIDDEN_PARTS);
-      const hidden: ResultHiddenParts = { total: true, grade: false, chart: true, breakdown: false };
+      const hidden: ResultHiddenParts = { total: true, grade: false, chart: true };
       saveResultHiddenParts(hidden);
       expect(loadResultHiddenParts()).toEqual(hidden);
-      entries.set('hh-jianpu-result-hidden-parts', JSON.stringify({ total: true, grade: 'yes', chart: 1 }));
-      expect(loadResultHiddenParts()).toEqual({ total: true, grade: false, chart: false, breakdown: false });
+      entries.set('hh-jianpu-result-hidden-parts', JSON.stringify({ total: true, grade: 'yes', chart: 1, breakdown: true }));
+      expect(loadResultHiddenParts()).toEqual({ total: true, grade: false, chart: false });
       entries.set('hh-jianpu-result-hidden-parts', '{broken');
       expect(loadResultHiddenParts()).toEqual(DEFAULT_RESULT_HIDDEN_PARTS);
     } finally {

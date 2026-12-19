@@ -63,6 +63,7 @@ export interface StoredRecording {
   /** 录制时实际使用的调号；旧录音没有此字段。 */
   readonly scoreKey?: KeyName;
   readonly completeness?: number;
+  readonly performanceCoverage?: number;
 }
 
 export interface SaveRecordingInput {
@@ -75,6 +76,7 @@ export interface SaveRecordingInput {
   readonly pitchTrack?: readonly PitchSample[];
   readonly scoreKey?: KeyName;
   readonly completeness?: number;
+  readonly performanceCoverage?: number;
 }
 
 export interface SaveRecordingResult {
@@ -95,6 +97,7 @@ interface RecordingMetadata {
   readonly pitchTrack?: readonly PitchSample[];
   readonly scoreKey?: KeyName;
   readonly completeness?: number;
+  readonly performanceCoverage?: number;
 }
 
 function isKeyName(value: unknown): value is KeyName {
@@ -150,6 +153,7 @@ interface RecordingRecord {
   readonly pitchTrack?: unknown;
   readonly scoreKey?: unknown;
   readonly completeness?: unknown;
+  readonly performanceCoverage?: unknown;
 }
 
 function isRecordingRecord(value: unknown): value is RecordingRecord {
@@ -176,6 +180,7 @@ function toStoredRecording(record: RecordingRecord): StoredRecording {
     pitchTrack: normalizePitchTrack(record.pitchTrack),
     ...(isKeyName(record.scoreKey) ? { scoreKey: record.scoreKey } : {}),
     ...(isRecordingCompleteness(record.completeness) ? { completeness: record.completeness } : {}),
+    ...(isRecordingCompleteness(record.performanceCoverage) ? { performanceCoverage: record.performanceCoverage } : {}),
   };
 }
 
@@ -428,6 +433,7 @@ async function writeRecordingToDirectory(recording: StoredRecording): Promise<vo
     ...(recording.pitchTrack.length ? { pitchTrack: recording.pitchTrack } : {}),
     ...(recording.scoreKey ? { scoreKey: recording.scoreKey } : {}),
     ...(recording.completeness !== undefined ? { completeness: recording.completeness } : {}),
+    ...(recording.performanceCoverage !== undefined ? { performanceCoverage: recording.performanceCoverage } : {}),
   };
   const metaHandle = await scoreDirectory.getFileHandle(`${recording.id}.json`, { create: true });
   const metaWritable = await metaHandle.createWritable();
@@ -462,6 +468,7 @@ async function readDirectoryRecordings(scoreId: string): Promise<StoredRecording
         pitchTrack: normalizePitchTrack(metadata.pitchTrack),
         ...(isKeyName(metadata.scoreKey) ? { scoreKey: metadata.scoreKey } : {}),
         ...(isRecordingCompleteness(metadata.completeness) ? { completeness: metadata.completeness } : {}),
+        ...(isRecordingCompleteness(metadata.performanceCoverage) ? { performanceCoverage: metadata.performanceCoverage } : {}),
       });
     } catch {
       // 跳过损坏或不完整的录音
@@ -621,6 +628,7 @@ export async function saveRecordingClip(input: SaveRecordingInput): Promise<Save
     pitchTrack: input.pitchTrack ?? [],
     ...(input.scoreKey ? { scoreKey: input.scoreKey } : {}),
     ...(isRecordingCompleteness(input.completeness) ? { completeness: input.completeness } : {}),
+    ...(isRecordingCompleteness(input.performanceCoverage) ? { performanceCoverage: input.performanceCoverage } : {}),
   };
 
   let browserSaved = false;

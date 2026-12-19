@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import CommunityTagList from '../components/CommunityScores/CommunityTagList';
+import CommunityTagFilter from '../components/CommunityScores/CommunityTagFilter';
 import Tag from '../components/ui/Tag';
 import TagInput from '../components/ui/TagInput';
 import { isTagCommitKey, mergeTagDraft } from '../components/ui/tagInputUtils';
@@ -153,5 +154,29 @@ describe('社区 Tag 展示', () => {
     expect(renderToStaticMarkup(<CommunityTagList tags={[]} />)).toBe('');
     expect(renderToStaticMarkup(<CommunityTagList />)).toBe('');
     expect(renderToStaticMarkup(<CommunityTagList tags={null} />)).toBe('');
+  });
+});
+
+describe('社区 Tag 筛选条', () => {
+  it('renders all option and tag chips with the active tag pressed', () => {
+    const html = renderToStaticMarkup(
+      <CommunityTagFilter tags={['流行', '古风']} activeTag="古风" onSelect={() => undefined} />,
+    );
+    expect(html).toContain(`aria-label="${copy.tagFilterLabel}"`);
+    expect(html).toContain(copy.tagFilterAll);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('>#</span>古风<');
+    expect(html).toContain('>#</span>流行<');
+    expect(html).not.toContain(`>#</span>${copy.tagFilterAll}<`);
+  });
+
+  it('marks the all option pressed when no tag is selected', () => {
+    const html = renderToStaticMarkup(
+      <CommunityTagFilter tags={['流行']} onSelect={() => undefined} />,
+    );
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(html).toContain(copy.tagFilterAll);
+    expect(html).toContain('aria-pressed="false"');
   });
 });

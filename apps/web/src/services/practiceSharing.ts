@@ -30,6 +30,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const MAX_SHARE_DAYS = 3660;
 const MAX_DAILY_COUNT = 1_000_000;
 const MAX_DAILY_DURATION_SECONDS = 86_400;
+const MAX_EVENT_BATCH = 20_000;
 
 export interface LocalPracticeSharingSummary {
   readonly days: readonly CommunityPracticeDay[];
@@ -196,7 +197,7 @@ async function syncPracticeAccount(
     if (enabled !== false) {
       const earliest = Date.UTC(2000, 0, 1);
       const latest = Date.now() + 86_400_000;
-      for (const session of loadPracticeSessions().sessions.slice(-20_000)) {
+      for (const session of loadPracticeSessions().sessions) {
         if (session.at < earliest || session.at > latest || session.id.length > 128
             || !claimPracticeForAccount(session.id, account.id)) continue;
         const at = new Date(session.at);
@@ -222,7 +223,16 @@ async function syncPracticeAccount(
       }
     }
     account.signal.throwIfAborted();
-    const result = await syncCommunityPracticeEvents(account.id, getPracticeDeviceId(), events, legacyDays, enabled, account.signal);
+    const device = getPracticeDeviceId();
+    let result = await syncCommunityPracticeEvents(
+      account.id, device, events.slice(0, MAX_EVENT_BATCH), legacyDays, enabled, account.signal,
+    );
+    for (let offset = MAX_EVENT_BATCH; result.enabled && offset < events.length; offset += MAX_EVENT_BATCH) {
+      account.signal.throwIfAborted();
+      result = await syncCommunityPracticeEvents(
+        account.id, device, events.slice(offset, offset + MAX_EVENT_BATCH), legacyDays, null, account.signal,
+      );
+    }
     account.signal.throwIfAborted();
     cachePracticeSharingEnabled(result.enabled);
     return result;

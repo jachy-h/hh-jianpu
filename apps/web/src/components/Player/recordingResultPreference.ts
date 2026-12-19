@@ -23,20 +23,18 @@ export const POSTCARD_UNAVAILABLE = '这首曲谱无法排入明信片，请切�
 
 export type ResultStyle = (typeof RESULT_STYLE_OPTIONS)[number]['id'];
 
-export type ResultHiddenPart = 'total' | 'grade' | 'chart' | 'breakdown';
+export type ResultHiddenPart = 'total' | 'grade' | 'chart';
 
 export interface ResultHiddenParts {
   readonly total: boolean;
   readonly grade: boolean;
   readonly chart: boolean;
-  readonly breakdown: boolean;
 }
 
 export const DEFAULT_RESULT_HIDDEN_PARTS: ResultHiddenParts = {
   total: false,
   grade: false,
   chart: false,
-  breakdown: false,
 };
 
 const HIDDEN_PARTS_KEY = 'hh-jianpu-result-hidden-parts';
@@ -48,7 +46,6 @@ function normalizeHiddenParts(value: unknown): ResultHiddenParts {
     total: values.total === true,
     grade: values.grade === true,
     chart: values.chart === true,
-    breakdown: values.breakdown === true,
   };
 }
 

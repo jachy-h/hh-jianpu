@@ -23,7 +23,6 @@ export async function recognizeMusicppDetailed(bytes: Uint8Array, mime?: string)
   if ((globalThis as { __omrDebug?: boolean }).__omrDebug) {
     const p = omrProfile();
     const total = performance.now() - _t0, decode = _tDecode - _t0, recog = performance.now() - _tDecode;
-    // eslint-disable-next-line no-console
     console.log(`[OMR profile] 总 ${total.toFixed(0)}ms = decode ${decode.toFixed(0)} + recognize ${recog.toFixed(0)}`
       + `  ｜ infer ${p.infer.toFixed(0)}ms(${p.calls}次) · CTC ${p.ctc.toFixed(0)}ms · 预处理+几何 ${(recog - p.infer - p.ctc).toFixed(0)}ms`);
   }

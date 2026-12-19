@@ -1,6 +1,7 @@
+import { useShallow } from 'zustand/react/shallow';
 import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
 import { getScoreVoices } from '@hh-jianpu/core';
-import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
 import ScoreView from '../components/ScoreView/ScoreView';
@@ -23,25 +24,29 @@ import { useWakeLock } from '../hooks/useWakeLock';
 import { loadFollowMode, loadSheetMode, saveFollowMode, saveSheetMode, type FollowMode, type SheetMode } from '../services/playbackPreferences';
 import { readStaffModel, type StaffModel } from '../features/staff-view/model';
 import { STAFF_SHEET_COPY } from '../features/staff-view/formal';
-import { getLibraryScore } from '../services/scoreLibrary';
-import {
-  communityConfigured, findCommunityScoreBySourceHash, getCommunityScore,
-} from '../services/communityScores';
+import { useEditorScoreRoute } from '../hooks/useEditorScoreRoute';
 import CommunityTagList from '../components/CommunityScores/CommunityTagList';
-import { myScorePath, parseScoreRoute } from '../services/scoreRoutes';
 import { scoreRouteText } from '../scoreRouteConfig';
 import { entryFocusTarget, focusPlaybackArea } from '../services/playbackFocus';
 import {
-  findMyScore, findMyScoreBySourceHash, getFilesystemSyncState, reauthorizeFilesystemSync,
+  getFilesystemSyncState, reauthorizeFilesystemSync,
   retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState,
 } from '../services/myScores';
-import { attachCommunityScoreToPracticeSessions } from '../services/practiceSessions';
-import { scoreSourceHash } from '../services/scoreHash';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 
 const Editor = lazy(() => import('../components/Editor/Editor'));
 const ImageImportModal = lazy(() => import('../components/ImageImport/ImageImportModal').then(module => ({ default: module.ImageImportModal })));
 const ShareCardModal = lazy(() => import('../components/ShareCard/ShareCardModal').then(module => ({ default: module.ShareCardModal })));
+
+const PlaybackNotes: React.FC<{
+  readonly children: (notes: { currentNoteIndex: number; activeNoteIndices: number[] }) => React.ReactNode;
+}> = ({ children }) => {
+  const notes = useStore(useShallow(state => ({
+    currentNoteIndex: state.currentNoteIndex,
+    activeNoteIndices: state.activeNoteIndices,
+  })));
+  return <>{children(notes)}</>;
+};
 
 const readPlaybackPosition = () => useStore.getState().player.getPlaybackPosition();
 
@@ -63,11 +68,6 @@ const CheckIcon: React.FC = () => (
   </svg>
 );
 
-type RouteStatus =
-  | { readonly phase: 'ready' }
-  | { readonly phase: 'loading' }
-  | { readonly phase: 'error'; readonly message: string; readonly retryable: boolean };
-
 /** 五线谱组件或 VexFlow 分包加载失败时回退到简谱，不中断整页。 */
 class StaffLoadBoundary extends React.Component<
   { readonly onError: () => void; readonly children: React.ReactNode },
@@ -88,45 +88,13 @@ class StaffLoadBoundary extends React.Component<
   }
 }
 
-interface CommunityPracticeMatch {
-  readonly id: string;
-  readonly sourceHash: string;
-}
-
-/** 读取社区直达跳转本地曲谱时携带的源码哈希匹配信息。 */
-function readCommunityPracticeMatch(state: unknown): CommunityPracticeMatch | null {
-  if (typeof state !== 'object' || state === null) return null;
-  const match = (state as { communityPracticeMatch?: unknown }).communityPracticeMatch;
-  if (typeof match !== 'object' || match === null) return null;
-  const record = match as Record<string, unknown>;
-  if (typeof record.id !== 'string' || typeof record.sourceHash !== 'string') return null;
-  return /^[0-9a-f]{64}$/.test(record.sourceHash)
-    ? { id: record.id, sourceHash: record.sourceHash }
-    : null;
-}
-
-function initialRouteStatus(pathname: string): RouteStatus {
-  const route = parseScoreRoute(pathname);
-  if (route.kind === 'new') return { phase: 'ready' };
-  if (route.kind === 'local') {
-    const target = findMyScore(route.id);
-    return target && useStore.getState().currentScoreId === target.id
-      ? { phase: 'ready' }
-      : { phase: 'loading' };
-  }
-  return { phase: 'loading' };
-}
-
 const EditorPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const openEditor = (location.state as { openEditor?: boolean } | null)?.openEditor === true;
   const isMobile = useIsMobile();
   const [mobileView, setMobileView] = useState<'read' | 'edit'>(openEditor ? 'edit' : 'read');
-  const [routeStatus, setRouteStatus] = useState<RouteStatus>(() => initialRouteStatus(location.pathname));
-  const [communityTags, setCommunityTags] = useState<readonly string[]>([]);
-  const [communityTitle, setCommunityTitle] = useState<string | null>(null);
-  const [routeReloadToken, setRouteReloadToken] = useState(0);
+  const { routeStatus, communityTags, communityTitle, handleRouteRetry } = useEditorScoreRoute();
   const [mobileChromeVisible, setMobileChromeVisible] = useState(true);
   const [currentMeasure, setCurrentMeasure] = useState(0);
   const [followMode, setFollowMode] = useState<FollowMode>(loadFollowMode);
@@ -143,8 +111,6 @@ const EditorPage: React.FC = () => {
     isUsingFallbackInstrument,
     preloadInstrument,
     setInstrument,
-    currentNoteIndex,
-    activeNoteIndices,
     mutedVoices,
     setVoiceMuted,
     tempo,
@@ -177,7 +143,51 @@ const EditorPage: React.FC = () => {
     startLoopAt,
     selectLoopMeasure,
     clearLoopSelection,
-  } = useStore();
+  } = useStore(useShallow(state => ({
+    source: state.source,
+    setSource: state.setSource,
+    score: state.score,
+    parseErrors: state.parseErrors,
+    playbackStatus: state.playbackStatus,
+    playbackError: state.playbackError,
+    instrumentId: state.instrumentId,
+    instrumentProgress: state.instrumentProgress,
+    isUsingFallbackInstrument: state.isUsingFallbackInstrument,
+    preloadInstrument: state.preloadInstrument,
+    setInstrument: state.setInstrument,
+    mutedVoices: state.mutedVoices,
+    setVoiceMuted: state.setVoiceMuted,
+    tempo: state.tempo,
+    practiceSpeed: state.practiceSpeed,
+    setPracticeSpeed: state.setPracticeSpeed,
+    metronomeEnabled: state.metronomeEnabled,
+    setMetronomeEnabled: state.setMetronomeEnabled,
+    isLoading: state.isLoading,
+    isAutoSaving: state.isAutoSaving,
+    saveStatus: state.saveStatus,
+    saveError: state.saveError,
+    duplicateScore: state.duplicateScore,
+    forceSave: state.forceSave,
+    retrySave: state.retrySave,
+    setTempo: state.setTempo,
+    play: state.play,
+    pause: state.pause,
+    stop: state.stop,
+    playDelay: state.playDelay,
+    countdownValue: state.countdownValue,
+    isMetronomeActive: state.isMetronomeActive,
+    setPlayDelay: state.setPlayDelay,
+    lastSavedAt: state.lastSavedAt,
+    saveAsNewScore: state.saveAsNewScore,
+    noteFontSize: state.noteFontSize,
+    setNoteFontSize: state.setNoteFontSize,
+    loopSelection: state.loopSelection,
+    loopModeActive: state.loopModeActive,
+    toggleLoopMode: state.toggleLoopMode,
+    startLoopAt: state.startLoopAt,
+    selectLoopMeasure: state.selectLoopMeasure,
+    clearLoopSelection: state.clearLoopSelection,
+  })));
 
   const [isImageImportOpen, setIsImageImportOpen] = useState(false);
   const [pastedImage, setPastedImage] = useState<File | null>(null);
@@ -244,130 +254,11 @@ const EditorPage: React.FC = () => {
     }
   }, [instrumentId, isMobile, mobileView, preloadInstrument]);
 
-  // 根据 /score 路由解析曲谱来源；直达 URL 刷新后也能恢复对应曲谱。
-  useLayoutEffect(() => {
-    const currentRoute = parseScoreRoute(location.pathname);
-    let cancelled = false;
-    const controller = new AbortController();
-    setCommunityTags(current => current.length === 0 ? current : []);
-    setCommunityTitle(current => current === null ? current : null);
-    const store = useStore.getState();
-    // 先清空社区练习来源；命中本地/社区等价曲谱后再按源码哈希重新绑定。
-    store.setCommunityPracticeScoreId(null);
-    if (currentRoute.kind === 'new') {
-      setRouteStatus({ phase: 'ready' });
-      return () => { cancelled = true; controller.abort(); };
-    }
-    store.stop();
-    const redirectInvalidId = () => {
-      navigate('/', { replace: true, state: { notice: scoreRouteText.invalidId } });
-    };
-    if (currentRoute.kind === 'unknown') {
-      setRouteStatus({ phase: 'loading' });
-      redirectInvalidId();
-      return () => { cancelled = true; controller.abort(); };
-    }
-    if (currentRoute.kind === 'local') {
-      const target = findMyScore(currentRoute.id);
-      if (!target) {
-        setRouteStatus({ phase: 'loading' });
-        redirectInvalidId();
-        return () => { cancelled = true; controller.abort(); };
-      }
-      const state = useStore.getState();
-      if (state.currentScoreId !== target.id) {
-        state.loadMyScore(currentRoute.id);
-        if (useStore.getState().currentScoreId !== target.id) {
-          setRouteStatus({ phase: 'error', message: scoreRouteText.saveError, retryable: true });
-          return () => { cancelled = true; controller.abort(); };
-        }
-      }
-      setRouteStatus({ phase: 'ready' });
-
-      const applyCommunityMatch = (match: CommunityPracticeMatch) => {
-        if (cancelled) return;
-        const current = useStore.getState();
-        if (current.currentScoreId !== target.id
-            || scoreSourceHash(current.source) !== match.sourceHash) return;
-        current.setCommunityPracticeScoreId(match.id, match.sourceHash);
-        if (attachCommunityScoreToPracticeSessions(target.id, match.id)) {
-          void import('../services/practiceSharing')
-            .then(({ syncSharedPracticeIfEnabled }) => syncSharedPracticeIfEnabled())
-            .catch(() => undefined);
-        }
-      };
-      const localHash = scoreSourceHash(target.source);
-      const provided = readCommunityPracticeMatch(location.state);
-      if (provided && provided.sourceHash === localHash) {
-        applyCommunityMatch(provided);
-      } else if (communityConfigured) {
-        void findCommunityScoreBySourceHash(localHash, controller.signal)
-          .then((entry) => {
-            if (entry) applyCommunityMatch({ id: entry.id, sourceHash: localHash });
-          })
-          .catch(() => undefined);
-      }
-      return () => { cancelled = true; controller.abort(); };
-    }
-    if (currentRoute.kind === 'library') {
-      if (!getLibraryScore(currentRoute.categoryId, currentRoute.scoreId)) {
-        setRouteStatus({ phase: 'loading' });
-        redirectInvalidId();
-        return () => { cancelled = true; controller.abort(); };
-      }
-      if (!useStore.getState().loadLibraryScore(currentRoute.categoryId, currentRoute.scoreId)) {
-        setRouteStatus({ phase: 'error', message: scoreRouteText.saveError, retryable: true });
-        return () => { cancelled = true; controller.abort(); };
-      }
-      setRouteStatus({ phase: 'ready' });
-      return () => { cancelled = true; controller.abort(); };
-    }
-    setRouteStatus({ phase: 'loading' });
-    void getCommunityScore(currentRoute.id, controller.signal)
-      .then((entry) => {
-        if (cancelled || controller.signal.aborted) return;
-        if (!entry) {
-          setRouteStatus({ phase: 'loading' });
-          try {
-            localStorage.setItem('hh-jianpu:active-library-tab', 'community');
-          } catch {
-            // 存储不可用时仅返回首页。
-          }
-          navigate('/', { replace: true, state: { notice: scoreRouteText.communityGone } });
-          return;
-        }
-        const sourceHash = scoreSourceHash(entry.source);
-        const local = findMyScoreBySourceHash(sourceHash);
-        if (local) {
-          navigate(myScorePath(local.id), {
-            replace: true,
-            state: { communityPracticeMatch: { id: entry.id, sourceHash } },
-          });
-          return;
-        }
-        if (!useStore.getState().loadSourceAsDraft(entry.source)) {
-          setRouteStatus({ phase: 'error', message: scoreRouteText.saveError, retryable: true });
-          return;
-        }
-        useStore.getState().setCommunityPracticeScoreId(entry.id, sourceHash);
-        setCommunityTags(entry.tags ?? []);
-        setCommunityTitle(entry.title);
-        setRouteStatus({ phase: 'ready' });
-      })
-      .catch((error: unknown) => {
-        if (cancelled || controller.signal.aborted) return;
-        if (error instanceof Error && error.name === 'AbortError') return;
-        setRouteStatus({ phase: 'error', message: scoreRouteText.communityLoadError, retryable: true });
-      });
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [location.pathname, location.state, routeReloadToken, navigate]);
-
   useEffect(() => {
     setBrowseMeasure(null);
     setSheetLocate(null);
+    setIsImageImportOpen(false);
+    setPastedImage(null);
   }, [location.pathname]);
 
   useEffect(() => () => { useStore.getState().stop(); }, []);
@@ -619,10 +510,9 @@ const EditorPage: React.FC = () => {
             <div className="relative h-full min-h-0">
               {(!showStaff || !staffReady) && (
                 <div className="absolute inset-0 min-h-0 overflow-hidden">
-                  <ScoreView
+                  <PlaybackNotes>{notes => <ScoreView
                   score={score}
-                  currentNoteIndex={currentNoteIndex}
-                  activeNoteIndices={activeNoteIndices}
+                  {...notes}
                   noteFontSize={noteFontSize}
                   scrollToMeasure={sheetLocate?.measure ?? sync.scrollToMeasure}
                   selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
@@ -658,7 +548,7 @@ const EditorPage: React.FC = () => {
                     onBlur: () => setIsPlaybackFocused(false),
                     onKeyDown: handlePlaybackAreaKeyDown,
                   }}
-                />
+                />}</PlaybackNotes>
                 </div>
               )}
               {showStaff && staffModel && (
@@ -669,14 +559,13 @@ const EditorPage: React.FC = () => {
                 >
                   <StaffLoadBoundary key={staffAttempt} onError={() => handleStaffError(staffModel)}>
                     <Suspense fallback={null}>
-                      <StaffPlaybackView
+                      <PlaybackNotes>{notes => <StaffPlaybackView
                         key={staffAttempt}
                         score={score}
                         staffModel={staffModel}
                         mode={sheetMode === 'both' ? 'both' : 'staff'}
                         compare={staffCompare}
-                        currentNoteIndex={currentNoteIndex}
-                        activeNoteIndices={activeNoteIndices}
+                        {...notes}
                         noteFontSize={noteFontSize}
                         scrollToMeasure={sheetLocate?.measure ?? sync.scrollToMeasure}
                         selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
@@ -714,7 +603,7 @@ const EditorPage: React.FC = () => {
                           onBlur: () => setIsPlaybackFocused(false),
                           onKeyDown: handlePlaybackAreaKeyDown,
                         }}
-                      />
+                      />}</PlaybackNotes>
                     </Suspense>
                   </StaffLoadBoundary>
                 </div>
@@ -766,11 +655,6 @@ const EditorPage: React.FC = () => {
   const focusedPanel = isWindowFocused && !isImageImportOpen && !isShareCardOpen
     ? isEditorFocused ? 'editor' : isPlaybackFocused ? 'preview' : null
     : null;
-
-  const handleRouteRetry = () => {
-    setRouteStatus({ phase: 'loading' });
-    setRouteReloadToken(token => token + 1);
-  };
 
   const handleDownloadDraft = () => {
     const url = URL.createObjectURL(new Blob([useStore.getState().source], { type: 'text/plain;charset=utf-8' }));

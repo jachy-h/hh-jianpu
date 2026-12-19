@@ -35,6 +35,23 @@ beforeEach(() => {
 });
 
 describe('本地曲谱 ID', () => {
+  it('批量对账只写一次练习基线，重复对账不再写入', async () => {
+    const service = await import('../services/myScores');
+    const key = 'hh-jianpu-practice-sessions';
+    const samples = Array.from({ length: 300 }, (_, index) =>
+      ({ ...score(`batch-${index}`, `Q 1 2 3 4 | // ${index}`), title: `曲谱 ${index}` }));
+    storage.setItem('hh-jianpu-my-scores', JSON.stringify(samples));
+    storage.setItem(key, JSON.stringify({
+      sessions: Array.from({ length: 10_000 }, (_, index) => ({
+        id: `event-${index}`, scoreId: `batch-${index % 300}`, at: index + 1,
+      })),
+    }));
+    const write = vi.spyOn(storage, 'setItem');
+    expect(service.reconcileLocalScores().find(item => item.id === 'batch-1')?.practiceCount).toBe(34);
+    expect(write.mock.calls.filter(([name]) => name === key)).toHaveLength(1);
+    service.reconcileLocalScores();
+    expect(write.mock.calls.filter(([name]) => name === key)).toHaveLength(1);
+  });
   it('新建曲谱使用 14 位 m_ 短 ID，旧 ID 仍可读取', async () => {
     const service = await import('../services/myScores');
     const created = service.createMyScore('1 2 3 4', '新谱');

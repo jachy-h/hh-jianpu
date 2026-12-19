@@ -46,12 +46,14 @@ function createContext() {
 }
 
 describe('结算海报隐藏分数内容', () => {
-  it('默认全部显示', () => {
+  it('默认全部显示，三档比例不再展示', () => {
     const html = renderPoster();
     expect(html).toContain('moonlit-result-number');
     expect(html).toContain('GREAT');
     expect(html).toContain('moonlit-result-line');
-    expect(html).toContain('79% 优秀');
+    expect(html).not.toContain('% 优秀');
+    expect(html).not.toContain('% 良好');
+    expect(html).not.toContain('% 偏差');
     expect(html).toContain('哈哈简谱');
   });
 
@@ -59,7 +61,6 @@ describe('结算海报隐藏分数内容', () => {
     ['total', { ...DEFAULT_RESULT_HIDDEN_PARTS, total: true }, 'moonlit-result-number'],
     ['grade', { ...DEFAULT_RESULT_HIDDEN_PARTS, grade: true }, 'moonlit-result-grade'],
     ['chart', { ...DEFAULT_RESULT_HIDDEN_PARTS, chart: true }, 'moonlit-result-line'],
-    ['breakdown', { ...DEFAULT_RESULT_HIDDEN_PARTS, breakdown: true }, '79% 优秀'],
   ] as const)('勾选隐藏 %s 只隐藏对应内容', (hiddenPart, hidden, marker) => {
     const html = renderPoster(hidden);
     expect(html).not.toContain(marker);
@@ -69,7 +70,6 @@ describe('结算海报隐藏分数内容', () => {
       total: 'moonlit-result-number',
       grade: 'moonlit-result-grade',
       chart: 'moonlit-result-line',
-      breakdown: '79% 优秀',
     };
     for (const [part, visible] of Object.entries(visibleMarkers)) {
       if (part !== hiddenPart) expect(html).toContain(visible);
@@ -77,7 +77,7 @@ describe('结算海报隐藏分数内容', () => {
   });
 
   it('全部隐藏时保留日期、曲名、鼓励语和署名，口琴不保留空页脚', () => {
-    const allHidden: ResultHiddenParts = { total: true, grade: true, chart: true, breakdown: true };
+    const allHidden: ResultHiddenParts = { total: true, grade: true, chart: true };
     const xiao = renderPoster(allHidden);
     expect(xiao).toContain('2026.12.15');
     expect(xiao).toContain('小星星');
@@ -95,14 +95,14 @@ describe('结算海报隐藏分数内容', () => {
     expect(harmonica).not.toContain('<footer');
   });
 
-  it('下载海报按开关跳过对应绘制，并保留其他内容', () => {
+  it('下载海报按开关跳过对应绘制，不再绘制三档比例并保留其他内容', () => {
     const shown = createContext();
     paintMoonlitPoster(shown.context, props, 'xiao');
     expect(shown.texts).toContain('92');
     expect(shown.texts).toContain('分');
     expect(shown.texts).toContain('GREAT · 很棒');
     expect(shown.texts.some(text => text.includes('● 全曲'))).toBe(true);
-    expect(shown.texts).toContain('79% 优秀 │ 16% 良好 │ 5% 偏差');
+    expect(shown.texts.some(text => text.includes('% 优秀'))).toBe(false);
     expect(shown.texts).toContain('哈哈简谱');
 
     const totalHidden = createContext();
@@ -110,12 +110,12 @@ describe('结算海报隐藏分数内容', () => {
     expect(totalHidden.texts).not.toContain('分');
     expect(totalHidden.texts).toContain('GREAT · 很棒');
     expect(totalHidden.texts.some(text => text.includes('● 全曲'))).toBe(true);
-    expect(totalHidden.texts).toContain('79% 优秀 │ 16% 良好 │ 5% 偏差');
+    expect(totalHidden.texts.some(text => text.includes('% 优秀'))).toBe(false);
 
     const allHidden = createContext();
     paintMoonlitPoster(allHidden.context, {
       ...props,
-      hidden: { total: true, grade: true, chart: true, breakdown: true },
+      hidden: { total: true, grade: true, chart: true },
     }, 'xiao');
     expect(allHidden.texts).not.toContain('分');
     expect(allHidden.texts).not.toContain('GREAT · 很棒');
@@ -126,7 +126,7 @@ describe('结算海报隐藏分数内容', () => {
     const harmonicaHidden = createContext();
     paintMoonlitPoster(harmonicaHidden.context, {
       ...props,
-      hidden: { total: true, grade: true, chart: true, breakdown: true },
+      hidden: { total: true, grade: true, chart: true },
     }, 'harmonica');
     expect(harmonicaHidden.texts).not.toContain('哈哈简谱');
     expect(harmonicaHidden.texts).toEqual(expect.arrayContaining(['小星星', '同一小节，每次都不同。']));

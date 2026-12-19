@@ -94,7 +94,7 @@ async function detectRegion(src: Surface, region: Rect): Promise<Rect[]> {
 
   // 等比缩放到边长上限、且宽高对齐到 32 的倍数（DBNet 要求）。
   const LIMIT = 960;
-  let scale = Math.min(1, LIMIT / Math.max(rw, rh));
+  const scale = Math.min(1, LIMIT / Math.max(rw, rh));
   const round32 = (n: number) => Math.max(32, Math.round(n * scale / 32) * 32);
   const W = round32(rw), H = round32(rh);
   const sxScale = W / rw, syScale = H / rh; // 原图→det 输入 的实际缩放（各维独立）

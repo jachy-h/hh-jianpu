@@ -79,7 +79,7 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
     () => (score ? withScoreKey(score, clip.scoreKey) : null),
     [score, clip.scoreKey],
   );
-  const rating = useMemo(() => scoreRecording(ratedScore, clip.pitchTrack, clip.completeness), [ratedScore, clip.pitchTrack, clip.completeness]);
+  const rating = useMemo(() => scoreRecording(ratedScore, clip.pitchTrack, clip.completeness, clip.performanceCoverage), [ratedScore, clip.pitchTrack, clip.completeness, clip.performanceCoverage]);
 
   useEffect(() => () => { audioRef.current?.pause(); }, []);
 

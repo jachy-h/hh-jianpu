@@ -90,6 +90,10 @@ describe('社区曲谱 Tag 解析', () => {
     expect(parseCommunityTagSearchResults(
       Array.from({ length: 12 }, (_, index) => ({ tag: `标签${index}` })),
     )).toHaveLength(8);
+    expect(parseCommunityTagSearchResults(
+      Array.from({ length: 12 }, (_, index) => ({ tag: `标签${index}` })),
+      20,
+    )).toHaveLength(12);
   });
 });
 

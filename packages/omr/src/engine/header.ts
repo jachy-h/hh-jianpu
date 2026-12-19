@@ -820,7 +820,7 @@ export async function recognizeHeader(
       ? `${text.slice(0, at).trimEnd()} ${text.slice(at)}` : text;
   }
 
-  /** 单独印在标题同一排一侧的曲号（旷野人声「不失足 … 17」、迦南诗选「1　带着你的欢笑」）。
+  /** 单独印在标题同一排一侧的曲号（旷野人声「不失足 … 17」、迦南诗选「1 带着你的欢笑」）。
    *  判据：纯数字 1~4 位、与标题同一排（上下重叠 ≥0.3：印在右上角的常比标题高出半截，
    *  《我今来就你》的「5」只重叠 0.48）、字高不低于标题一半——《》后面那个小号出处数字（「《旷》108」
    *  已并在标题框里）和页脚页码都过不了这两条。det 给了独立框就用它；det 把它整个漏了的
@@ -829,7 +829,7 @@ export async function recognizeHeader(
   async function standaloneNumber(tl: HLine, ls: HLine[]): Promise<{ text: string; bbox: Rect } | undefined> {
     const sameRow = (b: Rect, h: number) => overlapRatioY(b, tl.bbox) >= 0.3 && h >= tl.charH * 0.5 &&
       (b.x >= tl.bbox.x + tl.bbox.w || b.x + b.w <= tl.bbox.x);
-    // det 框外扩得松：迦南诗选 1765「1765　主啊 求你回来吧」两框横向交叠 28px（{309,w191} 与 {472,…}），
+    // det 框外扩得松：迦南诗选 1765「1765 主啊 求你回来吧」两框横向交叠 28px（{309,w191} 与 {472,…}），
     // 严格不交叠就把曲号挡了。det 框改看**中心**落在标题框外；回源图找的连通块是紧框，仍用上面那条。
     const sameRowDet = (b: Rect, h: number) => overlapRatioY(b, tl.bbox) >= 0.3 && h >= tl.charH * 0.5 &&
       (b.x + b.w / 2 >= tl.bbox.x + tl.bbox.w || b.x + b.w / 2 <= tl.bbox.x);
@@ -899,7 +899,7 @@ export async function recognizeHeader(
     const creditRoleTailRe = /((?:[作編编]?[詞词曲])(?:\s*[、，,/／]?\s*(?:[作編编]?[詞词曲]))*)\s*$/;
     // 名字里还可能带生卒/出版年份与括号（"Felice de Giardini (1769) 曲"），故收数字与括号；
     // 但**必须以字母打头**——纯数字/符号的短碎块（页码、调号）不会被当成人名。
-    const latinNameRe = /^[A-Za-z][A-Za-z0-9 .,'’&·()（）\-]*$/;
+    const latinNameRe = /^[A-Za-z][A-Za-z0-9 .,'’&·()（）-]*$/;
     const maxCharH = Math.max(0, ...ls.map((l) => l.charH));
     let titleLine: HLine | null = null;
     const rest: HLine[] = [];

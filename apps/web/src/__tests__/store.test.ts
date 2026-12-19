@@ -1,6 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestStorage } from './test-storage';
 
+const recognition = vi.hoisted(() => ({
+  decode: vi.fn<typeof import('../services/ocr/recognitionImage').loadRecognitionImage>(),
+  run: vi.fn<typeof import('../services/ocr/browser-engine').recognizeInBrowser>(),
+}));
+vi.mock('../services/ocr/browser-engine', () => ({ recognizeInBrowser: recognition.run }));
+vi.mock('../services/ocr/recognitionImage', async importOriginal => ({
+  ...await importOriginal<typeof import('../services/ocr/recognitionImage')>(),
+  loadRecognitionImage: recognition.decode,
+}));
+
 vi.mock('../adapters/audio/synth', () => {
   return {
     Player: class {
@@ -51,6 +61,29 @@ beforeEach(() => {
 });
 
 describe('识谱结果保存', () => {
+  it('换图后取消旧识别，延迟回调与结果不会覆盖新图', async () => {
+    const { useStore } = await setup();
+    const image = new File(['image'], 'score.png', { type: 'image/png' });
+    const draft = (title: string) => ({ source: source(title), rows: [], issues: [] });
+    recognition.decode.mockResolvedValue({
+      name: image.name, original: image, preview: image, canvas: { width: 10, height: 10 } as HTMLCanvasElement,
+    });
+    let finishOld!: (value: ReturnType<typeof draft>) => void;
+    recognition.run.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }));
+    recognition.run.mockResolvedValueOnce(draft('新图'));
+    const pending = useStore.getState().recognizeImage(image);
+    await Promise.resolve();
+    const options = recognition.run.mock.lastCall?.[1];
+    useStore.getState().clearOCRState();
+    expect(options?.signal?.aborted).toBe(true);
+    await useStore.getState().recognizeImage(image);
+    options?.onProgress?.({ stage: 'assemble', label: '旧进度', fraction: 1 });
+    finishOld(draft('旧图'));
+    await expect(pending).resolves.toBeNull();
+    expect(useStore.getState()).toMatchObject({
+      ocrStatus: 'done', ocrResult: { source: source('新图') }, ocrProgress: null, ocrError: null,
+    });
+  });
   it.each(['replace', 'append'] as const)('没有挂载编辑器时，%s 也会立即更新预览并在切谱时保存', async mode => {
     const { useStore, library } = await setup();
     const a = library.createMyScore(source('A'), 'A');
@@ -330,10 +363,12 @@ describe('文档保存与切换', () => {
     const { useStore, library } = await setup();
     useStore.getState().setSource(source('解析先完成'));
     await vi.advanceTimersByTimeAsync(300);
-    expect(useStore.getState().score?.metadata.title).toBe('解析先完成');
+    const preview = useStore.getState().score;
+    expect(preview?.metadata.title).toBe('解析先完成');
     expect(library.loadMyScores()).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(700);
     expect(library.loadMyScores()[0].title).toBe('解析先完成');
+    expect(useStore.getState().score).toBe(preview);
   });
 
   it('刚输入立即播放使用当前源码，暂停恢复不重新加载曲谱', async () => {
@@ -510,6 +545,7 @@ describe('播放与练习统计', () => {
       .not.toHaveProperty('communityScoreId');
     callback('idle');
 
+    vi.setSystemTime(Date.now() + 1);
     useStore.getState().setSourceImmediate(original);
     callback('playing');
     const sessionsAfterMatch = loadPracticeSessions().sessions.filter(session => session.scoreId === localId);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parse } from '@hh-jianpu/core';
-import { isPartialRecording, scoreRecording } from '../services/recordingScore';
+import { parse, scheduleNotes, selectMeasureSegment } from '@hh-jianpu/core';
+import { isPartialRecording, measurePerformanceCoverage, scoreRecording } from '../services/recordingScore';
 import {
   MIN_RECORDING_COMPLETENESS,
   RECORDING_TOO_SHORT_COPY,
@@ -14,6 +14,34 @@ const score = parse('---\n标题：评分测试\n调号：C\n拍号：4/4\n速�
 const sample = (n: number, m: number): PitchSample => ({ t: n * 0.1, m, b: n, n });
 
 describe('录音评分', () => {
+  it('单点采样不评分，整曲漏奏时覆盖率降低总分', () => {
+    const events = scheduleNotes(score, 120);
+    const single = [sample(0, 60)];
+    expect(scoreRecording(score, single, 1, measurePerformanceCoverage(events, single, 4))).toBeNull();
+    const partial = [sample(0, 60), { ...sample(0, 60), t: 0.04, b: 0.1 }, sample(1, 62)];
+    expect(scoreRecording(score, partial, 1, measurePerformanceCoverage(events, partial, 4))).toMatchObject({
+      performanceCoverage: 0.5, pitchScore: 100, total: 50, completeness: 1,
+    });
+    const complete = [sample(0, 60), sample(1, 62), sample(2, 64), sample(3, 65)];
+    expect(scoreRecording(score, complete, 1, measurePerformanceCoverage(events, complete, 4))).toMatchObject({
+      performanceCoverage: 1, total: 100,
+    });
+    expect(scoreRecording(score, single, 1)?.total).toBe(100);
+  });
+
+  it('循环区间按一遍统计，休止不计，延音不另加一个音符', () => {
+    const phrase = parse('---\n调号：C\n拍号：4/4\n---\nQ | 1 - 0 2 | 3 4 5 6 |').score!;
+    const events = scheduleNotes(phrase, 80);
+    const segment = selectMeasureSegment(events, { startMeasure: 1, endMeasure: 1 })!;
+    const samples = [
+      { t: 0.2, b: 0.3, n: 0, m: 60 },
+      { t: 0.4, b: 0.7, n: 0, m: 60 },
+      { t: 1.4, b: 2.3, n: 2, m: 65 },
+      { t: 2.2, b: 3, n: 3, m: 62 },
+      { t: 5, b: 0.3, n: 0, m: 60 },
+    ];
+    expect(measurePerformanceCoverage(segment.events, samples, 4)).toBe(1);
+  });
   it('偏差半个音以内计为优秀，半个音到 1.5 个半音计为良好', () => {
     const result = scoreRecording(score, [
       sample(0, 60),

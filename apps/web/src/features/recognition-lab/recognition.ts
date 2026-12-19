@@ -1,39 +1,11 @@
 import { parse, type ParseError } from '@hh-jianpu/core';
-import { validateImage } from '../../services/ocr/preprocessor';
-
-export interface ImageRow {
-  readonly top: number;
-  readonly bottom: number;
-  readonly protectedMeasures?: { readonly count: number; readonly indexes: readonly number[] };
-  readonly issues: readonly string[];
-}
-
-export interface RecognitionDraft {
-  readonly source: string;
-  readonly localRepair?: string;
-  readonly rows: readonly ImageRow[];
-  readonly issues: readonly string[];
-  readonly engine?: {
-    readonly rules: string;
-    readonly omr: string;
-    readonly geometry: boolean;
-    readonly model: string | null;
-  };
-}
-
+export type { ImageRow, LabImage, RecognitionDraft } from '../../services/ocr/recognitionTypes';
 
 export interface SourceLine {
   readonly text: string;
   readonly from: number;
   readonly to: number;
   readonly number: number;
-}
-
-export interface LabImage {
-  readonly name: string;
-  readonly original: File;
-  readonly preview: Blob;
-  readonly canvas: HTMLCanvasElement;
 }
 
 export function melodyLines(source: string): SourceLine[] {
@@ -79,33 +51,6 @@ export function additionalDiagnostics(before: ParseError[], after: ParseError[])
     counts.set(item.message, count - 1);
     return false;
   });
-}
-
-function canvasImage(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('无法生成识谱图片。')), 'image/png');
-  });
-}
-
-export async function loadLabImage(file: File): Promise<LabImage> {
-  const invalid = validateImage(file);
-  if (invalid) throw new Error(invalid.message);
-  const bitmap = await createImageBitmap(file);
-  const canvas = document.createElement('canvas');
-  try {
-    const scale = Math.min(1, 2200 / bitmap.width, 3600 / bitmap.height,
-      Math.sqrt(6000000 / (bitmap.width * bitmap.height)));
-    canvas.width = Math.max(1, Math.floor(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.floor(bitmap.height * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('浏览器无法读取图片。');
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return { name: file.name, original: file, preview: await canvasImage(canvas), canvas };
-  } finally {
-    bitmap.close();
-  }
 }
 
 export function base64(blob: Blob): Promise<string> {

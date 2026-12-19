@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectPitchMidi } from '../services/pitch';
 import { findFollowNote, followNotation, prepareFollowScore } from '../utils/instrumentFollow';
-import { INSTRUMENT_PRACTICE, getPracticeFeedback, getPracticeHint, getPracticeMeterLimit, getPracticeTileDeviation, stablePracticePitch } from '../utils/instrumentPractice';
+import { TUNING_PRACTICE, getPracticeFeedback, getPracticeHint, getPracticeMeterLimit, getPracticeTileDeviation, stablePracticePitch } from '../utils/instrumentPractice';
 
 describe('乐器跟谱音准练习', () => {
   const target = (source: string) => {
@@ -41,20 +41,34 @@ describe('乐器跟谱音准练习', () => {
     expect(getPracticeHint('harmonica', 75, 74, 0)).toContain('按下推键');
   });
 
+  it('笛子按开孔、按严、半开孔与气息音区提示', () => {
+    expect(getPracticeHint('dizi', 69, 67, 0)).toContain('第 4 孔是否完全打开');
+    expect(getPracticeHint('dizi', 67, 69, 0)).toContain('第 4 孔是否按严');
+    expect(getPracticeHint('dizi', 71, 72, 0)).toContain('第 6 孔是否按严');
+    expect(getPracticeHint('dizi', 71, 72, 0)).toContain('第 4、5 孔是否完全打开');
+    expect(getPracticeHint('dizi', 68, 67, 0)).toContain('第 4 孔是否开半孔');
+    expect(getPracticeHint('dizi', 70, 69, 0)).toContain('第 5 孔是否开半孔');
+    expect(getPracticeHint('dizi', 62, 74, 1)).toContain('超吹');
+    expect(getPracticeHint('dizi', 74, 62, -1)).toContain('基础音区');
+    expect(getPracticeHint('dizi', 64, 62, 0)).toContain('第 1 孔是否完全打开');
+    expect(getPracticeHint('dizi', 60, 62, 0)).toBeNull();
+  });
+
   it('收到稳定音高后才判断，对静音和频率跳动不评级', () => {
     expect(stablePracticePitch([null, 69.04, 69.1, 69.08])).toBe(69.08);
     expect(stablePracticePitch([69, 69, null])).toBeNull();
     expect(stablePracticePitch([69, 81, 69])).toBeNull();
   });
 
-  it('按乐器覆盖练习目标，标出洞箫扩展高音', () => {
-    const lists = INSTRUMENT_PRACTICE;
-    expect(lists.harmonica.notes.map(note => note.midi)).toEqual(Array.from({ length: 39 }, (_, index) => 60 + index));
-    expect(lists.xiao.notes.map(note => note.midi)).toEqual(Array.from({ length: 37 }, (_, index) => 62 + index));
-    expect(lists.xiao.groups.filter(group => group.extended).flatMap(group => group.notes.map(note => note.midi)))
+  it('按乐器调性覆盖练习目标，标出洞箫扩展高音', () => {
+    const lists = TUNING_PRACTICE;
+    expect(lists['harmonica-c'].notes.map(note => note.midi)).toEqual(Array.from({ length: 39 }, (_, index) => 60 + index));
+    expect(lists['xiao-g'].notes.map(note => note.midi)).toEqual(Array.from({ length: 37 }, (_, index) => 62 + index));
+    expect(lists['dizi-small-g'].notes.map(note => note.midi)).toEqual(Array.from({ length: 25 }, (_, index) => 62 + index));
+    expect(lists['xiao-g'].groups.filter(group => group.extended).flatMap(group => group.notes.map(note => note.midi)))
       .toEqual([92, 93, 94, 95, 96, 97, 98]);
-    expect(lists.xiao.notes[0].notation).toMatchObject({ octave: -1, pitch: 5 });
-    expect(lists.harmonica.notes[38].notation).toMatchObject({ octave: 3, pitch: 2 });
+    expect(lists['xiao-g'].notes[0].notation).toMatchObject({ octave: -1, pitch: 5 });
+    expect(lists['harmonica-c'].notes[38].notation).toMatchObject({ octave: 3, pitch: 2 });
   });
 
   it('根据最近半音判定成绩，并将大偏差纳入可视范围', () => {

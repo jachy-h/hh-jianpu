@@ -19,8 +19,6 @@ export interface PrintedCandidate {
   readonly parentheses: [number, number, number, number, boolean][];
 }
 
-type Rect = { x: number; y: number; w: number; h: number };
-
 /** 连通块统计（8 邻接），等价 cv2.connectedComponentsWithStats 的 stats。 */
 function stats(bin: Binary): Component[] {
   return connectedComponents(bin, 1);

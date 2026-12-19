@@ -80,7 +80,7 @@ export function getRecordingResultHistory(
   for (const clip of previous) {
     if (seen.has(clip.id)) continue;
     seen.add(clip.id);
-    const score = scoreRecording(result.scoreSnapshot, clip.pitchTrack, clip.completeness);
+    const score = scoreRecording(result.scoreSnapshot, clip.pitchTrack, clip.completeness, clip.performanceCoverage);
     if (!score) continue;
     points.push(pointFromScore(clip.id, score));
   }

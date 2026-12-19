@@ -21,9 +21,10 @@ import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 import { buildPracticeHeatmap, clearPracticeLog, loadPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
 import { loadPracticeSessions } from '../services/practiceSessions';
 import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
-import { scoreActivityMarkers } from '../services/scoreActivity';
+import { searchScoreCatalog } from '../services/scoreCatalogSearch';
 import type { MyScore } from '../services/myScores';
 import { COMMUNITY_TAB_ID, communityText, shouldShowCommunityPracticeCalendar } from '../communityScoresConfig';
+import { communityConfigured, countCommunityScores } from '../services/communityScores';
 import { communityScorePath, libraryScorePath, myScorePath, scoreNewPath } from '../services/scoreRoutes';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
 import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, importScoreFile, getFilesystemSyncError, getFilesystemSyncState, reauthorizeFilesystemSync } from '../services/myScores';
@@ -117,11 +118,8 @@ const MyScoresPage: React.FC = () => {
   const tablistRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [tabThumb, setTabThumb] = useState<{ left: number; width: number } | null>(null);
-  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
-  const isSearching = normalizedQuery.length > 0;
-  const visibleScores = myScores.filter((score) => score.title.toLocaleLowerCase().includes(normalizedQuery));
-  // 整个列表每种提醒标记最多出现一次，落在最靠前的那首曲谱上。
-  const activityMarkers = scoreActivityMarkers(visibleScores);
+  const { isSearching, visibleScores, libraryMatches, activityMarkers } =
+    useMemo(() => searchScoreCatalog(myScores, searchQuery), [myScores, searchQuery]);
   // 进入页面时读取一次每日练习记录；播放和录音发生在编辑页，返回本页会重新挂载。
   const [practiceHeatmap, setPracticeHeatmap] = useState(() => buildPracticeHeatmap(loadPracticeLog()));
   const [communityPracticeRefreshKey, setCommunityPracticeRefreshKey] = useState(0);
@@ -138,19 +136,38 @@ const MyScoresPage: React.FC = () => {
   // 背景趋势图按固定像素一格排列，整个列表共用一个观察者换算格子数。
   const listRef = useRef<HTMLUListElement>(null);
   const [trendSlotCount, setTrendSlotCount] = useState(0);
-  const libraryMatches = SCORE_CATEGORIES.flatMap(category =>
-    category.scores
-      .filter(score => score.name.toLocaleLowerCase().includes(normalizedQuery))
-      .map(score => ({ category, score }))
-  );
+  const [communityScoreCount, setCommunityScoreCount] = useState<number>();
+  const communityCountRequestRef = useRef(0);
+  const refreshCommunityScoreCount = useCallback(() => {
+    if (!communityConfigured) return;
+    const request = ++communityCountRequestRef.current;
+    void countCommunityScores()
+      .then((count) => {
+        if (request === communityCountRequestRef.current) setCommunityScoreCount(count);
+      })
+      .catch(() => {
+        // 总数获取失败时不显示标签角标，不影响曲谱库其他分类。
+      });
+  }, []);
+  const handleCommunityTotalCountChange = useCallback((total: number | undefined) => {
+    if (total === undefined) return;
+    communityCountRequestRef.current += 1;
+    setCommunityScoreCount(total);
+  }, []);
+  useEffect(() => {
+    refreshCommunityScoreCount();
+    return () => { communityCountRequestRef.current += 1; };
+  }, [refreshCommunityScoreCount]);
   const libraryTabs = useMemo(
     () => LIBRARY_TABS.map((tab) => ({
       ...tab,
       count: tab.id === MY_SCORES_TAB_ID
         ? myScores.length
-        : SCORE_CATEGORIES.find((category) => category.id === tab.id)?.scores.length ?? 0,
+        : tab.id === COMMUNITY_TAB_ID
+          ? communityScoreCount ?? 0
+          : SCORE_CATEGORIES.find((category) => category.id === tab.id)?.scores.length ?? 0,
     })),
-    [myScores.length],
+    [communityScoreCount, myScores.length],
   );
 
   // ---- 存储位置 ----
@@ -801,6 +818,7 @@ const MyScoresPage: React.FC = () => {
                   <CommunityScoreList
                     onOpen={handleOpenCommunity}
                     onPracticeSharingChanged={handleCommunityPracticeRefresh}
+                    onTotalCountChange={handleCommunityTotalCountChange}
                   />
                 </Suspense>
               )}
@@ -1183,7 +1201,10 @@ const MyScoresPage: React.FC = () => {
         <Suspense fallback={<LoadingDialog onClose={() => setShareTarget(null)} />}>
           <CommunityShareDialog
             score={shareTarget}
-            onClose={() => setShareTarget(null)}
+            onClose={() => {
+              setShareTarget(null);
+              refreshCommunityScoreCount();
+            }}
             onPracticeCard={handlePracticeCard}
             onViewCommunity={handleViewCommunity}
             onReturnToEdit={handleReturnToEdit}

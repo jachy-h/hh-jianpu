@@ -7,7 +7,7 @@
 ### 离线评测
 
 ```sh
-# 先用实验目录的 vendor/jpeditor 装好 sharp 与 onnxruntime-node
+# 安装工作区依赖，并为 Python 安装 Pillow
 pnpm omr:eval --dataset local-data/omr-regression --split regression --out local-runs/regression
 ```
 

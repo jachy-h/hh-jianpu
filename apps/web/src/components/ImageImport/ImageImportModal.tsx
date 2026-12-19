@@ -10,6 +10,7 @@ import { RecognitionWaiting } from '../../features/recognition-lab/RecognitionWa
 import { clipboardImageFile } from './clipboardImage';
 import { PromptCopyAction } from './PromptCopyAction';
 import { validateImage } from '../../services/ocr';
+import { mergeRecognizedLyrics } from '../../services/ocr/mergeLyrics';
 import Modal from '../ui/Modal';
 
 interface ImageImportModalProps {
@@ -26,10 +27,15 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
   const [recognizedImage, setRecognizedImage] = useState<{ preview: Blob; name: string } | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [selectionError, setSelectionError] = useState<string | null>(null);
+  const [editedSource, setEditedSource] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const requestRef = useRef(0);
 
-  const { ocrStatus, ocrResult, ocrError, ocrProgress, ocrImagePixels, recognizeImage, applyOCRResult, clearOCRState } =
+  const { ocrStatus, ocrResult, ocrDraft, ocrError, ocrProgress, ocrImagePixels, recognizeImage, applyOCRResult, clearOCRState } =
     useStore();
+  const result = ocrResult ?? ocrDraft;
+  const source = editedSource ?? result?.source ?? '';
+  const lyricsPreview = ocrResult && editedSource !== null ? mergeRecognizedLyrics(editedSource, ocrResult.source) : null;
   const busy = ocrStatus === 'preprocessing' || ocrStatus === 'recognizing' || ocrStatus === 'postprocessing';
   const waitingProgress = ocrStatus === 'postprocessing'
     ? { stage: 'assemble' as const, fraction: 1, label: '正在整理结果…' }
@@ -37,9 +43,11 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
 
   // 重置状态
   const resetState = () => {
+    requestRef.current += 1;
     setSelectedFile(null);
     setRecognizedImage(null);
     setSelectionError(null);
+    setEditedSource(null);
     clearOCRState();
   };
 
@@ -58,6 +66,9 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
     }
     setSelectionError(null);
     setSelectedFile(file);
+    setRecognizedImage(null);
+    setEditedSource(null);
+    requestRef.current += 1;
     clearOCRState();
   }, [clearOCRState]);
 
@@ -97,7 +108,6 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
   useEffect(() => {
     if (!isOpen) return;
     const handlePaste = (event: ClipboardEvent) => {
-      if (busy) return;
       const file = clipboardImageFile(event.clipboardData);
       if (!file) return;
       event.preventDefault();
@@ -105,7 +115,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
     };
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, [isOpen, busy, selectFile]);
+  }, [isOpen, selectFile]);
 
   // 编辑页在弹窗关闭时粘贴的图片：挂载后直接作为待识别图片
   useEffect(() => {
@@ -113,19 +123,29 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
     selectFile(initialFile);
   }, [isOpen, initialFile, selectFile]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    return () => {
+      requestRef.current += 1;
+      clearOCRState();
+    };
+  }, [isOpen, clearOCRState]);
+
   // 开始识别
   const handleRecognize = async () => {
     if (!selectedFile || busy) return;
+    const request = ++requestRef.current;
     setSelectionError(null);
     const image = await recognizeImage(selectedFile);
-    setRecognizedImage(image);
+    if (request === requestRef.current) setRecognizedImage(image);
   };
 
   // 应用结果
   const handleApply = (mode: 'replace' | 'append') => {
-    applyOCRResult(mode);
-    if (recognizedImage && onApplied) {
-      onApplied({ url: URL.createObjectURL(recognizedImage.preview), name: recognizedImage.name });
+    applyOCRResult(mode, source);
+    const image = recognizedImage ?? (selectedFile ? { preview: selectedFile, name: selectedFile.name } : null);
+    if (image && onApplied) {
+      onApplied({ url: URL.createObjectURL(image.preview), name: image.name });
     }
     handleClose();
   };
@@ -165,7 +185,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
         {/* 内容区域 */}
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
           {/* 未识别时：上传区域或等待层 */}
-          {!ocrResult && ocrStatus !== 'done' && (
+          {!result && ocrStatus !== 'done' && (
             busy ? (
               <RecognitionWaiting
                 active
@@ -233,17 +253,33 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
           )}
 
           {/* 已识别：显示结果 */}
-          {ocrResult && ocrStatus === 'done' && (
-            <RecognitionResult
-              result={ocrResult}
-              onApply={handleApply}
-              onCancel={handleClose}
-            />
+          {result && (
+            <>
+              <RecognitionResult
+                result={result}
+                source={source}
+                preliminary={!ocrResult}
+                busy={busy}
+                candidate={editedSource !== null && ocrResult ? lyricsPreview ?? ocrResult.source : null}
+                mergedLyrics={lyricsPreview !== null}
+                onChange={setEditedSource}
+                onApply={handleApply}
+                onCancel={handleClose}
+              />
+              {busy && <RecognitionWaiting active phase="recognize" progress={waitingProgress}
+                pixels={ocrImagePixels ?? 0} variant="inline" />}
+              {ocrError && (
+                <div role="status" className="mt-3 flex items-center gap-2 text-sm text-error">
+                  <span>{ocrError.message}，可继续使用旋律草稿。</span>
+                  <button type="button" onClick={handleRecognize} className="underline">重试</button>
+                </div>
+              )}
+            </>
           )}
         </div>
 
         {/* 底部操作栏（仅在未识别时显示） */}
-        {!ocrResult && ocrStatus !== 'done' && (
+        {!result && ocrStatus !== 'done' && (
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-barline bg-paper px-6 py-4">
             <PromptCopyAction />
             <div className="flex items-center gap-3">

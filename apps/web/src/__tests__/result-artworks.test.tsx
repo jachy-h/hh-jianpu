@@ -154,7 +154,7 @@ describe('结算页箫插画池', () => {
     const html = renderToStaticMarkup(
       <MoonlitResult {...props} instrument="xiao" artwork={artwork.source} theme={artwork.theme}
         scrim={artwork.scrim} layout={artwork.layout}
-        hidden={{ total: true, grade: true, chart: true, breakdown: true }} />,
+        hidden={{ total: true, grade: true, chart: true }} />,
     );
     expect(html).not.toContain('moonlit-result-number');
     expect(html).not.toContain('moonlit-result-grade');
@@ -173,7 +173,9 @@ describe('结算页箫插画池', () => {
     expect(html).not.toContain('data-artwork-layout');
     expect(html).toContain(`--moonlit-ink:${LEGACY_XIAO_THEME.ink}`);
     expect(html).toContain('--moonlit-scrim:none');
-    expect(html).toContain('79% 优秀');
+    expect(html).not.toContain('% 优秀');
+    expect(html).not.toContain('% 良好');
+    expect(html).not.toContain('% 偏差');
   });
 
   it('口琴模板保持原有主题且不输出画廊遮罩', () => {

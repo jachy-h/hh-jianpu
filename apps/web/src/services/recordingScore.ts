@@ -1,5 +1,5 @@
 import { KEY_SEMITONE_OFFSET, noteToAbsoluteMidi } from '@hh-jianpu/core';
-import type { Score } from '@hh-jianpu/core';
+import type { ScheduledNote, Score } from '@hh-jianpu/core';
 import type { PitchSample } from '@hh-jianpu/score-view';
 
 /** 偏差在半个音以内计为优秀。 */
@@ -10,6 +10,8 @@ const GOOD_LIMIT_SEMITONES = 1.5;
 const EXCELLENT_WEIGHT = 1;
 const GOOD_WEIGHT = 0.7;
 const WRONG_WEIGHT = 0.4;
+const MIN_EVALUATED_SAMPLES = 3;
+const MIN_PERFORMANCE_COVERAGE = 0.5;
 
 export type RecordingGrade = 'perfect' | 'great' | 'good' | 'keep-going';
 
@@ -25,6 +27,8 @@ export interface RecordingScore {
   readonly pitchScore: number;
   /** 录音进度占整曲的比例；旧录音可以缺少进度。 */
   readonly completeness?: number;
+  /** 演奏覆盖率，以实际播放区间内应发声的音符为分母。 */
+  readonly performanceCoverage?: number;
   readonly excellentPercent: number;
   readonly goodPercent: number;
   readonly wrongPercent: number;
@@ -65,6 +69,37 @@ export function isRecordingCompleteness(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
 }
 
+/** 用播放器的实际调度判断音符是否被演奏。反复分开计，循环内相同拍点只计一次。 */
+export function measurePerformanceCoverage(
+  events: readonly ScheduledNote[],
+  samples: readonly PitchSample[],
+  playedBeats: number,
+): number {
+  const passages = new Map<number, Array<{ start: number; end: number; covered: boolean }>>();
+  let expected = 0;
+  for (const event of events) {
+    if (event.frequency === null || event.startBeat >= playedBeats) continue;
+    const end = Math.min(playedBeats, event.startBeat + (event.soundingDurationBeats ?? event.durationBeats));
+    if (end <= event.startBeat) continue;
+    const entries = passages.get(event.index) ?? [];
+    entries.push({ start: event.startBeat, end, covered: false });
+    passages.set(event.index, entries);
+    expected += 1;
+  }
+  let covered = 0;
+  const sampleTimes = new Set<number>();
+  for (const sample of samples) {
+    if (sample.n === undefined || !Number.isFinite(sample.m) || !Number.isFinite(sample.t)) continue;
+    const played = passages.get(sample.n)?.find(entry => sample.b >= entry.start - 0.01 && sample.b < entry.end);
+    if (!played) continue;
+    sampleTimes.add(sample.t);
+    if (played.covered) continue;
+    played.covered = true;
+    covered += 1;
+  }
+  return expected > 0 && sampleTimes.size >= MIN_EVALUATED_SAMPLES ? covered / expected : 0;
+}
+
 /** 曲谱中每个发声元素对应的绝对 MIDI；延音线沿用前一个音。 */
 function buildCorrectPitches(score: Score): { pitches: Map<number, number>; totalNoteCount: number } {
   const pitches = new Map<number, number>();
@@ -94,8 +129,11 @@ function buildCorrectPitches(score: Score): { pitches: Map<number, number>; tota
  * 有效采样决定音准分，录音进度决定完整度。旧录音沿用音准分。
  * 双声部或没有有效采样时返回 null。
  */
-export function scoreRecording(score: Score | null, samples: readonly PitchSample[], completeness?: number): RecordingScore | null {
+export function scoreRecording(
+  score: Score | null, samples: readonly PitchSample[], completeness?: number, performanceCoverage?: number,
+): RecordingScore | null {
   if (!score || score.secondaryVoice) return null;
+  if (performanceCoverage !== undefined && performanceCoverage < MIN_PERFORMANCE_COVERAGE) return null;
   const { pitches, totalNoteCount } = buildCorrectPitches(score);
   const practicedNotes = new Set<number>();
   let excellentCount = 0;
@@ -122,12 +160,13 @@ export function scoreRecording(score: Score | null, samples: readonly PitchSampl
     / evaluatedCount
   ) * 100;
   const progress = isRecordingCompleteness(completeness) ? completeness : undefined;
-  const total = Math.round(pitchScore * (progress ?? 1));
+  const total = Math.round(pitchScore * (progress ?? 1) * (performanceCoverage ?? 1));
   const grade: RecordingGrade = totalGrade(total);
   return {
     total,
     pitchScore: Math.round(pitchScore),
     ...(progress !== undefined ? { completeness: progress } : {}),
+    ...(performanceCoverage !== undefined ? { performanceCoverage } : {}),
     excellentPercent,
     goodPercent,
     wrongPercent,

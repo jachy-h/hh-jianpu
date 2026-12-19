@@ -60,7 +60,7 @@ pnpm build:core
 node --import tsx experiments/jianpu-omr/verify-love-score.mjs
 ```
 
-回归检查谱行、小节、音高与八度、时值、圆滑线端点和调拍速。歌词按小节逐音节统计，另外给出忽略标点的结果。该截图用于校准浅灰小节线的处理，结果代表此样本。识别运行时只读图片，模板只用于验收。
+回归使用工作区的 ONNX Runtime Node 与 Python Pillow。固定答案来自 Git 中 `6f98aa4^` 的曲库版本，现归档到独立测试目录。回归检查谱行、小节、音高与八度、时值、圆滑线和调拍速。歌词至少精确匹配 145/161，忽略标点至少匹配 158/161。该截图用于校准浅灰小节线，结果代表此样本。[固定答案](fixtures/regression/love-score.jsonc)
 
 也可以传入另一版《因为爱情》图片。脚本用本地 Python 将其转为 PNG，校验与模板重合的旋律，并报告额外小节、圆滑线匹配和剩余诊断：
 
@@ -112,6 +112,8 @@ node --import tsx candidates-check.ts /tmp/geo
 `geometry-check` 对比行序列、小节线、行中心与字高；`candidates-check` 对比自适应阈值图、减时线、跨行弧、括号与淡小节线候选。2026-12-10 在 4 个样本上全部一致。
 
 ### 已有渲染图开发回归
+
+为 `seed-regression.mjs` 加 `--variants` 可生成同一张谱的低分辨率、轻微旋转和低对比度变体，评测报告按来源分组。实际扫描、手机拍照和其他曲谱仍需要各自的带校对样本。必测分组没有已复核样本时，评测以错误结束。
 
 ```sh
 node experiments/jianpu-omr/calibration/seed-regression.mjs local-runs/seed

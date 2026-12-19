@@ -4,7 +4,7 @@ import {
 } from '../../communityScoresConfig';
 import {
   communityConfigured, communityTitleKey, getCommunityAccountProfileIfSignedIn, listCommunityScores,
-  type CommunityScoreSummary,
+  searchCommunityTags, type CommunityScoreSummary,
 } from '../../services/communityScores';
 import {
   COMMUNITY_SCORE_PRACTICE_BATCH_LIMIT,
@@ -19,20 +19,25 @@ import CommunityAccountDialog from './CommunityAccountDialog';
 import CommunityAccountButtonContent from './CommunityAccountButtonContent';
 import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from './CommunityScoreSkeleton';
 import CommunityTagList from './CommunityTagList';
+import CommunityTagFilter from './CommunityTagFilter';
 import CommunityScorePattern from './CommunityScorePattern';
 import CommunityScorePracticeAvatars from './CommunityScorePracticeAvatars';
 
 interface CommunityScoreListProps {
   readonly onOpen: (id: string) => void;
   readonly onPracticeSharingChanged?: () => void;
+  readonly onTotalCountChange?: (total: number | undefined) => void;
 }
 
 const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
-  onOpen, onPracticeSharingChanged,
+  onOpen, onPracticeSharingChanged, onTotalCountChange,
 }) => {
   const [entries, setEntries] = useState<readonly CommunityScoreSummary[]>([]);
   const [nextPage, setNextPage] = useState<CommunityScoreSummary>();
-  const [request, setRequest] = useState<{ cursor?: CommunityScoreSummary }>({});
+  const [activeTag, setActiveTag] = useState<string>();
+  const [availableTags, setAvailableTags] = useState<readonly string[]>([]);
+  const [tagsVersion, setTagsVersion] = useState(0);
+  const [request, setRequest] = useState<{ cursor?: CommunityScoreSummary; tag?: string }>({});
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
@@ -63,10 +68,27 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
   useEffect(() => {
     if (!communityConfigured) return;
     const controller = new AbortController();
-    void listCommunityScores(request.cursor, controller.signal).then(page => {
+    void searchCommunityTags('', copy.tagFilterLimit, controller.signal)
+      .then(tags => {
+        if (!controller.signal.aborted) setAvailableTags(tags);
+      })
+      .catch(() => {
+        // 标签列表加载失败时隐藏筛选条，不影响曲谱列表。
+      });
+    return () => controller.abort();
+  }, [tagsVersion]);
+
+  useEffect(() => {
+    if (!communityConfigured) return;
+    const controller = new AbortController();
+    void listCommunityScores(request.cursor, controller.signal, request.tag).then(page => {
       if (controller.signal.aborted) return;
       setNextPage(page.hasMore ? page.items[page.items.length - 1] : undefined);
-      if (!request.cursor) setTotalCount(page.total ?? (page.hasMore ? undefined : page.items.length));
+      if (!request.cursor) {
+        const total = page.total ?? (page.hasMore ? undefined : page.items.length);
+        setTotalCount(total);
+        if (!request.tag) onTotalCountChange?.(total);
+      }
       setEntries(previous => {
         if (!request.cursor) return page.items;
         const ids = new Set(previous.map(entry => entry.id));
@@ -78,7 +100,7 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [request]);
+  }, [request, onTotalCountChange]);
 
   useEffect(() => {
     if (!communityConfigured || entries.length === 0) {
@@ -103,11 +125,28 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
     return () => controller.abort();
   }, [entries]);
 
-  const handleRequest = (cursor?: CommunityScoreSummary) => {
+  const handleRequest = (cursor?: CommunityScoreSummary, tag: string | undefined = activeTag) => {
     setLoading(true);
     setFailed(false);
-    setRequest({ cursor });
+    setRequest({ cursor, tag });
   };
+
+  const handleSelectTag = (tag?: string) => {
+    const next = typeof tag === 'string' && tag.trim() ? tag.trim() : undefined;
+    if (next === activeTag) return;
+    setActiveTag(next);
+    setEntries([]);
+    setNextPage(undefined);
+    setTotalCount(undefined);
+    setPracticeSummaries({});
+    setLoading(true);
+    setFailed(false);
+    setRequest({ tag: next });
+  };
+
+  const filterTags = activeTag && !availableTags.includes(activeTag)
+    ? [activeTag, ...availableTags]
+    : availableTags;
 
   if (!communityConfigured) return <p className="text-sm text-secondary">{copy.unavailable}</p>;
 
@@ -129,6 +168,9 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
             <CommunityAccountButtonContent nickname={accountNickname} avatarUrl={accountAvatarUrl} />
           </ButtonTip>
         </div>
+        {filterTags.length > 0 && (
+          <CommunityTagFilter tags={filterTags} activeTag={activeTag} onSelect={handleSelectTag} />
+        )}
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {entries.map((entry) => {
             const practiceSummary = practiceSummaries[entry.id];
@@ -168,11 +210,13 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
           )}
         </ul>
         {loading && <span className="sr-only" role="status">{copy.loading}</span>}
-        {!loading && !failed && entries.length === 0 && <p className="text-sm text-secondary">{copy.empty}</p>}
+        {!loading && !failed && entries.length === 0 && (
+          <p className="text-sm text-secondary">{activeTag ? copy.tagFilterEmpty : copy.empty}</p>
+        )}
         {failed && (
           <div className="flex flex-wrap items-center gap-2">
             <p role="alert" className="text-sm">{copy.loadError}</p>
-            <ButtonTip tipContent={copy.retry} onClick={() => handleRequest(request.cursor)}>{copy.retry}</ButtonTip>
+            <ButtonTip tipContent={copy.retry} onClick={() => handleRequest(request.cursor, request.tag)}>{copy.retry}</ButtonTip>
           </div>
         )}
         {!loading && !failed && nextPage && (
@@ -192,7 +236,10 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
             handleRequest();
             onPracticeSharingChanged?.();
           }}
-          onScoresChanged={() => handleRequest()}
+          onScoresChanged={() => {
+            handleRequest();
+            setTagsVersion(previous => previous + 1);
+          }}
           onPracticeSharingChanged={onPracticeSharingChanged}
         />
       )}

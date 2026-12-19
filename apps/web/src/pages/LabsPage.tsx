@@ -27,7 +27,7 @@ const experiments: readonly Experiment[] = [
   { path: STAFF_LAB_PATH, number: '13', title: STAFF_LAB_TITLE, description: STAFF_LAB_DESCRIPTION, tag: 'NOTATION', cover: 'staff' },
   { path: ARTWORK_STUDIO_PATH, number: '12', title: ARTWORK_STUDIO_TITLE, description: ARTWORK_STUDIO_DESCRIPTION, tag: 'DESIGN', cover: 'artwork' },
   { path: RESULT_LAB_PATH, number: '11', title: RESULT_LAB_TITLE, description: RESULT_LAB_DESCRIPTION, tag: 'LAYOUT', cover: 'result' },
-  { path: '/labs/instruments', number: '10', title: '乐器跟谱', description: '跟着简谱试听、看指法，用麦克风练习口琴和洞箫的音准。', tag: 'MUSIC', cover: 'instruments' },
+  { path: '/labs/instruments', number: '10', title: '乐器跟谱', description: '跟着简谱试听、看指法，用麦克风练习口琴、洞箫和笛子的音准。', tag: 'MUSIC', cover: 'instruments' },
   { path: '/labs/transpose', number: '09', title: '移调与调号转换', description: '比较升调、降调与保持音高的调号转换。', tag: 'NOTATION', cover: 'transpose' },
   { path: '/labs/timbres', number: '08', title: '音色', description: '选择本地曲谱，试听钢琴、口琴、古典吉他和小提琴。', tag: 'MUSIC', cover: 'timbres' },
   { path: '/labs/recognition', number: '07', title: '图片识谱', description: '粘贴或拖入简谱图片，用 Docker 在本机运行识谱容器完成转写。', tag: 'NOTATION', cover: 'recognition' },

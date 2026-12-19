@@ -31,7 +31,6 @@ interface Part {
   readonly area: number;
 }
 
-const round = (value: number) => Math.round(value);
 const median = (values: number[]): number => {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);

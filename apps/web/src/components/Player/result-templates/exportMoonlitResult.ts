@@ -259,9 +259,6 @@ export function paintMoonlitPoster(
   context.fillText(quote[1], 28, quoteTop + 20, 304);
 
   context.font = `11px ${SANS}`;
-  if (!hidden.breakdown) {
-    context.fillText(`${score.excellentPercent}% 优秀 │ ${score.goodPercent}% 良好 │ ${score.wrongPercent}% 偏差`, 28, posterTheme.footerY);
-  }
   if (!harmonica) {
     context.textAlign = 'right';
     context.fillText('哈哈简谱', 332, posterTheme.footerY);

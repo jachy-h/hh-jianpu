@@ -7,6 +7,10 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "lint": "eslint src/",
+    "test": "node --import tsx --test src/recognition.test.ts"
+  },
   "dependencies": {
     "onnxruntime-web": "^1.27.0"
   },
