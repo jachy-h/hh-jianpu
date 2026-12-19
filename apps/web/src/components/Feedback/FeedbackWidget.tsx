@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Modal from '../ui/Modal';
@@ -14,7 +15,7 @@ export const FeedbackDialogContent: React.FC<FeedbackDialogContentProps> = ({ on
     {/* 标题栏 */}
     <div className="px-6 py-4 border-b border-divider flex items-center justify-between">
       <h3 id="feedback-title" className="text-lg font-semibold text-ink">{feedbackText.title}</h3>
-      <button
+      <Button variant="unstyled" size={null}
         onClick={onClose}
         className="text-secondary hover:text-secondary transition-colors"
         aria-label={feedbackText.close}
@@ -22,7 +23,7 @@ export const FeedbackDialogContent: React.FC<FeedbackDialogContentProps> = ({ on
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
         </svg>
-      </button>
+      </Button>
     </div>
 
     {/* 内容区 */}
@@ -84,12 +85,12 @@ export const FeedbackDialogContent: React.FC<FeedbackDialogContentProps> = ({ on
 
     {/* 底部按钮 */}
     <div className="px-6 py-4 bg-canvas border-t border-divider">
-      <button
+      <Button variant="default" size={null}
         onClick={onClose}
         className="w-full py-2.5 primary-action rounded-md font-medium"
       >
         {feedbackText.confirm}
-      </button>
+      </Button>
     </div>
   </div>
 );

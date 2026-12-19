@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { calculateKeyboardScrollTransform } from './keyboard-scroll';
 import { getSymbolKeyStrokes, KEYBOARD_ROWS, SYMBOL_GROUPS, type ReferenceSymbol } from './symbol-reference-data';
@@ -155,10 +156,10 @@ const SymbolReference: React.FC<SymbolReferenceProps> = ({ scrollContainerRef })
               return (
                 <tr key={symbol.symbol} onMouseEnter={() => setActiveSymbol(symbol)} className={`border-b border-divider transition-colors ${isActive ? 'bg-link-soft' : 'hover:bg-control'}`}>
                   <th scope="row" className="px-2 py-3 align-top font-normal">
-                    <button type="button" onFocus={() => setActiveSymbol(symbol)} onClick={() => setActiveSymbol(symbol)} aria-pressed={isActive} aria-label={`${symbol.symbol}：${symbol.name}，查看键位`}
+                    <Button variant="unstyled" size={null} type="button" onFocus={() => setActiveSymbol(symbol)} onClick={() => setActiveSymbol(symbol)} aria-pressed={isActive} aria-label={`${symbol.symbol}：${symbol.name}，查看键位`}
                       className={`max-w-full ${keyboardLayout.progress === 1 ? 'lg:scroll-mt-6 scroll-mt-96' : 'scroll-mt-96'} break-all rounded px-1 py-1 text-left font-mono text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus sm:text-sm ${isActive ? 'font-semibold text-link' : 'text-ink'}`}>
                       {symbol.symbol}
-                    </button>
+                    </Button>
                   </th>
                   <td className="px-2 py-3 align-top text-xs leading-6 sm:text-sm">
                     <p className="font-medium text-ink">{symbol.name}</p>

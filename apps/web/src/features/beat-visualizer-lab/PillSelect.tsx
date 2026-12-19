@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/shadcn';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useForcedLandscape } from './ForcedLandscapeContext';
@@ -150,7 +151,7 @@ export const PillSelect = <T extends string>({
           ? 'bg-selection'
           : 'bg-paper';
       return (
-        <button
+        <Button variant="unstyled" size={null}
           key={option.value}
           type="button"
           role="option"
@@ -166,13 +167,13 @@ export const PillSelect = <T extends string>({
             {option.hint && <span className="mt-0.5 hidden text-[10px] font-normal text-secondary sm:block">{option.hint}</span>}
           </span>
           {active && <CheckIcon />}
-        </button>
+        </Button>
       );
     });
 
   return (
     <div ref={wrapperRef} className="relative" onKeyDown={handleKeyDown}>
-      <button
+      <Button variant="unstyled" size={null}
         ref={buttonRef}
         type="button"
         aria-label={label}
@@ -185,7 +186,7 @@ export const PillSelect = <T extends string>({
       >
         <span>{selected?.label}</span>
         <ChevronIcon open={open} />
-      </button>
+      </Button>
 
       {open && isMobile && typeof document !== 'undefined' &&
         createPortal(
@@ -202,14 +203,14 @@ export const PillSelect = <T extends string>({
             >
               <div className="flex items-center justify-between px-4 pb-1 pt-3">
                 <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-secondary">{label}</span>
-                <button
+                <Button variant="unstyled" size={null}
                   type="button"
                   aria-label="关闭"
                   onClick={() => close()}
                   className="grid h-7 w-7 place-items-center rounded-full text-secondary transition hover:bg-selection hover:text-ink"
                 >
                   ×
-                </button>
+                </Button>
               </div>
               <div
                 id={listID}

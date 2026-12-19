@@ -5,6 +5,12 @@ export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}', '../../packages/score-view/src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      borderRadius: {
+        sm: 'var(--ui-radius-small)',
+        md: 'var(--ui-radius-control)',
+        lg: 'var(--ui-radius-panel)',
+        xl: 'var(--ui-radius-panel)',
+      },
       colors: {
         'paper': color('surface'),
         'canvas': color('background'),

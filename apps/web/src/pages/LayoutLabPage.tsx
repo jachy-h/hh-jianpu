@@ -1,5 +1,6 @@
+import { LabHeader } from '../components/Labs/LabHeader';
+import { Button, Input, Textarea } from '../components/ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { createLayout, LAYOUT_TUNING, parse } from '@hh-jianpu/core';
 import type { LayoutTuning } from '@hh-jianpu/core';
 import ScoreView from '../components/ScoreView/ScoreView';
@@ -223,7 +224,7 @@ const TuningField: React.FC<TuningFieldProps> = ({ def, value, defaultValue, onC
         <output>{formatValue(value)}{def.unit ? ` ${def.unit}` : ''}</output>
         {value !== defaultValue && (
           <Tooltip content={`恢复默认 ${formatValue(defaultValue)}`} placement="top">
-            <button type="button" onClick={onReset}>默认</button>
+            <Button variant="unstyled" size={null} type="button" onClick={onReset}>默认</Button>
           </Tooltip>
         )}
       </div>
@@ -237,7 +238,7 @@ const TuningField: React.FC<TuningFieldProps> = ({ def, value, defaultValue, onC
           aria-label={`${def.label}滑杆`}
           onChange={(event) => onChange(clamp(Number(event.target.value)))}
         />
-        <input
+        <Input
           type="number"
           min={def.min}
           max={def.max}
@@ -352,18 +353,13 @@ const LayoutLabPage: React.FC = () => {
 
   const modeInfo = MODES.find(item => item.id === mode)!;
 
-  return <main className="layout-lab">
-    <header className="layout-lab-header"><Link to="/labs">← 返回实验室</Link><span>HH JIANPU / LAB 03</span></header>
-    <section className="layout-lab-intro">
-      <p>NOTATION / LAYOUT TUNING</p>
-      <h1>曲谱排版实验室</h1>
-      <div>调参数、看实时排版，再把配置复制出来发给 Jachy。所有比例以当前字号为基准。</div>
-    </section>
+  return <main className="lab-shell layout-lab">
+    <LabHeader title="曲谱排版" description="调整参数，实时预览谱面并复制排版配置。所有比例以当前字号为基准。" />
 
     <section className="layout-lab-controls" aria-label="实验设置">
       <label className="layout-lab-source">
         曲谱源码
-        <textarea value={source} onChange={event => setSource(event.target.value)} spellCheck={false} rows={6} />
+        <Textarea value={source} onChange={event => setSource(event.target.value)} spellCheck={false} rows={6} />
       </label>
       <div className="layout-lab-options">
         <label>预览宽度 <strong>{width} px</strong>
@@ -371,7 +367,7 @@ const LayoutLabPage: React.FC = () => {
         </label>
         <div className="layout-lab-fonts" role="group" aria-label="预览字号">
           {FONT_SIZES.map(size => (
-            <button key={size} type="button" aria-pressed={fontSize === size} onClick={() => setFontSize(size)}>{size}px</button>
+            <Button variant={fontSize === size ? 'default' : 'outline'} key={size} type="button" aria-pressed={fontSize === size} onClick={() => setFontSize(size)}>{size}px</Button>
           ))}
         </div>
         <div className="layout-lab-inline">
@@ -379,8 +375,8 @@ const LayoutLabPage: React.FC = () => {
           <Select ariaLabel="每行小节数" value={measuresPerLine} options={MEASURE_OPTIONS} onChange={setMeasuresPerLine} size="sm" />
         </div>
         <div className="layout-lab-inline">
-          <button type="button" onClick={() => setSource(SAMPLE)}>恢复单声部示例</button>
-          <button type="button" onClick={() => setSource(DUET_SAMPLE)}>载入双声部示例</button>
+          <Button variant="outline" type="button" onClick={() => setSource(SAMPLE)}>恢复单声部示例</Button>
+          <Button variant="outline" type="button" onClick={() => setSource(DUET_SAMPLE)}>载入双声部示例</Button>
         </div>
         <p>宽度只影响当前预览；字号与模式会被所有调节面板共用。</p>
       </div>
@@ -392,23 +388,22 @@ const LayoutLabPage: React.FC = () => {
       <div className="layout-lab-tuner-head">
         <div className="layout-lab-tabs" role="tablist" aria-label="排版模式">
           {MODES.map(item => (
-            <button
+            <Button variant={mode === item.id ? 'default' : 'outline'}
               key={item.id}
               type="button"
               role="tab"
               aria-selected={mode === item.id}
-              className={mode === item.id ? 'is-active' : undefined}
               onClick={() => setMode(item.id)}
             >
               {item.name}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="layout-lab-actions">
-          <button type="button" onClick={resetMode}>恢复当前模式默认</button>
-          <button type="button" onClick={() => void copyConfig('mode')}>{copyLabel('mode')}</button>
-          <button type="button" onClick={() => void copyConfig('all')}>{copyLabel('all')}</button>
-          <button type="button" onClick={resetAll}>全部恢复</button>
+          <Button variant="outline" type="button" onClick={resetMode}>恢复当前模式默认</Button>
+          <Button variant="outline" type="button" onClick={() => void copyConfig('mode')}>{copyLabel('mode')}</Button>
+          <Button variant="outline" type="button" onClick={() => void copyConfig('all')}>{copyLabel('all')}</Button>
+          <Button variant="outline" type="button" onClick={resetAll}>全部恢复</Button>
         </div>
       </div>
       {copyState === 'error' && <p className="layout-lab-copy-error" role="status">复制失败，请检查浏览器剪贴板权限后重试。</p>}
@@ -419,10 +414,10 @@ const LayoutLabPage: React.FC = () => {
             <section className="layout-lab-group" key={group.id}>
               <div className="layout-lab-group-head">
                 <span>{group.title}</span>
-                <button
+                <Button variant="unstyled" size={null}
                   type="button"
                   onClick={() => resetGroups([group])}
-                >恢复本组</button>
+                >恢复本组</Button>
               </div>
               {group.hint && <p className="layout-lab-group-hint">{group.hint}</p>}
               {group.controls.map(control => (

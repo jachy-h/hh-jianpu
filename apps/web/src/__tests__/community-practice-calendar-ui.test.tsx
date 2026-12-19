@@ -2,6 +2,11 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('@radix-ui/react-dialog', async importOriginal => ({
+  ...await importOriginal<typeof import('@radix-ui/react-dialog')>(),
+  Portal: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 vi.mock('react-dom', async () => {
   const actual = await vi.importActual<typeof import('react-dom')>('react-dom');
   return { ...actual, createPortal: (node: React.ReactNode) => node };

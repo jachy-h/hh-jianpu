@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import { useCallback, useLayoutEffect, useRef, useState, type FC } from 'react';
 import type { KeyName } from '@hh-jianpu/core';
 import { createPitchSampler, PITCH_SAMPLE_INTERVAL_MS, type PitchSampler } from '../../services/pitch';
@@ -169,10 +170,10 @@ export const InstrumentPractice: FC<InstrumentPracticeProps> = ({ target, instru
           <h2 id="follow-tuner-title">音准练习</h2>
           <p>1={instrumentKey}</p>
         </div>
-        <button type="button" className="follow-tuner-mic"
+        <Button variant="unstyled" size={null} type="button" className="follow-tuner-mic"
           aria-pressed={microphone === 'listening'} onClick={() => void handleMicrophone()}>
           {microphone === 'opening' ? '取消' : microphone === 'listening' ? '关闭麦克风' : '开启麦克风'}
-        </button>
+        </Button>
       </div>
       {microphone === 'error' && <p className="follow-tuner-error" role="alert">{error}</p>}
       <div className="follow-tuner-readout">

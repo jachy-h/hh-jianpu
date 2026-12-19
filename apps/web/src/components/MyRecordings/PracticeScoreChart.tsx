@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useCallback, useRef, useState } from 'react';
 import { formatRecordingTime } from '../../services/recording';
 import { RECORDING_GRADE_DOT_CLASS, RECORDING_GRADE_LABEL } from './recordingGradeStyle';
@@ -157,7 +158,7 @@ const PracticeScoreChart: React.FC<PracticeScoreChartProps> = ({ points }) => {
                 const timeLabel = formatRecordingTime(point.createdAt);
                 const isActive = activePoint?.id === point.id;
                 return (
-                  <button
+                  <Button variant="unstyled" size={null}
                     key={point.id}
                     type="button"
                     onFocus={() => setActivePointId(point.id)}
@@ -175,7 +176,7 @@ const PracticeScoreChart: React.FC<PracticeScoreChartProps> = ({ points }) => {
                         isActive ? 'h-3 w-3 ring-4 ring-selection' : 'h-2.5 w-2.5 ring-2 ring-score-paper'
                       }`}
                     />
-                  </button>
+                  </Button>
                 );
               })}
 

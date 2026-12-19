@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useState } from 'react';
 import type { PlaybackStatus } from '@hh-jianpu/core';
 import { PLAYBACK_INSTRUMENTS } from '../../services/timbres';
@@ -220,13 +221,13 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
             </span>
             {loopSelection && (
               <Tooltip content="清除循环" placement="top">
-                <button
+                <Button variant="unstyled" size={null}
                   type="button"
                   onClick={onClearLoopSelection}
                   className="rounded border border-divider bg-error-soft px-2 py-1 font-semibold text-error hover:bg-error-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-error"
                 >
                   清除循环
-                </button>
+                </Button>
               </Tooltip>
             )}
           </div>
@@ -268,7 +269,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
               placement="top"
               disabled={isLoading}
             >
-              <button
+              <Button variant="unstyled" size={null}
                 ref={playButtonRef}
                 type="button"
                 disabled={isLoading}
@@ -313,10 +314,10 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                 ) : (
                   <PlayIcon />
                 )}
-              </button>
+              </Button>
             </Tooltip>
             <Tooltip content="停止" placement="top">
-              <button
+              <Button variant="outline" size={null}
                 type="button"
                 onClick={onStop}
                 disabled={status === 'idle' && !isLoading && !isMetronomeActive}
@@ -324,14 +325,14 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                 aria-label="停止"
               >
                 <StopIcon />
-              </button>
+              </Button>
             </Tooltip>
           </div>
 
           <div className="flex shrink-0 items-center justify-self-end gap-1">
             {onToggleLoopMode && (
               <Tooltip content={loopModeActive ? '退出循环练习' : '开启循环练习'} placement="top">
-                <button
+                <Button variant="unstyled" size={null}
                   type="button"
                   onClick={onToggleLoopMode}
                   aria-pressed={loopModeActive}
@@ -343,18 +344,18 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                   }`}
                 >
                   <LoopIcon />
-                </button>
+                </Button>
               </Tooltip>
             )}
             <Tooltip content="展开演奏控制" placement="top">
-              <button
+              <Button variant="outline" size={null}
                 type="button"
                 onClick={() => setSettingsOpen(true)}
                 className="grid h-11 w-11 shrink-0 place-items-center rounded-xl secondary-control"
                 aria-label="展开演奏控制"
               >
                 <ChevronUpIcon />
-              </button>
+              </Button>
             </Tooltip>
           </div>
         </div>
@@ -378,14 +379,14 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
               {` · ${currentMeasure || 0}/${totalMeasures || 0} 小节`}
             </p>
           </div>
-          <button
+          <Button variant="outline" size={null}
             type="button"
             aria-label="关闭演奏控制"
             onClick={() => setSettingsOpen(false)}
             className="secondary-control rounded px-2 py-1"
           >
             ✕
-          </button>
+          </Button>
         </div>
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
@@ -393,7 +394,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
             <legend className="mb-3 text-sm font-semibold">{STAFF_SHEET_COPY.label}</legend>
             <div className="grid grid-cols-3 gap-2">
               {(['jianpu', 'staff', 'both'] as const).map(mode => (
-                <button
+                <Button variant="unstyled" size={null}
                   key={mode}
                   type="button"
                   aria-pressed={sheetMode === mode}
@@ -401,7 +402,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                   className={optionButtonClass(sheetMode === mode)}
                 >
                   {mode === 'jianpu' ? STAFF_SHEET_COPY.jianpu : mode === 'staff' ? STAFF_SHEET_COPY.staff : STAFF_SHEET_COPY.both}
-                </button>
+                </Button>
               ))}
             </div>
             {sheetMode === 'jianpu' ? (
@@ -421,7 +422,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
             <legend className="mb-3 text-sm font-semibold">跟谱方式</legend>
             <div className="grid grid-cols-3 gap-2">
               {FOLLOW_MODES.map(mode => (
-                <button
+                <Button variant="unstyled" size={null}
                   key={mode.value}
                   type="button"
                   aria-pressed={followMode === mode.value}
@@ -429,7 +430,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                   className={optionButtonClass(followMode === mode.value)}
                 >
                   {mode.label}
-                </button>
+                </Button>
               ))}
             </div>
             <p className="mt-2 text-xs leading-5 text-played">
@@ -467,7 +468,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="text-xs text-played">练习倍速</span>
               {PRACTICE_SPEEDS.map(speed => (
-                <button
+                <Button variant="unstyled" size={null}
                   key={speed}
                   type="button"
                   aria-pressed={practiceSpeed === speed}
@@ -475,7 +476,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                   className={optionButtonClass(practiceSpeed === speed)}
                 >
                   {speed}×
-                </button>
+                </Button>
               ))}
             </div>
           </fieldset>
@@ -484,7 +485,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
             <legend className="mb-3 text-sm font-semibold">音色</legend>
             <div className="grid grid-cols-2 gap-2">
               {PLAYBACK_INSTRUMENTS.map(instrument => (
-                <button
+                <Button variant="unstyled" size={null}
                   key={instrument.id}
                   type="button"
                   aria-pressed={instrumentId === instrument.id}
@@ -492,7 +493,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                   className={optionButtonClass(instrumentId === instrument.id)}
                 >
                   {instrument.label}
-                </button>
+                </Button>
               ))}
             </div>
           </fieldset>
@@ -501,7 +502,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
             <legend className="mb-3 text-sm font-semibold">预备拍</legend>
             <div className="grid grid-cols-4 gap-2">
               {DELAY_BEATS.map(beats => (
-                <button
+                <Button variant="unstyled" size={null}
                   key={beats}
                   type="button"
                   aria-pressed={playDelay === beats}
@@ -509,7 +510,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                   className={optionButtonClass(playDelay === beats)}
                 >
                   {beats ? `${beats}拍` : '无'}
-                </button>
+                </Button>
               ))}
             </div>
           </fieldset>
@@ -520,7 +521,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                 <legend className="mb-3 text-sm font-semibold">字号</legend>
                 <div className="grid grid-cols-4 gap-2">
                   {MOBILE_FONT_SIZES.map(size => (
-                    <button
+                    <Button variant="unstyled" size={null}
                       key={size.value}
                       type="button"
                       aria-pressed={noteFontSize === size.value}
@@ -528,7 +529,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                       className={optionButtonClass(noteFontSize === size.value)}
                     >
                       {size.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </fieldset>
@@ -580,8 +581,8 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                   {sheetMode === 'both' ? STAFF_SHEET_COPY.combinedLayoutLabel : STAFF_SHEET_COPY.staffLayoutLabel}
                 </legend>
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" disabled className={optionButtonClass(false)}>{STAFF_SHEET_COPY.natural}</button>
-                  <button type="button" aria-pressed="true" className={`${optionButtonClass(true)} cursor-default`}>{STAFF_SHEET_COPY.time}</button>
+                  <Button variant="unstyled" size={null} type="button" disabled className={optionButtonClass(false)}>{STAFF_SHEET_COPY.natural}</Button>
+                  <Button variant="unstyled" size={null} type="button" aria-pressed="true" className={`${optionButtonClass(true)} cursor-default`}>{STAFF_SHEET_COPY.time}</Button>
                 </div>
                 <p className="mt-2 text-xs leading-5 text-played">
                   {sheetMode === 'both' ? STAFF_SHEET_COPY.combinedLayoutLocked : STAFF_SHEET_COPY.staffLayoutLocked}
@@ -623,7 +624,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                 {voices.map(voice => {
                   const muted = mutedVoices.includes(voice.id);
                   return (
-                    <button
+                    <Button variant="unstyled" size={null}
                       key={voice.id}
                       type="button"
                       aria-pressed={!muted}
@@ -631,7 +632,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                       className={optionButtonClass(!muted)}
                     >
                       {voice.name} · {muted ? '静音' : '发声'}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -641,13 +642,13 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
           {orientationLock.supported && (
             <fieldset className="border-t border-divider pt-4">
               <legend className="mb-3 text-sm font-semibold">横屏</legend>
-              <button
+              <Button variant="outline" size={null}
                 type="button"
                 onClick={() => void orientationLock.lockLandscape()}
                 className="rounded-xl secondary-control px-4 py-2.5 text-sm font-medium"
               >
                 锁定横屏
-              </button>
+              </Button>
               <p className="mt-2 text-xs leading-5 text-played">
                 横屏会显示更多谱行；部分浏览器需要全屏后才允许锁定。
               </p>

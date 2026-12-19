@@ -1,7 +1,8 @@
+import { Button, Card } from '../../components/ui/shadcn';
 import React, { useEffect, useMemo, useState } from 'react';
 import { BeatVisualizer, createBeatClock, resolveBeatFrame } from '@hh-jianpu/beat-visualizer';
 import type { Meter } from '@hh-jianpu/beat-visualizer';
-import { PillSelect } from './PillSelect';
+import Select from '../../components/ui/Select';
 
 type BeatValue = '2' | '3' | '4';
 type ModeValue = 'both' | 'bounce' | 'conducting';
@@ -65,12 +66,12 @@ const BeatVisualizer2D: React.FC = () => {
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[270px_1fr]">
-      <aside className="space-y-6">
-        <label className="block text-sm font-bold">
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(13rem,15rem)_minmax(0,1fr)]">
+      <Card asChild><aside className="min-w-0 space-y-4 p-4"><div className="border-b border-divider pb-3"><h2 className="flex min-h-9 items-center text-base font-semibold">节拍设置</h2></div>
+        <label className="block text-sm font-medium">
           拍号
-          <PillSelect<BeatValue>
-            label="拍号"
+          <Select<BeatValue>
+            ariaLabel="拍号"
             value={String(beats) as BeatValue}
             options={BEAT_OPTIONS}
             onChange={(value) => {
@@ -81,10 +82,10 @@ const BeatVisualizer2D: React.FC = () => {
             className="mt-2 w-full justify-between"
           />
         </label>
-        <label className="block text-sm font-bold">
+        <label className="block text-sm font-medium">
           速度 · {bpm} BPM
           <input
-            className="mt-3 w-full accent-orange-800"
+            className="mt-3 w-full accent-brand"
             type="range"
             min="30"
             max="240"
@@ -96,10 +97,10 @@ const BeatVisualizer2D: React.FC = () => {
             }}
           />
         </label>
-        <label className="block text-sm font-bold">
+        <label className="block text-sm font-medium">
           显示模式
-          <PillSelect<ModeValue>
-            label="显示模式"
+          <Select<ModeValue>
+            ariaLabel="显示模式"
             value={mode}
             options={MODE_OPTIONS}
             onChange={setMode}
@@ -107,10 +108,10 @@ const BeatVisualizer2D: React.FC = () => {
             className="mt-2 w-full justify-between"
           />
         </label>
-        <label className="block text-sm font-bold">
+        <label className="block text-sm font-medium">
           运动曲线
-          <PillSelect<MotionValue>
-            label="运动曲线"
+          <Select<MotionValue>
+            ariaLabel="运动曲线"
             value={motion}
             options={MOTION_OPTIONS}
             onChange={setMotion}
@@ -134,52 +135,53 @@ const BeatVisualizer2D: React.FC = () => {
             </label>
           ))}
         </div>
-      </aside>
+      </aside></Card>
 
-      <section>
+      <Card asChild><section className="min-w-0 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider pb-3">
+          <h2 className="text-base font-semibold">节拍演示</h2>
         <div className="flex flex-wrap gap-2">
           {snapshot.status === 'playing' ? (
-            <button onClick={() => clock.pause()} className="rounded bg-stone-800 px-5 py-2 text-white">
+            <Button variant="default" type="button" onClick={() => { clock.pause(); setSnapshot(clock.read()); }}>
               暂停
-            </button>
+            </Button>
           ) : (
-            <button onClick={() => clock.play()} className="rounded bg-stone-800 px-5 py-2 text-white">
+            <Button variant="default" type="button" onClick={() => { clock.play(); setSnapshot(clock.read()); }}>
               播放
-            </button>
+            </Button>
           )}
-          <button onClick={() => clock.stop()} className="rounded border border-stone-500 px-4 py-2">
+          <Button variant="outline" type="button" onClick={() => { clock.stop(); setSnapshot(clock.read()); }}>
             停止
-          </button>
-          <button
+          </Button>
+          <Button variant="outline"
             onClick={() => seek(Math.ceil(snapshot.positionBeats) - 1)}
-            className="rounded border border-stone-500 px-4 py-2"
           >
             上一拍
-          </button>
-          <button
+          </Button>
+          <Button variant="outline"
             onClick={() => seek(Math.floor(snapshot.positionBeats) + 1)}
-            className="rounded border border-stone-500 px-4 py-2"
           >
             下一拍
-          </button>
+          </Button>
         </div>
 
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
+        </div>
+        <div className={mode === 'both' ? "mt-4 grid gap-4 md:grid-cols-2" : "mt-4 grid gap-4"}>
           {(mode === 'both' || mode === 'bounce') && (
             <div>
-              <p className="mb-2 text-sm font-bold">01 / 均拍弹跳</p>
+              <p className="mb-2 text-sm font-medium">均拍弹跳</p>
               <BeatVisualizer {...common} mode="bounce" />
             </div>
           )}
           {(mode === 'both' || mode === 'conducting') && (
             <div>
-              <p className="mb-2 text-sm font-bold">02 / 指挥图式</p>
+              <p className="mb-2 text-sm font-medium">指挥图式</p>
               <BeatVisualizer {...common} mode="conducting" />
             </div>
           )}
         </div>
 
-        <label className="mt-8 block text-sm font-bold">
+        <label className="mt-8 block text-sm font-medium">
           手动位置 · {snapshot.positionBeats.toFixed(2)} 拍
           <input
             type="range"
@@ -188,16 +190,16 @@ const BeatVisualizer2D: React.FC = () => {
             step="0.01"
             value={Math.min(snapshot.positionBeats, beats * 2)}
             onChange={(event) => seek(Number(event.target.value))}
-            className="mt-3 w-full accent-orange-800"
+            className="mt-3 w-full accent-brand"
           />
         </label>
-        <div className="mt-5 border-t border-stone-400 pt-4 font-mono text-sm text-stone-600">
-          第 {frame.barIndex + 1} 小节 · 第 {frame.beatIndex + 1} 拍 · 相位 {frame.phase.toFixed(2)} · {snapshot.status}
+        <div className="mt-5 border-t border-divider pt-4 font-mono text-sm text-secondary">
+          第 {frame.barIndex + 1} 小节 · 第 {frame.beatIndex + 1} 拍 · 相位 {frame.phase.toFixed(2)} · {snapshot.status === 'playing' ? '播放中' : snapshot.status === 'paused' ? '已暂停' : '已停止'}
         </div>
-        <p className="mt-5 text-sm leading-6 text-stone-600">
+        <p className="mt-5 text-sm leading-6 text-secondary">
           整数拍是小球的击拍点。拖动位置滑杆会暂停播放，方便观察拍间运动。「变速」还原弹跳与指挥折返的重音感，「匀速」让位移与时间线性对应；各图式相邻拍点等距，匀速下整小节速度一致。
         </p>
-      </section>
+      </section></Card>
     </div>
   );
 };

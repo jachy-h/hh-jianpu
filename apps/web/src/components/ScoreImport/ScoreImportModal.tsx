@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useRef, useState } from 'react';
 import ButtonTip from '../ui/ButtonTip';
 import Modal from '../ui/Modal';
@@ -69,8 +70,8 @@ export const ScoreImportModal: React.FC<ScoreImportModalProps> = ({ onClose, onI
             <h2 id="score-import-title" className="text-lg font-semibold">导入曲谱</h2>
             <p id="score-import-description" className="mt-1 text-sm text-played">支持单首曲谱和曲谱库备份，JSON / JSONC 格式。</p>
           </div>
-          <button type="button" onClick={handleClose} disabled={isImporting} aria-label="关闭导入曲谱"
-            className="rounded px-2 py-1 text-played hover:bg-canvas hover:text-ink disabled:opacity-40">✕</button>
+          <Button variant="unstyled" size={null} type="button" onClick={handleClose} disabled={isImporting} aria-label="关闭导入曲谱"
+            className="rounded px-2 py-1 text-played hover:bg-canvas hover:text-ink disabled:opacity-40">✕</Button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-6" aria-busy={isImporting}>
           <div onDragEnter={(event) => { event.preventDefault(); setIsDragging(true); }}

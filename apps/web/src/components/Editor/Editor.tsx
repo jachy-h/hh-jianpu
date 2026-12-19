@@ -2,6 +2,7 @@
 // Editor.tsx — 基于 CodeMirror 6 的简谱编辑器
 // ============================================================
 
+import { Button } from '../ui/shadcn';
 import React, { useEffect, useRef, useState } from 'react';
 import type { ParseError } from '@hh-jianpu/core';
 import { AUTO_SAVE_DELAY_MS } from '../../config';
@@ -381,7 +382,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
               setTimeout(() => setCopied(false), 2000);
             }}
             className={
-              "text-secondary transition-colors" + (copied ? " text-success" : "")
+              "panel-toolbar-icon text-secondary hover:bg-selection" + (copied ? " text-success" : "")
             }
             aria-label="复制简谱源码"
             tipContent={copied ? "已复制" : "复制简谱源码"}
@@ -399,16 +400,16 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
         </div>
         <span className="flex items-center gap-2">
           {/* 移调按钮 */}
-          <button
+          <Button variant="ghost" size="sm"
             onClick={() => setIsTransposeOpen(true)}
-            className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover:text-ink hover:bg-canvas rounded transition-colors"
+            className="panel-toolbar-action text-secondary"
             aria-label="移调"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
             </svg>
             移调
-          </button>
+          </Button>
           {/* 自动保存状态 */}
           {isAutoSaving ? (
             <TextTip
@@ -439,14 +440,14 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
           {/* 解析错误数量 */}
           {parseErrors.length > 0 && (
             <Tooltip content="点击定位到源码中的错误" placement="bottom">
-              <button
+              <Button variant="unstyled" size={null}
                 type="button"
                 onClick={handleLocateError}
                 className="text-error hover:text-error underline decoration-dotted underline-offset-2"
                 aria-label={`定位第 ${activeErrorIndex + 1} 个解析错误`}
               >
                 {parseErrors.length} 个错误
-              </button>
+              </Button>
             </Tooltip>
           )}
         </span>
@@ -463,13 +464,13 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
             内容仍保留在当前编辑器中，可点击「保存」强制保存。
           </span>
           {onForceSave && (
-            <button
+            <Button variant="unstyled" size={null}
               type="button"
               onClick={onForceSave}
               className="shrink-0 font-medium underline underline-offset-2 hover:text-warning"
             >
               保存
-            </button>
+            </Button>
           )}
         </div>
       )}

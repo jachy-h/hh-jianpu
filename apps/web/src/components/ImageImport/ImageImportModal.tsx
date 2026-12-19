@@ -2,6 +2,7 @@
  * 图片导入面板
  */
 
+import { Button } from '../ui/shadcn';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { useStore } from '../../store/useStore';
 import { ImagePreview } from './ImagePreview';
@@ -145,7 +146,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
         <div className="shrink-0 border-b border-barline bg-paper px-6 py-4">
           <div className="flex items-center justify-between">
             <h2 id="image-import-title" className="text-xl font-semibold text-ink">📷 从图片识别简谱</h2>
-            <button
+            <Button variant="unstyled" size={null}
               onClick={handleClose}
               className="text-played hover:text-ink transition-colors"
               aria-label="关闭"
@@ -158,7 +159,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
                   d="M6 18L18 6M6 6l12 12"
                 />
               </svg>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -247,13 +248,13 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-barline bg-paper px-6 py-4">
             <PromptCopyAction />
             <div className="flex items-center gap-3">
-              <button
+              <Button variant="unstyled" size={null}
                 onClick={handleClose}
                 className="px-4 py-2 border border-barline text-ink rounded-md hover:bg-canvas transition-colors"
               >
                 取消
-              </button>
-              <button
+              </Button>
+              <Button variant="default" size={null}
                 onClick={handleRecognize}
                 disabled={
                   !selectedFile ||
@@ -264,7 +265,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
                 className="px-4 py-2 primary-action rounded-md"
               >
                 开始识别
-              </button>
+              </Button>
             </div>
           </div>
         )}

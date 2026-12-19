@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PlaybackPosition, PlaybackStatus } from '@hh-jianpu/core';
 import type { FollowMode } from '../../services/playbackPreferences';
@@ -320,9 +321,9 @@ const StaffScore: React.FC<StaffScoreProps> = ({
   return (
     <div className={`staff-frame${edgeFade ? ' staff-frame--fades' : ''}`}>
       {status !== 'idle' && followMode !== 'manual' && !followPlayback && (
-        <button type="button" onClick={() => setFollowPlayback(true)} className="staff-follow">
+        <Button variant="unstyled" size={null} type="button" onClick={() => setFollowPlayback(true)} className="staff-follow">
           恢复播放跟随
-        </button>
+        </Button>
       )}
       <div
         ref={hostRef}

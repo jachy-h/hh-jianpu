@@ -1,3 +1,7 @@
+import { ArrowUpRight, Plus } from 'lucide-react';
+import Select from '../components/ui/Select';
+import { LabHeader } from '../components/Labs/LabHeader';
+import { Button, Input, Textarea, Badge, Card } from '../components/ui/shadcn';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -843,26 +847,19 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
   const historyFilterLabel = historyInstrument === 'all' ? COPY.historyInstrumentAll : getArtworkInstrumentLabel(historyInstrument);
 
   return (
-    <main className="artwork-studio">
-      <header className="artwork-studio-header">
-        <div className="artwork-studio-heading">
-          <Link to="/labs">← 返回实验室</Link>
-          <h1>{ARTWORK_STUDIO_TITLE}</h1>
-          <p>{COPY.subtitle}</p>
-        </div>
-        <div className="artwork-studio-header-actions">
-          <button type="button" className="artwork-studio-button" onClick={handleNewBatch} disabled={locked}>{COPY.newBatch}</button>
-          <Link className="artwork-studio-button" to="/labs/recording-result">{COPY.openResultLab}</Link>
-        </div>
-      </header>
+    <main className="lab-shell artwork-studio">
+      <LabHeader title={ARTWORK_STUDIO_TITLE} description={COPY.subtitle} actions={<>
+          <Button type="button" onClick={handleNewBatch} disabled={locked}><Plus size={16} aria-hidden />{COPY.newBatch}</Button>
+          <Button asChild variant="outline"><Link className="artwork-result-link" to="/labs/recording-result">{COPY.openResultLab}<ArrowUpRight size={16} aria-hidden /></Link></Button>
+        </>} />
 
       <nav className="artwork-studio-tabs" role="tablist" aria-label={ARTWORK_STUDIO_TITLE}>
         {(['studio', 'upload', 'history'] as const).map(tab => (
-          <button key={tab} type="button" role="tab" aria-selected={view === tab}
+          <Button variant="unstyled" size={null} key={tab} type="button" role="tab" aria-selected={view === tab}
             className={view === tab ? 'is-active' : undefined}
             onClick={() => handleSwitchView(tab)}>
             {viewLabels[tab]}
-          </button>
+          </Button>
         ))}
       </nav>
 
@@ -877,7 +874,7 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
         </span>
         {status?.gateway.available && <span className="artwork-studio-status-meta">{COPY.previewModelHint}</span>}
         {!statusLoading && (!gatewayReady || !piReady || serviceError) && (
-          <button type="button" className="artwork-studio-link-button" onClick={() => void handleRetryStatus()}>{COPY.retryStatus}</button>
+          <Button variant="unstyled" size={null} type="button" className="artwork-studio-link-button" onClick={() => void handleRetryStatus()}>{COPY.retryStatus}</Button>
         )}
       </section>
 
@@ -892,11 +889,11 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
               const current = activeStep === index;
               return (
                 <li key={label} className={`artwork-studio-step${current ? ' is-current' : ''}${done && !current ? ' is-done' : ''}`}>
-                  <button type="button" aria-current={current ? 'step' : undefined} disabled={locked}
+                  <Button variant="unstyled" size={null} type="button" aria-current={current ? 'step' : undefined} disabled={locked}
                     onClick={() => handleStepChange(index)}>
                     <span className="artwork-studio-step-number" aria-hidden="true">{done && !current ? '✓' : String(index + 1)}</span>
                     <span className="artwork-studio-step-label">{label}</span>
-                  </button>
+                  </Button>
                 </li>
               );
             })}
@@ -915,62 +912,65 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
             <span className="artwork-studio-field-label">{COPY.instrumentLabel}</span>
             <div className="artwork-studio-instrument-picker" role="group" aria-label={COPY.instrumentLabel}>
               {ARTWORK_INSTRUMENT_OPTIONS.map(option => (
-                <button key={option.id} type="button" aria-pressed={selectedInstrument === option.id} disabled={locked}
+                <Button variant="unstyled" size={null} key={option.id} type="button" aria-pressed={selectedInstrument === option.id} disabled={locked}
                   onClick={() => handleInstrumentChange(option.id)}>
                   {option.label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
-          <div className="artwork-studio-grid-two">
-            <label className="artwork-studio-field">
+          <div className="artwork-studio-prompt-fields">
+            <label className="artwork-studio-field artwork-studio-batch-field">
               <span>{COPY.batchIdLabel}</span>
-              <input value={batchId} placeholder={COPY.batchIdPlaceholder} disabled={locked} onChange={event => handleBatchIdChange(event.target.value)} />
+              <Input value={batchId} placeholder={COPY.batchIdPlaceholder} disabled={locked}
+                onChange={event => handleBatchIdChange(event.target.value)} aria-describedby="artwork-batch-location" />
+              <span className="artwork-studio-help" id="artwork-batch-location">{COPY.batchRootHint(status?.batchRoot ?? 'docs/宣传/result-artwork')}</span>
             </label>
-            <p className="artwork-studio-help">{COPY.batchRootHint(status?.batchRoot ?? 'docs/宣传/result-artwork')}</p>
+            <label className="artwork-studio-field">
+              <span>{COPY.basePromptLabel}</span>
+              <Textarea rows={3} value={basePrompt} disabled={locked} onChange={event => setBasePrompt(event.target.value)} />
+            </label>
           </div>
-          <label className="artwork-studio-field">
-            <span>{COPY.basePromptLabel}</span>
-            <textarea rows={3} value={basePrompt} disabled={locked} onChange={event => setBasePrompt(event.target.value)} />
-          </label>
 
-          <div className="artwork-studio-ideation">
+          <Card className="artwork-studio-ideation">
             <div className="artwork-studio-panel-head">
               <div>
                 <h3>{COPY.ideationTitle}</h3>
                 <p>{COPY.ideationDescription}</p>
               </div>
-              <span className={`artwork-studio-badge${piReady ? ' is-ready' : ''}`}>
+              <Badge className={`artwork-studio-badge${piReady ? ' is-ready' : ''}`}>
                 {piReady ? COPY.piReady(status?.pi?.version ?? '') : COPY.piUnavailable(status?.pi?.error ?? COPY.fallbackError)}
-              </span>
+              </Badge>
             </div>
             <div className="artwork-studio-ideation-controls">
               <label className="artwork-studio-field">
                 <span>{COPY.ideationBriefLabel}</span>
-                <textarea rows={2} value={ideationBrief} placeholder={COPY.ideationBriefPlaceholder} disabled={locked}
+                <Textarea rows={3} value={ideationBrief} placeholder={COPY.ideationBriefPlaceholder} disabled={locked}
                   onChange={event => setIdeationBrief(event.target.value)} />
               </label>
-              <label className="artwork-studio-field">
-                <span>{COPY.ideationCountLabel}</span>
-                <select value={ideationCount} disabled={locked} onChange={event => setIdeationCount(Number(event.target.value))}>
-                  {Array.from({ length: MAX_STYLES }, (_, index) => index + 1).map(count => (
-                    <option key={count} value={count}>{COPY.ideationCountOption(count)}</option>
-                  ))}
-                </select>
-              </label>
-              <button type="button" className="artwork-studio-button" disabled={locked || !piReady}
+              <div className="artwork-studio-ideation-actions">
+                <div className="artwork-studio-field">
+                  <label htmlFor="artwork-ideation-count">{COPY.ideationCountLabel}</label>
+                  <Select id="artwork-ideation-count" value={String(ideationCount)} disabled={locked}
+                    onChange={value => setIdeationCount(Number(value))}
+                    options={Array.from({ length: MAX_STYLES }, (_, index) => ({
+                      value: String(index + 1), label: COPY.ideationCountOption(index + 1),
+                    }))} />
+                </div>
+                <Button variant="default" type="button" disabled={locked || !piReady}
                 onClick={() => void handleIdeate()}>
                 {busy === 'ideate' ? COPY.ideating : COPY.ideateButton}
-              </button>
+                </Button>
+              </div>
             </div>
             <p className="artwork-studio-help">{COPY.ideationMeta}</p>
             {ideas.length > 0 && (
               <div className="artwork-studio-ideas">
                 <div className="artwork-studio-styles-head">
                   <h4>{COPY.ideasTitle(ideas.length)}</h4>
-                  <button type="button" className="artwork-studio-button"
+                  <Button variant="unstyled" size={null} type="button" className="artwork-studio-button"
                     disabled={locked || ideas.every(idea => styles.some(style => style.slug.trim() === idea.slug))}
-                    onClick={() => handleAdoptIdeas(ideas)}>{COPY.adoptAllIdeas}</button>
+                    onClick={() => handleAdoptIdeas(ideas)}>{COPY.adoptAllIdeas}</Button>
                 </div>
                 <div className="artwork-studio-idea-grid">
                   {ideas.map(idea => {
@@ -983,23 +983,23 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                         </div>
                         {idea.rationale && <p className="artwork-studio-idea-rationale">{idea.rationale}</p>}
                         <pre className="artwork-studio-prompt-block">{idea.prompt}</pre>
-                        <button type="button" className={`artwork-studio-toggle${adopted ? ' is-on' : ''}`}
+                        <Button variant="unstyled" size={null} type="button" className={`artwork-studio-toggle${adopted ? ' is-on' : ''}`}
                           disabled={locked || adopted} onClick={() => handleAdoptIdeas([idea])}>
                           {adopted ? COPY.adoptedIdea : COPY.adoptIdea}
-                        </button>
+                        </Button>
                       </article>
                     );
                   })}
                 </div>
               </div>
             )}
-          </div>
+          </Card>
 
           <div className="artwork-studio-styles-head">
             <h3>{COPY.stylesLegend}</h3>
             <div className="artwork-studio-inline-actions">
-              <button type="button" className="artwork-studio-button" onClick={handleFillSamples} disabled={locked}>{COPY.fillSamples}</button>
-              <button type="button" className="artwork-studio-button" onClick={handleAddStyle} disabled={locked || styles.length >= MAX_STYLES}>{COPY.addStyle}</button>
+              <Button variant="unstyled" size={null} type="button" className="artwork-studio-button" onClick={handleFillSamples} disabled={locked}>{COPY.fillSamples}</Button>
+              <Button variant="unstyled" size={null} type="button" className="artwork-studio-button" onClick={handleAddStyle} disabled={locked || styles.length >= MAX_STYLES}>{COPY.addStyle}</Button>
             </div>
           </div>
           <div className="artwork-studio-style-list">
@@ -1020,22 +1020,22 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                   </div>
                   <label className="artwork-studio-field">
                     <span>{COPY.stylePromptLabel}</span>
-                    <textarea rows={3} value={style.prompt} disabled={locked} onChange={event => updateStyle(index, { prompt: event.target.value })} />
+                    <Textarea rows={3} value={style.prompt} disabled={locked} onChange={event => updateStyle(index, { prompt: event.target.value })} />
                   </label>
                 </div>
-                <button type="button" className="artwork-studio-link-button" disabled={locked || styles.length <= 1}
+                <Button variant="unstyled" size={null} type="button" className="artwork-studio-link-button" disabled={locked || styles.length <= 1}
                   onClick={() => setStyles(previous => previous.filter((_, itemIndex) => itemIndex !== index))}>
                   {COPY.removeStyle}
-                </button>
+                </Button>
               </div>
             ))}
           </div>
           <div className="artwork-studio-panel-foot">
             <span className="artwork-studio-help">{COPY.previewModelHint} · {COPY.costPreview(styles.length)}</span>
-            <button type="button" className="artwork-studio-primary" disabled={locked || !gatewayReady || styles.length === 0}
+            <Button variant="unstyled" size={null} type="button" className="artwork-studio-primary" disabled={locked || !gatewayReady || styles.length === 0}
               onClick={() => void handleGenerate()}>
               {busy === 'preview' ? COPY.generatingPreviews : COPY.generatePreviews}
-            </button>
+            </Button>
           </div>
         </section>
             )}
@@ -1074,16 +1074,16 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                     <div className="artwork-studio-card-actions">
                       {item.preview ? (
                         <>
-                          <button type="button" className={`artwork-studio-toggle${item.confirmed ? ' is-on' : ''}`}
+                          <Button variant="unstyled" size={null} type="button" className={`artwork-studio-toggle${item.confirmed ? ' is-on' : ''}`}
                             disabled={locked || Boolean(item.imported)} aria-pressed={item.confirmed}
                             onClick={() => void handleToggleConfirm(item)}>
                             {item.confirmed ? COPY.adopted : COPY.adopt}
-                          </button>
+                          </Button>
                           <a href={studioFileUrl(activeBatchId, 'preview', item.slug, item.preview.generatedAt)} target="_blank" rel="noreferrer">{COPY.viewOriginal}</a>
                         </>
                       ) : (
-                        <button type="button" className="artwork-studio-toggle" disabled={locked}
-                          onClick={() => void handleRetryPreview(item)}>{COPY.retryPreview}</button>
+                        <Button variant="unstyled" size={null} type="button" className="artwork-studio-toggle" disabled={locked}
+                          onClick={() => void handleRetryPreview(item)}>{COPY.retryPreview}</Button>
                       )}
                     </div>
                   </div>
@@ -1093,11 +1093,11 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
           )}
           <div className="artwork-studio-panel-foot">
             <span className="artwork-studio-help">{COPY.costEnhance(readyToEnhance.length)}</span>
-            <button type="button" className="artwork-studio-primary"
+            <Button variant="unstyled" size={null} type="button" className="artwork-studio-primary"
               disabled={locked || !batch || readyToEnhance.length === 0}
               onClick={() => batch && void handleEnhance(readyToEnhance.map(item => item.slug))}>
               {busy === 'enhance' ? COPY.enhancing : COPY.enhanceSelected}
-            </button>
+            </Button>
           </div>
         </section>
             )}
@@ -1143,8 +1143,8 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                           {COPY.viewMaster}（{TARGET_MASTER_SIZE.width}×{TARGET_MASTER_SIZE.height}）
                         </a>
                       ) : (
-                        <button type="button" className="artwork-studio-toggle" disabled={locked}
-                          onClick={() => void handleEnhance([item.slug])}>{COPY.retryEnhance}</button>
+                        <Button variant="unstyled" size={null} type="button" className="artwork-studio-toggle" disabled={locked}
+                          onClick={() => void handleEnhance([item.slug])}>{COPY.retryEnhance}</Button>
                       )}
                     </div>
                   </div>
@@ -1154,8 +1154,8 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
           )}
           <div className="artwork-studio-panel-foot">
             <span className="artwork-studio-help">{COPY.step3NextHint}</span>
-            <button type="button" className="artwork-studio-primary" disabled={locked || masterItems.length === 0}
-              onClick={() => handleStepChange(3)}>{COPY.stepNextImport}</button>
+            <Button variant="unstyled" size={null} type="button" className="artwork-studio-primary" disabled={locked || masterItems.length === 0}
+              onClick={() => handleStepChange(3)}>{COPY.stepNextImport}</Button>
           </div>
         </section>
             )}
@@ -1222,8 +1222,8 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                         <input type="color" value={draft.edgeColors[1]} disabled={locked}
                           onChange={event => updateDraft(item.slug, { edgeColors: [draft.edgeColors[0], event.target.value] })} />
                       </label>
-                      <button type="button" className="artwork-studio-link-button" disabled={locked}
-                        onClick={() => void handleResampleColors(item)}>{COPY.resampleColors}</button>
+                      <Button variant="unstyled" size={null} type="button" className="artwork-studio-link-button" disabled={locked}
+                        onClick={() => void handleResampleColors(item)}>{COPY.resampleColors}</Button>
                     </div>
                   </div>
                 );
@@ -1232,11 +1232,11 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
           )}
           <div className="artwork-studio-panel-foot">
             <span className="artwork-studio-help">{COPY.importSnippetHint(getArtworkInstrumentOption(batchInstrument).manifestFile)}</span>
-            <button type="button" className="artwork-studio-primary"
+            <Button variant="unstyled" size={null} type="button" className="artwork-studio-primary"
               disabled={locked || !batch || importableItems.length === 0}
               onClick={() => void handleImport()}>
               {busy === 'import' ? COPY.importing : COPY.importButton}
-            </button>
+            </Button>
           </div>
           {importedCount > 0 && (
             <p className="artwork-studio-success" role="status">
@@ -1285,10 +1285,10 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                   <span className="artwork-studio-field-label">{COPY.instrumentLabel}</span>
                   <div className="artwork-studio-instrument-picker" role="group" aria-label={COPY.instrumentLabel}>
                     {ARTWORK_INSTRUMENT_OPTIONS.map(option => (
-                      <button key={option.id} type="button" aria-pressed={uploadInstrument === option.id} disabled={locked}
+                      <Button variant="unstyled" size={null} key={option.id} type="button" aria-pressed={uploadInstrument === option.id} disabled={locked}
                         onClick={() => handleUploadInstrumentChange(option.id)}>
                         {option.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
@@ -1307,7 +1307,7 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                 <p className="artwork-studio-help">{COPY.uploadIdHint(getArtworkInstrumentLabel(uploadInstrument))}</p>
                 <label className="artwork-studio-field">
                   <span>{COPY.uploadPromptLabel}</span>
-                  <textarea rows={5} value={uploadPrompt} placeholder={COPY.uploadPromptPlaceholder} disabled={locked || !status}
+                  <Textarea rows={5} value={uploadPrompt} placeholder={COPY.uploadPromptPlaceholder} disabled={locked || !status}
                     onChange={event => setUploadPrompt(event.target.value)} />
                 </label>
                 <p className="artwork-studio-help">{COPY.uploadPromptHint}</p>
@@ -1322,17 +1322,17 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                     <input type="color" value={uploadEdgeColors[1]} disabled={locked || !uploadFile}
                       onChange={event => setUploadEdgeColors([uploadEdgeColors[0], event.target.value])} />
                   </label>
-                  <button type="button" className="artwork-studio-link-button" disabled={locked || !uploadFile || uploadSampling}
+                  <Button variant="unstyled" size={null} type="button" className="artwork-studio-link-button" disabled={locked || !uploadFile || uploadSampling}
                     onClick={() => void handleResampleUploadColors()}>
                     {uploadSampling ? COPY.uploadSampling : COPY.resampleColors}
-                  </button>
+                  </Button>
                 </div>
                 <div className="artwork-studio-panel-foot">
                   <span className="artwork-studio-help">{COPY.uploadImportHint}</span>
-                  <button type="button" className="artwork-studio-primary" disabled={locked || !status || !uploadFile}
+                  <Button variant="unstyled" size={null} type="button" className="artwork-studio-primary" disabled={locked || !status || !uploadFile}
                     onClick={() => void handleUploadSubmit()}>
                     {busy === 'upload' ? COPY.uploadSubmitting : COPY.uploadSubmit}
-                  </button>
+                  </Button>
                 </div>
                 {uploadedArtworkId && (
                   <p className="artwork-studio-success" role="status">
@@ -1355,10 +1355,10 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
             </div>
             <div className="artwork-studio-filter" role="group" aria-label={COPY.instrumentLabel}>
               {HISTORY_FILTERS.map(filter => (
-                <button key={filter} type="button" aria-pressed={historyInstrument === filter}
+                <Button variant="unstyled" size={null} key={filter} type="button" aria-pressed={historyInstrument === filter}
                   onClick={() => setHistoryInstrument(filter)}>
                   {filter === 'all' ? COPY.historyInstrumentAll : getArtworkInstrumentLabel(filter)}
-                </button>
+                </Button>
               ))}
             </div>
             <h3 className="artwork-studio-history-heading">{COPY.historyPoolTitle}</h3>
@@ -1381,10 +1381,10 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                         <>
                           <p className="artwork-studio-prompt-label">{COPY.historyPromptLabel}</p>
                           <pre className="artwork-studio-prompt-block">{artwork.prompt}</pre>
-                          <button type="button" className="artwork-studio-link-button"
+                          <Button variant="unstyled" size={null} type="button" className="artwork-studio-link-button"
                             onClick={() => void handleCopyPrompt(artwork.prompt ?? '')}>
                             {COPY.historyCopyPrompt}
-                          </button>
+                          </Button>
                         </>
                       ) : (
                         <p className="artwork-studio-help">{COPY.historyOriginalNote}</p>
@@ -1401,8 +1401,8 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
               <div>
                 <h2 id="artwork-history-batches-title">{COPY.historyBatchesTitle}</h2>
               </div>
-              <button type="button" className="artwork-studio-button" disabled={historyLoading || locked}
-                onClick={() => setHistoryReloadKey(key => key + 1)}>{COPY.historyBatchesRefresh}</button>
+              <Button variant="unstyled" size={null} type="button" className="artwork-studio-button" disabled={historyLoading || locked}
+                onClick={() => setHistoryReloadKey(key => key + 1)}>{COPY.historyBatchesRefresh}</Button>
             </div>
             {historyLoading ? <p className="artwork-studio-empty">{COPY.historyBatchesLoading}</p>
               : historyError ? <p className="artwork-studio-empty">{COPY.historyBatchesUnavailable}</p>
@@ -1474,10 +1474,10 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                                         <pre className="artwork-studio-prompt-block">{fullPrompt}</pre>
                                       </details>
                                     )}
-                                    <button type="button" className="artwork-studio-link-button"
+                                    <Button variant="unstyled" size={null} type="button" className="artwork-studio-link-button"
                                       onClick={() => void handleCopyPrompt(fullPrompt)}>
                                       {COPY.historyCopyPrompt}
-                                    </button>
+                                    </Button>
                                   </div>
                                 </article>
                               );

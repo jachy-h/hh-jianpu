@@ -332,3 +332,24 @@
 @media (max-width: 767px) {
   .recognition-service { max-height: 42dvh; overflow-y: auto; }
 }
+
+.recognition-workspace { --recognition-toolbar-height: 3.25rem; width: min(100%, 70rem); margin-inline: auto; border: 1px solid var(--hh-border); border-radius: var(--ui-radius-panel); background: var(--hh-surface); }
+.recognition-workspace #panel-editor, .recognition-workspace #panel-preview { padding: 0; }
+.recognition-editor .editor-toolbar, .recognition-preview .recognition-preview-bar {
+  min-height: var(--recognition-toolbar-height);
+  padding: 0.5rem 0.75rem;
+  font: var(--ui-weight-control) var(--ui-font-control)/var(--ui-line-control) var(--ui-font);
+  color: var(--hh-text-primary);
+  border-bottom: 1px solid var(--hh-border);
+}
+@media (min-width: 768px) {
+  .recognition-workspace .editor-collapse-toggle {
+    top: 0;
+    display: flex;
+    align-items: center;
+    height: var(--recognition-toolbar-height);
+  }
+
+  .recognition-editor .editor-toolbar,
+  .recognition-workspace:has(.editor-collapse-toggle [aria-expanded="false"]) .recognition-preview-bar { padding-inline-start: 3.5rem; }
+}

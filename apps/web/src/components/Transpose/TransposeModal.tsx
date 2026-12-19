@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useState, useMemo } from 'react';
 import {
   parse,
@@ -102,11 +103,11 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
     >
         <div className="flex shrink-0 items-center justify-between border-b px-4 py-4 sm:px-6">
           <h2 id="transpose-title" className="text-lg font-semibold">移调设置</h2>
-          <button onClick={onClose} className="text-secondary hover:text-secondary">
+          <Button variant="unstyled" size={null} onClick={onClose} className="text-secondary hover:text-secondary">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
-          </button>
+          </Button>
         </div>
 
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
@@ -126,7 +127,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
               <div className="text-xs text-secondary mb-2">目标调号（手动选择）</div>
               <div className="flex flex-wrap gap-2">
                 {KEY_OPTIONS.map((key) => (
-                  <button
+                  <Button variant="unstyled" size={null}
                     key={key}
                     onClick={() => {
                       setSelectedKey(key);
@@ -139,7 +140,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
                     }`}
                   >
                     {key}
-                  </button>
+                  </Button>
                 ))}
               </div>
               {mode === 'key' && keySemitones !== 0 && (
@@ -159,7 +160,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
               <div className="text-xs text-secondary mb-2">适配笛子指法</div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {FINGERING_OPTIONS.map((opt) => (
-                  <button
+                  <Button variant="unstyled" size={null}
                     key={opt.value}
                     onClick={() => {
                       setSelectedFingering(opt.value);
@@ -178,7 +179,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
                     {mode === 'fingering' && selectedFingering === opt.value && fingeringSemitones === 0 && lowestNote && (
                       <span className="text-sm text-success">✓ 无需移调</span>
                     )}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -192,16 +193,16 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
         </div>
 
         <div className="flex shrink-0 justify-end gap-3 border-t bg-canvas px-4 py-4 sm:px-6">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-secondary hover:text-ink">
+          <Button variant="unstyled" size={null} onClick={onClose} className="px-4 py-2 text-sm text-secondary hover:text-ink">
             取消
-          </button>
-          <button
+          </Button>
+          <Button variant="default" size={null}
             onClick={handleApply}
             className="px-4 py-2 text-sm primary-action rounded-md"
             disabled={currentSemitones === 0}
           >
             确认移调
-          </button>
+          </Button>
         </div>
     </Modal>
   );

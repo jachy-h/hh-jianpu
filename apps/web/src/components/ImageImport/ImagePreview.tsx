@@ -2,6 +2,7 @@
  * 图片预览组件
  */
 
+import { Button } from '../ui/shadcn';
 import React from 'react';
 
 interface ImagePreviewProps {
@@ -36,13 +37,13 @@ export const ImagePreview: React.FC<ImagePreviewProps> = ({ file, onRemove }) =>
             <div className="font-medium">{file.name}</div>
             <div className="text-xs opacity-90">{fileSizeMB} MB</div>
           </div>
-          <button
+          <Button variant="destructive" size={null}
             onClick={onRemove}
             className="px-2 py-1 danger-action rounded text-xs transition-colors"
             aria-label="移除图片"
           >
             移除
-          </button>
+          </Button>
         </div>
       </div>
     </div>

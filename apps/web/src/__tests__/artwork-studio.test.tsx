@@ -176,7 +176,7 @@ describe('插画工坊 Lab', () => {
     expect(html).toContain(ARTWORK_STUDIO_PATH);
     expect(html).toContain(ARTWORK_STUDIO_TITLE);
     expect(html).toContain(ARTWORK_STUDIO_DESCRIPTION);
-    expect(html).toContain('<span class="labs-number">12</span>');
-    expect(html).toContain('<span class="labs-tag">DESIGN</span>');
+    expect(html).not.toContain('labs-number');
+    expect(html).toContain('>DESIGN</span>');
   });
 });

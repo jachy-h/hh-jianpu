@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import type { FC } from 'react';
 import { followAccidental, followOctaveLabel } from '../../utils/instrumentFollow';
 import { getPracticeTileDeviation, PRACTICE_GRADE_LABELS, type PracticeGrade, type PracticeResults, type PracticeGroup } from '../../utils/instrumentPractice';
@@ -40,7 +41,7 @@ export const PracticeNoteGrid: FC<PracticeNoteGridProps> = ({ groups, activeMidi
             const status = grade && deviation ? `${PRACTICE_GRADE_LABELS[grade]}，${deviation.label}` : '未判定';
             const name = `${followOctaveLabel(notation.octave)} ${followAccidental(notation.accidental)}${notation.pitch}`;
             return (
-              <button type="button" key={midi} aria-pressed={midi === activeMidi} data-grade={grade}
+              <Button variant="unstyled" size={null} type="button" key={midi} aria-pressed={midi === activeMidi} data-grade={grade}
                 aria-label={`${name} · ${status}`}
                 onClick={() => onSelect(midi)}>
                 <JianpuNote note={notation} />
@@ -52,7 +53,7 @@ export const PracticeNoteGrid: FC<PracticeNoteGridProps> = ({ groups, activeMidi
                   <span className="follow-note-cents">{deviation.value}</span>
                 </span>}
                 {grade && <span className="follow-note-mark" aria-hidden="true">{GRADE_MARKS[grade]}</span>}
-              </button>
+              </Button>
             );
           })}
         </div>

@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { APP_VERSION } from '../../config';
@@ -53,7 +54,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
       {/* 左侧 */}
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {backTo || onBack ? (
-          <button
+          <Button variant="unstyled" size={null}
             onClick={onBack ?? (() => navigate(backTo ?? '/'))}
             className="mr-1 flex shrink-0 items-center gap-1 rounded text-sm text-link transition-colors hover:text-link-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
@@ -61,7 +62,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
             <span className="hidden sm:inline">{backLabel}</span>
-          </button>
+          </Button>
         ) : null}
 
         <Tooltip content="右键唤回小黑猫" placement="bottom" disabled={!canWakePet}>

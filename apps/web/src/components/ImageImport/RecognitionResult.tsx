@@ -2,6 +2,7 @@
  * 识别结果展示组件
  */
 
+import { Button, Textarea } from '../ui/shadcn';
 import React from 'react';
 import type { OCRResult, ImportMode } from '../../services/ocr';
 
@@ -27,7 +28,7 @@ export const RecognitionResult: React.FC<RecognitionResultProps> = ({
       {/* 识别结果预览 */}
       <div>
         <label className="block text-sm font-medium text-ink mb-2">识别结果：</label>
-        <textarea
+        <Textarea
           value={result.source}
           readOnly
           className="w-full h-64 px-3 py-2 border border-barline rounded-md bg-canvas text-ink font-mono text-sm resize-none focus:outline-none"
@@ -65,24 +66,24 @@ export const RecognitionResult: React.FC<RecognitionResultProps> = ({
 
       {/* 操作按钮 */}
       <div className="flex justify-end gap-3 pt-2">
-        <button
+        <Button variant="unstyled" size={null}
           onClick={onCancel}
           className="px-4 py-2 border border-barline text-ink rounded-md hover:bg-canvas transition-colors"
         >
           取消
-        </button>
-        <button
+        </Button>
+        <Button variant="unstyled" size={null}
           onClick={() => onApply('append')}
           className="px-4 py-2 border border-highlight text-highlight rounded-md hover:bg-selection transition-colors"
         >
           追加到末尾
-        </button>
-        <button
+        </Button>
+        <Button variant="default" size={null}
           onClick={() => onApply('replace')}
           className="px-4 py-2 primary-action rounded-md"
         >
           替换内容
-        </button>
+        </Button>
       </div>
     </div>
   );

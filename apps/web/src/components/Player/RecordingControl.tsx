@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRecording, type RecordingClip } from './useRecording';
@@ -216,14 +217,14 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
         }}
       />
       <Tooltip content={playing ? '暂停试听' : '试听录音'} placement="top">
-        <button
+        <Button variant="unstyled" size={null}
           type="button"
           onClick={handleToggle}
           aria-label={playing ? '暂停试听录音' : `试听录音 ${formatRecordingDuration(clip.durationSec)}`}
           className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${playing ? 'playback-button-active' : 'playback-button'}`}
         >
           {playing ? <PauseIcon /> : <PlayIcon />}
-        </button>
+        </Button>
       </Tooltip>
       <Tooltip
         content={(
@@ -263,7 +264,7 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
         </div>
       </Tooltip>
       <Tooltip content="删除录音" placement="top">
-        <button
+        <Button variant="unstyled" size={null}
           ref={deleteButtonRef}
           type="button"
           onClick={handleOpenDelete}
@@ -273,7 +274,7 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
           className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-played transition-colors hover:bg-error-soft hover:text-error"
         >
           ✕
-        </button>
+        </Button>
       </Tooltip>
       {deleteMenu && typeof document !== 'undefined' && createPortal(
         <div
@@ -298,21 +299,21 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
             <span>{RECORDING_DELETE_COPY.deleteScoreLabel}</span>
           </label>
           <div className="flex justify-end gap-1.5">
-            <button
+            <Button variant="unstyled" size={null}
               type="button"
               autoFocus
               onClick={() => setDeleteMenu(null)}
               className="rounded-lg border border-barline px-2.5 py-1 text-xs text-played transition-colors hover:bg-canvas"
             >
               取消
-            </button>
-            <button
+            </Button>
+            <Button variant="destructive" size={null}
               type="button"
               onClick={handleConfirmDelete}
               className="rounded-lg danger-action px-2.5 py-1 text-xs font-medium"
             >
               删除
-            </button>
+            </Button>
           </div>
         </div>,
         document.body,
@@ -539,13 +540,13 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
           </div>
         )}
         {needsDirectoryPermission && !isRecording && (
-          <button
+          <Button variant="unstyled" size={null}
             type="button"
             onClick={() => void authorizeDirectory()}
             className="self-start rounded-full border border-divider bg-warning-soft px-3 py-1 text-xs font-medium text-warning shadow-md hover:bg-warning-soft"
           >
             本地录音目录未授权 · 点击授权
-          </button>
+          </Button>
         )}
         {(isRecording || activeClipId) && (
           <div className="flex flex-wrap gap-x-3 rounded-md border border-divider bg-paper px-2 py-1 text-xs text-secondary">
@@ -567,7 +568,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
         {error && (
           <div role="alert" className="flex items-start gap-2 rounded-xl border border-divider bg-error-soft px-3 py-1.5 text-xs text-error shadow-md">
             <span className="flex-1">{error}</span>
-            <button type="button" onClick={dismissError} aria-label="关闭提示" className="rounded px-1 hover:bg-error-soft">✕</button>
+            <Button variant="unstyled" size={null} type="button" onClick={dismissError} aria-label="关闭提示" className="rounded px-1 hover:bg-error-soft">✕</Button>
           </div>
         )}
       </div>
@@ -577,7 +578,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
           content={isRecording ? `本次按 ${displayedInstrumentKey} 调录音` : `当前乐器 ${displayedInstrumentKey} 调，点击切换`}
           placement="top"
         >
-          <button
+          <Button variant="outline" size={null}
             type="button"
             onClick={handleSwitchKeyClick}
             disabled={isRecording || !score}
@@ -585,7 +586,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
             className="secondary-control grid h-10 min-w-[2.75rem] shrink-0 place-items-center rounded-lg px-1.5 text-xs font-semibold tabular-nums sm:px-2 sm:text-sm"
           >
             {displayedInstrumentKey} 调
-          </button>
+          </Button>
         </Tooltip>
         <ButtonTip
           type="button"
@@ -622,14 +623,14 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
             <p>{RECORDING_TOO_SHORT_COPY.detail}</p>
           </div>
           <div className="mt-5 flex justify-end">
-            <button
+            <Button variant="default" size={null}
               type="button"
               onClick={dismissTooShort}
               className="primary-action inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold"
             >
               {RECORDING_TOO_SHORT_COPY.confirm}
               <span className="text-[10px] font-normal opacity-75">{RECORDING_TOO_SHORT_COPY.keyHint}</span>
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>
@@ -693,14 +694,14 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
           )}
 
           <div className="mt-5 flex justify-end gap-2">
-            <button
+            <Button variant="outline" size={null}
               type="button"
               onClick={cancelKeyPrompt}
               className="secondary-control rounded-lg px-3 py-2 text-sm"
             >
               取消
-            </button>
-            <button
+            </Button>
+            <Button variant="default" size={null}
               type="button"
               data-modal-autofocus
               onClick={confirmKeyPrompt}
@@ -711,7 +712,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
                 : keyPrompt && needsKeyChange(keyPrompt.currentKey, draftInstrumentKey)
                   ? `按 ${draftInstrumentKey} 调录音`
                   : '开始录音'}
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>
@@ -730,21 +731,21 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
             旧版目录中直接放在根目录的曲谱仍可正常读取。
           </p>
           <div className="mt-5 flex justify-end gap-2">
-            <button
+            <Button variant="outline" size={null}
               type="button"
               onClick={dismissStoragePrompt}
               className="secondary-control rounded-lg px-3 py-2 text-sm"
             >
               取消
-            </button>
-            <button
+            </Button>
+            <Button variant="default" size={null}
               type="button"
               data-modal-autofocus
               onClick={() => void selectStorageDirectory()}
               className="primary-action rounded-lg px-4 py-2 text-sm font-semibold"
             >
               选择文件夹
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>
@@ -767,21 +768,21 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
             是否立即切换？
           </p>
           <div className="mt-5 flex justify-end gap-2">
-            <button
+            <Button variant="outline" size={null}
               type="button"
               onClick={keepLayoutAndRecord}
               className="secondary-control rounded-lg px-3 py-2 text-sm"
             >
               保持当前排版
-            </button>
-            <button
+            </Button>
+            <Button variant="default" size={null}
               type="button"
               data-modal-autofocus
               onClick={confirmLayoutSwitch}
               className="primary-action rounded-lg px-4 py-2 text-sm font-semibold"
             >
               切换并录音
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>

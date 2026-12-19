@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useId } from 'react';
 import './ArtworkPicker.css';
 
@@ -57,7 +58,7 @@ export const ArtworkPicker: React.FC<ArtworkPickerProps> = ({
         {artworks.map(artwork => {
           const selected = artwork.id === selectedId;
           return (
-            <button
+            <Button variant="unstyled" size={null}
               key={artwork.id}
               type="button"
               aria-pressed={selected}
@@ -74,7 +75,7 @@ export const ArtworkPicker: React.FC<ArtworkPickerProps> = ({
                 className="artwork-picker__thumb"
               />
               <span className="artwork-picker__label">{artwork.label}</span>
-            </button>
+            </Button>
           );
         })}
       </div>

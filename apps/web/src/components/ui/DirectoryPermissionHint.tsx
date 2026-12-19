@@ -1,3 +1,4 @@
+import { Button } from './shadcn';
 import React from 'react';
 import { REAUTHORIZE_LABEL } from '../../services/myScores';
 
@@ -16,13 +17,13 @@ const DirectoryPermissionHint: React.FC<DirectoryPermissionHintProps> = ({ messa
   return (
     <>
       {before}
-      <button
+      <Button variant="unstyled" size={null}
         type="button"
         onClick={onReauthorize}
         className="font-medium underline hover:no-underline"
       >
         {REAUTHORIZE_LABEL}
-      </button>
+      </Button>
       {after}
     </>
   );

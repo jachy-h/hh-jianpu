@@ -1,3 +1,4 @@
+import { Button } from '../components/ui/shadcn';
 import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
 import { getScoreVoices } from '@hh-jianpu/core';
 import React, { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -222,7 +223,7 @@ const EditorPage: React.FC = () => {
   // 编辑页直接粘贴图片：打开识图弹窗并载入预览；其他弹窗打开时不接管。
   useEffect(() => {
     const handlePaste = (event: ClipboardEvent) => {
-      if (imageImportOpenRef.current || document.querySelector('dialog[open]')) return;
+      if (imageImportOpenRef.current || document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
       const file = clipboardImageFile(event.clipboardData);
       if (!file) return;
       event.preventDefault();
@@ -733,13 +734,13 @@ const EditorPage: React.FC = () => {
                   role="alert"
                 >
                   <span>{STAFF_SHEET_COPY.fallbackNotice}</span>
-                  <button
+                  <Button variant="unstyled" size={null}
                     type="button"
                     onClick={handleStaffRetry}
                     className="rounded border border-divider bg-paper px-2 py-1 font-semibold text-link"
                   >
                     {STAFF_SHEET_COPY.retry}
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -782,14 +783,14 @@ const EditorPage: React.FC = () => {
   };
 
   const draftDownload = (
-    <button type="button" onClick={handleDownloadDraft} className="underline hover:no-underline">
+    <Button variant="unstyled" size={null} type="button" onClick={handleDownloadDraft} className="underline hover:no-underline">
       {scoreRouteText.downloadDraft}
-    </button>
+    </Button>
   );
   const saveErrorStatus = saveStatus === 'error' && saveError && (
     <span className="flex flex-wrap items-center gap-2 text-xs text-error" role="status">
       {saveError}
-      <button type="button" onClick={retrySave} className="underline hover:no-underline">{scoreRouteText.retry}</button>
+      <Button variant="unstyled" size={null} type="button" onClick={retrySave} className="underline hover:no-underline">{scoreRouteText.retry}</Button>
       {draftDownload}
     </span>
   );
@@ -806,22 +807,22 @@ const EditorPage: React.FC = () => {
               <p className="text-sm text-ink">{routeStatus.message}</p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 {routeStatus.retryable && (
-                  <button
+                  <Button variant="unstyled" size={null}
                     type="button"
                     onClick={handleRouteRetry}
                     className="rounded-lg border border-divider px-3 py-2 text-sm text-secondary transition-colors hover:bg-control hover:text-ink"
                   >
                     {scoreRouteText.retry}
-                  </button>
+                  </Button>
                 )}
                 {saveStatus === 'error' && draftDownload}
-                <button
+                <Button variant="default" size={null}
                   type="button"
                   onClick={() => navigate('/')}
                   className="primary-action rounded-md px-3 py-2 text-sm font-medium"
                 >
                   {scoreRouteText.backHome}
-                </button>
+                </Button>
               </div>
             </section>
           )}
@@ -853,13 +854,13 @@ const EditorPage: React.FC = () => {
             {playbackError && (
               <span className="flex items-center gap-2 text-xs text-error" role="alert">
                 {playbackError}
-                <button onClick={() => void play()} className="underline hover:no-underline">重试</button>
+                <Button variant="unstyled" size={null} onClick={() => void play()} className="underline hover:no-underline">重试</Button>
               </span>
             )}
             {saveStatus === 'duplicate' && duplicateScore && (
               <span className="flex items-center gap-2 text-xs text-warning" role="status">
                 检测到与「{duplicateScore.title}」完全相同的谱，本次修改没有保存
-                <button onClick={forceSave} className="underline hover:no-underline">保存</button>
+                <Button variant="unstyled" size={null} onClick={forceSave} className="underline hover:no-underline">保存</Button>
               </span>
             )}
             {isAutoSaving && (
@@ -884,7 +885,7 @@ const EditorPage: React.FC = () => {
                 ) : (
                   <>
                     本地文件夹备份失败：{filesystemSync.error}{' '}
-                    <button onClick={() => void retryFilesystemSync()} className="underline hover:no-underline">重试</button>
+                    <Button variant="unstyled" size={null} onClick={() => void retryFilesystemSync()} className="underline hover:no-underline">重试</Button>
                   </>
                 )}
               </span>

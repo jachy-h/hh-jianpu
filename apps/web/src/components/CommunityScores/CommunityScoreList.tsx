@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useEffect, useState } from 'react';
 import {
   communityText as copy, formatCommunityAccountLabel, formatCommunityDay, formatCommunitySharerName,
@@ -142,13 +143,13 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
                 )}
                 <div className={`flex w-full min-w-0 items-center gap-2${practiceSummary ? ' pr-16' : ''}`}>
                   <Tooltip content={entry.title} placement="top">
-                    <button
+                    <Button variant="unstyled" size={null}
                       type="button"
                       onClick={() => onOpen(entry.short_id)}
                       className="min-w-0 flex-1 truncate text-left text-ink transition-colors hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-focus"
                     >
                       {entry.title}
-                    </button>
+                    </Button>
                   </Tooltip>
                 </div>
                 <p className="w-full truncate text-xs text-secondary">

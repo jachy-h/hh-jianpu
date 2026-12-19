@@ -1,3 +1,6 @@
+import { LabHeader } from '../components/Labs/LabHeader';
+import Select from '../components/ui/Select';
+import { Button } from '../components/ui/shadcn';
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { KEY_SEMITONE_OFFSET, parse, type KeyName, type Score } from '@hh-jianpu/core';
@@ -31,7 +34,7 @@ const MODES: ReadonlyArray<{ key: TransposeLabMode; label: string }> = [
   { key: 'transpose', label: '整体移调' },
   { key: 'rewrite-key', label: '调号转换（保持音高）' },
 ];
-const OPTION_CLASS = 'min-h-11 min-w-11 rounded-md border border-control-border px-2.5 font-sans text-sm hover:bg-selection focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-pressed:border-select-border aria-pressed:bg-brand aria-pressed:text-on-brand';
+const OPTION_CLASS = 'min-w-[var(--ui-height-control)] aria-pressed:bg-brand aria-pressed:text-on-brand aria-pressed:border-select-border';
 
 function formatKey(key: KeyName) {
   return key.replace('#', '♯').replace('b', '♭');
@@ -68,19 +71,19 @@ const PreviewSection: React.FC<PreviewSectionProps> = ({ id, label, original, pr
         }
       </p>
       <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label={`${label}试听`}>
-        <button
+        <Button variant="outline"
           type="button"
           className={OPTION_CLASS}
           aria-pressed={isActive && current?.target.side === 'original'}
           onClick={() => onAudition(id, 'original', original)}
-        >听原谱</button>
-        <button
+        >听原谱</Button>
+        <Button variant="outline"
           type="button"
           className={OPTION_CLASS}
           aria-pressed={isActive && current?.target.side === 'converted'}
           onClick={() => onAudition(id, 'converted', getTransposeAuditionScore(original, preview, mode, 'converted'))}
-        >听转换后</button>
-        <button type="button" className={`${OPTION_CLASS} disabled:opacity-50`} disabled={!isActive} onClick={onStop}>停止</button>
+        >听转换后</Button>
+        <Button variant="outline" type="button" className={`${OPTION_CLASS} disabled:opacity-50`} disabled={!isActive} onClick={onStop}>停止</Button>
       </div>
       {current?.stage === 'error'
         ? <p className="mb-2 text-sm text-error" role="alert">试听失败，请重试。</p>
@@ -171,18 +174,14 @@ const TransposeLabPage: React.FC = () => {
   };
 
   return (
-    <main className="labs-page">
-      <header className="labs-header">
-        <Link to="/labs">← 返回实验室</Link>
-        <span>HH JIANPU / LABS</span>
-      </header>
-      <section className="labs-content">
-        <div className="labs-intro"><h1 className="[overflow-wrap:anywhere]">移调与调号转换</h1></div>
+    <main className="lab-shell labs-page">
+      <LabHeader title="移调与调号转换" description="选择目标调号，试听转换前后的曲谱。" />
+      <section className="labs-content lab-body">
         <fieldset className="mb-5 min-w-0 p-0" aria-describedby="transpose-mode-hint">
           <legend className="mb-3">转换方式</legend>
           <div className="flex flex-wrap gap-2">
             {MODES.map(option => (
-              <button
+              <Button variant="outline"
                 key={option.key}
                 type="button"
                 className={OPTION_CLASS}
@@ -190,7 +189,7 @@ const TransposeLabPage: React.FC = () => {
                 onClick={() => setMode(option.key)}
               >
                 {option.label}
-              </button>
+              </Button>
             ))}
           </div>
           <p id="transpose-mode-hint" className="mt-3 text-sm leading-relaxed text-secondary">
@@ -203,7 +202,7 @@ const TransposeLabPage: React.FC = () => {
           <legend className="mb-3">目标调号</legend>
           <div className="flex flex-wrap gap-2">
             {KEY_OPTIONS.map(key => (
-              <button
+              <Button variant="outline"
                 key={key}
                 type="button"
                 className={OPTION_CLASS}
@@ -211,7 +210,7 @@ const TransposeLabPage: React.FC = () => {
                 onClick={() => handleSelectKey(key)}
               >
                 {formatKey(key)}
-              </button>
+              </Button>
             ))}
           </div>
         </fieldset>
@@ -220,7 +219,7 @@ const TransposeLabPage: React.FC = () => {
             <legend className="mb-3">移调方向</legend>
             <div className="flex flex-wrap gap-2">
               {(['up', 'down'] as const).map(option => (
-                <button
+                <Button variant="outline"
                   key={option}
                   type="button"
                   className={OPTION_CLASS}
@@ -228,31 +227,20 @@ const TransposeLabPage: React.FC = () => {
                   onClick={() => setManualDirection(option)}
                 >
                   {chosenDistances ? (option === 'up' ? '升调' : '降调') : formatDirection(activeDistances[option])}
-                </button>
+                </Button>
               ))}
             </div>
           </fieldset>
         )}
         <div className="mt-5">
           <label htmlFor="transpose-score-select" className="mb-2 block">选择曲谱</label>
-          <select
-            id="transpose-score-select"
-            value={selected?.id ?? ''}
-            onChange={event => setSelectedId(event.target.value)}
-            className="min-h-11 w-full max-w-md rounded-md border border-control-border bg-paper px-3 font-sans text-sm"
-          >
-            <option value="">仅查看内置示例</option>
-            {localScores.length > 0 && (
-              <optgroup label="我的谱子">
-                {localScores.map(score => <option key={score.id} value={score.id}>{score.title}</option>)}
-              </optgroup>
-            )}
-            {LIBRARY_GROUPS.map(group => (
-              <optgroup key={group.id} label={group.name}>
-                {group.scores.map(score => <option key={score.id} value={score.id}>{score.title}</option>)}
-              </optgroup>
-            ))}
-          </select>
+          <Select id="transpose-score-select" value={selected?.id ?? ''} onChange={setSelectedId} className="max-w-md" options={[
+            { value: '', label: '仅查看内置示例' },
+            ...localScores.map(score => ({ value: score.id, label: score.title, group: '我的谱子' })),
+            ...LIBRARY_GROUPS.flatMap(group => group.scores.map(score => ({
+              value: score.id, label: score.title, group: group.name,
+            }))),
+          ]} />
           {directoryError && <p className="mt-2 text-sm" role="status">{directoryError} <Link className="underline" to="/">我的谱子</Link></p>}
           {selectedId && !selected && <p className="mt-2 text-sm" role="status">所选曲谱已不可用，可以改选其他曲谱。</p>}
         </div>

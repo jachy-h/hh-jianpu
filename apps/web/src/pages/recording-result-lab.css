@@ -1,40 +1,47 @@
 .result-lab {
   min-height: 100dvh;
   padding: clamp(1rem, 3vw, 2.75rem);
-  background: #191e28;
-  color: #f3f1e9;
-  color-scheme: dark;
-}
-
-.result-lab-header {
-  display: flex;
-  align-items: baseline;
-  gap: 1.25rem;
-  max-width: 92rem;
-  margin: 0 auto 1.5rem;
-  border-bottom: 1px solid #404857;
-  padding-bottom: 1rem;
-}
-
-.result-lab-header a {
-  color: #d9b878;
-  font-size: 0.875rem;
-}
-
-.result-lab-header h1 {
-  font: 700 clamp(1.75rem, 3vw, 2.55rem)/1.15 "Songti SC", Georgia, serif;
+  background: var(--hh-background);
+  color: var(--hh-text-primary);
+  color-scheme: light;
 }
 
 .result-lab-workspace {
   display: grid;
   gap: 1.15rem;
-  max-width: 92rem;
+  width: min(100%, 70rem);
   margin-inline: auto;
 }
 
 .result-lab-stage {
   min-width: 0;
   align-self: start;
+  padding: clamp(0.75rem, 2vw, 1.125rem);
+  background: var(--hh-surface);
+  border: 1px solid var(--hh-border);
+  border-radius: var(--ui-radius-panel);
+}
+
+.result-lab-stage-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.result-lab-stage-header h2, .result-lab-inspector-heading {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.result-lab-modes {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.25rem;
+  border-radius: var(--ui-radius-control);
+  background: var(--hh-background);
 }
 
 .result-lab-toolbar {
@@ -43,40 +50,12 @@
   gap: 0.5rem;
 }
 
-.result-lab button,
-.result-lab-download {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.6rem;
-  padding-inline: 0.8rem;
-  border: 1px solid #586475;
-  border-radius: 0.4rem;
-  color: #f3f1e9;
-  font-size: 0.875rem;
-}
-
-.result-lab button:enabled:hover {
-  background: #303b4d;
-}
-
-.result-lab button[aria-pressed="true"],
-.result-lab-download {
-  border-color: #e6bd76;
-  background: #edc885;
-  color: #24201c;
-}
-
-.result-lab button[aria-pressed="true"]:hover,
-.result-lab-download:hover {
-  background: #ffdd9b;
-}
-
 .result-lab :disabled {
   opacity: 0.55;
 }
 
 .result-lab :focus-visible {
-  outline: 2px solid #edc885;
+  outline: 2px solid var(--hh-primary);
   outline-offset: 2px;
 }
 
@@ -86,9 +65,9 @@
   width: 100%;
   margin: 1rem auto 0.65rem;
   overflow: hidden;
-  outline: 1px solid #525767;
-  border-radius: 0.55rem;
-  background: #232b38;
+  border: 1px solid var(--hh-border);
+  border-radius: var(--ui-radius-control);
+  background: var(--hh-surface);
 }
 
 .result-lab-image img {
@@ -99,7 +78,7 @@
 
 .result-lab-image p {
   padding: 1rem;
-  color: #cbd4e0;
+  color: var(--hh-text-secondary);
   text-align: center;
 }
 
@@ -116,16 +95,62 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.3rem 1rem;
-  color: #bfc9d8;
+  color: var(--hh-text-secondary);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 
 .result-lab-excerpt {
-  --hh-dark-surface: #293243;
-  --hh-dark-background: #191f29;
-  max-width: 23rem;
-  margin-top: 0.85rem;
+  margin-top: 1rem;
+  padding-block: 0.75rem;
+  border-block: 1px solid var(--hh-border);
+}
+
+.result-lab-excerpt .practice-result-measure {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "label stepper" "range stepper";
+  gap: 0.15rem 0.75rem;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+}
+
+.result-lab-excerpt .practice-result-measure label {
+  grid-area: label;
+  align-self: end;
+  font-weight: 600;
+}
+
+.result-lab-excerpt .practice-result-measure-range {
+  grid-area: range;
+  align-self: start;
+  text-align: start;
+  color: var(--hh-text-secondary);
+}
+
+.result-lab-excerpt .practice-result-measure-controls {
+  grid-area: stepper;
+  gap: 0.25rem;
+}
+
+.result-lab-excerpt .practice-result-measure-controls :is(button, input) {
+  min-height: var(--ui-height-control);
+  border-radius: var(--ui-radius-control);
+  border-color: var(--hh-control-border);
+}
+
+.result-lab-excerpt .practice-result-measure-controls button {
+  width: var(--ui-height-control);
+}
+
+.result-lab-excerpt .practice-result-measure-controls input {
+  width: 2.75rem;
+  padding-inline: 0.25rem;
+  background: var(--hh-surface);
+}
+
+.result-lab-excerpt .practice-result-measure-controls button:enabled:hover {
+  background: var(--hh-selection-hover);
 }
 
 .result-lab-actions,
@@ -136,38 +161,43 @@
 }
 
 .result-lab-help {
-  color: #bac5d4;
+  color: var(--hh-text-secondary);
   font-size: 0.8rem;
 }
 
 .result-lab-errors {
-  color: #ffcf99;
+  color: var(--hh-error-text);
   font-size: 0.85rem;
 }
 
 .result-lab-controls {
   display: grid;
   align-content: start;
-  gap: 1rem;
+  gap: 0;
   min-width: 0;
+  padding: 0.875rem 1rem;
+  background: var(--hh-surface);
+  border: 1px solid var(--hh-border);
+  border-radius: var(--ui-radius-panel);
 }
 
+.result-lab-inspector-heading { padding-bottom: 0.75rem; }
 .result-lab fieldset {
   display: grid;
   gap: 0.75rem;
   min-width: 0;
-  border: 1px solid #455062;
-  border-radius: 0.55rem;
-  padding: 1rem;
-  background: #222a37;
+  border: 0;
+  padding: 0.25rem 0 1rem;
+  margin: 0;
 }
-
+.result-lab fieldset + fieldset { margin-top: 0.25rem; }
 .result-lab legend {
-  padding-inline: 0.35rem;
-  color: #edc885;
-  font: 600 1.15rem "Songti SC", Georgia, serif;
+  width: 100%;
+  padding: 0.75rem 0 0.25rem;
+  border-top: 1px solid var(--hh-border);
+  color: var(--hh-text-primary);
+  font: 600 var(--ui-font-control)/1.4 var(--ui-font);
 }
-
 .result-lab-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -177,12 +207,12 @@
 .result-lab-controls label {
   display: grid;
   gap: 0.35rem;
-  color: #e7edf6;
+  color: var(--hh-text-primary);
   font-size: 0.825rem;
 }
 
 .result-lab option {
-  background: #191f29;
+  background: var(--hh-background);
 }
 
 .result-lab select,
@@ -190,10 +220,10 @@
 .result-lab textarea {
   width: 100%;
   min-width: 0;
-  border: 1px solid #59677c;
+  border: 1px solid var(--hh-control-border);
   border-radius: 0.35rem;
-  background: #191f29;
-  color: #f4f6f8;
+  background: var(--hh-background);
+  color: var(--hh-text-primary);
   padding: 0.5rem;
 }
 
@@ -203,14 +233,14 @@
 }
 
 .result-lab-slider output {
-  color: #f0c981;
+  color: var(--hh-primary);
   font-variant-numeric: tabular-nums;
 }
 
 .result-lab-slider input {
   grid-column: 1 / -1;
   width: 100%;
-  accent-color: #edc885;
+  accent-color: var(--hh-primary);
 }
 
 .result-lab-controls .result-lab-inline {
@@ -241,8 +271,8 @@
 
 @media (min-width: 980px) {
   .result-lab-workspace {
-    grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
-    gap: clamp(1.25rem, 3vw, 2.75rem);
+    grid-template-columns: minmax(0, 1fr) minmax(18.5rem, 21rem);
+    gap: 1rem;
   }
 
   .result-lab-stage {

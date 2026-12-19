@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { parse, type KeyName, type Score } from '@hh-jianpu/core';
@@ -367,7 +368,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-          <button
+          <Button variant="unstyled" size={null}
             type="button"
             onClick={onClose}
             aria-label="关闭我的练习"
@@ -376,7 +377,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
             <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -417,13 +418,13 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
           </span>
           <p className="text-sm font-medium text-ink">练习记录没有加载出来</p>
           <p className="max-w-xs text-xs leading-5 text-secondary">{error}</p>
-          <button
+          <Button variant="unstyled" size={null}
             type="button"
             onClick={() => void loadEntries()}
             className="mt-1 rounded-full border border-barline bg-paper px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:border-select-border hover:text-link"
           >
             重试
-          </button>
+          </Button>
         </div>
       ) : entries.length === 0 ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 py-16 text-center">
@@ -452,7 +453,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                 const scoreLabel = group.scoreTitle ? `《${group.scoreTitle}》` : '已删除的曲谱';
                 const isActive = activeGroup.scoreId === group.scoreId;
                 return (
-                  <button
+                  <Button variant="unstyled" size={null}
                     key={group.scoreId}
                     type="button"
                     onClick={() => setSelectedScoreId(group.scoreId)}
@@ -482,7 +483,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                     >
                       {group.items.length}
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -516,14 +517,14 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                 </p>
               </div>
               {activeGroup.scoreTitle && (
-                <button
+                <Button variant="unstyled" size={null}
                   type="button"
                   onClick={() => handleOpenScore(activeGroup.scoreId)}
                   className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-secondary transition-colors hover:bg-selection hover:text-highlight focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
                 >
                   回到曲谱
                   <ArrowIcon />
-                </button>
+                </Button>
               )}
             </div>
 
@@ -599,7 +600,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
 
                           <div className="flex items-center gap-2">
                             <Tooltip content={isPlaying ? '暂停试听' : '试听录音'} placement="top">
-                              <button
+                              <Button variant="unstyled" size={null}
                                 type="button"
                                 onClick={() => handleTogglePlay(entry)}
                                 aria-label={isPlaying ? `暂停试听${scoreLabel}${orderLabel}` : `试听${scoreLabel}${orderLabel}，时长 ${formatRecordingDuration(entry.durationSec)}`}
@@ -610,7 +611,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                                 }`}
                               >
                                 {isPlaying ? <PauseIcon /> : <PlayIcon />}
-                              </button>
+                              </Button>
                             </Tooltip>
 
                             <div className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px] leading-4">
@@ -643,15 +644,15 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                             <div className="flex shrink-0 items-center gap-0.5">
                               {isConfirming ? (
                                 <>
-                                  <button
+                                  <Button variant="unstyled" size={null}
                                     type="button"
                                     onClick={() => void handleDelete(entry)}
                                     disabled={deletingId === entry.id}
                                     className="rounded-full bg-error-soft px-2 py-1 text-[11px] font-medium text-error transition-colors hover:bg-error-soft disabled:opacity-50"
                                   >
                                     {deletingId === entry.id ? '删除中…' : '删除'}
-                                  </button>
-                                  <button
+                                  </Button>
+                                  <Button variant="unstyled" size={null}
                                     type="button"
                                     onClick={() => {
                                       setConfirmDeleteId(null);
@@ -660,18 +661,18 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                                     className="rounded-full px-2 py-1 text-[11px] text-secondary transition-colors hover:bg-canvas"
                                   >
                                     取消
-                                  </button>
+                                  </Button>
                                 </>
                               ) : (
                                 <Tooltip content="删除录音" placement="top">
-                                  <button
+                                  <Button variant="unstyled" size={null}
                                     type="button"
                                     onClick={() => void handleDelete(entry)}
                                     aria-label={`删除${scoreLabel}${orderLabel}录音`}
                                     className="grid h-7 w-7 place-items-center rounded-full text-secondary opacity-70 transition-colors hover:bg-error-soft hover:text-error hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
                                   >
                                     <TrashIcon />
-                                  </button>
+                                  </Button>
                                 </Tooltip>
                               )}
                             </div>
@@ -699,7 +700,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                   </ul>
 
                   {canCollapse && (
-                    <button
+                    <Button variant="unstyled" size={null}
                       type="button"
                       onClick={() => toggleGroup(activeGroup.scoreId)}
                       aria-expanded={expanded}
@@ -708,7 +709,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                     >
                       {expanded ? '收起' : `查看更多（还有 ${hiddenCount} 条）`}
                       <ChevronIcon rotated={expanded} />
-                    </button>
+                    </Button>
                   )}
                 </>
               );

@@ -13,7 +13,8 @@ describe('Tooltip', () => {
       </Tooltip>,
     );
 
-    expect(html).toBe('<button type="button">播放</button>');
+    expect(html.startsWith('<button')).toBe(true);
+    expect(html).toContain('>播放</button>');
     expect(html).not.toContain('role="tooltip"');
     expect(html).not.toContain('提示文字');
   });
@@ -38,7 +39,8 @@ describe('Tooltip', () => {
       </Tooltip>,
     );
 
-    expect(html).toBe('<button type="button" data-testid="trigger">按钮</button>');
+    expect(html.startsWith('<button')).toBe(true);
+    expect(html).toContain('data-testid="trigger"');
   });
 
   it('ButtonTip 保持按钮结构与变体类名，tipContent 不在初始 DOM 中', () => {

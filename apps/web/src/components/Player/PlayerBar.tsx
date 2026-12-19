@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useState } from "react";
 import { MagneticArcMenu } from '../MagneticArcMenu/MagneticArcMenu';
 import RecordingControl, { type RecordingControlHandle } from './RecordingControl';
@@ -225,7 +226,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
     >
       {/* Pin 按钮 */}
       <Tooltip content={isPinned ? "取消固定" : "固定控制条"} placement="top">
-        <button
+        <Button variant="unstyled" size={null}
           onClick={() => setIsPinned(!isPinned)}
           aria-label={isPinned ? "取消固定控制条" : "固定控制条"}
           aria-pressed={isPinned}
@@ -236,7 +237,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
           <svg className="rotate-[-30deg]" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
           </svg>
-        </button>
+        </Button>
       </Tooltip>
 
       {/* 按钮区域右移，留出 pin 按钮空间 */}
@@ -244,7 +245,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         <RecordingControl layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} controlRef={recordingControlRef} />
 
         <Tooltip content="停止" placement="top">
-          <button
+          <Button variant="outline" size={null}
             onClick={onStop}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-lg secondary-control"
             aria-label="停止"
@@ -252,7 +253,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
             <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <rect x="4" y="4" width="12" height="12" rx="2" />
             </svg>
-          </button>
+          </Button>
         </Tooltip>
 
         <Tooltip
@@ -260,7 +261,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
           placement="top"
           disabled={isLoading}
         >
-          <button
+          <Button variant="unstyled" size={null}
             ref={playButtonRef}
             disabled={isLoading}
             aria-busy={isLoading}
@@ -301,7 +302,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                 <polygon points="7,4 20,12 7,20" />
               </svg>
             )}
-          </button>
+          </Button>
         </Tooltip>
 
         {/* 桌面端常用播放设置；移动端收进右侧设置面板，避免底栏换行过高。 */}
@@ -326,36 +327,36 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
             items={FONT_SIZES.map(i => ({ id: String(i.value), label: i.label, icon: i.value === noteFontSize ? '✓' : '字', onClick: () => onNoteFontSizeChange(i.value) }))}
           />
 
-          {voices?.map(voice => <button key={voice.id} type="button"
+          {voices?.map(voice => <Button variant="unstyled" size={null} key={voice.id} type="button"
             aria-pressed={!mutedVoices.includes(voice.id)}
             aria-label={`${voice.name}声部${mutedVoices.includes(voice.id) ? '已静音' : '发声中'}`}
             onClick={() => onVoiceMutedChange?.(voice.id, !mutedVoices.includes(voice.id))}
             className={`rounded border px-2 py-1 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${mutedVoices.includes(voice.id) ? 'secondary-control' : 'selected-control'}`}>
             {voice.name} {mutedVoices.includes(voice.id) ? '静音' : '发声'}
-          </button>)}
+          </Button>)}
 
           <Tooltip content="播放与排版设置" placement="top">
-            <button type="button" aria-label={`播放与排版设置：${settingsSummary}`} onClick={() => setSettingsOpen(true)}
+            <Button variant="outline" size={null} type="button" aria-label={`播放与排版设置：${settingsSummary}`} onClick={() => setSettingsOpen(true)}
               className="rounded-lg secondary-control px-3 py-2 text-xs font-semibold">
               {settingsSummary}
-            </button>
+            </Button>
           </Tooltip>
         </div>}
 
         <Tooltip content={loopModeActive ? '退出循环练习' : '开启循环练习'} placement="top">
-          <button type="button" aria-pressed={loopModeActive} onClick={onToggleLoopMode}
+          <Button variant="unstyled" size={null} type="button" aria-pressed={loopModeActive} onClick={onToggleLoopMode}
             aria-label={loopModeActive ? '退出循环练习' : '开启循环练习'}
             className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:h-auto sm:px-3 sm:py-2 ${loopModeActive ? 'selected-control' : 'secondary-control'}`}>
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M17 2l4 4-4 4" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v2a4 4 0 0 1-4 4H3" />
             </svg>
             <span className="hidden sm:inline">循环</span>
-          </button>
+          </Button>
         </Tooltip>
 
         {/* 移动端设置入口 */}
         {!isDesktop && <Tooltip content="播放与排版设置" placement="top">
-          <button
+          <Button variant="outline" size={null}
             type="button"
             onClick={() => setSettingsOpen(true)}
             aria-label={`播放与排版设置：${settingsSummary}`}
@@ -366,7 +367,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
               <circle cx="16" cy="7" r="2" />
               <circle cx="8" cy="17" r="2" />
             </svg>
-          </button>
+          </Button>
         </Tooltip>}
       </div>
 
@@ -383,7 +384,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
             </span>
             {loopSelection && (
               <Tooltip content="清除循环" placement="top">
-                <button type="button" onClick={onClearLoopSelection} className="rounded border border-divider bg-error-soft px-2 py-1 font-semibold text-error hover:bg-error-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-error">清除循环</button>
+                <Button variant="unstyled" size={null} type="button" onClick={onClearLoopSelection} className="rounded border border-divider bg-error-soft px-2 py-1 font-semibold text-error hover:bg-error-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-error">清除循环</Button>
               </Tooltip>
             )}
           </div>
@@ -396,7 +397,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
             <h2 id="layout-settings-title" className="text-lg font-semibold">播放与排版设置</h2>
             <p className="mt-1 text-sm text-played">调整音色、准备拍和曲谱显示</p>
           </div>
-          <button type="button" aria-label="关闭设置" onClick={() => setSettingsOpen(false)} className="secondary-control rounded px-2 py-1">✕</button>
+          <Button variant="outline" size={null} type="button" aria-label="关闭设置" onClick={() => setSettingsOpen(false)} className="secondary-control rounded px-2 py-1">✕</Button>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
@@ -405,7 +406,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
               <legend className="mb-2 text-sm font-semibold">{STAFF_SHEET_COPY.label}</legend>
               <div className="grid grid-cols-3 gap-2 sm:max-w-md">
                 {(['jianpu', 'staff', 'both'] as const).map(mode => (
-                  <button
+                  <Button variant="unstyled" size={null}
                     key={mode}
                     type="button"
                     aria-pressed={sheetMode === mode}
@@ -413,7 +414,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                     className={optionButtonClass(sheetMode === mode)}
                   >
                     {mode === 'jianpu' ? STAFF_SHEET_COPY.jianpu : mode === 'staff' ? STAFF_SHEET_COPY.staff : STAFF_SHEET_COPY.both}
-                  </button>
+                  </Button>
                 ))}
               </div>
               {sheetMode === 'jianpu' ? (
@@ -433,7 +434,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
               <legend className="mb-2 text-sm font-semibold">音色</legend>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {PLAYBACK_INSTRUMENTS.map(instrument => (
-                  <button
+                  <Button variant="unstyled" size={null}
                     key={instrument.id}
                     type="button"
                     aria-pressed={instrumentId === instrument.id}
@@ -441,7 +442,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                     className={optionButtonClass(instrumentId === instrument.id)}
                   >
                     {instrument.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </fieldset>
@@ -453,7 +454,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                   <legend className="mb-2 text-sm font-semibold">预备拍</legend>
                   <div className="grid grid-cols-4 gap-2">
                     {DELAY_BEATS.map(beats => (
-                      <button
+                      <Button variant="unstyled" size={null}
                         key={beats}
                         type="button"
                         aria-pressed={playDelay === beats}
@@ -461,7 +462,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                         className={optionButtonClass(playDelay === beats)}
                       >
                         {beats ? `${beats}拍` : '无'}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </fieldset>
@@ -471,7 +472,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                     <legend className="mb-2 text-sm font-semibold">字号</legend>
                     <div className="grid grid-cols-4 gap-2">
                       {FONT_SIZES.map(size => (
-                        <button
+                        <Button variant="unstyled" size={null}
                           key={size.value}
                           type="button"
                           aria-pressed={noteFontSize === size.value}
@@ -479,7 +480,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                           className={optionButtonClass(noteFontSize === size.value)}
                         >
                           {size.label}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   </fieldset>
@@ -492,7 +493,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                       {voices.map(voice => {
                         const muted = mutedVoices.includes(voice.id);
                         return (
-                          <button
+                          <Button variant="unstyled" size={null}
                             key={voice.id}
                             type="button"
                             aria-pressed={!muted}
@@ -500,7 +501,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                             className={optionButtonClass(!muted)}
                           >
                             {voice.name} · {muted ? '静音' : '发声'}
-                          </button>
+                          </Button>
                         );
                       })}
                     </div>
@@ -534,8 +535,8 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                         {sheetMode === 'both' ? STAFF_SHEET_COPY.combinedLayoutLabel : STAFF_SHEET_COPY.staffLayoutLabel}
                       </legend>
                       <div className="grid grid-cols-2 gap-2">
-                        <button type="button" disabled className={optionButtonClass(false)}>{STAFF_SHEET_COPY.natural}</button>
-                        <button type="button" aria-pressed="true" className={`${optionButtonClass(true)} cursor-default`}>{STAFF_SHEET_COPY.time}</button>
+                        <Button variant="unstyled" size={null} type="button" disabled className={optionButtonClass(false)}>{STAFF_SHEET_COPY.natural}</Button>
+                        <Button variant="unstyled" size={null} type="button" aria-pressed="true" className={`${optionButtonClass(true)} cursor-default`}>{STAFF_SHEET_COPY.time}</Button>
                       </div>
                       <p className="mt-2 text-xs leading-5 text-played">
                         {sheetMode === 'both' ? STAFF_SHEET_COPY.combinedLayoutLocked : STAFF_SHEET_COPY.staffLayoutLocked}

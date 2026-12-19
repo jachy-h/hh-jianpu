@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React from 'react';
 import { communityAvatarText as avatarCopy } from '../../communityAvatars';
 import { communityText as copy } from '../../communityScoresConfig';
@@ -69,14 +70,14 @@ const CommunityIdentityCard: React.FC<CommunityIdentityCardProps> = ({
     </div>
     {editing && (
       <div className="relative mt-3">
-        <button
+        <Button variant="outline" size={null}
           type="button"
           disabled={randomLoading}
           onClick={onRandomAvatar}
           className="secondary-control font-medium rounded-md px-2 py-1 text-xs"
         >
           {randomLoading ? avatarCopy.fetchingRandomAvatar : avatarCopy.randomAvatar}
-        </button>
+        </Button>
       </div>
     )}
     {profileLoading && <span role="status" className="sr-only">{avatarCopy.loadingProfile}</span>}

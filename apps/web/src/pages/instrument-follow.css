@@ -1,16 +1,8 @@
-.labs-page.instrument-follow-page { padding: 14px clamp(14px, 4vw, 60px); }
-.instrument-follow-page .labs-content { min-width: 0; width: min(100%, 1060px); margin: 10px auto 12px; }
+.instrument-follow-page .labs-content { min-width: 0; width: min(100%, 70rem); margin: 0 auto 12px; }
 .instrument-follow-intro { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .instrument-follow-intro h1 { margin: 0; font-size: clamp(28px, 3.5vw, 36px); line-height: 1.15; font-weight: 400; }
 .instrument-follow-intro p { margin-top: 4px; color: var(--hh-text-secondary); font: 14px/1.5 sans-serif; }
 .instrument-layout-controls { display: none; gap: 4px; font: 14px/1.4 sans-serif; }
-.instrument-layout-controls button,
-.instrument-follow-buttons button { min-height: 44px; padding: 6px 12px; border: 1px solid var(--hh-control-border); border-radius: 8px; white-space: nowrap; }
-.instrument-layout-controls button[aria-pressed="true"],
-.instrument-follow-buttons button:first-child { border-color: var(--hh-focus); background: var(--hh-primary); color: var(--hh-primary-foreground); }
-.instrument-follow-buttons button:disabled { opacity: .5; }
-.instrument-layout-controls button:focus-visible,
-.instrument-follow-buttons button:focus-visible { outline: 2px solid var(--hh-outline); outline-offset: 3px; }
 .instrument-follow-controls { display: grid; gap: 8px; align-items: end; margin-bottom: 8px; font: 14px/1.4 sans-serif; }
 .instrument-field { min-width: 0; display: grid; gap: 3px; }
 .instrument-follow-buttons { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -112,14 +104,12 @@
 .instrument-mode-controls {
   display: flex;
   gap: 4px;
-  margin-left: auto;
   padding: 3px;
   border: 1px solid var(--hh-border);
-  border-radius: 10px;
-  font: 14px/1.4 sans-serif;
+  border-radius: var(--ui-radius-control);
+  background: var(--hh-surface);
 }
 
-.instrument-mode-controls button,
 .follow-tuner button,
 .xiao-preview button {
   min-height: 44px;
@@ -130,8 +120,6 @@
   white-space: nowrap;
 }
 
-.instrument-mode-controls button { border-color: transparent; }
-.instrument-mode-controls [aria-pressed="true"],
 .xiao-preview [aria-pressed="true"],
 .follow-tuner .follow-tuner-mic {
   border-color: var(--hh-focus);
@@ -140,14 +128,12 @@
 }
 
 .follow-tuner button:disabled { opacity: .5; }
-.instrument-mode-controls button:focus-visible,
 .follow-tuner button:focus-visible,
 .xiao-preview button:focus-visible {
   outline: 2px solid var(--hh-outline);
   outline-offset: 2px;
 }
 
-.instrument-mode-controls button:hover:not([aria-pressed="true"]),
 .follow-tuner button:not(:disabled):hover,
 .xiao-preview button:hover:not([aria-pressed="true"]) { border-color: var(--hh-focus); }
 
@@ -389,4 +375,13 @@
 
 @media (min-width: 680px) and (max-width: 840px) {
   .follow-note-buttons { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+}
+
+.instrument-follow-page .instrument-follow-intro { justify-content: flex-start; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+.instrument-follow-page :is(.instrument-mode-controls, .instrument-layout-controls) button { min-height: var(--ui-height-control); }
+.instrument-follow-page .instrument-layout-controls { padding: 3px; border: 1px solid var(--hh-border); border-radius: var(--ui-radius-control); background: var(--hh-surface); }
+.instrument-follow-page .instrument-follow-controls { margin-bottom: 0.75rem; }
+@media (min-width: 860px) {
+  .instrument-follow-practice[data-layout="side-by-side"] { align-items: stretch; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .instrument-follow-practice[data-layout="side-by-side"] :is(.instrument-follow-card, .instrument-follow-sheet, .follow-tuner) { align-content: start; padding: clamp(12px, 2vw, 20px); }
 }

@@ -34,7 +34,6 @@
   padding: 14px 18px;
 }
 .timbre-card h2 { margin: 0; font-size: 19px; font-weight: 400; }
-.timbre-card-tuning { color: var(--hh-text-secondary); font-size: 12px; }
 .timbre-preview {
   position: absolute;
   padding: 9px 18px;
@@ -55,12 +54,4 @@
 }
 
 .timbre-score { display: grid; gap: 7px; margin-top: 24px; font-size: 14px; }
-.timbre-score select {
-  width: min(100%, 28rem);
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--hh-control-border);
-  border-radius: 6px;
-  background: var(--hh-surface);
-  color: inherit;
-}
+.timbre-score > button { max-width: 28rem; }

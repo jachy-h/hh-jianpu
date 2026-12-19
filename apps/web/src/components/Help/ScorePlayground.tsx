@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { parse, type ParseError } from '@hh-jianpu/core';
 import Editor from '../Editor/Editor';
@@ -50,7 +51,7 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider bg-control px-3 py-2.5">
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="选择试写示例">
           {presets.map(item => (
-            <button
+            <Button variant="unstyled" size={null}
               key={item.id}
               type="button"
               onClick={() => setActiveId(item.id)}
@@ -62,7 +63,7 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
               }`}
             >
               {item.label}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="flex items-center gap-2 text-xs text-secondary">
@@ -74,13 +75,13 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
                 : '预览已同步'}
           </span>
           {isModified && (
-            <button
+            <Button variant="unstyled" size={null}
               type="button"
               onClick={handleReset}
               className="rounded-md border border-divider bg-score-paper px-2 py-1 font-medium text-secondary hover:bg-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
             >
               恢复示例
-            </button>
+            </Button>
           )}
         </div>
       </div>

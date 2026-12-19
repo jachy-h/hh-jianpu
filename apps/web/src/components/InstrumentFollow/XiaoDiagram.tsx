@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import { useState, type FC } from 'react';
 import { followNotation, followOctaveLabel, type FollowPitch } from '../../utils/instrumentFollow';
 import { getXiaoFingering, XIAO_PREVIEW_NOTES } from '../../utils/xiaoFingering';
@@ -74,9 +75,9 @@ export const XiaoDiagram: FC<XiaoDiagramProps> = ({ note, playing, busy, practic
             <span>{group.label}</span>
             <div className="xiao-preview-buttons">
               {group.notes.map(({ midi, notation: fingeringNote }) => (
-                <button type="button" key={midi} aria-pressed={midi === previewMidi} onClick={() => setPreviewMidi(midi)}>
+                <Button variant="unstyled" size={null} type="button" key={midi} aria-pressed={midi === previewMidi} onClick={() => setPreviewMidi(midi)}>
                   <JianpuNote note={fingeringNote} />
-                </button>
+                </Button>
               ))}
             </div>
           </div>

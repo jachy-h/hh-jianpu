@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import type { ReactNode } from 'react';
 import {
   RECORDING_RESULT_HIDDEN_OPTIONS, RECORDING_RESULT_LAYOUT_SLIDERS, RESULT_CONFIG_COPY,
@@ -55,7 +56,7 @@ export function RecordingResultLayoutControl({
       </fieldset>
       <div className="practice-result-settings-footer">
         <p className="practice-result-settings-hint">{RESULT_CONFIG_COPY.autoSaveHint}</p>
-        <button type="button" onClick={onReset} disabled={disabled}>{RESULT_CONFIG_COPY.resetLayout}</button>
+        <Button variant="unstyled" size={null} type="button" onClick={onReset} disabled={disabled}>{RESULT_CONFIG_COPY.resetLayout}</Button>
       </div>
     </div>
   );

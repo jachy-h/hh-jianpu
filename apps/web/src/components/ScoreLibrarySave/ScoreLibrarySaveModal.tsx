@@ -1,3 +1,4 @@
+import { Button, Input } from '../ui/shadcn';
 import React, { useMemo, useRef, useState } from 'react';
 import { parse } from '@hh-jianpu/core';
 import ButtonTip from '../ui/ButtonTip';
@@ -106,7 +107,7 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
               把这首曲谱复制到仓库的公共曲谱资源，适合快速整理新示例。
             </p>
           </div>
-          <button
+          <Button variant="unstyled" size={null}
             type="button"
             onClick={handleClose}
             disabled={isSaving}
@@ -114,13 +115,13 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
             className="rounded px-2 py-1 text-played hover:bg-canvas hover:text-ink disabled:opacity-40"
           >
             ✕
-          </button>
+          </Button>
         </div>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6" aria-busy={isSaving}>
           <label className="block space-y-1.5">
             <span className="text-sm font-medium text-ink">曲谱名称</span>
-            <input
+            <Input
               type="text"
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -146,7 +147,7 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
           {isCreatingCategory && (
             <label className="block space-y-1.5">
               <span className="text-sm font-medium text-ink">新分类名称</span>
-              <input
+              <Input
                 type="text"
                 value={newCategoryName}
                 onChange={(event) => setNewCategoryName(event.target.value)}

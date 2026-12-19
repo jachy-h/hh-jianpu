@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Score } from '@hh-jianpu/core';
 import { createShareCardBlob } from '@hh-jianpu/score-view';
@@ -211,7 +212,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
             {isPostcard ? PRACTICE_CARD_DESCRIPTION : '本地生成，不会上传曲谱。'}
           </p>
         </div>
-        <button
+        <Button variant="unstyled" size={null}
           type="button"
           onClick={onClose}
           aria-label="关闭分享卡"
@@ -220,7 +221,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
           <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
           </svg>
-        </button>
+        </Button>
       </div>
 
       <div className="min-h-[240px] flex-1 overflow-y-auto px-5 py-5 sm:px-6">
@@ -231,7 +232,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
           <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="分享卡尺寸">
             {SHARE_CARD_FORMATS.map(item => (
               <Tooltip key={item.id} content={`${item.label} · ${item.hint}`} placement="top">
-                <button
+                <Button variant="unstyled" size={null}
                   type="button"
                   onClick={() => setFormat(item.id)}
                   aria-pressed={format === item.id}
@@ -243,7 +244,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
                 >
                   {item.label}
                   <span className="ml-1 hidden text-[11px] font-normal opacity-70 sm:inline">{item.hint}</span>
-                </button>
+                </Button>
               </Tooltip>
             ))}
           </div>
@@ -259,13 +260,13 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
         {status === 'error' && (
           <div className="flex h-64 flex-col items-center justify-center gap-3 text-center">
             <p className="text-sm text-error">{error ?? '生成失败，请重试'}</p>
-            <button
+            <Button variant="unstyled" size={null}
               type="button"
               onClick={handleRetry}
               className="rounded-lg border border-divider bg-selection px-3 py-2 text-xs font-medium text-link transition-colors hover:bg-selection"
             >
               重试
-            </button>
+            </Button>
           </div>
         )}
 
@@ -278,25 +279,25 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
             />
             {isPostcard && pageCount > 1 && (
               <div className="flex items-center gap-3" role="group" aria-label="练习卡分页">
-                <button
+                <Button variant="unstyled" size={null}
                   type="button"
                   onClick={() => setPageIndex(index => Math.max(0, index - 1))}
                   disabled={pageIndex === 0}
                   className={secondaryButtonClass}
                 >
                   上一页
-                </button>
+                </Button>
                 <span className="text-xs text-secondary" role="status" aria-live="polite">
                   第 {pageIndex + 1} / {pageCount} 页
                 </span>
-                <button
+                <Button variant="unstyled" size={null}
                   type="button"
                   onClick={() => setPageIndex(index => Math.min(pageCount - 1, index + 1))}
                   disabled={pageIndex >= pageCount - 1}
                   className={secondaryButtonClass}
                 >
                   下一页
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -306,51 +307,51 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       <div className="shrink-0 border-t border-barline px-5 py-4 sm:px-6">
         {notice && <p role="status" className="mb-2 text-xs text-link">{notice}</p>}
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <button
+          <Button variant="unstyled" size={null}
             type="button"
             onClick={onClose}
             className="rounded-lg border border-divider bg-paper px-3 py-2 text-xs font-medium text-secondary transition-colors hover:bg-canvas"
           >
             关闭
-          </button>
+          </Button>
           {canCopy && (
-            <button
+            <Button variant="unstyled" size={null}
               type="button"
               onClick={() => { void handleCopy(); }}
               disabled={status !== 'ready'}
               className={secondaryButtonClass}
             >
               复制图片
-            </button>
+            </Button>
           )}
           {canNativeShare && (
-            <button
+            <Button variant="unstyled" size={null}
               type="button"
               onClick={() => { void handleNativeShare(); }}
               disabled={status !== 'ready'}
               className={secondaryButtonClass}
             >
               系统分享
-            </button>
+            </Button>
           )}
           {isPostcard && pageCount > 1 && (
-            <button
+            <Button variant="unstyled" size={null}
               type="button"
               onClick={handleDownloadCurrent}
               disabled={status !== 'ready'}
               className={secondaryButtonClass}
             >
               下载本页
-            </button>
+            </Button>
           )}
-          <button
+          <Button variant="default" size={null}
             type="button"
             onClick={isPostcard ? handleDownloadAll : handleDownloadCurrent}
             disabled={status !== 'ready'}
             className="rounded-lg primary-action px-3 py-2 text-xs font-medium"
           >
             {isPostcard && pageCount > 1 ? `下载全部 ${pageCount} 张` : '下载原图'}
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

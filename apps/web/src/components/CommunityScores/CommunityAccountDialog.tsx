@@ -1,3 +1,4 @@
+import { Button, Input } from '../ui/shadcn';
 import React, { useEffect, useRef, useState } from 'react';
 import { communityText as copy, isCommunityNicknameErrorMessage } from '../../communityScoresConfig';
 import {
@@ -358,13 +359,13 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
         <div className="flex items-start justify-between gap-3">
           <h2 id="community-account-title" className="text-lg font-semibold">{copy.communityAccount}</h2>
           <Tooltip content={copy.close} placement="bottom" disabled={interactionBusy}>
-            <button type="button" aria-label={copy.close} disabled={interactionBusy}
+            <Button variant="unstyled" size={null} type="button" aria-label={copy.close} disabled={interactionBusy}
               className="-mr-1 -mt-1 shrink-0 rounded-md p-1.5 text-secondary transition-colors enabled:hover:bg-selection enabled:hover:text-ink disabled:opacity-50"
               onClick={onClose}>
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
-            </button>
+            </Button>
           </Tooltip>
         </div>
         {!loaded && !loadError && <p role="status" className="text-sm">{copy.loadingAccount}</p>}
@@ -403,7 +404,7 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
                 <form className="space-y-3" noValidate onSubmit={handleSaveNickname}>
                   <label className="block space-y-1 text-sm">
                     <span>{copy.editNickname}</span>
-                    <input autoComplete="nickname" disabled={busy} value={nickname}
+                    <Input autoComplete="nickname" disabled={busy} value={nickname}
                       aria-invalid={nicknameError ? true : undefined}
                       aria-describedby={nicknameError ? 'community-nickname-error' : 'community-nickname-rule'}
                       className="w-full rounded-lg border border-control-border bg-score-paper px-3 py-2"

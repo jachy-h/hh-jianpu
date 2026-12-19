@@ -1,5 +1,6 @@
+import { LabHeader } from '../components/Labs/LabHeader';
+import { Button } from '../components/ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { parse, type PlaybackStatus } from '@hh-jianpu/core';
 import type { OmrProgress } from '@hh-jianpu/omr';
 import { Player } from '../adapters/audio/synth';
@@ -207,7 +208,7 @@ const RecognitionLabPage: React.FC = () => {
   };
 
   return (
-    <main className="recognition-lab"
+    <main className="lab-shell recognition-lab"
       onDragEnter={event => {
         if (!event.dataTransfer.types.includes('Files')) return;
         event.preventDefault();
@@ -228,23 +229,17 @@ const RecognitionLabPage: React.FC = () => {
         setDragging(false);
         void handleFile(event.dataTransfer.files[0]);
       }}>
-      <header className="recognition-header">
-        <div className="recognition-heading">
-          <Link to="/labs" aria-label="返回实验室">← 实验室</Link>
-          <h1>图片识谱</h1>
-        </div>
-        <div className="recognition-actions">
+      <LabHeader title="图片识谱" description="导入简谱图片，核对识别结果并保存曲谱。" actions={<>
           <input ref={input} hidden type="file" accept="image/jpeg,image/png,image/webp" aria-label="选择简谱图片" onChange={event => {
             const file = event.target.files?.[0];
             if (file) void handleFile(file);
             event.target.value = '';
           }} />
-          <button className="recognition-action recognition-primary" onClick={() => input.current?.click()}>
+          <Button variant="default" onClick={() => input.current?.click()}>
             {image ? '更换图片' : '选择图片'}
-          </button>
-          <button className="recognition-action" disabled={!source.trim()} onClick={handleSave}>存为新谱</button>
-        </div>
-      </header>
+          </Button>
+          <Button variant="outline" disabled={!source.trim()} onClick={handleSave}>存为新谱</Button>
+        </>} />
 
       <section className="recognition-workspace" aria-label="简谱编辑和预览">
         <ResizablePanels defaultExpanded defaultLeftWidth={42} minLeftWidth={285} minRightWidth={285}
@@ -257,9 +252,9 @@ const RecognitionLabPage: React.FC = () => {
           right={<div className="recognition-preview">
             <div className="recognition-preview-bar">
               <span>曲谱预览</span>
-              <button className="recognition-action" disabled={!parsed.score || checking} onClick={() => void handlePlay()}>
+              <Button variant="outline" size="sm" disabled={!parsed.score || checking} onClick={() => void handlePlay()}>
                 {status === 'playing' ? '停止试听' : '试听'}
-              </button>
+              </Button>
             </div>
             <div className="recognition-preview-body">
               {parsed.score ? <div className="recognition-score">
@@ -274,7 +269,7 @@ const RecognitionLabPage: React.FC = () => {
                 {image ? <p>转写后的简谱会显示在这里。</p> : <>
                   <span aria-hidden="true" className="recognition-example">3 5 (6 1′) <i>|</i></span>
                   <p>{EMPTY_IMAGE}</p>
-                  <button className="recognition-action" onClick={() => input.current?.click()}>选择简谱图片</button>
+                  <Button variant="unstyled" size={null} className="recognition-action" onClick={() => input.current?.click()}>选择简谱图片</Button>
                 </>}
               </div>}
               <RecognitionWaiting
@@ -290,16 +285,16 @@ const RecognitionLabPage: React.FC = () => {
       <section className="recognition-checks" aria-label="诊断与复核">
         <div className="recognition-check-header">
           <h2>诊断与复核</h2>
-          {image && <button type="button" className="recognition-action"
-            disabled={busy !== null} onClick={() => void recognizeImage(image)}>识别当前图</button>}
+          {image && <Button variant="unstyled" size={null} type="button" className="recognition-action"
+            disabled={busy !== null} onClick={() => void recognizeImage(image)}>识别当前图</Button>}
           <span role="status">{busy === 'loading' ? '正在读取图片…' : busy === 'recognize' ? '正在转写简谱…'
             : notice || (checking ? '正在校验源码…' : source ? `${errors.length} 个语法诊断` : '等待乐谱')}</span>
         </div>
         {error && <p className="recognition-error" role="alert">{error}</p>}
         {pendingDraft && <div className="recognition-row-review">
           <span>已生成新初稿。应用后会替换当前源码。</span>
-          <button className="recognition-action recognition-primary" onClick={() => handleUseDraft(pendingDraft)}>使用识别初稿</button>
-          <button className="recognition-action" onClick={() => setPendingDraft(null)}>保留当前稿</button>
+          <Button variant="unstyled" size={null} className="recognition-action recognition-primary" onClick={() => handleUseDraft(pendingDraft)}>使用识别初稿</Button>
+          <Button variant="unstyled" size={null} className="recognition-action" onClick={() => setPendingDraft(null)}>保留当前稿</Button>
         </div>}
         {draft?.issues.map(issue => <p className="recognition-hint" key={issue}>{issue}</p>)}
         {errors.length > 0 && <ul className="recognition-diagnostics">
@@ -312,15 +307,15 @@ const RecognitionLabPage: React.FC = () => {
             const unsupported = measures.some(measure => protectedNumbers.has(measure.number)
               && measureHasDiagnostic(measure, item));
             return <li key={index}>
-              <button className="recognition-diagnostic" onClick={() => {
+              <Button variant="unstyled" size={null} className="recognition-diagnostic" onClick={() => {
                 setLocation({ from: offset, to: offset + (item.length ?? 1) });
                 if (line && draft && rowMappingValid && draft.rows.length === lines.length) {
                   setRowIndex(lines.indexOf(line));
                   setCollapsed(false);
                 }
-              }}>第 {item.position.line} 行 · {item.message}</button>
+              }}>第 {item.position.line} 行 · {item.message}</Button>
               {unsupported && <span className="recognition-hint">原图含连音符，当前语法无法忠实表达</span>}
-              {fix && <button className="recognition-action" onClick={() => handleEdit(fix)}>合并减时线空格</button>}
+              {fix && <Button variant="unstyled" size={null} className="recognition-action" onClick={() => handleEdit(fix)}>合并减时线空格</Button>}
             </li>;
           })}
         </ul>}
@@ -341,10 +336,10 @@ const RecognitionLabPage: React.FC = () => {
           title={checking ? undefined : parsed.score?.metadata.title} draft={draft ?? pendingDraft}
           available busy={busy !== null || pendingDraft !== null} />}
         <div className="recognition-row-review">
-          <button type="button" className="recognition-action" disabled={!errors.length || busy !== null}
-            onClick={() => handleLocalRepair('all')}>修复全部报错</button>
-          <button type="button" className="recognition-action" disabled={!selected.length || !mapped || busy !== null}
-            onClick={() => handleLocalRepair('selection')}>修复所选源码</button>
+          <Button variant="unstyled" size={null} type="button" className="recognition-action" disabled={!errors.length || busy !== null}
+            onClick={() => handleLocalRepair('all')}>修复全部报错</Button>
+          <Button variant="unstyled" size={null} type="button" className="recognition-action" disabled={!selected.length || !mapped || busy !== null}
+            onClick={() => handleLocalRepair('selection')}>修复所选源码</Button>
           <span className="recognition-hint">{selected.length
             ? `已选中 ${selected.length} 行的源码` : '可在编辑器中选中需要修复的音符'}</span>
         </div>
@@ -360,14 +355,14 @@ const RecognitionLabPage: React.FC = () => {
           {lyricsMayShift && <p className="recognition-hint">建议改变了发声音符的数量，应用后请核对歌词落点。</p>}
           {source !== review.before && <p className="recognition-hint">源码已变更，请重新复核。</p>}
           <div className="recognition-actions">
-            <button className="recognition-action recognition-primary" disabled={source !== review.before}
+            <Button variant="unstyled" size={null} className="recognition-action recognition-primary" disabled={source !== review.before}
               onClick={() => {
                 if (currentSource.current !== review.before) return;
                 handleEdit(review.after);
                 setReview(null);
                 setNotice('已应用建议，可在源码中继续调整。');
-              }}>应用建议</button>
-            <button className="recognition-action" onClick={() => setReview(null)}>保留当前源码</button>
+              }}>应用建议</Button>
+            <Button variant="unstyled" size={null} className="recognition-action" onClick={() => setReview(null)}>保留当前源码</Button>
           </div>
         </div>}
 

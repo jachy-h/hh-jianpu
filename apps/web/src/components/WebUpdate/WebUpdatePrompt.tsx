@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { APP_VERSION } from '../../config';
@@ -26,20 +27,20 @@ const WebUpdatePrompt: React.FC = () => {
         <p className="mt-0.5 text-xs text-secondary">刷新后即可使用最新内容。</p>
       </div>
       <div className="flex items-center justify-end gap-2">
-        <button
+        <Button variant="unstyled" size={null}
           type="button"
           onClick={dismiss}
           className="rounded px-3 py-1.5 text-sm text-secondary transition-colors hover:bg-canvas"
         >
           稍后
-        </button>
-        <button
+        </Button>
+        <Button variant="default" size={null}
           type="button"
           onClick={reload}
           className="rounded primary-action px-3 py-1.5 text-sm font-medium"
         >
           立即刷新
-        </button>
+        </Button>
       </div>
     </div>,
     document.body,

@@ -1,3 +1,4 @@
+import { Button } from '../components/ui/shadcn';
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import TopBar from '../components/Layout/TopBar';
@@ -172,11 +173,11 @@ const HelpPage: React.FC = () => {
           </div>
           <nav aria-label="帮助目录" className="grid grid-cols-3 gap-1 p-2 md:flex md:flex-col md:px-3">
             {SECTIONS.map((section, index) => (
-              <button key={section.id} type="button" onClick={() => handleNavigate(section.id)} aria-current={activeSection === section.id ? 'location' : undefined}
+              <Button variant="unstyled" size={null} key={section.id} type="button" onClick={() => handleNavigate(section.id)} aria-current={activeSection === section.id ? 'location' : undefined}
                 className={`shrink-0 rounded-lg px-3 py-3 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${activeSection === section.id ? 'bg-link-soft font-semibold text-link' : 'text-secondary hover:bg-control hover:text-ink'}`}>
                 <span className="mr-2 hidden font-mono text-xs opacity-60 md:inline">0{index + 1}</span>{section.title}
                 <span className="ml-6 mt-1 hidden text-xs font-normal text-secondary md:block">{section.hint}</span>
-              </button>
+              </Button>
             ))}
           </nav>
         </aside>

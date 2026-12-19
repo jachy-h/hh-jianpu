@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ButtonTip from '../ui/ButtonTip';
 import Modal from '../ui/Modal';
@@ -90,14 +91,14 @@ const CommunityPracticeParticipantAvatars: React.FC<CommunityPracticeParticipant
               />
             }
           >
-            <button
+            <Button variant="unstyled" size={null}
               type="button"
               data-community-practice-avatar=""
               aria-label={copy.participantAvatarAriaLabel(nickname)}
               className={`inline-flex shrink-0 cursor-pointer rounded-full ring-2 ring-score-paper transition-transform hover:z-10 hover:-translate-y-0.5 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus${index > 0 ? ' -ml-1' : ''}`}
             >
               <CommunityAvatar avatarUrl={avatarUrl} size="xs" decorative />
-            </button>
+            </Button>
           </Tooltip>
         );
       })}
@@ -222,7 +223,7 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
         {showGrid && (
           <div className="flex min-w-0 items-center gap-1 min-[660px]:justify-end">
             <Tooltip content={copy.prevDay} placement="top">
-              <button
+              <Button variant="unstyled" size={null}
                 type="button"
                 aria-label={copy.prevDay}
                 disabled={!canPrevDay}
@@ -230,7 +231,7 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
                 className="shrink-0 rounded px-1 text-base leading-none text-secondary transition-colors enabled:hover:bg-selection enabled:hover:text-link disabled:cursor-not-allowed disabled:opacity-30"
               >
                 ‹
-              </button>
+              </Button>
             </Tooltip>
             <p aria-live="polite" className="min-w-[180px] text-xs text-secondary">
               {activeSummary && activeDay ? (
@@ -246,7 +247,7 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
               ) : summaryText}
             </p>
             <Tooltip content={copy.nextDay} placement="top">
-              <button
+              <Button variant="unstyled" size={null}
                 type="button"
                 aria-label={copy.nextDay}
                 disabled={!canNextDay}
@@ -254,7 +255,7 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
                 className="shrink-0 rounded px-1 text-base leading-none text-secondary transition-colors enabled:hover:bg-selection enabled:hover:text-link disabled:cursor-not-allowed disabled:opacity-30"
               >
                 ›
-              </button>
+              </Button>
             </Tooltip>
           </div>
         )}
@@ -321,21 +322,21 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
         <div className="ml-auto flex items-center gap-2">
           <span>{copy.scope}</span>
           {showGrid && !isTodaySelected && (
-            <button
+            <Button variant="unstyled" size={null}
               type="button"
               onClick={onBackToToday}
               className="rounded px-1 py-0.5 text-link transition-colors hover:text-link-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
               {copy.backToToday}
-            </button>
+            </Button>
           )}
-          <button
+          <Button variant="unstyled" size={null}
             type="button"
             onClick={onOpenAbout}
             className="rounded px-1 py-0.5 text-secondary transition-colors hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             {copy.about}
-          </button>
+          </Button>
         </div>
       </div>
     </section>

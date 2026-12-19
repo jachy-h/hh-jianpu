@@ -16,7 +16,7 @@ describe('全局组件实验室', () => {
 
     expect(html).toContain('components-lab');
     expect(html).toContain('href="/labs"');
-    expect(html).toContain('HH JIANPU / LAB 14');
+    expect(html).toContain('<h1>全局组件</h1>');
     expect(html).toContain('全局组件');
     for (const id of ['tooltip', 'button-tip', 'modal', 'select', 'tag', 'tag-input', 'receipt', 'loading']) {
       expect(html).toContain(`id="${id}"`);
