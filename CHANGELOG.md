@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-19
+
 ### Added
 - 社区账号未设置头像时自动获取并保存一个 xxapi 随机头像：读取资料、登录或注册后触发，并发请求共用一次补全；获取或保存失败时静默保留通用占位头像且不阻塞登录，已有头像不会被替换。社区曲谱卡片练习者头像保持按最近练习时间倒序排列（最近练习排最前）。
 
