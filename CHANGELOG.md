@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-19
+
 ### Added
 - 新增界面设计规范文档与共享基础组件（shadcn 风格 Button、Input、Textarea、Card、Badge、Tabs 及实验室页头），统一 ui-tokens 视觉变量，全站弹窗、选择器、标签与提示组件接入同一套控件规范。
 
