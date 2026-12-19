@@ -1,5 +1,5 @@
 .staff-lab {
-  --staff-paper: #fffdf5;
+  --staff-paper: var(--hh-surface);
   --staff-ink: #273832;
   --staff-accent: #ae482d;
   padding-inline: clamp(14px, 5vw, 72px);
@@ -91,9 +91,8 @@
 
 .staff-sheet {
   padding: clamp(8px, 2vw, 23px);
-  border: 1px solid #dcd5c4;
-  border-top: 3px double #a49d89;
-  border-radius: 2px;
+  border: 1px solid var(--hh-border);
+  border-radius: var(--ui-radius-panel);
   background: var(--staff-paper);
   color: var(--staff-ink);
 }

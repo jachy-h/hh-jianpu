@@ -1,6 +1,6 @@
 .lab-page-heading {
   flex: none;
-  width: min(100%, 70rem);
+  width: min(100%, var(--lab-content-width, 70rem));
   margin: 0 auto clamp(16px, 3vw, 28px);
   padding-bottom: clamp(12px, 2vw, 20px);
   border-bottom: 1px solid var(--hh-border);
@@ -55,6 +55,7 @@
 .artwork-studio-prompt-fields :is(input, textarea), .artwork-studio-ideation-controls textarea { background: var(--hh-surface); }
 
 main.lab-shell {
+  --lab-content-width: 70rem;
   padding-inline: clamp(16px, 4vw, 40px);
   padding-top: clamp(18px, 3vw, 32px);
 }

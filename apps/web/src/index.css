@@ -54,8 +54,8 @@
     @apply cursor-not-allowed border-divider bg-disabled text-muted opacity-100;
   }
 
-  .editor-page .topbar-action:not(:disabled) {
-    @apply bg-control text-ink hover:bg-selection hover:text-link;
+  .editor-page .topbar-action:not(:disabled):not([data-active]) {
+    @apply bg-transparent text-ink hover:bg-selection hover:text-link;
   }
 
   .editor-page .topbar-action[data-active] {
@@ -233,7 +233,7 @@ video {
 /* 编辑工具栏与「折叠」按钮同一行，左侧留出按钮宽度。 */
 @media (min-width: 768px) {
   .editor-page #panel-editor .editor-toolbar {
-    padding-left: 2.75rem;
+    padding-inline-start: 2.5rem;
   }
 
   /* 折叠按钮在源码工具栏内垂直居中。 */
