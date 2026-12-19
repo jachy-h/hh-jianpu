@@ -260,6 +260,8 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
       state: EditorState.create({
         doc: value,
         extensions: buildExtensions((newVal) => {
+          // 外部 value 已由调用方应用，CodeMirror 同步时无需再次触发保存。
+          if (internalValueRef.current === newVal) return;
           internalValueRef.current = newVal;
           callbacksRef.current.onChange(newVal);
         }, range => callbacksRef.current.onSelectionChange?.(range)),

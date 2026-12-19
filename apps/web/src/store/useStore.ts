@@ -395,6 +395,7 @@ export const useStore = create<AppState>((set, get) => {
       let saved = edit.targetId ? updateMyScore(edit.targetId, { source: edit.source, title }) : null;
       if (!saved) saved = createMyScore(edit.source, title);
       // 主库成功后立即绑定 ID，恢复状态单独写入失败时重试不会重复建谱。
+      if (pendingEdit === edit) pendingEdit.targetId = saved.id;
       set({ currentScoreId: saved.id, myScores: loadMyScores() });
 
       const scoreTempo = score?.metadata?.tempo;
@@ -425,6 +426,51 @@ export const useStore = create<AppState>((set, get) => {
       });
       return 'failed';
     }
+  };
+
+  const queueSourceEdit = (s: string, immediatePreview = false): void => {
+    if (s !== get().source && (get().player.status !== 'idle' || get().isLoading || get().isMetronomeActive)) {
+      get().stop();
+    }
+    if (get().loopSelection || get().loopModeActive) {
+      get().player.setLoopRange(null);
+      set({ loopSelection: null, loopModeActive: false });
+    }
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+    }
+    const edit = { source: s, targetId: get().currentScoreId, revision: ++editRevision };
+    pendingEdit = edit;
+    const draftSaved = savePersistedState(buildPersistedState(s, get().tempo, get().playDelay, edit.targetId));
+    set({
+      source: s,
+      isAutoSaving: true,
+      saveStatus: draftSaved ? 'saving' : 'error',
+      saveError: draftSaved ? null : '本地草稿保存失败，请及时下载备份。',
+      duplicateScore: null,
+    });
+    if (parseDebounceTimer) clearTimeout(parseDebounceTimer);
+    parseDebounceTimer = null;
+    const updatePreview = () => {
+      parseDebounceTimer = null;
+      if (edit.revision !== editRevision) return;
+      const parsed = parseSource(s);
+      parsedSource = s;
+      const scoreTempo = parsed.score?.metadata?.tempo;
+      if (scoreTempo) player.setTempo(Math.round(scoreTempo * get().practiceSpeed));
+      set({
+        score: parsed.score,
+        parseErrors: parsed.parseErrors,
+        ...(scoreTempo ? { tempo: scoreTempo } : {}),
+      });
+    };
+    if (immediatePreview) updatePreview();
+    else parseDebounceTimer = setTimeout(updatePreview, 300);
+    debounceTimer = setTimeout(() => {
+      if (pendingEdit?.revision !== edit.revision) return;
+      debounceTimer = null;
+      if (commitEdit(edit) === 'saved') pendingEdit = null;
+    }, AUTO_SAVE_DELAY_MS);
   };
 
   const flushPendingEdit = (): boolean => {
@@ -536,47 +582,7 @@ export const useStore = create<AppState>((set, get) => {
 
   return {
     source: initialSource,
-    setSource: (s: string) => {
-      if (s !== get().source && (get().player.status !== 'idle' || get().isLoading || get().isMetronomeActive)) {
-        get().stop();
-      }
-      if (get().loopSelection || get().loopModeActive) {
-        get().player.setLoopRange(null);
-        set({ loopSelection: null, loopModeActive: false });
-      }
-      if (debounceTimer) {
-        clearTimeout(debounceTimer);
-      }
-      const edit = { source: s, targetId: get().currentScoreId, revision: ++editRevision };
-      pendingEdit = edit;
-      const draftSaved = savePersistedState(buildPersistedState(s, get().tempo, get().playDelay, edit.targetId));
-      set({
-        source: s,
-        isAutoSaving: true,
-        saveStatus: draftSaved ? 'saving' : 'error',
-        saveError: draftSaved ? null : '本地草稿保存失败，请及时下载备份。',
-        duplicateScore: null,
-      });
-      if (parseDebounceTimer) clearTimeout(parseDebounceTimer);
-      parseDebounceTimer = setTimeout(() => {
-        if (edit.revision !== editRevision) return;
-        const parsed = parseSource(s);
-        parsedSource = s;
-        const scoreTempo = parsed.score?.metadata?.tempo;
-        if (scoreTempo) player.setTempo(Math.round(scoreTempo * get().practiceSpeed));
-        set({
-          score: parsed.score,
-          parseErrors: parsed.parseErrors,
-          ...(scoreTempo ? { tempo: scoreTempo } : {}),
-        });
-        parseDebounceTimer = null;
-      }, 300);
-      debounceTimer = setTimeout(() => {
-        if (pendingEdit?.revision !== edit.revision) return;
-        debounceTimer = null;
-        if (commitEdit(edit) === 'saved') pendingEdit = null;
-      }, AUTO_SAVE_DELAY_MS);
-    },
+    setSource: queueSourceEdit,
 
     setSourceImmediate: (s: string) => {
       if (!flushPendingEdit()) return;
@@ -973,12 +979,8 @@ export const useStore = create<AppState>((set, get) => {
       const { ocrResult, source } = get();
       if (!ocrResult) return;
 
-      if (mode === 'replace') {
-        get().setSourceImmediate(ocrResult.source);
-      } else if (mode === 'append') {
-        const newSource = source + '\n\n' + ocrResult.source;
-        get().setSourceImmediate(newSource);
-      }
+      const importedSource = mode === 'replace' ? ocrResult.source : source + '\n\n' + ocrResult.source;
+      queueSourceEdit(importedSource, true);
 
       // 应用后清除 OCR 状态
       get().clearOCRState();

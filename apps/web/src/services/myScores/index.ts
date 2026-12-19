@@ -47,9 +47,12 @@ import {
   deletePracticeForScore,
   ensurePracticeBaseline,
   getDerivedPractice,
+  getPracticeDirectoryError,
   mergePracticeSessionsIntoStorage,
   recordPracticeSessionWithId,
+  scanPracticeSessionsFromFileSystem,
   serializePracticeSessionsSnapshot,
+  subscribePracticeDirectoryError,
 } from '../practiceSessions';
 import { deleteRecordingsForScore } from '../recordings';
 
@@ -149,16 +152,29 @@ const filesystemSyncListeners = new Set<(state: FilesystemSyncState) => void>();
 
 function setFilesystemSyncState(state: FilesystemSyncState): void {
   filesystemSyncState = state;
-  filesystemSyncListeners.forEach((listener) => listener(state));
+  filesystemSyncListeners.forEach(listener => listener(getFilesystemSyncState()));
 }
 
 export function getFilesystemSyncState(): FilesystemSyncState {
+  const practiceError = getPracticeDirectoryError();
+  if (practiceError && filesystemSyncState.status !== 'error') {
+    return {
+      ...filesystemSyncState,
+      status: 'error',
+      error: practiceError.permissionDenied ? DIRECTORY_PERMISSION_HINT : practiceError.message,
+      permissionDenied: practiceError.permissionDenied,
+    };
+  }
   return filesystemSyncState;
 }
 
 export function subscribeFilesystemSync(listener: (state: FilesystemSyncState) => void): () => void {
   filesystemSyncListeners.add(listener);
-  return () => filesystemSyncListeners.delete(listener);
+  const unsubscribePractice = subscribePracticeDirectoryError(() => listener(getFilesystemSyncState()));
+  return () => {
+    filesystemSyncListeners.delete(listener);
+    unsubscribePractice();
+  };
 }
 
 /** 页面内用户点击时调用：静默检查失败后，向浏览器请求已保存目录的权限。 */
@@ -172,6 +188,7 @@ export async function retryFilesystemSync(): Promise<void> {
   // 按钮点击仍在用户手势内，静默检查失败时可以补一次授权请求。
   await requestSavedDirectoryPermission();
   await scanScoresFromFileSystem();
+  await scanPracticeSessionsFromFileSystem();
 }
 
 /**
@@ -190,11 +207,12 @@ export async function reauthorizeFilesystemSync(): Promise<boolean> {
     return false;
   }
   await scanScoresFromFileSystem();
-  return filesystemSyncState.status === 'saved';
+  await scanPracticeSessionsFromFileSystem();
+  return getFilesystemSyncState().status === 'saved';
 }
 
 export function getFilesystemSyncError(): string | null {
-  return lastFilesystemSyncError;
+  return getFilesystemSyncState().error;
 }
 
 // ============================================================

@@ -62,6 +62,27 @@ const EMPTY_SNAPSHOT: PracticeSessionsSnapshot = { sessions: [], baselines: {}, 
 let cache: PracticeSessionsSnapshot | null = null;
 let cacheRaw: string | null = null;
 let syncQueue: Promise<void> = Promise.resolve();
+interface PracticeDirectoryError {
+  readonly message: string;
+  readonly permissionDenied: boolean;
+}
+let directoryError: PracticeDirectoryError | null = null;
+const directoryErrorListeners = new Set<() => void>();
+
+export function getPracticeDirectoryError(): PracticeDirectoryError | null {
+  return directoryError;
+}
+
+export function subscribePracticeDirectoryError(listener: () => void): () => void {
+  directoryErrorListeners.add(listener);
+  return () => directoryErrorListeners.delete(listener);
+}
+
+function setPracticeDirectoryError(error: PracticeDirectoryError | null): void {
+  if (directoryError?.message === error?.message && directoryError?.permissionDenied === error?.permissionDenied) return;
+  directoryError = error;
+  directoryErrorListeners.forEach(listener => listener());
+}
 
 function sanitizeSession(value: unknown): PracticeSession | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -194,8 +215,9 @@ export function loadPracticeSessions(): PracticeSessionsSnapshot {
 function persistPracticeSessions(snapshot: PracticeSessionsSnapshot): PracticeSessionsSnapshot {
   cache = snapshot;
   try {
-    cacheRaw = JSON.stringify(snapshot);
-    localStorage.setItem(STORAGE_KEY, cacheRaw);
+    const raw = JSON.stringify(snapshot);
+    localStorage.setItem(STORAGE_KEY, raw);
+    cacheRaw = raw;
   } catch {
     // 存储不可用时不阻塞播放或录音，次数最多缺失这一次。
   }
@@ -314,46 +336,70 @@ async function readSnapshotFromDirectory(handle: FileSystemDirectoryHandle): Pro
   return parsed;
 }
 
+async function isCurrentDirectory(handle: FileSystemDirectoryHandle): Promise<boolean> {
+  const current = await getActiveDirectoryHandle();
+  if (!current) throw new DOMException('练习记录备份需要重新授权', 'NotAllowedError');
+  return handle === current || await handle.isSameEntry?.(current) === true;
+}
+
 async function writeSnapshotToDirectory(
   handle: FileSystemDirectoryHandle,
   snapshot: PracticeSessionsSnapshot,
-): Promise<void> {
+): Promise<boolean> {
   const fileHandle = await handle.getFileHandle(PRACTICE_SESSIONS_FILE_NAME, { create: true });
   const content = serializeSnapshot(snapshot);
-  if (await (await fileHandle.getFile()).text() === content) return;
+  const unchanged = await (await fileHandle.getFile()).text() === content;
+  if (!await isCurrentDirectory(handle)) return false;
+  if (unchanged) return true;
   const writable = await fileHandle.createWritable();
-  await writable.write(content);
-  await writable.close();
+  let committed = false;
+  try {
+    await writable.write(content);
+    if (!await isCurrentDirectory(handle)) return false;
+    await writable.close();
+    committed = true;
+    return true;
+  } finally {
+    if (!committed) await writable.abort?.().catch(() => undefined);
+  }
 }
 
-/**
- * 与目录里的会话合并后写回。
- * 未选择目录或权限暂失时只保留浏览器副本。
- */
-export async function syncPracticeSessionsToFileSystem(): Promise<void> {
+function queuePracticeDirectorySync(): Promise<void> {
+  // 排队时绑定目录，避免切换目录后把旧任务写到新位置。
+  const requested = getActiveDirectoryHandle().then(handle => ({ handle }), (error: unknown) => ({ error }));
   syncQueue = syncQueue.then(async () => {
-    const handle = await getActiveDirectoryHandle().catch(() => null);
-    if (!handle) return;
-    const local = loadPracticeSessions();
-    const disk = await readSnapshotFromDirectory(handle);
-    const merged = mergePracticeSessions(local, disk);
-    persistPracticeSessions(merged);
-    await writeSnapshotToDirectory(handle, merged);
-  }).catch(() => undefined);
-  await syncQueue;
+    const result = await requested;
+    if ('error' in result) throw result.error;
+    const { handle } = result;
+    if (!handle || !await isCurrentDirectory(handle)) return;
+    for (;;) {
+      const disk = await readSnapshotFromDirectory(handle);
+      if (!await isCurrentDirectory(handle)) return;
+      const merged = mergePracticeSessions(loadPracticeSessions(), disk);
+      persistPracticeSessions(merged);
+      if (!await writeSnapshotToDirectory(handle, merged)) return;
+      // 写盘期间的本地变化需要再次合并。每次重读目录以保留其他环境已提交的记录。
+      if (loadPracticeSessions() === merged) break;
+    }
+    setPracticeDirectoryError(null);
+  }).catch((error: unknown) => {
+    setPracticeDirectoryError({
+      message: error instanceof Error ? error.message : '练习记录备份失败，请重试。',
+      permissionDenied: error instanceof DOMException && error.name === 'NotAllowedError',
+    });
+  });
+  return syncQueue;
+}
+
+/** 与目录里的会话合并后写回。目录失败时保留浏览器副本。 */
+export function syncPracticeSessionsToFileSystem(): Promise<void> {
+  return queuePracticeDirectorySync();
 }
 
 /** 读取目录会话并合入本地，再把合并结果写回目录。 */
 export async function scanPracticeSessionsFromFileSystem(): Promise<PracticeSessionsSnapshot> {
-  const handle = await getActiveDirectoryHandle().catch(() => null);
-  if (!handle) return loadPracticeSessions();
-  const disk = await readSnapshotFromDirectory(handle).catch(() => null);
-  if (!disk) return loadPracticeSessions();
-  const merged = mergePracticeSessions(loadPracticeSessions(), disk);
-  persistPracticeSessions(merged);
-  syncQueue = syncQueue.then(() => writeSnapshotToDirectory(handle, merged)).catch(() => undefined);
-  await syncQueue;
-  return merged;
+  await queuePracticeDirectorySync();
+  return loadPracticeSessions();
 }
 
 /** 把本地会话合并进已有数据（备份恢复），并异步镜像到目录。 */
