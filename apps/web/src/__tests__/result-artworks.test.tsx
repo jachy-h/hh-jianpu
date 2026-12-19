@@ -5,7 +5,7 @@ import { ARTWORK_LABELS } from '../features/recording-result-lab/config';
 import { GALLERY_SCRIM_STOPS, GALLERY_THEME, LEGACY_XIAO_THEME, buildScrimGradient } from '../components/Player/result-templates/posterTheme';
 import { paintMoonlitPoster } from '../components/Player/result-templates/exportMoonlitResult';
 import { MoonlitResult } from '../components/Player/result-templates/MoonlitResult';
-import { recordingResultTemplates } from '../components/Player/result-templates';
+import { recordingResultTemplates, resolveResultArtwork } from '../components/Player/result-templates';
 import type { RecordingResultTemplateProps } from '../components/Player/result-templates/types';
 import {
   XIAO_ARTWORKS, getXiaoArtworkById, pickRandomXiaoArtwork, presentationForXiaoArtwork,
@@ -132,6 +132,21 @@ describe('结算页箫插画池', () => {
     expect(texts).toEqual(expect.arrayContaining(['小星星', '92', '分', 'GREAT · 很棒', '2026.12.15 · 哈哈简谱', '同一小节，每次都不同。', 'No bar is ever played twice.']));
     expect(texts).not.toContain('● 全曲   ○ 片段');
     expect(texts.some(text => text.includes('% 优秀'))).toBe(false);
+  });
+
+  it('结算模板按乐器提供完整插画目录，并按 id 解析或回退默认插画', () => {
+    expect(recordingResultTemplates.xiao.artworks.map(artwork => artwork.id)).toEqual(XIAO_ARTWORKS.map(artwork => artwork.id));
+    expect(recordingResultTemplates.xiao.artworks.every(artwork => Boolean(artwork.source && artwork.label && artwork.theme))).toBe(true);
+    expect(recordingResultTemplates.harmonica.artworks.map(artwork => artwork.id)).toContain('harmonica');
+    expect(recordingResultTemplates.harmonica.artworks[0].theme.paper).toBe('#24385a');
+    expect(recordingResultTemplates.harmonica.artworks[0].layout).toBe('classic');
+
+    expect(resolveResultArtwork(recordingResultTemplates.xiao, 'xiao-04-anime').label).toBe('日系动画');
+    expect(resolveResultArtwork(recordingResultTemplates.xiao, 'missing').id)
+      .toBe(recordingResultTemplates.xiao.defaultArtwork.id);
+    expect(resolveResultArtwork(recordingResultTemplates.xiao).id)
+      .toBe(recordingResultTemplates.xiao.defaultArtwork.id);
+    expect(resolveResultArtwork(recordingResultTemplates.harmonica, 'missing').id).toBe('harmonica');
   });
 
   it('新版本箫插画的隐藏项仍独立生效', () => {

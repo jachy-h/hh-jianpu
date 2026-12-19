@@ -55,7 +55,7 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
               type="button"
               onClick={() => setActiveId(item.id)}
               aria-pressed={item.id === activeId}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-link ${
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
                 item.id === activeId
                   ? 'bg-link-soft text-link'
                   : 'text-secondary hover:bg-score-paper hover:text-ink'
@@ -77,7 +77,7 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
             <button
               type="button"
               onClick={handleReset}
-              className="rounded-md border border-divider bg-score-paper px-2 py-1 font-medium text-secondary hover:bg-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-link"
+              className="rounded-md border border-divider bg-score-paper px-2 py-1 font-medium text-secondary hover:bg-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
             >
               恢复示例
             </button>

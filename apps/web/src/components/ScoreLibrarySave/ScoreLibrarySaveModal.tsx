@@ -127,7 +127,7 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
               maxLength={120}
               data-modal-autofocus
               disabled={isSaving}
-              className="w-full rounded-lg border border-divider bg-paper px-3 py-2 text-sm outline-none transition-colors focus:border-select-border focus:ring-2 focus:ring-focus disabled:opacity-60"
+              className="w-full rounded-lg border border-divider bg-paper px-3 py-2 text-sm outline-none transition-colors focus:border-focus focus:ring-2 focus:ring-focus disabled:opacity-60"
             />
           </label>
 
@@ -153,7 +153,7 @@ export const ScoreLibrarySaveModal: React.FC<ScoreLibrarySaveModalProps> = ({
                 maxLength={40}
                 placeholder="例如：我的收藏"
                 disabled={isSaving}
-                className="w-full rounded-lg border border-divider bg-paper px-3 py-2 text-sm outline-none transition-colors focus:border-select-border focus:ring-2 focus:ring-focus disabled:opacity-60"
+                className="w-full rounded-lg border border-divider bg-paper px-3 py-2 text-sm outline-none transition-colors focus:border-focus focus:ring-2 focus:ring-focus disabled:opacity-60"
               />
               <span className="block text-xs text-secondary">新分类会自动启用并排在现有分类之后。</span>
             </label>

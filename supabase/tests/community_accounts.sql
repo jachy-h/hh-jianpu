@@ -84,20 +84,33 @@ begin
   assert result->>'status' = 'published' and result->>'version' = '1';
   score_id := (result->>'id')::uuid;
   assert public.update_community_nickname(' 新昵称 ') = '新昵称';
+  -- 公开视图展示分享人昵称，公开时间只保留北京日期。
   assert (select nickname from public.community_score_feed where id = score_id) = '新昵称';
+  assert (select updated_at from public.community_score_feed where id = score_id) ~ '^\d{4}-\d{2}-\d{2}$';
+  assert (select created_at from public.community_score_feed where id = score_id) ~ '^\d{4}-\d{2}-\d{2}$';
 
   perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000032', true);
   perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000032"}', true);
   assert public.get_community_profile() = 'second_test';
-  result := public.publish_community_score(score_title, 'Q 4 3 2 1 |', gen_random_uuid(), score_id, 1);
-  assert result->>'status' = 'conflict' and not (result->>'can_overwrite')::boolean;
+  -- 已发布曲谱不可覆盖；源码不同时沿用同名也会作为新曲谱发布。
+  result := public.publish_community_score(score_title, 'Q 4 3 2 1 |', gen_random_uuid());
+  assert result->>'status' = 'published' and result->>'version' = '1';
+  assert (result->>'id')::uuid <> score_id;
+  begin
+    perform public.publish_community_score(score_title, 'Q 1 1 1 1 |', gen_random_uuid(), score_id, 1);
+    raise exception 'Published scores must be immutable';
+  exception when invalid_parameter_value then
+    null;
+  end;
+  assert (select source from public.community_scores where id = score_id) = 'Q 1 2 3 4 |';
 end;
 $$;
 
 set local role anon;
 do $$
 begin
-  assert exists (select id from public.community_score_feed where nickname = '新昵称');
+  assert exists (select id from public.community_score_feed where id is not null and nickname is not null);
+  assert exists (select nickname from public.community_score_feed where nickname is not null);
   assert exists (select short_id from public.community_score_feed where short_id ~ '^c_[0-9a-z]{12,}$');
   begin
     perform code_hash from public.community_invites;

@@ -10,7 +10,7 @@
 .instrument-follow-buttons button:first-child { border-color: var(--hh-focus); background: var(--hh-primary); color: var(--hh-primary-foreground); }
 .instrument-follow-buttons button:disabled { opacity: .5; }
 .instrument-layout-controls button:focus-visible,
-.instrument-follow-buttons button:focus-visible { outline: 2px solid var(--hh-focus); outline-offset: 3px; }
+.instrument-follow-buttons button:focus-visible { outline: 2px solid var(--hh-outline); outline-offset: 3px; }
 .instrument-follow-controls { display: grid; gap: 8px; align-items: end; margin-bottom: 8px; font: 14px/1.4 sans-serif; }
 .instrument-field { min-width: 0; display: grid; gap: 3px; }
 .instrument-follow-buttons { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -121,7 +121,7 @@
 .instrument-mode-controls button:focus-visible,
 .follow-tuner button:focus-visible,
 .xiao-preview button:focus-visible {
-  outline: 2px solid var(--hh-focus);
+  outline: 2px solid var(--hh-outline);
   outline-offset: 2px;
 }
 
@@ -358,7 +358,7 @@
 .follow-note-mark { position: absolute; top: 1px; right: 3px; font: 700 10px/1 sans-serif; }
 .follow-note-buttons button:hover { border-color: var(--hh-focus); }
 .follow-note-buttons button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--hh-focus); }
-.follow-note-buttons button:focus-visible { outline: 2px solid var(--hh-focus); outline-offset: 2px; }
+.follow-note-buttons button:focus-visible { outline: 2px solid var(--hh-outline); outline-offset: 2px; }
 
 @media (min-width: 680px) {
   .follow-note-register { grid-template-columns: 7rem minmax(0, 1fr); align-items: center; gap: 8px; }

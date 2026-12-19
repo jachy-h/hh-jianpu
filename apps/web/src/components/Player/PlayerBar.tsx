@@ -83,7 +83,7 @@ interface PlayerBarProps {
 }
 
 const optionButtonClass = (active: boolean) =>
-  `rounded-xl border px-3 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${
+  `rounded-xl border px-3 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
     active
       ? 'selected-control font-medium'
       : 'secondary-control'
@@ -330,7 +330,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
             aria-pressed={!mutedVoices.includes(voice.id)}
             aria-label={`${voice.name}声部${mutedVoices.includes(voice.id) ? '已静音' : '发声中'}`}
             onClick={() => onVoiceMutedChange?.(voice.id, !mutedVoices.includes(voice.id))}
-            className={`rounded border px-2 py-1 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${mutedVoices.includes(voice.id) ? 'secondary-control' : 'selected-control'}`}>
+            className={`rounded border px-2 py-1 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${mutedVoices.includes(voice.id) ? 'secondary-control' : 'selected-control'}`}>
             {voice.name} {mutedVoices.includes(voice.id) ? '静音' : '发声'}
           </button>)}
 
@@ -345,7 +345,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         <Tooltip content={loopModeActive ? '退出循环练习' : '开启循环练习'} placement="top">
           <button type="button" aria-pressed={loopModeActive} onClick={onToggleLoopMode}
             aria-label={loopModeActive ? '退出循环练习' : '开启循环练习'}
-            className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link sm:h-auto sm:px-3 sm:py-2 ${loopModeActive ? 'selected-control' : 'secondary-control'}`}>
+            className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:h-auto sm:px-3 sm:py-2 ${loopModeActive ? 'selected-control' : 'secondary-control'}`}>
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M17 2l4 4-4 4" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v2a4 4 0 0 1-4 4H3" />
             </svg>

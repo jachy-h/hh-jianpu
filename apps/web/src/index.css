@@ -11,7 +11,7 @@
   .selected-control,
   .danger-action,
   .ghost-control {
-    @apply transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link;
+    @apply transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus;
   }
 
   .primary-action,
@@ -37,7 +37,7 @@
 
 
   .field-control {
-    @apply rounded-md border border-control-border bg-paper text-ink transition-colors hover:border-focus focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:border-divider disabled:bg-disabled disabled:text-muted;
+    @apply rounded-md border border-control-border bg-paper text-ink transition-colors hover:border-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:border-divider disabled:bg-disabled disabled:text-muted;
   }
 
   .danger-action {
@@ -61,7 +61,7 @@
   }
 
   .editor-page .topbar-action:focus-visible {
-    @apply outline outline-2 outline-offset-2 outline-link ring-0;
+    @apply outline outline-2 outline-offset-2 outline-focus ring-0;
   }
 }
 
@@ -107,7 +107,7 @@ button {
 }
 
 :where(button, a, select, input, textarea, [role='button'], [tabindex]):focus-visible {
-  outline: 2px solid var(--hh-focus);
+  outline: 2px solid var(--hh-outline);
   outline-offset: 2px;
 }
 
@@ -359,6 +359,17 @@ video {
 @media (prefers-reduced-motion: reduce) {
   .practice-heatmap-cell {
     animation: none;
+  }
+}
+
+/* 「我的谱子」底部练习记录栏：手机横屏或矮屏取消吸底，避免遮住曲谱。 */
+@media (orientation: landscape) and (max-width: 767.98px), (max-height: 560px) {
+  .my-scores-footer {
+    position: static !important;
+  }
+
+  .my-scores-footer::before {
+    display: none;
   }
 }
 

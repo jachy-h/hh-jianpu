@@ -18,7 +18,7 @@
 
 .labs-gallery { margin-top:28px; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:16px; }
 .labs-item { display:flex; flex-direction:column; min-width:0; overflow:hidden; border:1px solid var(--hh-border); border-radius:12px; background:var(--hh-surface); color:inherit; text-decoration:none; transition:transform .24s cubic-bezier(.23,1,.32,1), border-color .24s, box-shadow .24s; }
-.labs-item:focus-visible { border-color:var(--hh-link); }
+.labs-item:focus-visible { border-color:var(--hh-outline); }
 .labs-item:active { transform:scale(.995); }
 .labs-cover { position:relative; aspect-ratio:16/9; overflow:hidden; border-bottom:1px solid var(--hh-border); background:var(--hh-background); }
 .labs-cover svg { display:block; width:100%; height:100%; transition:transform .5s cubic-bezier(.23,1,.32,1); }
@@ -31,8 +31,8 @@
 .labs-cover--timbres { background:var(--hh-text-primary); }
 .labs-cover--recognition { background:var(--hh-surface); }
 .labs-cover--layout { background:var(--hh-background); }
+.labs-cover--components { background:var(--hh-primary-soft); }
 .labs-cover--beat { background:var(--hh-text-primary); }
-.labs-cover--magnetic { background:var(--hh-primary-soft); }
 .labs-cover--symbol { background:var(--hh-accent-soft); }
 
 .labs-item-body { display:flex; flex:1; flex-direction:column; gap:6px; padding:12px 14px 14px; }

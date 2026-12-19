@@ -1,7 +1,7 @@
 import React from 'react';
 
 export type LabCoverKind =
-  | 'difficulty'
+  | 'components'
   | 'staff'
   | 'artwork'
   | 'result'
@@ -11,7 +11,6 @@ export type LabCoverKind =
   | 'recognition'
   | 'layout'
   | 'beat'
-  | 'magnetic'
   | 'symbol';
 
 interface LabCoverProps {
@@ -32,8 +31,8 @@ export const LabCover: React.FC<LabCoverProps> = ({ kind }) => (
 
 function renderArtwork(kind: LabCoverKind): React.ReactNode {
   switch (kind) {
-    case 'difficulty':
-      return <DifficultyCover />;
+    case 'components':
+      return <ComponentsCover />;
     case 'staff':
       return <StaffCover />;
     case 'artwork':
@@ -52,43 +51,10 @@ function renderArtwork(kind: LabCoverKind): React.ReactNode {
       return <LayoutCover />;
     case 'beat':
       return <BeatCover />;
-    case 'magnetic':
-      return <MagneticCover />;
     case 'symbol':
       return <SymbolCover />;
   }
 }
-
-const DifficultyCover: React.FC = () => {
-  const groups = [
-    [44, 52],
-    [70, 48],
-    [34, 58],
-    [82, 64],
-    [96, 40],
-    [50, 66],
-  ] as const;
-
-  return (
-    <>
-      <g stroke="var(--hh-border)" strokeWidth="1" strokeDasharray="3 7">
-        <line x1="44" y1="158" x2="356" y2="158" />
-        <line x1="44" y1="122" x2="356" y2="122" />
-        <line x1="44" y1="86" x2="356" y2="86" />
-      </g>
-      {groups.map(([xiao, harmonica], index) => {
-        const x = 62 + index * 48;
-        return (
-          <g key={index}>
-            <rect x={x} y={194 - xiao} width="9" height={xiao} rx="3" fill="var(--hh-link)" />
-            <rect x={x + 12} y={194 - harmonica} width="9" height={harmonica} rx="3" fill="var(--hh-accent-warm)" />
-          </g>
-        );
-      })}
-      <line x1="46" y1="194" x2="354" y2="194" stroke="var(--hh-text-secondary)" strokeWidth="1.5" />
-    </>
-  );
-};
 
 const StaffCover: React.FC = () => (
   <>
@@ -398,50 +364,51 @@ const BeatCover: React.FC = () => (
   </>
 );
 
-const MagneticCover: React.FC = () => {
-  const nodes = [
-    [94, 106, 14],
-    [144, 76, 14],
-    [200, 66, 20],
-    [256, 76, 14],
-    [306, 106, 14],
-  ] as const;
-
-  return (
-    <>
-      <path
-        d="M52 178 C92 28 308 28 348 178"
-        fill="none"
-        stroke="var(--hh-link)"
-        strokeWidth="1.5"
-        strokeDasharray="4 9"
-        opacity="0.45"
-      />
-      {nodes.map(([x, y, radius], index) => {
-        const active = index === 2;
-        return (
-          <g key={index}>
-            <circle
-              cx={x}
-              cy={y}
-              r={radius}
-              fill={active ? 'var(--hh-link)' : 'var(--hh-surface)'}
-              stroke={active ? 'var(--hh-link)' : 'var(--hh-border)'}
-              strokeWidth="1.5"
-            />
-            <circle cx={x} cy={y} r={active ? 5 : 3.5} fill={active ? 'var(--hh-surface)' : 'var(--hh-control-border)'} />
-          </g>
-        );
-      })}
-      <path d="M200 66 L216 134" stroke="var(--hh-link)" strokeWidth="1.3" strokeDasharray="3 5" opacity="0.5" />
-      <path
-        d="M207 126 L227 143 L213 151 L207 137 Z"
-        fill="var(--hh-text-primary)"
-      />
-      <circle cx="200" cy="205" r="4" fill="var(--hh-accent)" />
-    </>
-  );
-};
+const ComponentsCover: React.FC = () => (
+  <>
+    <rect x="58" y="38" width="284" height="174" rx="12" fill="var(--hh-surface)" stroke="var(--hh-border)" />
+    <g>
+      <rect x="76" y="56" width="96" height="26" rx="8" fill="var(--hh-text-primary)" />
+      <path d="M90 82 L98 90 L106 82 Z" fill="var(--hh-text-primary)" />
+      <line x1="88" y1="65" x2="140" y2="65" stroke="var(--hh-surface)" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
+      <line x1="88" y1="73" x2="122" y2="73" stroke="var(--hh-surface)" strokeWidth="2" strokeLinecap="round" opacity="0.45" />
+    </g>
+    <g>
+      <rect x="188" y="56" width="136" height="26" rx="6" fill="var(--hh-background)" stroke="var(--hh-control-border)" />
+      <line x1="198" y1="69" x2="272" y2="69" stroke="var(--hh-text-secondary)" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
+      <path d="m306 65 5 6 5-6" fill="none" stroke="var(--hh-text-secondary)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+    <g>
+      <rect x="76" y="100" width="40" height="20" rx="10" fill="var(--hh-link)" />
+      <circle cx="106" cy="110" r="7" fill="var(--hh-surface)" />
+      <line x1="128" y1="105" x2="192" y2="105" stroke="var(--hh-text-primary)" strokeWidth="2.4" strokeLinecap="round" opacity="0.75" />
+      <line x1="128" y1="116" x2="168" y2="116" stroke="var(--hh-text-secondary)" strokeWidth="2" strokeLinecap="round" opacity="0.45" />
+    </g>
+    <g>
+      <rect x="76" y="136" width="64" height="20" rx="4" fill="var(--hh-surface)" stroke="var(--hh-border)" />
+      <rect x="76" y="136" width="13" height="20" rx="3" fill="var(--hh-text-primary)" />
+      <line x1="97" y1="146" x2="130" y2="146" stroke="var(--hh-text-primary)" strokeWidth="2" strokeLinecap="round" opacity="0.75" />
+      <rect x="148" y="136" width="52" height="20" rx="4" fill="none" stroke="var(--hh-link)" strokeWidth="1.3" strokeDasharray="3 4" opacity="0.7" />
+      <path d="M156 146 H164 M160 142 V150" stroke="var(--hh-link)" strokeWidth="1.6" strokeLinecap="round" />
+      <line x1="170" y1="146" x2="190" y2="146" stroke="var(--hh-link)" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
+      <rect x="208" y="136" width="70" height="20" rx="4" fill="var(--hh-surface)" stroke="var(--hh-border)" />
+      <rect x="208" y="136" width="13" height="20" rx="3" fill="var(--hh-text-primary)" />
+      <line x1="229" y1="146" x2="268" y2="146" stroke="var(--hh-text-primary)" strokeWidth="2" strokeLinecap="round" opacity="0.75" />
+    </g>
+    <g>
+      <rect x="76" y="166" width="112" height="28" rx="6" fill="var(--hh-background)" stroke="var(--hh-border)" />
+      <circle cx="92" cy="180" r="6" fill="none" stroke="var(--hh-link)" strokeWidth="2" opacity="0.7" />
+      <line x1="106" y1="176" x2="166" y2="176" stroke="var(--hh-text-secondary)" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
+      <line x1="106" y1="184" x2="142" y2="184" stroke="var(--hh-text-secondary)" strokeWidth="1.6" strokeLinecap="round" opacity="0.35" />
+    </g>
+    <g>
+      <circle cx="292" cy="180" r="13" fill="none" stroke="var(--hh-border)" strokeWidth="2.4" />
+      <path d="M292 167 A13 13 0 0 1 304 176" fill="none" stroke="var(--hh-link)" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="292" cy="180" r="3" fill="var(--hh-link)" />
+    </g>
+    <circle cx="338" cy="46" r="4" fill="var(--hh-accent)" />
+  </>
+);
 
 const SymbolCover: React.FC = () => (
   <>

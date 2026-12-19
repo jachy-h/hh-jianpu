@@ -31,6 +31,8 @@ describe('结算展示 Lab', () => {
       const defaults = { instrument: 'harmonica', columns: 2, noteSize: 24, margin: 52 } as const;
       expect(saveRecordingResultDefaults(defaults)).toBe(true);
       expect(loadRecordingResultDefaults()).toEqual(defaults);
+      expect(loadResultStyle()).toBe('harmonica-postcard');
+      saveResultStyle('harmonica');
       expect(loadResultStyle()).toBe('harmonica');
       saveResultStyle('xiao-postcard');
       expect(loadResultStyle()).toBe('xiao-postcard');

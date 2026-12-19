@@ -4,10 +4,10 @@ import { RESULT_LAB_DESCRIPTION, RESULT_LAB_PATH, RESULT_LAB_TITLE } from '../fe
 import { ARTWORK_STUDIO_DESCRIPTION, ARTWORK_STUDIO_PATH, ARTWORK_STUDIO_TITLE } from '../features/artwork-studio/config';
 import { STAFF_LAB_DESCRIPTION, STAFF_LAB_PATH, STAFF_LAB_TITLE } from '../features/staff-lab/config';
 import {
-  DIFFICULTY_LAB_DESCRIPTION,
-  DIFFICULTY_LAB_PATH,
-  DIFFICULTY_LAB_TITLE,
-} from '../features/difficulty-lab/config';
+  COMPONENTS_LAB_DESCRIPTION,
+  COMPONENTS_LAB_PATH,
+  COMPONENTS_LAB_TITLE,
+} from '../features/components-lab/config';
 import { LabCover, type LabCoverKind } from '../features/labs/LabCover';
 import './labs.css';
 
@@ -23,7 +23,7 @@ interface Experiment {
 }
 
 const experiments: readonly Experiment[] = [
-  { path: DIFFICULTY_LAB_PATH, number: '14', title: DIFFICULTY_LAB_TITLE, description: DIFFICULTY_LAB_DESCRIPTION, tag: 'MUSIC', cover: 'difficulty' },
+  { path: COMPONENTS_LAB_PATH, number: '14', title: COMPONENTS_LAB_TITLE, description: COMPONENTS_LAB_DESCRIPTION, tag: 'UI', cover: 'components' },
   { path: STAFF_LAB_PATH, number: '13', title: STAFF_LAB_TITLE, description: STAFF_LAB_DESCRIPTION, tag: 'NOTATION', cover: 'staff' },
   { path: ARTWORK_STUDIO_PATH, number: '12', title: ARTWORK_STUDIO_TITLE, description: ARTWORK_STUDIO_DESCRIPTION, tag: 'DESIGN', cover: 'artwork' },
   { path: RESULT_LAB_PATH, number: '11', title: RESULT_LAB_TITLE, description: RESULT_LAB_DESCRIPTION, tag: 'LAYOUT', cover: 'result' },
@@ -33,7 +33,6 @@ const experiments: readonly Experiment[] = [
   { path: '/labs/recognition', number: '07', title: '图片识谱', description: '粘贴或拖入简谱图片，用 Docker 在本机运行识谱容器完成转写。', tag: 'NOTATION', cover: 'recognition' },
   { path: '/labs/layout', number: '03', title: '曲谱排版', description: '调节自然、对齐与时值排版参数，实时预览并复制配置。', tag: 'NOTATION', cover: 'layout' },
   { path: '/labs/beat-visualizer', number: '01', title: '节拍可视化', description: '探索节拍、节奏与动态视觉的关系。', tag: 'MUSIC', cover: 'beat' },
-  { path: '/labs/magnetic-arc-menu', number: '02', title: '磁吸弧形菜单', description: '体验沿弧线展开、随指针轻盈响应的操作菜单。', tag: 'INTERACTION', cover: 'magnetic' },
   { path: '/labs/music-symbol', number: '04', title: '音符符号', description: '基于 SMuFL 与 Bravura 的六种基本音符展示组件。', tag: 'NOTATION', cover: 'symbol' },
 ];
 

@@ -32,11 +32,11 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
   const { pathname } = useLocation();
   const petHidden = useStore((state) => state.pagePetHidden);
   const setPagePetHidden = useStore((state) => state.setPagePetHidden);
-  const showPetDen = petHidden && pathname === '/';
+  const canWakePet = petHidden && pathname === '/';
 
-  /** 小黑猫只住在列表页；躲起来后，右键 Logo 把它唤回来。 */
+  /** 小黑猫只住在列表页；隐藏后，右键 Logo 把它唤回来。 */
   const handleLogoContextMenu = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!showPetDen) return;
+    if (!canWakePet) return;
     event.preventDefault();
     setPagePetHidden(false);
   };
@@ -55,7 +55,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
         {backTo || onBack ? (
           <button
             onClick={onBack ?? (() => navigate(backTo ?? '/'))}
-            className="mr-1 flex shrink-0 items-center gap-1 rounded text-sm text-link transition-colors hover:text-link-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
+            className="mr-1 flex shrink-0 items-center gap-1 rounded text-sm text-link transition-colors hover:text-link-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -64,24 +64,14 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
           </button>
         ) : null}
 
-        <Tooltip content="右键唤回小黑猫" placement="bottom" disabled={!showPetDen}>
+        <Tooltip content="右键唤回小黑猫" placement="bottom" disabled={!canWakePet}>
           <Link
             to="/"
             aria-label="哈哈简谱首页"
             onContextMenu={handleLogoContextMenu}
             className="flex shrink-0 items-center gap-1 text-lg font-semibold tracking-tight text-ink transition-opacity hover:opacity-80"
           >
-            <span className="page-pet-den" data-page-pet-den aria-hidden="true">
-              🎵
-              {showPetDen && (
-                <span className="page-pet-den__tail" aria-hidden="true">
-                  <svg viewBox="0 0 18 23" fill="none">
-                    <path d="M14 21c-5.5 0-9-3.7-9-8.3C5 8.2 7.5 5 11.5 4.2" stroke="var(--hh-note)" strokeWidth="5.2" strokeLinecap="round" />
-                    <path d="M14 21c-5.5 0-9-3.7-9-8.3C5 8.2 7.5 5 11.5 4.2" stroke="var(--hh-text-secondary)" strokeWidth="1.2" strokeLinecap="round" />
-                  </svg>
-                </span>
-              )}
-            </span>
+            <span aria-hidden="true">🎵</span>
             <span className="hidden sm:inline">hh-jianpu</span>
           </Link>
         </Tooltip>
@@ -89,7 +79,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
           <Link
             to="/changelog"
             aria-label={`版本 ${APP_VERSION}，查看更新日志`}
-            className="hidden shrink-0 rounded text-[11px] text-secondary underline-offset-2 transition-colors hover:text-secondary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight sm:inline"
+            className="hidden shrink-0 rounded text-[11px] text-secondary underline-offset-2 transition-colors hover:text-secondary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:inline"
           >
             {APP_VERSION}
           </Link>

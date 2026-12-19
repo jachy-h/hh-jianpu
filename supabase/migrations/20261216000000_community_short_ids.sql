@@ -125,7 +125,7 @@ begin
   if found then
     outcome := 'published';
   else
-    select * into entry from public.community_scores where title_key = lower(new_title collate 'C');
+    select * into entry from public.community_scores where title_key = lower(new_title collate "C");
     if not found then
       return jsonb_build_object('status', 'missing');
     end if;

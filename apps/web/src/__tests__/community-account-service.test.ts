@@ -1,0 +1,280 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const api = vi.hoisted(() => {
+  const rpc = vi.fn();
+  const getSession = vi.fn();
+  const from = vi.fn();
+  const createClient = vi.fn(() => ({ rpc, from, auth: { getSession } }));
+  return { rpc, getSession, from, createClient };
+});
+
+vi.mock('@supabase/supabase-js', () => ({ createClient: api.createClient }));
+
+function rpcResponse(data: unknown, error: unknown = null) {
+  return { abortSignal: vi.fn(async () => ({ data, error })) };
+}
+
+function fromResponse(data: unknown, error: unknown = null) {
+  const result = { data, error };
+  const maybeSingle = vi.fn(async () => result);
+  const abortSignal = vi.fn(() => ({ maybeSingle }));
+  const limit = vi.fn(() => ({ maybeSingle, abortSignal }));
+  const secondOrder = vi.fn(() => ({ limit }));
+  const firstOrder = vi.fn(() => ({ order: secondOrder }));
+  const eq = vi.fn(() => ({ order: firstOrder }));
+  const select = vi.fn(() => ({ eq }));
+  api.from.mockReturnValueOnce({ select });
+  return { select, eq, firstOrder, secondOrder, limit, maybeSingle, abortSignal };
+}
+
+const DEVICE_ID = '00000000-0000-4000-8000-0000000000b1';
+const SCORE_ID = '00000000-0000-4000-8000-0000000000a1';
+const DAYS = [{ date: '2026-12-19', practice_count: 2, duration_seconds: 90 }];
+const SHARING = {
+  enabled: true,
+  practice_count: 4,
+  practice_duration_seconds: 180,
+  active_days: 2,
+  last_practiced_at: '2026-12-19T10:00:00.000Z',
+};
+
+function repeatText(text: string, count: number): string {
+  return Array.from({ length: count }, () => text).join('');
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  api.rpc.mockReset();
+  api.from.mockReset();
+  api.getSession.mockReset();
+  api.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  api.createClient.mockClear();
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
+  vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable-test-key');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe('社区账号与统计 RPC 封装', () => {
+  it('我的社区曲谱调用 list RPC 并解析返回值', async () => {
+    api.rpc.mockReturnValueOnce(rpcResponse([{
+      id: SCORE_ID, short_id: 'c_abc', title: '测试曲', version: 2,
+      updated_at: '2026-12-19T10:00:00Z', tags: ['古风'], source_hash: 'a'.repeat(64),
+    }]));
+    const service = await import('../services/communityScores');
+    const rows = await service.listMyCommunityScores();
+    expect(api.rpc).toHaveBeenCalledWith('list_my_community_scores');
+    expect(rows).toEqual([{
+      id: SCORE_ID, short_id: 'c_abc', title: '测试曲', version: 2,
+      updated_at: '2026-12-19T10:00:00Z', tags: ['古风'], source_hash: 'a'.repeat(64),
+    }]);
+  });
+
+  it('我的社区曲谱 RPC 失败时抛错', async () => {
+    api.rpc.mockReturnValueOnce(rpcResponse(null, new Error('list failed')));
+    const service = await import('../services/communityScores');
+    await expect(service.listMyCommunityScores()).rejects.toThrow('list failed');
+  });
+
+  it('删除社区曲谱传 target_id 并仅在返回 true 时成功', async () => {
+    const service = await import('../services/communityScores');
+    api.rpc.mockReturnValueOnce(rpcResponse(true));
+    await expect(service.deleteCommunityScore(SCORE_ID)).resolves.toBe(true);
+    expect(api.rpc).toHaveBeenCalledWith('delete_community_score', { target_id: SCORE_ID });
+
+    api.rpc.mockReturnValueOnce(rpcResponse(false));
+    await expect(service.deleteCommunityScore(SCORE_ID)).resolves.toBe(false);
+
+    api.rpc.mockReturnValueOnce(rpcResponse(null, new Error('delete failed')));
+    await expect(service.deleteCommunityScore(SCORE_ID)).rejects.toThrow('delete failed');
+  });
+
+  it('更新我分享曲谱的标签时传 target_id 与 new_tags 并校验返回值', async () => {
+    const service = await import('../services/communityScores');
+    api.rpc.mockReturnValueOnce(rpcResponse(['古风', ' 原创 ']));
+    await expect(service.updateCommunityScoreTags(SCORE_ID, ['古风', '原创'])).resolves.toEqual(['古风', '原创']);
+    expect(api.rpc).toHaveBeenCalledWith('update_my_community_score_tags', {
+      target_id: SCORE_ID,
+      new_tags: ['古风', '原创'],
+    });
+
+    await expect(service.updateCommunityScoreTags('not-a-uuid', ['古风'])).resolves.toBeNull();
+    api.rpc.mockReturnValueOnce(rpcResponse(null));
+    await expect(service.updateCommunityScoreTags(SCORE_ID, [])).resolves.toBeNull();
+    api.rpc.mockReturnValueOnce(rpcResponse(null, new Error('tags failed')));
+    await expect(service.updateCommunityScoreTags(SCORE_ID, ['古风'])).rejects.toThrow('tags failed');
+  });
+
+  it('读取社区统计状态并解析账号聚合', async () => {
+    const service = await import('../services/communityScores');
+    api.rpc.mockReturnValueOnce(rpcResponse(SHARING));
+    await expect(service.getCommunityPracticeSharing()).resolves.toEqual(SHARING);
+    expect(api.rpc).toHaveBeenCalledWith('get_community_practice_sharing');
+
+    api.rpc.mockReturnValueOnce(rpcResponse(null, new Error('sharing failed')));
+    await expect(service.getCommunityPracticeSharing()).rejects.toThrow('sharing failed');
+  });
+
+  it('开关社区统计与同步每日汇总使用与 SQL 一致的参数名', async () => {
+    const service = await import('../services/communityScores');
+    api.rpc.mockReturnValueOnce(rpcResponse(SHARING));
+    await expect(service.setCommunityPracticeSharing(
+      true, DEVICE_ID, DAYS, SHARING.last_practiced_at,
+    )).resolves.toEqual(SHARING);
+    expect(api.rpc).toHaveBeenCalledWith('set_community_practice_sharing', {
+      share_enabled: true,
+      p_device_id: DEVICE_ID,
+      p_last_practiced_at: SHARING.last_practiced_at,
+      p_days: DAYS,
+    });
+
+    api.rpc.mockReturnValueOnce(rpcResponse({ ...SHARING, enabled: false, practice_count: 0 }));
+    await expect(service.syncCommunityPracticeStats(
+      DEVICE_ID, DAYS, SHARING.last_practiced_at,
+    )).resolves.toMatchObject({ enabled: false, practice_count: 0 });
+    expect(api.rpc).toHaveBeenLastCalledWith('sync_community_practice_stats', {
+      p_device_id: DEVICE_ID,
+      p_last_practiced_at: SHARING.last_practiced_at,
+      p_days: DAYS,
+    });
+  });
+
+  it('同步社区统计 RPC 失败时抛错', async () => {
+    const service = await import('../services/communityScores');
+    api.rpc.mockReturnValueOnce(rpcResponse(null, new Error('sync failed')));
+    await expect(service.syncCommunityPracticeStats(DEVICE_ID, DAYS, null)).rejects.toThrow('sync failed');
+  });
+
+  it('社区账号入口读取登录态资料；游客不调用头像 RPC', async () => {
+    const service = await import('../services/communityScores');
+    await expect(service.getCommunityAccountProfileIfSignedIn()).resolves.toBeNull();
+    expect(api.rpc).not.toHaveBeenCalled();
+
+    api.getSession.mockResolvedValueOnce({
+      data: { session: { user: { id: '00000000-0000-4000-8000-000000000001' } } },
+      error: null,
+    });
+    api.rpc.mockReturnValueOnce(rpcResponse({
+      nickname: '小星星',
+      avatar_url: 'https://images.xxapi.cn/images/head/5379702217.jpg',
+    }));
+    await expect(service.getCommunityAccountProfileIfSignedIn()).resolves.toEqual({
+      nickname: '小星星',
+      avatar_url: 'https://images.xxapi.cn/images/head/5379702217.jpg',
+    });
+    expect(api.rpc).toHaveBeenCalledWith('get_community_account_profile');
+
+    api.getSession.mockResolvedValueOnce({
+      data: { session: { user: { id: '00000000-0000-4000-8000-000000000001' } } },
+      error: null,
+    });
+    api.rpc.mockReturnValueOnce(rpcResponse(null, new Error('profile failed')));
+    await expect(service.getCommunityAccountProfileIfSignedIn()).rejects.toThrow('profile failed');
+  });
+
+  it('更新社区昵称：本地校验空、超长与非法字符，不发起 RPC', async () => {
+    const service = await import('../services/communityScores');
+    const copy = (await import('../communityScoresConfig')).communityText;
+
+    await expect(service.validateCommunityNickname('   ')).toBe(copy.nicknameEmpty);
+    await expect(service.validateCommunityNickname(repeatText('长', 33))).toBe(copy.nicknameTooLong);
+    await expect(service.validateCommunityNickname('昵称\n换行')).toBe(copy.nicknameInvalidChars);
+    await expect(service.validateCommunityNickname('\n昵称\n')).toBe(copy.nicknameInvalidChars);
+    await expect(service.validateCommunityNickname('昵称' + String.fromCharCode(8232))).toBe(copy.nicknameInvalidChars);
+    await expect(service.validateCommunityNickname(' 合法昵称 ')).toBeNull();
+
+    await expect(service.updateCommunityNickname('')).rejects.toThrow(copy.nicknameEmpty);
+    await expect(service.updateCommunityNickname('   ')).rejects.toThrow(copy.nicknameEmpty);
+    await expect(service.updateCommunityNickname(repeatText('长', 33))).rejects.toThrow(copy.nicknameTooLong);
+    await expect(service.updateCommunityNickname('昵称\u0007')).rejects.toThrow(copy.nicknameInvalidChars);
+    await expect(service.updateCommunityNickname('昵称\n换行')).rejects.toThrow(copy.nicknameInvalidChars);
+    await expect(service.updateCommunityNickname('昵称' + String.fromCharCode(8233))).rejects.toThrow(copy.nicknameInvalidChars);
+    expect(api.createClient).not.toHaveBeenCalled();
+    expect(api.rpc).not.toHaveBeenCalled();
+  });
+
+  it('更新社区昵称：trim 后调用 RPC 并映射重复、格式与保存失败', async () => {
+    const service = await import('../services/communityScores');
+    const copy = (await import('../communityScoresConfig')).communityText;
+
+    api.rpc.mockReturnValueOnce(rpcResponse('新昵称'));
+    await expect(service.updateCommunityNickname(' 新昵称 ')).resolves.toBe('新昵称');
+    expect(api.rpc).toHaveBeenCalledWith('update_community_nickname', { new_nickname: '新昵称' });
+
+    api.rpc.mockReturnValueOnce(rpcResponse(null, { code: '23505', message: 'duplicate' }));
+    await expect(service.updateCommunityNickname('重复昵称')).rejects.toThrow(copy.nicknameTaken);
+
+    api.rpc.mockReturnValueOnce(rpcResponse(null, { code: '22023', message: 'invalid' }));
+    await expect(service.updateCommunityNickname('非法昵称')).rejects.toThrow(copy.nicknameError);
+
+    api.rpc.mockReturnValueOnce(rpcResponse(null, { code: '500', message: 'network' }));
+    await expect(service.updateCommunityNickname('保存失败昵称')).rejects.toThrow(copy.nicknameSaveError);
+
+    api.rpc.mockReturnValueOnce(rpcResponse(null, new Error('network down')));
+    await expect(service.updateCommunityNickname('网络失败昵称')).rejects.toThrow(copy.nicknameSaveError);
+
+    api.rpc.mockReturnValueOnce(rpcResponse(''));
+    await expect(service.updateCommunityNickname('空返回昵称')).rejects.toThrow(copy.nicknameSaveError);
+
+    const config = await import('../communityScoresConfig');
+    expect(config.isCommunityNicknameErrorMessage(copy.nicknameTaken)).toBe(true);
+    expect(config.isCommunityNicknameErrorMessage(copy.nicknameSaveError)).toBe(true);
+    expect(config.isCommunityNicknameErrorMessage('其他错误')).toBe(false);
+    const thirtyTwoChars = repeatText('长', 32);
+    api.rpc.mockReturnValueOnce(rpcResponse(thirtyTwoChars));
+    await expect(service.updateCommunityNickname(thirtyTwoChars)).resolves.toBe(thirtyTwoChars);
+  });
+
+  it('发布社区曲谱只创建新谱，不提交覆盖目标', async () => {
+    const service = await import('../services/communityScores');
+    const published = {
+      status: 'published', id: SCORE_ID, short_id: 'c_abc', title: '新谱', version: 1,
+      updated_at: '2026-12-19T10:00:00Z', tags: ['古风'], source_hash: 'a'.repeat(64),
+    };
+    api.rpc.mockReturnValueOnce(rpcResponse(published));
+    await expect(service.publishCommunityScore({
+      title: '新谱', source: 'Q 1 2 3 4 |', tags: ['古风'], submissionId: SCORE_ID,
+    })).resolves.toEqual(published);
+    expect(api.rpc).toHaveBeenCalledWith('publish_community_score', {
+      score_title: '新谱',
+      score_source: 'Q 1 2 3 4 |',
+      submission_id: SCORE_ID,
+      expected_id: null,
+      expected_version: null,
+      score_tags: ['古风'],
+    });
+
+    api.rpc.mockReturnValueOnce(rpcResponse(null, new Error('publish failed')));
+    await expect(service.publishCommunityScore({
+      title: '新谱', source: 'Q 1 2 3 4 |', tags: [], submissionId: SCORE_ID,
+    })).rejects.toThrow('publish failed');
+  });
+
+  it('按源码哈希查询社区曲谱并校验返回原文摘要', async () => {
+    const service = await import('../services/communityScores');
+    const source = '标题：春风\nQ 1 2 3 4 |';
+    const hash = (await import('../services/scoreHash')).scoreSourceHash(source);
+    const entry = {
+      id: SCORE_ID, short_id: 'c_abc', title: '春风', version: 1,
+      updated_at: '2026-12-19T10:00:00Z', source, tags: [], source_hash: hash,
+    };
+    const query = fromResponse(entry);
+    await expect(service.findCommunityScoreBySourceHash(hash)).resolves.toEqual(entry);
+    expect(api.from).toHaveBeenCalledWith('community_score_feed');
+    expect(query.select).toHaveBeenCalledWith(
+      'id,short_id,title,version,updated_at,source,nickname,tags,source_hash,created_at',
+    );
+    expect(query.eq).toHaveBeenCalledWith('source_hash', hash);
+
+    fromResponse({ ...entry, source: `${source}\n` });
+    await expect(service.findCommunityScoreBySourceHash(hash)).resolves.toBeNull();
+
+    fromResponse(null, new Error('lookup failed'));
+    await expect(service.findCommunityScoreBySourceHash(hash)).rejects.toThrow('lookup failed');
+
+    await expect(service.findCommunityScoreBySourceHash('bad')).resolves.toBeNull();
+    expect(api.from).toHaveBeenCalledTimes(3);
+  });
+});

@@ -22,7 +22,7 @@
 @keyframes cat-tail-tick { 0%,100% { transform:rotate(0deg); } 40% { transform:rotate(-7deg); } }
 .cat-metronome { position:relative; width:88px; height:38px; padding:18px 0 0; border:0; background:transparent; color:var(--hh-text-secondary); cursor:grab; touch-action:none; }
 .cat-metronome:active { cursor:grabbing; }
-.cat-metronome:focus-visible { outline:2px solid var(--hh-focus); outline-offset:3px; }
+.cat-metronome:focus-visible { outline:2px solid var(--hh-outline); outline-offset:3px; }
 .cat-toggle-mark { background:var(--hh-border); }
 .cat-metronome.enabled .cat-toggle-mark { background:var(--hh-link); }
 .cat-metronome.enabled .cat-metronome-label { color:var(--hh-link); }
@@ -37,7 +37,7 @@
 .beat-ball-mode { left:-9px; }
 .beat-ball-mode svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .beat-ball-close { right:-9px; font-size:20px; line-height:1; }
-.beat-ball-control:focus-visible { outline:2px solid var(--hh-focus); outline-offset:2px; }
+.beat-ball-control:focus-visible { outline:2px solid var(--hh-outline); outline-offset:2px; }
 .beat-ball-unsupported { padding:32px 16px; background:var(--hh-background); font-size:13px; }
 @media (hover:none) { .fixed:has(.cat-metronome:hover) .beat-ball-open, .beat-ball-popover:hover .beat-ball-open { opacity:0; transform:translateY(6px); pointer-events:none; } .fixed:focus-within .beat-ball-open { opacity:1; transform:translateY(0); pointer-events:auto; } .beat-ball-control { opacity:1; pointer-events:auto; } }
 @media (prefers-reduced-motion:reduce) { .beat-ball-open, .beat-ball-control { transition:none; } }

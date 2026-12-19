@@ -88,12 +88,12 @@ export function loadResultStyle(defaultInstrument = loadRecordingResultDefaults(
   try {
     const saved = localStorage.getItem(PREFERENCE_KEY);
     if (isResultStyle(saved)) return saved;
-  } catch { /* 存储不可用时使用默认海报。 */ }
-  return defaultInstrument;
+  } catch { /* 存储不可用时使用默认明信片。 */ }
+  return createResultStyle(defaultInstrument, 'postcard');
 }
 
 export function saveResultStyle(style: ResultStyle): void {
   try {
     localStorage.setItem(PREFERENCE_KEY, style);
-  } catch { /* 本次会话内仍可切换海报。 */ }
+  } catch { /* 本次会话内仍可切换版式。 */ }
 }

@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
-import { parse, type Score, type ScoreDifficulty } from '@hh-jianpu/core';
+import { parse, type Score } from '@hh-jianpu/core';
 import { useStore } from '../store/useStore';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { DEFAULT_INSTRUMENT_ID } from '../services/timbres';
@@ -12,24 +12,21 @@ import Tooltip from '../components/ui/Tooltip';
 import DirectoryPermissionHint from '../components/ui/DirectoryPermissionHint';
 import LoadingDialog from '../components/ui/LoadingDialog';
 import Modal from '../components/ui/Modal';
-import PracticeHeatmap from '../components/MyScores/PracticeHeatmap';
 import PracticeTrend from '../components/MyScores/PracticeTrend';
-import DifficultyStars from '../components/DifficultyStars/DifficultyStars';
-import { evaluateDifficultySource } from '../features/difficulty-lab/model';
+import MyScoresPracticePanel from '../components/MyScores/MyScoresPracticePanel';
 import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from '../components/CommunityScores/CommunityScoreSkeleton';
 import SiteViewCount from '../components/SiteViews/SiteViewCount';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { usePracticeInstrument } from '../hooks/usePracticeInstrument';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 import { buildPracticeHeatmap, clearPracticeLog, loadPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
 import { loadPracticeSessions } from '../services/practiceSessions';
 import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
 import { scoreActivityMarkers } from '../services/scoreActivity';
 import type { MyScore } from '../services/myScores';
-import { COMMUNITY_TAB_ID, communityText } from '../communityScoresConfig';
+import { COMMUNITY_TAB_ID, communityText, shouldShowCommunityPracticeCalendar } from '../communityScoresConfig';
 import { communityScorePath, libraryScorePath, myScorePath, scoreNewPath } from '../services/scoreRoutes';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
-import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, serializeMyScoresBackup, serializeScoreFile, importScoreFile, getFilesystemSyncError, getFilesystemSyncState, reauthorizeFilesystemSync } from '../services/myScores';
+import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, importScoreFile, getFilesystemSyncError, getFilesystemSyncState, reauthorizeFilesystemSync } from '../services/myScores';
 import { clearAllRecordings, countRecordingClips, migrateRecordingsToFileSystem, prepareRecordingDirectory } from '../services/recordings';
 import {
   getStorageLocation,
@@ -67,14 +64,13 @@ function formatTime(ts: number): string {
 const MyScoresPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [practiceInstrument] = usePracticeInstrument();
   const [routeNotice, setRouteNotice] = useState<string | null>(() => {
     const notice = (location.state as { notice?: unknown } | null)?.notice;
     return typeof notice === 'string' && notice ? notice : null;
   });
   const {
     myScores, saveError, retrySave, duplicateScore, forceSave, currentScoreId,
-    loadMyScore, deleteScore, renameScore, newScore, refreshMyScores,
+    loadMyScore, deleteScore, newScore, refreshMyScores,
   } = useStore(useShallow(state => ({
     myScores: state.myScores,
     saveError: state.saveError,
@@ -84,14 +80,10 @@ const MyScoresPage: React.FC = () => {
     currentScoreId: state.currentScoreId,
     loadMyScore: state.loadMyScore,
     deleteScore: state.deleteScore,
-    renameScore: state.renameScore,
     newScore: state.newScore,
     refreshMyScores: state.refreshMyScores,
   })));
 
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState('');
-  const [renameError, setRenameError] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [deleteRecordingCount, setDeleteRecordingCount] = useState<number | null>(null);
   const [isCountingRecordings, setIsCountingRecordings] = useState(false);
@@ -132,6 +124,10 @@ const MyScoresPage: React.FC = () => {
   const activityMarkers = scoreActivityMarkers(visibleScores);
   // 进入页面时读取一次每日练习记录；播放和录音发生在编辑页，返回本页会重新挂载。
   const [practiceHeatmap, setPracticeHeatmap] = useState(() => buildPracticeHeatmap(loadPracticeLog()));
+  const [communityPracticeRefreshKey, setCommunityPracticeRefreshKey] = useState(0);
+  const handleCommunityPracticeRefresh = useCallback(() => {
+    setCommunityPracticeRefreshKey(previous => previous + 1);
+  }, []);
   // 每条曲谱的练习评分趋势：同步读取会话缓存，不读录音、不解析曲谱。
   // 录音发生在本页之外，返回列表会重新挂载；以 myScores 刷新作为失效信号。
   const practiceTrend = useMemo(
@@ -139,29 +135,6 @@ const MyScoresPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [myScores],
   );
-  // 常规曲谱列表的难度星：按曲谱源码实时计算默认画像结果，解析失败的曲谱不显示。
-  const myScoreDifficulties = useMemo(() => {
-    const map = new Map<string, ScoreDifficulty>();
-    for (const score of myScores) {
-      const evaluation = evaluateDifficultySource(score.source);
-      if (evaluation.status === 'ok') {
-        map.set(score.id, evaluation.results[practiceInstrument]);
-      }
-    }
-    return map;
-  }, [myScores, practiceInstrument]);
-  const libraryDifficulties = useMemo(() => {
-    const map = new Map<string, ScoreDifficulty>();
-    for (const category of SCORE_CATEGORIES) {
-      for (const score of category.scores) {
-        const evaluation = evaluateDifficultySource(score.source);
-        if (evaluation.status === 'ok') {
-          map.set(`${category.id}:${score.id}`, evaluation.results[practiceInstrument]);
-        }
-      }
-    }
-    return map;
-  }, [practiceInstrument]);
   // 背景趋势图按固定像素一格排列，整个列表共用一个观察者换算格子数。
   const listRef = useRef<HTMLUListElement>(null);
   const [trendSlotCount, setTrendSlotCount] = useState(0);
@@ -324,43 +297,10 @@ const MyScoresPage: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // ---- 重命名 ----
-  const handleRenameStart = useCallback((score: MyScore) => {
-    setRenamingId(score.id);
-    setRenameValue(score.title);
-    setRenameError(null);
-    setDeleteConfirmId(null);
-  }, []);
-
-  const handleRenameConfirm = useCallback(() => {
-    if (renamingId && renameValue.trim()) {
-      const result = renameScore(renamingId, renameValue.trim());
-      if (result.status === 'duplicate') {
-        setRenameError(`检测到与「${result.duplicateTitle}」完全相同的谱，重命名没有保存。`);
-      } else {
-        setRenameError(null);
-      }
-    }
-    setRenamingId(null);
-    setRenameValue('');
-  }, [renamingId, renameValue, renameScore]);
-
-  const handleRenameKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === 'Enter') handleRenameConfirm();
-      if (e.key === 'Escape') {
-        setRenamingId(null);
-        setRenameValue('');
-      }
-    },
-    [handleRenameConfirm]
-  );
-
   // ---- 删除 ----
   const handleDeleteClick = useCallback((id: string) => {
     const request = ++deleteCountRequestRef.current;
     setDeleteConfirmId(id);
-    setRenamingId(null);
     setDeleteRecordingCount(null);
     setIsCountingRecordings(true);
     void countRecordingClips(id)
@@ -443,6 +383,19 @@ const MyScoresPage: React.FC = () => {
     navigate(communityScorePath(id));
   }, [navigate]);
 
+  const handleReturnToEdit = useCallback(() => {
+    if (!shareTarget) return;
+    const target = shareTarget;
+    setShareTarget(null);
+    loadMyScore(target.id);
+    navigate(myScorePath(target.id));
+  }, [loadMyScore, navigate, shareTarget]);
+
+  const handleOpenPublished = useCallback((shortId: string) => {
+    setShareTarget(null);
+    navigate(communityScorePath(shortId));
+  }, [navigate]);
+
   const handleLibraryTabKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLButtonElement>, id: string) => {
       if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
@@ -468,39 +421,6 @@ const MyScoresPage: React.FC = () => {
     [isSearching],
   );
 
-  const downloadFile = (text: string, fileName: string) => {
-    const blob = new Blob([text], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = fileName;
-    anchor.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const createDownloadFileName = (title: string) => {
-    const safeTitle = Array.from(title.trim(), character =>
-      character.charCodeAt(0) < 32 || /[\\/:*?"<>|]/.test(character) ? '_' : character
-    ).join('') || '未命名曲谱';
-    const now = new Date();
-    const timestamp = [
-      now.getFullYear(),
-      String(now.getMonth() + 1).padStart(2, '0'),
-      String(now.getDate()).padStart(2, '0'),
-    ].join('') + '-' + [
-      String(now.getHours()).padStart(2, '0'),
-      String(now.getMinutes()).padStart(2, '0'),
-      String(now.getSeconds()).padStart(2, '0'),
-    ].join('');
-    return `${safeTitle}-${timestamp}.jsonc`;
-  };
-
-  const handleDownloadSingle = (score: MyScore) => {
-    const current = useStore.getState();
-    downloadFile(serializeScoreFile({ ...score, ...(current.currentScoreId === score.id ? { source: current.source, updatedAt: Date.now() } : {}) }), createDownloadFileName(score.title));
-    setBackupMessage('曲谱已下载为 JSONC，可通过“导入曲谱”重新导入');
-  };
-
   // ---- 存入公共曲谱库（仅本机开发环境） ----
   const handleOpenLibrarySave = useCallback((score: MyScore) => {
     const current = useStore.getState();
@@ -524,32 +444,6 @@ const MyScoresPage: React.FC = () => {
     }
     setBackupMessage(result.ready ? message : `${message}；开发服务器仍在重建，请稍后手动刷新查看`);
   }, []);
-
-  const handleDownloadBackup = () => {
-    const state = useStore.getState();
-    const scores = [...state.myScores];
-    const currentScore = state.currentScoreId
-      ? scores.find((score) => score.id === state.currentScoreId)
-      : undefined;
-    const sourceTitle = state.source.match(/^\s*(?:标题|title)\s*[:：]\s*(.+)$/mi)?.[1]?.trim();
-    const draft = {
-      id: state.currentScoreId ?? `draft-${Date.now()}`,
-      title: sourceTitle || state.score?.metadata?.title || '未命名曲谱（当前草稿）',
-      source: state.source,
-      createdAt: currentScore?.createdAt ?? Date.now(),
-      updatedAt: Date.now(),
-    };
-
-    if (currentScore) {
-      const index = scores.findIndex((score) => score.id === currentScore.id);
-      scores[index] = { ...currentScore, ...draft };
-    } else {
-      scores.unshift(draft);
-    }
-
-    downloadFile(serializeMyScoresBackup(scores), createDownloadFileName('曲谱库备份'));
-    setBackupMessage('全部曲谱已下载为 JSONC，已包含当前编辑内容');
-  };
 
   const handleImportScore = async (file: File) => {
     const result = importScoreFile(await file.text());
@@ -660,7 +554,7 @@ const MyScoresPage: React.FC = () => {
                 type="button"
                 onClick={handleDismissQuickStart}
                 aria-label="关闭快速开始"
-                className="absolute right-2 top-2 rounded-md p-1 text-secondary transition-colors hover:bg-control hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-link"
+                className="absolute right-2 top-2 rounded-md p-1 text-secondary transition-colors hover:bg-control hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
               >
                 <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
@@ -689,7 +583,7 @@ const MyScoresPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/help')}
-                    className="rounded-lg border border-divider bg-control px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-link/40 hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-link"
+                    className="rounded-lg border border-divider bg-control px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-link/40 hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
                   >
                     看帮助
                   </button>
@@ -794,20 +688,21 @@ const MyScoresPage: React.FC = () => {
                         <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-secondary">我的谱子</p>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                           {visibleScores.map((score) => {
-                            const difficulty = myScoreDifficulties.get(score.id);
                             return (
-                              <ButtonTip
+                              <div
                                 key={score.id}
-                                tipContent={`打开我的谱子：${score.title}`}
-                                position="top"
-                                onClick={() => handleOpen(score.id)}
-                                variant="ghost"
-                                className="flex w-full items-center gap-2 rounded-lg border border-divider bg-score-paper px-4 py-3 text-left text-sm transition-colors hover:border-link/40 hover:bg-link-soft"
+                                className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-divider bg-score-paper px-4 py-3 text-left text-sm transition-colors hover:border-link/40 hover:bg-link-soft"
                               >
-                                <span className="text-base">🎼</span>
-                                <span className="min-w-0 flex-1 truncate text-ink">{score.title}</span>
-                                {difficulty && <DifficultyStars result={difficulty} size="sm" includeInstrument />}
-                              </ButtonTip>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpen(score.id)}
+                                  className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                                  aria-label={`打开我的谱子：${score.title}`}
+                                >
+                                  <span className="text-base" aria-hidden="true">🎼</span>
+                                  <span className="min-w-0 flex-1 truncate text-ink">{score.title}</span>
+                                </button>
+                              </div>
                             );
                           })}
                         </div>
@@ -820,21 +715,22 @@ const MyScoresPage: React.FC = () => {
                         )}
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                           {libraryMatches.map(({ category, score }) => {
-                            const difficulty = libraryDifficulties.get(`${category.id}:${score.id}`);
                             return (
-                              <ButtonTip
+                              <div
                                 key={`${category.id}-${score.id}`}
-                                tipContent={`加载${category.name}：${score.name}${score.attribution ? `（${score.attribution}）` : ''}`}
-                                position="top"
-                                onClick={() => handleLoadLibraryScore(category.id, score.id)}
-                                variant="ghost"
-                                className="flex w-full items-center gap-2 rounded-lg border border-divider bg-score-paper px-4 py-3 text-left text-sm transition-colors hover:border-link/40 hover:bg-link-soft"
+                                className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-divider bg-score-paper px-4 py-3 text-left text-sm transition-colors hover:border-link/40 hover:bg-link-soft"
                               >
-                                <span className="text-base">🎵</span>
-                                <span className="min-w-0 flex-1 truncate text-ink">{score.name}</span>
-                                {difficulty && <DifficultyStars result={difficulty} size="sm" includeInstrument />}
+                                <button
+                                  type="button"
+                                  onClick={() => handleLoadLibraryScore(category.id, score.id)}
+                                  className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                                  aria-label={`加载${category.name}：${score.name}${score.attribution ? `（${score.attribution}）` : ''}`}
+                                >
+                                  <span className="text-base" aria-hidden="true">🎵</span>
+                                  <span className="min-w-0 flex-1 truncate text-ink">{score.name}</span>
+                                </button>
                                 <span className="shrink-0 text-[10px] text-secondary">{category.name}</span>
-                              </ButtonTip>
+                              </div>
                             );
                           })}
                         </div>
@@ -862,23 +758,22 @@ const MyScoresPage: React.FC = () => {
                         <span className="text-xs text-secondary">共 {category.scores.length} 首</span>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {category.scores.map(score => {
-                          const difficulty = libraryDifficulties.get(`${category.id}:${score.id}`);
-                          return (
-                            <ButtonTip
-                              key={score.id}
-                              tipContent={`加载${category.name}：${score.name}${score.attribution ? `（${score.attribution}）` : ''}`}
-                              position="top"
+                        {category.scores.map(score => (
+                          <div
+                            key={score.id}
+                            className="flex w-full flex-wrap items-center gap-2 px-4 py-3 bg-score-paper border border-divider rounded-lg hover:border-link/40 hover:bg-link-soft transition-colors text-sm text-left"
+                          >
+                            <button
+                              type="button"
                               onClick={() => handleLoadLibraryScore(category.id, score.id)}
-                              variant="ghost"
-                              className="flex items-center gap-2 px-4 py-3 bg-score-paper border border-divider rounded-lg hover:border-link/40 hover:bg-link-soft transition-colors text-sm text-left w-full"
+                              className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                              aria-label={`加载${category.name}：${score.name}${score.attribution ? `（${score.attribution}）` : ''}`}
                             >
-                              <span className="text-base">🎵</span>
+                              <span className="text-base" aria-hidden="true">🎵</span>
                               <span className="min-w-0 flex-1 text-ink truncate">{score.name}</span>
-                              {difficulty && <DifficultyStars result={difficulty} size="sm" includeInstrument />}
-                            </ButtonTip>
-                          );
-                        })}
+                            </button>
+                          </div>
+                        ))}
                       </div>
                     </>
                   )}
@@ -903,7 +798,10 @@ const MyScoresPage: React.FC = () => {
                     </ul>
                   </div>
                 )}>
-                  <CommunityScoreList onOpen={handleOpenCommunity} />
+                  <CommunityScoreList
+                    onOpen={handleOpenCommunity}
+                    onPracticeSharingChanged={handleCommunityPracticeRefresh}
+                  />
                 </Suspense>
               )}
             </div>
@@ -982,12 +880,6 @@ const MyScoresPage: React.FC = () => {
                   {saveError} <button onClick={retrySave} className="underline">重试保存</button>
                 </div>
               )}
-              {renameError && (
-                <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-error">
-                  <span>{renameError}</span>
-                  <button onClick={() => setRenameError(null)} className="underline">关闭</button>
-                </div>
-              )}
               {duplicateScore && (
                 <div role="status" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-xs text-warning">
                   <span>
@@ -1042,10 +934,8 @@ const MyScoresPage: React.FC = () => {
                 ) : <ul ref={listRef} className="space-y-2">
                   {visibleScores.map((score) => {
                     const isActive = score.id === currentScoreId;
-                    const isRenaming = renamingId === score.id;
                     const isConfirmingDelete = deleteConfirmId === score.id;
                     const activity = activityMarkers.get(score.id) ?? null;
-                    const difficulty = myScoreDifficulties.get(score.id);
                     const practicedAt = score.lastPracticedAt ?? 0;
                     const practiceIsLatest = practicedAt > score.updatedAt;
                     const latestAt = practiceIsLatest ? practicedAt : score.updatedAt;
@@ -1069,35 +959,21 @@ const MyScoresPage: React.FC = () => {
                             }`}
                           />
                           <div className="min-w-0 flex-1">
-                            {isRenaming ? (
-                              <input
-                                autoFocus
-                                value={renameValue}
-                                onChange={(e) => setRenameValue(e.target.value)}
-                                onBlur={handleRenameConfirm}
-                                onKeyDown={handleRenameKeyDown}
-                                className="w-full rounded border border-control-border px-2 py-0.5 text-sm focus-visible:outline-2 focus-visible:outline-focus"
-                              />
-                            ) : (
-                              <div className="flex min-w-0 items-center gap-2">
-                                <Tooltip content={score.title} placement="top">
-                                  <p
-                                    className="min-w-0 shrink cursor-pointer truncate text-sm font-medium text-ink hover:text-link"
-                                    onClick={() => handleOpen(score.id)}
-                                  >
-                                    {score.title}
-                                  </p>
-                                </Tooltip>
-                                {difficulty && (
-                                  <DifficultyStars result={difficulty} size="sm" focusable includeInstrument />
-                                )}
-                                {activity && (
-                                  <span className="shrink-0 rounded-full bg-link-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-link">
-                                    {activity.label}
-                                  </span>
-                                )}
-                              </div>
-                            )}
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                              <Tooltip content={score.title} placement="top">
+                                <p
+                                  className="min-w-0 shrink cursor-pointer truncate text-sm font-medium text-ink hover:text-link"
+                                  onClick={() => handleOpen(score.id)}
+                                >
+                                  {score.title}
+                                </p>
+                              </Tooltip>
+                              {activity && (
+                                <span className="shrink-0 rounded-full bg-link-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-link">
+                                  {activity.label}
+                                </span>
+                              )}
+                            </div>
                             <p className="mt-0.5 text-xs text-secondary">
                               {practiceIsLatest ? '练习于' : '更新于'} {formatTime(latestAt)}
                             </p>
@@ -1107,7 +983,6 @@ const MyScoresPage: React.FC = () => {
                         {/* 操作按钮：移动端单独占一行，避免挤压标题。 */}
                         <div className="relative z-10 flex flex-wrap items-center justify-end gap-1 pl-5 sm:shrink-0 sm:pl-0">
                           <ButtonTip tipContent={communityText.shareTip} onClick={() => setShareTarget(score)} variant="ghost" size="sm">分享</ButtonTip>
-                          <ButtonTip tipContent="下载 JSONC 曲谱文件，可通过“导入曲谱”重新导入" onClick={() => handleDownloadSingle(score)} variant="ghost" size="sm">下载</ButtonTip>
                           {libraryCategories && (
                             <ButtonTip
                               tipContent="复制一份到公共曲谱库（仅本机开发环境可用）"
@@ -1195,28 +1070,16 @@ const MyScoresPage: React.FC = () => {
                               </>
                             )
                           ) : (
-                            <>
-                              <ButtonTip
-                                tipContent="重命名"
-                                position="top"
-                                onClick={() => handleRenameStart(score)}
-                                variant="ghost"
-                                size="sm"
-                                className="text-secondary border border-divider hover:bg-control"
-                              >
-                                重命名
-                              </ButtonTip>
-                              <ButtonTip
-                                tipContent="删除"
-                                position="top"
-                                onClick={() => handleDeleteClick(score.id)}
-                                variant="ghost"
-                                size="sm"
-                                className="text-secondary border border-divider hover:border-divider hover:bg-error-soft hover:text-error"
-                              >
-                                删除
-                              </ButtonTip>
-                            </>
+                            <ButtonTip
+                              tipContent="删除"
+                              position="top"
+                              onClick={() => handleDeleteClick(score.id)}
+                              variant="ghost"
+                              size="sm"
+                              className="text-secondary border border-divider hover:border-divider hover:bg-error-soft hover:text-error"
+                            >
+                              删除
+                            </ButtonTip>
                           )}
                         </div>
                       </li>
@@ -1224,20 +1087,20 @@ const MyScoresPage: React.FC = () => {
                   })}
                 </ul>
               )}
-              <div className="mt-3 flex justify-end">
-                <ButtonTip tipContent="下载 JSONC 曲谱库备份，包含当前编辑内容，用于迁移或恢复" onClick={handleDownloadBackup} variant="nude" size="sm" className="text-secondary hover:text-link">
-                  下载全部曲谱
-                </ButtonTip>
-              </div>
             </div>
           </section>
 
-          <div className="sticky bottom-0 z-20 -mx-4 space-y-2 bg-canvas px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-gradient-to-t before:from-canvas before:to-transparent before:content-[''] sm:space-y-3">
-            {/* 练习记录 */}
-            <PracticeHeatmap data={practiceHeatmap} />
+          <div className="my-scores-footer sticky bottom-0 z-20 -mx-4 space-y-2 bg-canvas px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-gradient-to-t before:from-canvas before:to-transparent before:content-[''] sm:space-y-3">
+            {/* 练习记录：社区分类显示公开汇总，其他分类与搜索保留本机记录 */}
+            <MyScoresPracticePanel
+              libraryTab={libraryTab}
+              isSearching={isSearching}
+              personalData={practiceHeatmap}
+              communityRefreshKey={communityPracticeRefreshKey}
+            />
 
-            {/* 站点累计浏览：低对比度信息文案，接口失败时只保留占位 */}
-            <SiteViewCount />
+            {/* 站点累计浏览：只在社区分享分类下展示，接口失败时只保留占位 */}
+            {shouldShowCommunityPracticeCalendar(libraryTab, isSearching) && <SiteViewCount />}
           </div>
         </div>
       </main>
@@ -1318,8 +1181,14 @@ const MyScoresPage: React.FC = () => {
 
       {shareTarget && (
         <Suspense fallback={<LoadingDialog onClose={() => setShareTarget(null)} />}>
-          <CommunityShareDialog score={shareTarget} onClose={() => setShareTarget(null)}
-            onPracticeCard={handlePracticeCard} onViewCommunity={handleViewCommunity} />
+          <CommunityShareDialog
+            score={shareTarget}
+            onClose={() => setShareTarget(null)}
+            onPracticeCard={handlePracticeCard}
+            onViewCommunity={handleViewCommunity}
+            onReturnToEdit={handleReturnToEdit}
+            onOpenPublished={handleOpenPublished}
+          />
         </Suspense>
       )}
 

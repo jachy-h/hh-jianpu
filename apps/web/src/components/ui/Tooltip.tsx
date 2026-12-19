@@ -41,6 +41,8 @@ export interface TooltipProps {
   interactive?: boolean;
   /** 为 true 时不显示提示 */
   disabled?: boolean;
+  /** 附加到气泡根节点的自定义类名，用于特殊主题（如小票样式） */
+  className?: string;
 }
 
 interface TriggerProps {
@@ -89,6 +91,7 @@ interface TooltipLayerProps {
   readonly placement: Placement;
   readonly tone: TooltipTone;
   readonly id: string;
+  readonly className?: string;
   readonly portalTarget: HTMLElement;
   readonly interactive: boolean;
   readonly onPointerEnter: React.PointerEventHandler<HTMLDivElement>;
@@ -101,6 +104,7 @@ const TooltipLayer: React.FC<TooltipLayerProps> = ({
   placement,
   tone,
   id,
+  className,
   portalTarget,
   interactive,
   onPointerEnter,
@@ -142,7 +146,7 @@ const TooltipLayer: React.FC<TooltipLayerProps> = ({
       id={id}
       role="tooltip"
       data-tone={tone}
-      className={`hh-tooltip${interactive ? ' hh-tooltip-interactive' : ''}`}
+      className={`hh-tooltip${interactive ? ' hh-tooltip-interactive' : ''}${className ? ` ${className}` : ''}`}
       style={{ position: strategy, top: y ?? 0, left: x ?? 0 }}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
@@ -168,6 +172,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
   trigger = 'hover',
   interactive = false,
   disabled = false,
+  className,
 }) => {
   const [open, setOpen] = useState(false);
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
@@ -344,6 +349,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
           placement={placement}
           tone={tone}
           id={tooltipId}
+          className={className}
           portalTarget={portalTarget}
           interactive={interactive}
           onPointerEnter={handleLayerPointerEnter}

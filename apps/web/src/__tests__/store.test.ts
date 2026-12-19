@@ -49,6 +49,64 @@ beforeEach(() => {
   vi.stubGlobal('window', events);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
+
+describe('识谱结果保存', () => {
+  it.each(['replace', 'append'] as const)('没有挂载编辑器时，%s 也会立即更新预览并在切谱时保存', async mode => {
+    const { useStore, library } = await setup();
+    const a = library.createMyScore(source('A'), 'A');
+    const b = library.createMyScore(source('B'), 'B');
+    const recognized = mode === 'replace' ? source('识别结果', '5 6 7 1') : 'Q | 5 6 7 1 |';
+    const expected = mode === 'replace' ? recognized : a.source + '\n\n' + recognized;
+    useStore.getState().loadMyScore(a.id);
+    useStore.setState({ ocrResult: { source: recognized, warnings: [], duration: 1 } });
+
+    useStore.getState().applyOCRResult(mode);
+    expect(useStore.getState().source).toBe(expected);
+    expect(useStore.getState().score?.measures).toHaveLength(mode === 'replace' ? 1 : 2);
+    useStore.getState().loadMyScore(b.id);
+    useStore.getState().loadMyScore(a.id);
+    expect(useStore.getState().source).toBe(expected);
+    expect(library.loadMyScores()).toHaveLength(2);
+  });
+
+  it('保存失败时保留识谱稿，重试成功后可切谱并恢复', async () => {
+    const { useStore, library } = await setup();
+    const a = library.createMyScore(source('A'), 'A');
+    const b = library.createMyScore(source('B'), 'B');
+    const recognized = source('识别结果');
+    useStore.getState().loadMyScore(a.id);
+    storage.failWritesFor = LIBRARY_KEY;
+    useStore.setState({ ocrResult: { source: recognized, warnings: [], duration: 1 } });
+
+    useStore.getState().applyOCRResult('replace');
+    vi.advanceTimersByTime(2000);
+    useStore.getState().loadMyScore(b.id);
+    expect(useStore.getState()).toMatchObject({ source: recognized, currentScoreId: a.id, saveStatus: 'error' });
+
+    storage.failWritesFor = null;
+    useStore.getState().retrySave();
+    vi.resetModules();
+    const reloaded = await setup();
+    expect(reloaded.useStore.getState()).toMatchObject({ source: recognized, currentScoreId: a.id });
+    expect(reloaded.library.loadMyScores()).toHaveLength(2);
+  });
+
+  it('新稿已写入曲库但草稿写入失败时，切谱重试不重复建谱', async () => {
+    const { useStore, library } = await setup();
+    const a = library.createMyScore(source('A'), 'A');
+    const recognized = source('识别的新谱');
+    storage.failWritesFor = DRAFT_KEY;
+    useStore.setState({ ocrResult: { source: recognized, warnings: [], duration: 1 } });
+
+    useStore.getState().applyOCRResult('replace');
+    vi.advanceTimersByTime(2000);
+    expect(useStore.getState().saveStatus).toBe('error');
+    storage.failWritesFor = null;
+    useStore.getState().loadMyScore(a.id);
+    expect(useStore.getState().currentScoreId).toBe(a.id);
+    expect(library.loadMyScores().filter(score => score.source === recognized)).toHaveLength(1);
+  });
+});
 afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
@@ -400,6 +458,69 @@ describe('草稿新旧比较与练习速度', () => {
 
 
 describe('播放与练习统计', () => {
+  it('仅社区曲谱草稿起播的练习会话携带社区曲谱来源，切到本地曲谱后清空', async () => {
+    const { useStore, library } = await setup();
+    const { loadPracticeSessions } = await import('../services/practiceSessions');
+    const communityScoreId = '11111111-1111-4111-8111-111111111111';
+    expect(useStore.getState().loadSourceAsDraft(source('社区来源练习'))).toBe(true);
+    useStore.getState().setCommunityPracticeScoreId(communityScoreId);
+    expect(useStore.getState().communityPracticeScoreId).toBe(communityScoreId);
+
+    const callback = vi.mocked(useStore.getState().player.setStatusChangeCallback).mock.calls[0][0];
+    callback('playing');
+    const communityLocalId = useStore.getState().currentScoreId;
+    expect(communityLocalId).not.toBeNull();
+    expect(loadPracticeSessions().sessions.find(session => session.scoreId === communityLocalId)?.communityScoreId)
+      .toBe(communityScoreId);
+
+    callback('idle');
+    const local = library.createMyScore(source('本地曲谱练习'), '本地曲谱练习');
+    useStore.getState().loadMyScore(local.id);
+    expect(useStore.getState().communityPracticeScoreId).toBeNull();
+    callback('playing');
+    expect(loadPracticeSessions().sessions.find(session => session.scoreId === local.id))
+      .not.toHaveProperty('communityScoreId');
+
+    callback('idle');
+    useStore.getState().setCommunityPracticeScoreId(communityScoreId);
+    expect(useStore.getState().loadSourceAsDraft(source('清空来源'))).toBe(true);
+    expect(useStore.getState().communityPracticeScoreId).toBeNull();
+  });
+
+  it('社区练习来源仅在完整源码哈希一致时生效，源码改动后不计入原社区曲谱', async () => {
+    const { useStore } = await setup();
+    const { scoreSourceHash } = await import('../services/scoreHash');
+    const { loadPracticeSessions } = await import('../services/practiceSessions');
+    const communityScoreId = '11111111-1111-4111-8111-111111111111';
+    const original = source('社区哈希一致练习');
+    const modified = source('社区哈希修改练习');
+    const originalHash = scoreSourceHash(original);
+
+    expect(useStore.getState().loadSourceAsDraft(original)).toBe(true);
+    useStore.getState().setCommunityPracticeScoreId(communityScoreId, originalHash);
+    expect(useStore.getState().communityPracticeSourceHash).toBe(originalHash);
+    const callback = vi.mocked(useStore.getState().player.setStatusChangeCallback).mock.calls[0][0];
+
+    useStore.getState().setSourceImmediate(modified);
+    callback('playing');
+    const localId = useStore.getState().currentScoreId;
+    expect(localId).not.toBeNull();
+    expect(loadPracticeSessions().sessions.find(session => session.scoreId === localId))
+      .not.toHaveProperty('communityScoreId');
+    callback('idle');
+
+    useStore.getState().setSourceImmediate(original);
+    callback('playing');
+    const sessionsAfterMatch = loadPracticeSessions().sessions.filter(session => session.scoreId === localId);
+    expect(sessionsAfterMatch).toHaveLength(2);
+    expect(sessionsAfterMatch[1].communityScoreId).toBe(communityScoreId);
+    callback('idle');
+
+    useStore.getState().setCommunityPracticeScoreId(communityScoreId, 'bad');
+    expect(useStore.getState().communityPracticeScoreId).toBeNull();
+    expect(useStore.getState().communityPracticeSourceHash).toBeNull();
+  });
+
   it('播放开始时记录一次练习，暂停恢复不重复，重新播放再记一次', async () => {
     const { useStore, library } = await setup();
     const { loadPracticeLog, toPracticeDateKey } = await import('../services/practiceLog');
@@ -419,6 +540,30 @@ describe('播放与练习统计', () => {
     callback('playing');
     expect(library.findMyScore(score.id)?.practiceCount).toBe(2);
     expect(loadPracticeLog()[toPracticeDateKey(new Date())]).toBe(2);
+  });
+
+  it('播放计时累计实际播放时长，暂停期间不计，停止后结算到本次会话', async () => {
+    const { useStore, library } = await setup();
+    const { loadPracticeSessions } = await import('../services/practiceSessions');
+    const score = library.createMyScore(source('计时练习'), '计时练习');
+    useStore.getState().loadMyScore(score.id);
+    const base = new Date(2026, 11, 19, 10, 0, 0).getTime();
+    vi.setSystemTime(base);
+
+    const callback = vi.mocked(useStore.getState().player.setStatusChangeCallback).mock.calls[0][0];
+    callback('playing');
+    vi.advanceTimersByTime(10_000);
+    callback('paused');
+    vi.advanceTimersByTime(60_000);
+    expect(loadPracticeSessions().sessions.find(session => session.scoreId === score.id)?.durationSec).toBe(10);
+
+    callback('playing');
+    vi.advanceTimersByTime(5_000);
+    callback('idle');
+    const stored = loadPracticeSessions().sessions.filter(session => session.scoreId === score.id);
+    expect(stored).toHaveLength(1);
+    expect(stored[0].durationSec).toBe(15);
+    expect(library.findMyScore(score.id)?.practiceCount).toBe(1);
   });
 
   it('未保存草稿起播自动进入我的谱子、记录练习，后续编辑不重复建谱', async () => {

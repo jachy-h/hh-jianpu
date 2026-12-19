@@ -11,6 +11,7 @@
 import { parse as parseJsonc, printParseErrorCode } from 'jsonc-parser';
 import type { ParseError } from 'jsonc-parser';
 import { createTimedScoreId } from '@hh-jianpu/score-library';
+import { scoreSourceHash } from '../scoreHash';
 import {
   getActiveDirectoryHandle,
   getSavedDirectoryHandle,
@@ -47,7 +48,7 @@ import {
   ensurePracticeBaseline,
   getDerivedPractice,
   mergePracticeSessionsIntoStorage,
-  recordPracticeSession,
+  recordPracticeSessionWithId,
   serializePracticeSessionsSnapshot,
 } from '../practiceSessions';
 import { deleteRecordingsForScore } from '../recordings';
@@ -270,6 +271,12 @@ export function findIdenticalScore(source: string, excludeId: string | null): My
   return loadMyScores().find((score) => (
     score.id !== excludeId && normalizeScoreSource(score.source) === normalized
   )) ?? null;
+}
+
+/** 按完整源码 SHA-256 查找本地曲谱；多首同源码时取活动时间最近的一首。 */
+export function findMyScoreBySourceHash(sourceHash: string): MyScore | null {
+  if (!/^[0-9a-f]{64}$/.test(sourceHash)) return null;
+  return loadMyScores().find((score) => scoreSourceHash(score.source) === sourceHash) ?? null;
 }
 
 export function serializeMyScoresBackup(scores: MyScore[] = loadMyScores()): string {
@@ -681,8 +688,17 @@ export function markScoreOpened(id: string, openedAt = Date.now()): MyScore | nu
   return scores[index];
 }
 
-/** 记录一次练习；只更新练习信息，不改变曲谱“更新于”。 */
-export function recordScorePractice(id: string, practicedAt = Date.now()): MyScore | null {
+export interface RecordedScorePractice {
+  readonly score: MyScore;
+  readonly sessionId: string;
+}
+
+/** 记录一次练习并返回新会话 ID，供后续补写实际练习时长。 */
+export function recordScorePracticeSession(
+  id: string,
+  practicedAt = Date.now(),
+  communityScoreId?: string,
+): RecordedScorePractice | null {
   const resolved = resolveScoreId(id);
   const scores = readWritableScoreLibrary();
   const index = scores.findIndex((score) => score.id === resolved || score.id === id);
@@ -690,7 +706,7 @@ export function recordScorePractice(id: string, practicedAt = Date.now()): MySco
   const current = scores[index];
   clearPracticeDeletion(current.id);
   ensurePracticeBaseline(current);
-  recordPracticeSession(current.id, practicedAt);
+  const recorded = recordPracticeSessionWithId(current.id, practicedAt, communityScoreId);
   const derived = getDerivedPractice(current.id);
   scores[index] = {
     ...current,
@@ -698,7 +714,12 @@ export function recordScorePractice(id: string, practicedAt = Date.now()): MySco
     lastPracticedAt: Math.max(derived.lastPracticedAt, practicedAt),
   };
   persistMyScores(scores);
-  return scores[index];
+  return { score: scores[index], sessionId: recorded.sessionId };
+}
+
+/** 记录一次练习；只更新练习信息，不改变曲谱“更新于”。 */
+export function recordScorePractice(id: string, practicedAt = Date.now()): MyScore | null {
+  return recordScorePracticeSession(id, practicedAt)?.score ?? null;
 }
 
 /**

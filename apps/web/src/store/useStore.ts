@@ -30,10 +30,14 @@ import {
   findIdenticalScore,
   markScoreOpened,
   recordScorePractice,
+  recordScorePracticeSession,
   resolveScoreId,
   type MyScore,
 } from '../services/myScores';
 import { deleteRecordingsForScore } from '../services/recordings';
+import { sanitizeCommunityScoreId, updatePracticeSessionDuration } from '../services/practiceSessions';
+import { scoreSourceHash } from '../services/scoreHash';
+import { recordSiteUsageUse } from '../services/communityUsageStats';
 
 /** 视图模式 */
 export type ViewMode = 'edit';
@@ -243,6 +247,11 @@ interface AppState {
   // 我的谱子
   myScores: MyScore[];
   currentScoreId: string | null; // 正在编辑的曲谱 ID（null 表示加载自示例或未保存）
+  /** 当前草稿来自哪一首社区曲谱（UUID）；仅社区曲谱路由或源码哈希匹配时设置。 */
+  communityPracticeScoreId: string | null;
+  /** 绑定时曲谱完整源码的 SHA-256；源码改动后不再计入该社区曲谱。 */
+  communityPracticeSourceHash: string | null;
+  setCommunityPracticeScoreId: (id: string | null, sourceHash?: string | null) => void;
   isAutoSaving: boolean;
   saveStatus: 'idle' | 'saving' | 'saved' | 'duplicate' | 'error';
   saveError: string | null;
@@ -316,6 +325,48 @@ export const useStore = create<AppState>((set, get) => {
   let parsedSource = '';
   /** 当前播放会话是否已经计过练习；暂停恢复不重复计入。 */
   let practiceRecordedForPlayback = false;
+  /** 当前播放会话的练习时长计时；暂停时累计，停止或播完后结算。 */
+  let activePracticeSession: { readonly id: string; activeSince: number | null; accumulatedMs: number } | null = null;
+
+  const persistActivePracticeDuration = (): void => {
+    if (!activePracticeSession) return;
+    const durationSec = Math.floor(activePracticeSession.accumulatedMs / 1000);
+    if (durationSec <= 0) return;
+    try {
+      updatePracticeSessionDuration(activePracticeSession.id, durationSec);
+    } catch {
+      // 练习时长写入失败不影响播放或练习次数。
+    }
+  };
+
+  const pauseActivePracticeClock = (): void => {
+    if (!activePracticeSession) return;
+    if (activePracticeSession.activeSince !== null) {
+      activePracticeSession.accumulatedMs += Math.max(0, Date.now() - activePracticeSession.activeSince);
+      activePracticeSession.activeSince = null;
+    }
+    persistActivePracticeDuration();
+  };
+
+  const startTimedPracticeSession = (scoreId: string): void => {
+    const startedAt = Date.now();
+    try {
+      const state = get();
+      const communityScoreId = state.communityPracticeScoreId
+        && state.communityPracticeSourceHash === scoreSourceHash(state.source)
+        ? state.communityPracticeScoreId
+        : undefined;
+      const recorded = recordScorePracticeSession(scoreId, startedAt, communityScoreId);
+      if (!recorded) {
+        activePracticeSession = null;
+        return;
+      }
+      activePracticeSession = { id: recorded.sessionId, activeSince: startedAt, accumulatedMs: 0 };
+      set({ myScores: loadMyScores() });
+    } catch {
+      activePracticeSession = null;
+    }
+  };
 
   const showDuplicateState = (duplicate: MyScore): void => {
     set({
@@ -459,14 +510,27 @@ export const useStore = create<AppState>((set, get) => {
   player.setStatusChangeCallback((status: PlaybackStatus) => {
     set({ playbackStatus: status, isUsingFallbackInstrument: player.activeInstrumentId === TRIANGLE_INSTRUMENT.id });
     if (status === 'idle') {
-      // 播放结束，下一次起播才算新的一遍练习。
+      // 播放结束，结算本次练习时长，下一次起播才算新的一遍练习。
+      pauseActivePracticeClock();
+      activePracticeSession = null;
       practiceRecordedForPlayback = false;
       set({ currentNoteIndex: -1, activeNoteIndices: [] });
-    } else if (status === 'playing' && !practiceRecordedForPlayback) {
-      // 播放和录音都以播放为起点，一次播放会话只计一遍；暂停后继续不重复。
-      practiceRecordedForPlayback = true;
-      const scoreId = get().currentScoreId ?? get().ensureCurrentScoreSaved();
-      if (scoreId) get().recordPractice(scoreId);
+      void import('../services/practiceSharing')
+        .then(({ syncSharedPracticeIfEnabled }) => syncSharedPracticeIfEnabled())
+        .catch(() => undefined);
+    } else if (status === 'playing') {
+      if (!practiceRecordedForPlayback) {
+        // 播放和录音都以播放为起点，一次播放会话只计一遍；暂停后继续不重复。
+        practiceRecordedForPlayback = true;
+        void recordSiteUsageUse();
+        const scoreId = get().currentScoreId ?? get().ensureCurrentScoreSaved();
+        if (scoreId) startTimedPracticeSession(scoreId);
+        else activePracticeSession = null;
+      } else if (activePracticeSession && activePracticeSession.activeSince === null) {
+        activePracticeSession.activeSince = Date.now();
+      }
+    } else if (status === 'paused') {
+      pauseActivePracticeClock();
     }
   });
 
@@ -552,6 +616,7 @@ export const useStore = create<AppState>((set, get) => {
         pendingEdit = null;
         if (debounceTimer) clearTimeout(debounceTimer);
         debounceTimer = null;
+        void recordSiteUsageUse();
       }
     },
     forceSave: () => {
@@ -561,6 +626,7 @@ export const useStore = create<AppState>((set, get) => {
         pendingEdit = null;
         if (debounceTimer) clearTimeout(debounceTimer);
         debounceTimer = null;
+        void recordSiteUsageUse();
       }
     },
 
@@ -570,6 +636,22 @@ export const useStore = create<AppState>((set, get) => {
     // 我的谱子初始化
     myScores: loadMyScores(),
     currentScoreId: initialCurrentScoreId,
+    communityPracticeScoreId: null,
+    communityPracticeSourceHash: null,
+    setCommunityPracticeScoreId: (id, sourceHash) => {
+      const validId = id === null ? null : sanitizeCommunityScoreId(id) ?? null;
+      if (!validId) {
+        set({ communityPracticeScoreId: null, communityPracticeSourceHash: null });
+        return;
+      }
+      const validHash = typeof sourceHash === 'string' && /^[0-9a-f]{64}$/.test(sourceHash)
+        ? sourceHash
+        : sourceHash === undefined ? scoreSourceHash(get().source) : null;
+      set({
+        communityPracticeScoreId: validHash ? validId : null,
+        communityPracticeSourceHash: validHash,
+      });
+    },
     isAutoSaving: false,
     saveStatus: recoveryFailed ? 'error' : recoveryDuplicate ? 'duplicate' : 'idle',
     saveError: recoveryFailed ? '恢复草稿尚未写入曲谱库，请重试或下载备份。' : null,
@@ -820,6 +902,8 @@ export const useStore = create<AppState>((set, get) => {
       player.setTempo(Math.round(tempo * get().practiceSpeed));
       set({
         currentScoreId: null,
+        communityPracticeScoreId: null,
+        communityPracticeSourceHash: null,
         source,
         score,
         parseErrors,
@@ -916,7 +1000,7 @@ export const useStore = create<AppState>((set, get) => {
       markScoreOpened(found.id);
       get().player.setLoopRange(null);
       set({ loopSelection: null, loopModeActive: false });
-      set({ currentScoreId: found.id, myScores: loadMyScores() });
+      set({ currentScoreId: found.id, communityPracticeScoreId: null, communityPracticeSourceHash: null, myScores: loadMyScores() });
       get().setSourceImmediate(found.source);
       savePersistedState(buildPersistedState(found.source, get().tempo, get().playDelay, found.id));
     },
@@ -1042,7 +1126,7 @@ export const useStore = create<AppState>((set, get) => {
       if (!flushPendingEdit()) return;
       player.setLoopRange(null);
       set({ loopSelection: null, loopModeActive: false });
-      set({ currentScoreId: null });
+      set({ currentScoreId: null, communityPracticeScoreId: null, communityPracticeSourceHash: null });
       const emptySource = `---
 标题：未命名曲谱
 调号：C
@@ -1105,7 +1189,9 @@ Q 1 2 3 1 |`;
       });
       if (!savePersistedState(buildPersistedState(finalSource, scoreTempo ?? get().tempo, get().playDelay, created.id, created.updatedAt))) {
         set({ saveStatus: 'error', saveError: '曲谱已保存，恢复草稿写入失败，请重试。' });
+        return;
       }
+      void recordSiteUsageUse();
     },
   };
 });

@@ -7,6 +7,7 @@ import {
   resetRecordingResultLayout,
   resultPointAriaLabel,
   resultPointReceiptRows,
+  shouldShowResultArtworkPicker,
 } from '../components/Player/recordingResultConfig';
 import { ResultPointReceipt } from '../components/Player/result-templates/ResultPointReceipt';
 import { DEFAULT_RECORDING_RESULT, type RecordingResultDefaults } from '../components/Player/recordingResultDefaults';
@@ -99,7 +100,8 @@ describe('结算页配置', () => {
     expect(html).not.toContain('片段');
     expect(html).not.toContain(RESULT_RECEIPT_COPY.averageTitle);
     expect(html).not.toContain('次数');
-    expect(html).not.toContain('moonlit-receipt-type');
+    expect(html).toContain('data-hh-receipt');
+    expect(html).toContain('hh-receipt-rows');
     expect(html).toContain('完成度');
     expect(html).toContain('80%');
     expect(html).toContain('音准');
@@ -108,8 +110,9 @@ describe('结算页配置', () => {
     expect(html).toContain('74');
     expect(html).not.toContain('93 分');
     expect(html).not.toContain('74 分');
-    expect(html).toContain('moonlit-receipt-rule');
-    expect(html).not.toContain('moonlit-receipt-total');
+    expect(html.match(/class="hh-receipt-rule"/g)).toHaveLength(2);
+    expect(html).not.toContain('moonlit-receipt');
+    expect(html).not.toContain('hh-receipt-total');
     expect(resultPointReceiptRows(point)).toEqual([
       { label: '完成度', value: '80%' },
       { label: '音准', value: '93' },
@@ -119,6 +122,7 @@ describe('结算页配置', () => {
 
     const average = { id: 'g1', total: 53, pitchScore: 93, completeness: 0.6, partial: true, average: { count: 2, partialCount: 1 } };
     const averageHtml = renderToStaticMarkup(<ResultPointReceipt point={average} />);
+    expect(averageHtml).toContain('data-hh-receipt');
     expect(averageHtml).toContain(RESULT_RECEIPT_COPY.averageTitle);
     expect(averageHtml).not.toContain(RESULT_RECEIPT_COPY.title);
     expect(averageHtml).toContain('次数');
@@ -135,6 +139,36 @@ describe('结算页配置', () => {
     const legacy = { id: 'old', total: 88, partial: false };
     expect(renderToStaticMarkup(<ResultPointReceipt point={legacy} />)).toContain(RESULT_RECEIPT_COPY.missing);
     expect(resultPointAriaLabel(legacy)).toBe('全曲，完成度未记录，音准未记录，总分 88 分');
+  });
+
+  it('无已保存偏好时默认使用明信片，已保存的单图偏好继续生效', () => {
+    const entries = new Map<string, string>();
+    const previous = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => entries.get(key) ?? null,
+        setItem: (key: string, value: string) => entries.set(key, value),
+      },
+    });
+    try {
+      expect(loadResultStyle()).toBe('xiao-postcard');
+      expect(loadResultStyle('harmonica')).toBe('harmonica-postcard');
+      saveResultStyle('xiao');
+      expect(loadResultStyle()).toBe('xiao');
+      saveResultStyle('harmonica-postcard');
+      expect(loadResultStyle()).toBe('harmonica-postcard');
+    } finally {
+      if (previous === undefined) Reflect.deleteProperty(globalThis, 'localStorage');
+      else Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: previous });
+    }
+  });
+
+  it('结算插画选择器仅在本地开发环境且有多个插画时显示', () => {
+    expect(shouldShowResultArtworkPicker(9, true)).toBe(true);
+    expect(shouldShowResultArtworkPicker(1, true)).toBe(false);
+    expect(shouldShowResultArtworkPicker(9, false)).toBe(false);
+    expect(shouldShowResultArtworkPicker(1, false)).toBe(false);
   });
 
   it('旧版海报样式偏好继续可读', () => {

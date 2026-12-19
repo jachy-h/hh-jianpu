@@ -1,13 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parse } from '@hh-jianpu/core';
 import { COMMUNITY_SHORT_ID_PATTERN } from '@hh-jianpu/score-library';
-import { COMMUNITY_PAGE_SIZE, COMMUNITY_SOURCE_LIMIT, COMMUNITY_TITLE_LIMIT, communityText } from '../communityScoresConfig';
-import { replaceSourceTitle } from './scoreSource';
+import {
+  COMMUNITY_PAGE_SIZE, COMMUNITY_SOURCE_LIMIT, COMMUNITY_TAG_LENGTH_LIMIT, COMMUNITY_TAG_LIMIT,
+  COMMUNITY_TITLE_LIMIT, communityText,
+} from '../communityScoresConfig';
+import { communityAvatarText, isCommunityAvatarUrl } from '../communityAvatars';
+import { scoreSourceHash } from './scoreHash';
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim();
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
 
-export const communityConfigured = Boolean(url && key);
+export const communityClientConfig = url && key ? { url, key } : null;
+export const communityConfigured = Boolean(communityClientConfig);
 let clientPromise: Promise<SupabaseClient> | undefined;
 
 export async function getCommunityClient(): Promise<SupabaseClient> {
@@ -25,35 +30,102 @@ export interface CommunityScoreSummary {
   readonly version: number;
   readonly updated_at: string;
   readonly nickname?: string | null;
-  /** 社区列表用于本地计算难度星；读取接口兼容旧数据时可缺省。 */
+  /** 社区列表用于本地计算源码摘要；读取接口兼容旧数据时可缺省。 */
   readonly source?: string;
+  /** 旧社区数据与未迁移接口可能没有该字段。 */
+  readonly tags?: readonly string[] | null;
+  /** 完整源码的 SHA-256 内容摘要；旧接口或未迁移数据可缺省。 */
+  readonly source_hash?: string | null;
+  readonly created_at?: string | null;
 }
 
 export interface CommunityScore extends CommunityScoreSummary {
   readonly source: string;
 }
 
-interface PublishTarget {
-  readonly id: string;
-  readonly version: number;
+const COMMUNITY_TAG_SEARCH_LIMIT = 8;
+
+/** 解析社区标签搜索 RPC 返回值，容忍空值与重复标签。 */
+export function parseCommunityTagSearchResults(data: unknown): string[] {
+  if (!Array.isArray(data)) return [];
+  const tags: string[] = [];
+  for (const row of data) {
+    const raw = typeof row === 'string'
+      ? row
+      : row && typeof row === 'object' && 'tag' in row && typeof row.tag === 'string'
+        ? row.tag
+        : '';
+    const tag = raw.trim();
+    if (tag && !tags.includes(tag)) tags.push(tag);
+    if (tags.length >= COMMUNITY_TAG_SEARCH_LIMIT) break;
+  }
+  return tags;
+}
+
+/** 输入时搜索社区已有标签；仅返回匹配标签文本，按使用次数排序。 */
+export async function searchCommunityTags(
+  searchQuery: string,
+  maxResults = COMMUNITY_TAG_SEARCH_LIMIT,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const client = await getCommunityClient();
+  const query = client.rpc('search_community_tags', {
+    search_query: searchQuery,
+    max_results: Math.min(Math.max(Math.trunc(maxResults), 1), COMMUNITY_TAG_SEARCH_LIMIT),
+  });
+  const { data, error } = await query.abortSignal(signal ?? AbortSignal.timeout(8000));
+  if (error) throw error;
+  return parseCommunityTagSearchResults(data);
 }
 
 export interface PublishRequest {
   readonly title: string;
   readonly source: string;
+  readonly tags: readonly string[];
   readonly submissionId: string;
-  readonly target?: PublishTarget;
 }
 
 export type PublishResult =
   | { readonly status: 'missing' }
-  | (CommunityScoreSummary & {
-    readonly status: 'published' | 'conflict';
-    readonly can_overwrite: boolean;
-  });
+  | (CommunityScoreSummary & { readonly status: 'published'; readonly source_hash?: string | null })
+  | (CommunityScoreSummary & { readonly status: 'duplicate'; readonly source_hash?: string | null });
+
+export interface CommunityAccountInfo {
+  readonly userId: string;
+  readonly nickname: string;
+}
 
 export function communityTitleKey(title: string): string {
   return title.trim().replace(/[A-Z]/g, letter => letter.toLowerCase());
+}
+
+export type CommunityTagsResult =
+  | { readonly tags: readonly string[] }
+  | { readonly error: string };
+
+/** 解析分享弹窗中的 Tag 输入：逗号或空白分隔、去空、按原顺序去重、最多 5 个。 */
+export function parseCommunityTags(input: string): CommunityTagsResult {
+  if (/[\p{Cc}\u2028\u2029]/u.test(input)) {
+    return { error: communityText.invalidTags };
+  }
+  const tags: string[] = [];
+  for (const part of input.split(/[\s,，]+/u)) {
+    const tag = part.trim();
+    if (!tag) continue;
+    if (Array.from(tag).length > COMMUNITY_TAG_LENGTH_LIMIT) {
+      return { error: communityText.invalidTags };
+    }
+    if (!tags.includes(tag)) tags.push(tag);
+  }
+  if (tags.length > COMMUNITY_TAG_LIMIT) {
+    return { error: communityText.invalidTags };
+  }
+  return { tags };
+}
+
+/** 把社区已有 Tag 回填到输入框，使用中文逗号分隔。 */
+export function formatCommunityTagsInput(tags?: readonly string[] | null): string {
+  return (tags ?? []).filter(tag => typeof tag === 'string' && tag.trim()).join('，');
 }
 
 type PreparedCommunityScore =
@@ -66,22 +138,21 @@ export function prepareCommunityScore(source: string, rawTitle: string): Prepare
     return { error: communityText.invalidTitle };
   }
 
-  // 发布副本与社区列表使用同一个标题。
-  const rewritten = replaceSourceTitle(source, title);
-  if (new TextEncoder().encode(rewritten).length > COMMUNITY_SOURCE_LIMIT) {
+  // 分享标题作为独立展示名保存；源码保持原文不变，按完整原文去重。
+  if (new TextEncoder().encode(source).length > COMMUNITY_SOURCE_LIMIT) {
     return { error: communityText.sourceTooLarge };
   }
-  const parsed = parse(rewritten);
-  if (!parsed.score || parsed.errors.length || parsed.score.metadata.title !== title) {
+  const parsed = parse(source);
+  if (!parsed.score || parsed.errors.length) {
     return { error: communityText.invalidScore };
   }
-  return { title, source: rewritten };
+  return { title, source };
 }
 
 export async function listCommunityScores(cursor?: CommunityScoreSummary, signal?: AbortSignal) {
   const client = await getCommunityClient();
   let query = client.from('community_score_feed')
-    .select('id,short_id,title,version,updated_at,nickname,source', cursor ? undefined : { count: 'exact' })
+    .select('id,short_id,title,version,updated_at,nickname,source,tags,source_hash,created_at', cursor ? undefined : { count: 'exact' })
     .order('updated_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(COMMUNITY_PAGE_SIZE + 1);
@@ -105,11 +176,38 @@ export async function getCommunityScore(id: string, signal?: AbortSignal): Promi
   if (!byShortId && !COMMUNITY_UUID_PATTERN.test(id)) return null;
   const client = await getCommunityClient();
   const query = client.from('community_score_feed')
-    .select('id,short_id,title,version,updated_at,source,nickname')
+    .select('id,short_id,title,version,updated_at,source,nickname,tags,source_hash,created_at')
     .eq(byShortId ? 'short_id' : 'id', id);
   const { data, error } = await (signal ? query.abortSignal(signal) : query).maybeSingle();
   if (error) throw error;
   return data ?? null;
+}
+
+const SOURCE_HASH_PATTERN = /^[0-9a-f]{64}$/;
+
+/** 按完整源码摘要查找社区已有曲谱；旧重复条目按最早创建的一条作为入口。 */
+export async function findCommunityScoreBySourceHash(
+  sourceHash: string,
+  signal?: AbortSignal,
+): Promise<CommunityScoreSummary | null> {
+  if (!SOURCE_HASH_PATTERN.test(sourceHash)) return null;
+  const client = await getCommunityClient();
+  const query = client.from('community_score_feed')
+    .select('id,short_id,title,version,updated_at,source,nickname,tags,source_hash,created_at')
+    .eq('source_hash', sourceHash)
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(1);
+  const timeout = AbortSignal.timeout(10000);
+  const abortSignal = signal && typeof AbortSignal.any === 'function'
+    ? AbortSignal.any([signal, timeout])
+    : signal ?? timeout;
+  const { data, error } = await query.abortSignal(abortSignal).maybeSingle();
+  if (error) throw error;
+  if (!data || typeof data.source !== 'string' || scoreSourceHash(data.source) !== sourceHash) {
+    return null;
+  }
+  return data;
 }
 
 export async function publishCommunityScore(request: PublishRequest): Promise<PublishResult> {
@@ -118,8 +216,9 @@ export async function publishCommunityScore(request: PublishRequest): Promise<Pu
     score_title: request.title,
     score_source: request.source,
     submission_id: request.submissionId,
-    expected_id: request.target?.id ?? null,
-    expected_version: request.target?.version ?? null,
+    expected_id: null,
+    expected_version: null,
+    score_tags: [...request.tags],
   }).abortSignal(AbortSignal.timeout(15000));
   if (error) throw error;
   return data;
@@ -134,14 +233,22 @@ export interface CommunityRegistration extends CommunityCredentials {
   readonly invite: string;
 }
 
-export async function getCommunityNickname(): Promise<string | null> {
+export async function getCommunityAccount(): Promise<CommunityAccountInfo | null> {
   const client = await getCommunityClient();
   const { data: session, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw sessionError;
   if (!session.session) return null;
   const { data, error } = await client.rpc('get_community_profile');
   if (error) throw error;
-  return typeof data === 'string' ? data : null;
+  return {
+    userId: session.session.user.id,
+    nickname: typeof data === 'string' ? data : '',
+  };
+}
+
+export async function getCommunityNickname(): Promise<string | null> {
+  const account = await getCommunityAccount();
+  return account ? account.nickname : null;
 }
 
 export async function signInToCommunity({ username, password }: CommunityCredentials): Promise<string> {
@@ -173,13 +280,233 @@ export async function registerCommunityAccount(values: CommunityRegistration): P
   return signInToCommunity(values);
 }
 
+const COMMUNITY_NICKNAME_MAX_LENGTH = 32;
+const COMMUNITY_NICKNAME_CONTROL_PATTERN = /[\p{Cc}\u2028\u2029]/u;
+
+/** 本地校验社区昵称，返回具体错误文案；通过时返回 null。 */
+export function validateCommunityNickname(value: string): string | null {
+  const raw = typeof value === 'string' ? value : '';
+  if (COMMUNITY_NICKNAME_CONTROL_PATTERN.test(raw)) return communityText.nicknameInvalidChars;
+  const nickname = raw.trim();
+  if (!nickname) return communityText.nicknameEmpty;
+  if (Array.from(nickname).length > COMMUNITY_NICKNAME_MAX_LENGTH) return communityText.nicknameTooLong;
+  return null;
+}
+
 export async function updateCommunityNickname(value: string): Promise<string> {
+  const validationError = validateCommunityNickname(value);
+  if (validationError) throw new Error(validationError);
   const nickname = value.trim();
-  if (!nickname || Array.from(nickname).length > 32 || /[\p{Cc}\u2028\u2029]/u.test(nickname)) {
-    throw new Error(communityText.nicknameError);
-  }
   const client = await getCommunityClient();
-  const { data, error } = await client.rpc('update_community_nickname', { new_nickname: nickname });
-  if (error || typeof data !== 'string') throw new Error(communityText.profileError);
+  const { data, error } = await client.rpc('update_community_nickname', { new_nickname: nickname })
+    .abortSignal(AbortSignal.timeout(15000));
+  if (error) {
+    if (error.code === '23505') throw new Error(communityText.nicknameTaken);
+    if (error.code === '22023') throw new Error(communityText.nicknameError);
+    throw new Error(communityText.nicknameSaveError);
+  }
+  if (typeof data !== 'string' || !data.trim()) throw new Error(communityText.nicknameSaveError);
   return data;
+}
+
+export interface CommunityAccountProfile {
+  readonly nickname: string;
+  readonly avatar_url: string | null;
+}
+
+export function parseCommunityAccountProfile(data: unknown): CommunityAccountProfile {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error(communityText.profileError);
+  }
+  const record = data as Record<string, unknown>;
+  if (typeof record.nickname !== 'string' || !record.nickname.trim()) {
+    throw new Error(communityText.profileError);
+  }
+  const avatarUrl = record.avatar_url;
+  if (avatarUrl !== null && avatarUrl !== undefined && !isCommunityAvatarUrl(avatarUrl)) {
+    throw new Error(communityText.profileError);
+  }
+  return {
+    nickname: record.nickname,
+    avatar_url: isCommunityAvatarUrl(avatarUrl) ? avatarUrl : null,
+  };
+}
+
+export async function getCommunityAccountProfile(): Promise<CommunityAccountProfile> {
+  const client = await getCommunityClient();
+  const { data, error } = await client.rpc('get_community_account_profile')
+    .abortSignal(AbortSignal.timeout(15000));
+  if (error) throw error;
+  return parseCommunityAccountProfile(data);
+}
+
+/** 读取当前登录态社区账号资料；未登录时返回 null，不调用头像 RPC。 */
+export async function getCommunityAccountProfileIfSignedIn(): Promise<CommunityAccountProfile | null> {
+  const client = await getCommunityClient();
+  const { data: session, error: sessionError } = await client.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (!session.session) return null;
+  const { data, error } = await client.rpc('get_community_account_profile')
+    .abortSignal(AbortSignal.timeout(15000));
+  if (error) throw error;
+  return parseCommunityAccountProfile(data);
+}
+
+export async function updateCommunityAvatarUrl(value: string): Promise<string> {
+  if (!isCommunityAvatarUrl(value)) throw new Error(communityAvatarText.randomAvatarError);
+  const client = await getCommunityClient();
+  const { data, error } = await client.rpc('update_community_avatar_url', { new_avatar_url: value })
+    .abortSignal(AbortSignal.timeout(15000));
+  if (error || !isCommunityAvatarUrl(data)) throw new Error(communityAvatarText.randomAvatarError);
+  return data;
+}
+
+export interface MyCommunityScoreSummary {
+  readonly id: string;
+  readonly short_id: string;
+  readonly title: string;
+  readonly version: number;
+  readonly updated_at: string;
+  readonly tags?: readonly string[] | null;
+  /** 完整源码摘要；未回填新迁移前可能缺失。 */
+  readonly source_hash?: string;
+}
+
+export interface CommunityPracticeDay {
+  readonly date: string;
+  readonly practice_count: number;
+  readonly duration_seconds: number;
+}
+
+export interface CommunityPracticeSharing {
+  readonly enabled: boolean;
+  readonly practice_count: number;
+  readonly practice_duration_seconds: number;
+  readonly active_days: number;
+  readonly last_practiced_at: string | null;
+}
+
+export function parseMyCommunityScoreRows(data: unknown): readonly MyCommunityScoreSummary[] {
+  if (!Array.isArray(data)) throw new Error(communityText.myScoresError);
+  const rows: MyCommunityScoreSummary[] = [];
+  for (const item of data as unknown[]) {
+    if (!item || typeof item !== 'object') continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.id !== 'string' || typeof record.short_id !== 'string'
+        || typeof record.title !== 'string' || typeof record.updated_at !== 'string') continue;
+    const version = typeof record.version === 'string' ? Number(record.version) : record.version;
+    if (typeof version !== 'number' || !Number.isFinite(version)) continue;
+    const tags = Array.isArray(record.tags)
+      ? record.tags.filter((tag): tag is string => typeof tag === 'string')
+      : null;
+    rows.push({
+      id: record.id,
+      short_id: record.short_id,
+      title: record.title,
+      version: Math.floor(version),
+      updated_at: record.updated_at,
+      tags,
+      source_hash: typeof record.source_hash === 'string' ? record.source_hash : '',
+    });
+  }
+  return rows;
+}
+
+function parseSharingCount(value: unknown): number {
+  const number = typeof value === 'string' ? Number(value) : value;
+  return typeof number === 'number' && Number.isFinite(number) && number > 0 ? Math.floor(number) : 0;
+}
+
+export function parseCommunityPracticeSharing(data: unknown): CommunityPracticeSharing {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error(communityText.sharingError);
+  }
+  const record = data as Record<string, unknown>;
+  if (typeof record.enabled !== 'boolean') throw new Error(communityText.sharingError);
+  const last = record.last_practiced_at;
+  return {
+    enabled: record.enabled,
+    practice_count: parseSharingCount(record.practice_count),
+    practice_duration_seconds: parseSharingCount(record.practice_duration_seconds),
+    active_days: parseSharingCount(record.active_days),
+    last_practiced_at: typeof last === 'string' && last ? last : null,
+  };
+}
+
+/** 读取当前社区账号分享到社区的曲谱列表（不含源码）。 */
+export async function listMyCommunityScores(): Promise<readonly MyCommunityScoreSummary[]> {
+  const client = await getCommunityClient();
+  const { data, error } = await client.rpc('list_my_community_scores').abortSignal(AbortSignal.timeout(15000));
+  if (error) throw error;
+  return parseMyCommunityScoreRows(data ?? []);
+}
+
+/** 删除当前账号自己的社区曲谱；不存在或不属于自己时返回 false。 */
+export async function deleteCommunityScore(id: string): Promise<boolean> {
+  if (!COMMUNITY_UUID_PATTERN.test(id)) return false;
+  const client = await getCommunityClient();
+  const { data, error } = await client.rpc('delete_community_score', { target_id: id })
+    .abortSignal(AbortSignal.timeout(15000));
+  if (error) throw error;
+  return data === true;
+}
+
+/** 仅更新当前账号自己分享曲谱的标签；曲谱不存在或不属于本人时返回 null。 */
+export async function updateCommunityScoreTags(
+  scoreId: string,
+  tags: readonly string[],
+): Promise<readonly string[] | null> {
+  if (!COMMUNITY_UUID_PATTERN.test(scoreId)) return null;
+  const client = await getCommunityClient();
+  const { data, error } = await client.rpc('update_my_community_score_tags', {
+    target_id: scoreId,
+    new_tags: [...tags],
+  }).abortSignal(AbortSignal.timeout(15000));
+  if (error) throw error;
+  if (data === null) return null;
+  if (!Array.isArray(data)) throw new Error(communityText.scoreTagsUpdateError);
+  return data
+    .filter((tag): tag is string => typeof tag === 'string')
+    .map(tag => tag.trim())
+    .filter(Boolean);
+}
+
+export async function getCommunityPracticeSharing(): Promise<CommunityPracticeSharing> {
+  const client = await getCommunityClient();
+  const { data, error } = await client.rpc('get_community_practice_sharing')
+    .abortSignal(AbortSignal.timeout(15000));
+  if (error) throw error;
+  return parseCommunityPracticeSharing(data);
+}
+
+export async function setCommunityPracticeSharing(
+  enabled: boolean,
+  deviceId: string,
+  days: readonly CommunityPracticeDay[],
+  lastPracticedAt: string | null,
+): Promise<CommunityPracticeSharing> {
+  const client = await getCommunityClient();
+  const { data, error } = await client.rpc('set_community_practice_sharing', {
+    share_enabled: enabled,
+    p_device_id: deviceId,
+    p_last_practiced_at: lastPracticedAt,
+    p_days: [...days],
+  }).abortSignal(AbortSignal.timeout(15000));
+  if (error) throw error;
+  return parseCommunityPracticeSharing(data);
+}
+
+export async function syncCommunityPracticeStats(
+  deviceId: string,
+  days: readonly CommunityPracticeDay[],
+  lastPracticedAt: string | null,
+): Promise<CommunityPracticeSharing> {
+  const client = await getCommunityClient();
+  const { data, error } = await client.rpc('sync_community_practice_stats', {
+    p_device_id: deviceId,
+    p_last_practiced_at: lastPracticedAt,
+    p_days: [...days],
+  }).abortSignal(AbortSignal.timeout(15000));
+  if (error) throw error;
+  return parseCommunityPracticeSharing(data);
 }

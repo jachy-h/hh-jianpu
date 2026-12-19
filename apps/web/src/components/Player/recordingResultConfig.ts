@@ -6,6 +6,9 @@ import type { ResultHiddenPart } from './recordingResultPreference';
 export const RESULT_CONFIG_COPY = {
   instrumentLabel: '乐器',
   formatLabel: '版式',
+  artworkTitle: '选择插画',
+  artworkHint: '点击切换，仅本次结算生效',
+  artworkAriaLabelPrefix: '选择结算插画',
   adjust: '调整',
   collapse: '收起',
   resetLayout: '恢复默认',
@@ -14,6 +17,14 @@ export const RESULT_CONFIG_COPY = {
   firstResult: '首次',
   chartHint: '折线最多显示 10 个点。实心圆是全曲，空心圆是片段，带中心点的圆是多次练习的平均分。历史录音按本次曲谱重新评分，改谱会影响分数，删除的录音会从折线移除。',
 } as const;
+
+/** 结算弹窗更换插画仅本地开发环境开放；线上版本不展示选择器入口。 */
+export function shouldShowResultArtworkPicker(
+  artworkCount: number,
+  dev: boolean = import.meta.env.DEV,
+): boolean {
+  return dev && artworkCount > 1;
+}
 
 export const RESULT_RECEIPT_COPY = {
   title: 'RESULT',

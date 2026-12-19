@@ -26,6 +26,49 @@ beforeEach(() => {
 });
 
 describe('共享练习会话', () => {
+  it('慢速目录读取期间更新的时长同时保留在浏览器和目录', async () => {
+    const sessions = await import('../services/practiceSessions');
+    const directory = new TestDirectory();
+    directoryMock.handle = directory;
+    let startRead!: () => void;
+    let finishRead!: () => void;
+    const reading = new Promise<void>(resolve => { startRead = resolve; });
+    const resumeRead = new Promise<void>(resolve => { finishRead = resolve; });
+    const readFile = directory.getFileHandle.bind(directory);
+    vi.spyOn(directory, 'getFileHandle').mockImplementationOnce(async (name, options) => {
+      startRead();
+      await resumeRead;
+      return readFile(name, options);
+    });
+
+    const { sessionId } = sessions.recordPracticeSessionWithId('score-1', 1000);
+    await reading;
+    sessions.updatePracticeSessionDuration(sessionId, 42);
+    finishRead();
+    await sessions.scanPracticeSessionsFromFileSystem();
+    expect(sessions.loadPracticeSessions().sessions).toMatchObject([{ id: sessionId, durationSec: 42 }]);
+    expect(JSON.parse(directory.files.get(SESSION_FILE)!).sessions).toMatchObject([{ id: sessionId, durationSec: 42 }]);
+  });
+
+  it('读盘期间切换目录时不合并旧目录记录，也不回写旧目录', async () => {
+    const sessions = await import('../services/practiceSessions');
+    const oldDirectory = new TestDirectory();
+    const newDirectory = new TestDirectory();
+    const original = snapshotFile([{ id: 'old-event', scoreId: 'old-score', at: 1000 }]);
+    oldDirectory.files.set(SESSION_FILE, original);
+    directoryMock.handle = oldDirectory;
+    const readFile = oldDirectory.getFileHandle.bind(oldDirectory);
+    vi.spyOn(oldDirectory, 'getFileHandle').mockImplementationOnce(async (name, options) => {
+      directoryMock.handle = newDirectory;
+      return readFile(name, options);
+    });
+
+    await sessions.scanPracticeSessionsFromFileSystem();
+    expect(sessions.loadPracticeSessions().sessions).toEqual([]);
+    expect(oldDirectory.files.get(SESSION_FILE)).toBe(original);
+    expect(newDirectory.files.has(SESSION_FILE)).toBe(false);
+  });
+
   it('基线取升级前次数，新会话精确累加，并按本地日期汇总热力图', async () => {
     const sessions = await import('../services/practiceSessions');
     const at = new Date(2026, 11, 8, 10, 0).getTime();
@@ -256,5 +299,164 @@ describe('共享练习会话', () => {
     const written = file.sessions.find((session: { scoreId: string }) => session.scoreId === 'score-1');
     expect(written.total).toBeUndefined();
     expect(written.scoreClearedAt).toBeTypeOf('number');
+  });
+});
+
+describe('练习会话的社区曲谱来源', () => {
+  const COMMUNITY_SCORE = '11111111-1111-4111-8111-111111111111';
+
+  it('记录时只接受标准 UUID 并规范为小写，旧会话缺省兼容', async () => {
+    const sessions = await import('../services/practiceSessions');
+    sessions.recordPracticeSession('score-1', 1000, COMMUNITY_SCORE.toUpperCase());
+    sessions.recordPracticeSession('score-2', 2000, 'not-a-uuid');
+    sessions.recordPracticeSession('score-3', 3000);
+
+    const stored = sessions.loadPracticeSessions().sessions;
+    expect(stored[0].communityScoreId).toBe(COMMUNITY_SCORE);
+    expect(stored[1]).not.toHaveProperty('communityScoreId');
+    expect(stored[2]).not.toHaveProperty('communityScoreId');
+  });
+
+  it('合并与清除分数时保留来源，非法来源在读取时丢弃', async () => {
+    const sessions = await import('../services/practiceSessions');
+    sessions.recordPracticeSessionWithId('score-1', 1000, COMMUNITY_SCORE);
+    sessions.recordPracticeSessionWithId('score-1', 2000);
+    sessions.attachPracticeScore('score-1', 88, 3000, 'clip-1');
+
+    const stored = sessions.loadPracticeSessions().sessions;
+    const second = stored.find(session => session.at === 2000);
+    expect(second?.communityScoreId).toBeUndefined();
+    expect(second?.clipId).toBe('clip-1');
+    expect(sessions.clearPracticeScoreForRecording('score-1', 3000, 'clip-1')).toBe(true);
+    expect(sessions.loadPracticeSessions().sessions.find(session => session.at === 2000)?.communityScoreId)
+      .toBeUndefined();
+
+    // 清除有来源会话的评分后，来源仍保留。
+    sessions.attachPracticeScore('score-1', 90, 1000 + 500);
+    expect(sessions.clearPracticeScoreForRecording('score-1', 1500)).toBe(true);
+    const cleared = sessions.loadPracticeSessions().sessions.find(session => session.at === 1000);
+    expect(cleared?.communityScoreId).toBe(COMMUNITY_SCORE);
+    expect(cleared?.total).toBeUndefined();
+
+    const merged = sessions.mergePracticeSessions(
+      { sessions: [{ id: 'a', scoreId: 'score-1', at: 1 }], baselines: {}, deleted: {} },
+      { sessions: [{ id: 'a', scoreId: 'score-1', at: 1, communityScoreId: COMMUNITY_SCORE }], baselines: {}, deleted: {} },
+    );
+    expect(merged.sessions[0].communityScoreId).toBe(COMMUNITY_SCORE);
+
+    storage.setItem('hh-jianpu-practice-sessions', JSON.stringify({
+      sessions: [
+        { id: 'ok', scoreId: 'score-1', at: 1000, communityScoreId: COMMUNITY_SCORE },
+        { id: 'bad', scoreId: 'score-1', at: 2000, communityScoreId: 'bad' },
+      ],
+      baselines: {},
+      deleted: {},
+    }));
+    const loaded = sessions.loadPracticeSessions().sessions;
+    expect(loaded.find(session => session.id === 'ok')?.communityScoreId).toBe(COMMUNITY_SCORE);
+    expect(loaded.find(session => session.id === 'bad')).not.toHaveProperty('communityScoreId');
+  });
+
+  it('为本地曲谱已有会话回填缺失的社区来源，不覆盖已有来源或其他曲谱', async () => {
+    const sessions = await import('../services/practiceSessions');
+    const otherCommunity = '22222222-2222-4222-8222-222222222222';
+    sessions.recordPracticeSession('score-1', 1000);
+    sessions.recordPracticeSession('score-1', 2000, otherCommunity);
+    sessions.recordPracticeSession('score-1', 3000);
+    sessions.recordPracticeSession('score-2', 4000);
+
+    expect(sessions.attachCommunityScoreToPracticeSessions('score-1', COMMUNITY_SCORE)).toBe(true);
+    const stored = sessions.loadPracticeSessions().sessions;
+    expect(stored.filter(session => session.scoreId === 'score-1').map(session => session.communityScoreId))
+      .toEqual([COMMUNITY_SCORE, otherCommunity, COMMUNITY_SCORE]);
+    expect(stored.find(session => session.scoreId === 'score-2')).not.toHaveProperty('communityScoreId');
+
+    expect(sessions.attachCommunityScoreToPracticeSessions('score-1', COMMUNITY_SCORE)).toBe(false);
+    expect(sessions.attachCommunityScoreToPracticeSessions('score-1', 'bad')).toBe(false);
+    expect(sessions.loadPracticeSessions().sessions.filter(session => session.scoreId === 'score-1')
+      .map(session => session.communityScoreId)).toEqual([COMMUNITY_SCORE, otherCommunity, COMMUNITY_SCORE]);
+  });
+});
+
+describe('练习时长记录', () => {
+  it('按会话累计并更新时长，只增不减，兼容旧会话缺省时长', async () => {
+    const sessions = await import('../services/practiceSessions');
+    const recorded = sessions.recordPracticeSessionWithId('score-1', 1000);
+    expect(recorded.sessionId).toBeTruthy();
+    expect(sessions.updatePracticeSessionDuration(recorded.sessionId, 12.6)).not.toBeNull();
+    expect(sessions.loadPracticeSessions().sessions[0].durationSec).toBe(13);
+
+    sessions.updatePracticeSessionDuration(recorded.sessionId, 5);
+    expect(sessions.loadPracticeSessions().sessions[0].durationSec).toBe(13);
+
+    sessions.recordPracticeSession('score-1', 2000);
+    expect(sessions.loadPracticeSessions().sessions[1].durationSec).toBeUndefined();
+    expect(sessions.getDerivedPractice('score-1').practiceCount).toBe(2);
+
+    expect(sessions.updatePracticeSessionDuration(recorded.sessionId, -1)).toBeNull();
+    expect(sessions.updatePracticeSessionDuration(recorded.sessionId, 24 * 60 * 60 + 1)).toBeNull();
+    expect(sessions.updatePracticeSessionDuration('missing', 10)).toBeNull();
+    expect(sessions.updatePracticeSessionDuration(recorded.sessionId, 0)).toBeNull();
+  });
+
+  it('合并同一会话时取较大时长，耐清除分数分支', async () => {
+    const sessions = await import('../services/practiceSessions');
+    const base = {
+      sessions: [{ id: 'a', scoreId: 'score-1', at: 1, durationSec: 20, total: 88 }],
+      baselines: {},
+      deleted: {},
+    };
+    const incoming = {
+      sessions: [{ id: 'a', scoreId: 'score-1', at: 1, durationSec: 35 }],
+      baselines: {},
+      deleted: {},
+    };
+    for (const merged of [
+      sessions.mergePracticeSessions(base, incoming),
+      sessions.mergePracticeSessions(incoming, base),
+    ]) {
+      expect(merged.sessions[0].durationSec).toBe(35);
+    }
+    const cleared = sessions.mergePracticeSessions(
+      base,
+      { sessions: [{ id: 'a', scoreId: 'score-1', at: 1, scoreClearedAt: 100 }], baselines: {}, deleted: {} },
+    );
+    expect(cleared.sessions[0]).toMatchObject({ durationSec: 20, scoreClearedAt: 100 });
+    expect(cleared.sessions[0].total).toBeUndefined();
+  });
+
+  it('练习时长随目录镜像与备份往返保留，异常时长被忽略', async () => {
+    const sessions = await import('../services/practiceSessions');
+    const directory = new TestDirectory();
+    directoryMock.handle = directory;
+    const recorded = sessions.recordPracticeSessionWithId('score-1', 1000);
+    sessions.updatePracticeSessionDuration(recorded.sessionId, 42);
+    await sessions.syncPracticeSessionsToFileSystem();
+    const file = JSON.parse(directory.files.get(SESSION_FILE) ?? '{}');
+    expect(file.sessions[0].durationSec).toBe(42);
+
+    storage.clear();
+    await sessions.scanPracticeSessionsFromFileSystem();
+    expect(sessions.loadPracticeSessions().sessions[0].durationSec).toBe(42);
+
+    const backup = sessions.serializePracticeSessionsSnapshot();
+    expect(backup.sessions[0].durationSec).toBe(42);
+    storage.clear();
+    const merged = sessions.mergePracticeSessionsIntoStorage(backup);
+    expect(merged.sessions[0].durationSec).toBe(42);
+
+    storage.setItem('hh-jianpu-practice-sessions', JSON.stringify({
+      sessions: [
+        { id: 'bad', scoreId: 'score-1', at: 1000, durationSec: -3 },
+        { id: 'huge', scoreId: 'score-1', at: 2000, durationSec: 24 * 60 * 60 + 1 },
+        { id: 'ok', scoreId: 'score-1', at: 3000, durationSec: 8.6 },
+      ],
+      baselines: {},
+      deleted: {},
+    }));
+    const loaded = sessions.loadPracticeSessions().sessions;
+    expect(loaded.find(session => session.id === 'bad')?.durationSec).toBeUndefined();
+    expect(loaded.find(session => session.id === 'huge')?.durationSec).toBeUndefined();
+    expect(loaded.find(session => session.id === 'ok')?.durationSec).toBe(9);
   });
 });

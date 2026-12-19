@@ -36,7 +36,9 @@ const CommunityAuthForm: React.FC<CommunityAuthFormProps> = ({ onAuthenticated, 
       setBusy(false);
       onBusyChange?.(false);
     }
-    if (result) onAuthenticated(result);
+    if (result) {
+      onAuthenticated(result);
+    }
   };
 
   const inputClass = 'field-control w-full px-3 py-2';

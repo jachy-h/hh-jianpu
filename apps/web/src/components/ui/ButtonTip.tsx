@@ -1,5 +1,5 @@
 import React, { type ButtonHTMLAttributes } from 'react';
-import Tooltip, { type TooltipPlacement } from './Tooltip';
+import Tooltip, { type TooltipPlacement, type TooltipTone } from './Tooltip';
 
 export interface ButtonTipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** 按钮显示的文字内容 */
@@ -8,6 +8,8 @@ export interface ButtonTipProps extends ButtonHTMLAttributes<HTMLButtonElement> 
   tipContent: React.ReactNode;
   /** Tip 位置 */
   position?: TooltipPlacement;
+  /** Tip 主题：默认深色，浅色背景上可用 light */
+  tone?: TooltipTone;
   /** 按钮基础样式类名 */
   baseClassName?: string;
   /** 自定义按钮类名 */
@@ -31,6 +33,7 @@ const ButtonTip: React.FC<ButtonTipProps> = ({
   children,
   tipContent,
   position = 'bottom',
+  tone = 'default',
   baseClassName = '',
   className = '',
   onClick,
@@ -42,7 +45,7 @@ const ButtonTip: React.FC<ButtonTipProps> = ({
   const buttonClassName = `${baseClassName} ${getVariantClass(variant)} ${getSizeClass(size)} ${className}`.trim();
 
   return (
-    <Tooltip content={tipContent} placement={position} disabled={disabled}>
+    <Tooltip content={tipContent} placement={position} tone={tone} disabled={disabled}>
       <button
         className={buttonClassName}
         disabled={disabled}

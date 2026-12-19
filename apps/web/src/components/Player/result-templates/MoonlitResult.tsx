@@ -10,6 +10,7 @@ import {
 } from './posterTheme';
 import type { ResultArtworkLayout } from './artwork';
 import Tooltip from '../../ui/Tooltip';
+import { ReceiptPopover } from '../../ui/Receipt';
 import './MoonlitResult.css';
 
 import { CHART_STYLE, formatResultDate, getResultChart } from './resultChart';
@@ -41,11 +42,11 @@ function PracticeLine({ points, showLegend = true }: PracticeLineProps) {
           ))}
         </svg>
         {positions.map(point => (
-          <Tooltip key={point.id} content={<ResultPointReceipt point={point} />} trigger="click" tone="light" placement="top">
+          <ReceiptPopover key={point.id} content={<ResultPointReceipt point={point} />} trigger="click" placement="top">
             <button type="button" className="moonlit-result-point"
               aria-label={resultPointAriaLabel(point)}
               style={{ left: `${point.x / CHART_STYLE.width * 100}%`, top: `${point.y / CHART_STYLE.height * 100}%` }} />
-          </Tooltip>
+          </ReceiptPopover>
         ))}
       </div>
       {showLegend && <figcaption>● 全曲 <span>○ 片段</span></figcaption>}

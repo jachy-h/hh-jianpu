@@ -82,7 +82,7 @@ const ChangelogPage: React.FC = () => {
               {RELEASES.map((release, index) => (
                 <details key={`${release.version}-${index}`} open={index < OPEN_RELEASE_COUNT}
                   className="group overflow-hidden rounded-xl border border-divider bg-score-paper transition-colors open:border-link/30">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 transition-colors hover:bg-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-link sm:px-5 [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 transition-colors hover:bg-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus sm:px-5 [&::-webkit-details-marker]:hidden">
                     <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
                       <span className="font-serif text-lg font-semibold">v{release.version}</span>
                       {release.date && <time dateTime={release.date} className="font-mono text-[11px] text-secondary">{release.date}</time>}

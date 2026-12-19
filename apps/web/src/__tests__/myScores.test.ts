@@ -57,6 +57,24 @@ describe('本地曲谱 ID', () => {
   });
 });
 
+describe('按完整源码哈希查找本地曲谱', () => {
+  it('精确比较原文，换行或空格不同不匹配，同源码取活动时间最近的一首', async () => {
+    const service = await import('../services/myScores');
+    const { scoreSourceHash } = await import('../services/scoreHash');
+    const base = '标题：春风\nQ 1 2 3 4 |';
+    storage.setItem('hh-jianpu-my-scores', JSON.stringify([
+      { id: 'm_old', title: '旧副本', source: base, createdAt: 1, updatedAt: 10 },
+      { id: 'm_new', title: '新副本', source: base, createdAt: 2, updatedAt: 20, lastPracticedAt: 30 },
+      { id: 'm_crlf', title: 'CRLF', source: base.replace(/\n/g, '\r\n'), createdAt: 3, updatedAt: 100 },
+    ]));
+
+    expect(service.findMyScoreBySourceHash(scoreSourceHash(base))?.id).toBe('m_new');
+    expect(service.findMyScoreBySourceHash(scoreSourceHash(base.replace(/\n/g, '\r\n')))?.id).toBe('m_crlf');
+    expect(service.findMyScoreBySourceHash(scoreSourceHash('标题：春风\nQ 1  2 3 4 |'))).toBeNull();
+    expect(service.findMyScoreBySourceHash('bad')).toBeNull();
+  });
+});
+
 describe('备份导入', () => {
   it('版本化全量备份可往返恢复，重复项跳过，ID 冲突保留独立副本', async () => {
     const service = await import('../services/myScores');

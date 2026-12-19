@@ -8,12 +8,13 @@ import { sweepTimbreCache } from './services/timbreCache';
 import { reconcileStorageOnStartup } from './services/myScores';
 import { legacyEditPathToScore } from './services/scoreRoutes';
 import { scheduleIdleAfterPaint } from './utils/scheduleAfterPaint';
+import { recordSiteUsageVisit, retryPendingSiteUsage } from './services/communityUsageStats';
 
 const EditorPage = lazy(() => import('./pages/EditorPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
 const ChangelogPage = lazy(() => import('./pages/ChangelogPage'));
 const LabsPage = lazy(() => import('./pages/LabsPage'));
-const MagneticArcMenuDemo = lazy(() => import('./components/MagneticArcMenu/MagneticArcMenuDemo'));
+const ComponentsLabPage = lazy(() => import('./pages/ComponentsLabPage'));
 const RecognitionLabPage = lazy(() => import('./pages/RecognitionLabPage'));
 const InstrumentFollowPage = lazy(() => import('./pages/InstrumentFollowPage'));
 const TransposeLabPage = lazy(() => import('./pages/TransposeLabPage'));
@@ -24,7 +25,6 @@ const BeatVisualizerLabPage = lazy(() => import('./pages/BeatVisualizerLabPage')
 const TimbreLabPage = lazy(() => import('./pages/TimbreLabPage'));
 const MusicSymbolLabPage = lazy(() => import('./pages/MusicSymbolLabPage'));
 const StaffLabPage = lazy(() => import('./pages/StaffLabPage'));
-const DifficultyLabPage = lazy(() => import('./pages/DifficultyLabPage'));
 const editorRoute = (
   <Suspense fallback={<LoadingState label="正在打开曲谱…" overlay />}>
     <EditorPage />
@@ -39,6 +39,15 @@ const LegacyEditRedirect: React.FC = () => {
 };
 
 const App: React.FC = () => {
+  // 首次成功打开站点只记一次访客统计；离线时下次联网再试，不阻塞页面。
+  useEffect(() => {
+    void recordSiteUsageVisit();
+    retryPendingSiteUsage();
+    const handleOnline = () => retryPendingSiteUsage();
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, []);
+
   useEffect(() => scheduleIdleAfterPaint(() => {
     void sweepTimbreCache(useStore.getState().instrumentId);
     // 共享目录是真相：启动后静默应用另一环境的合并、删除与练习记录。
@@ -66,17 +75,14 @@ const App: React.FC = () => {
         <Route path="/labs/harmonica" element={<Navigate to="/labs/instruments" replace />} />
         <Route path="/labs/instruments" element={<Suspense fallback={<div>加载中…</div>}><InstrumentFollowPage /></Suspense>} />
         <Route path="/labs/transpose" element={<Suspense fallback={<div>加载中…</div>}><TransposeLabPage /></Suspense>} />
-        <Route path="/labs/difficulty" element={<Suspense fallback={<LoadingState label="正在打开曲谱难度…" />}><DifficultyLabPage /></Suspense>} />
         <Route path="/labs/recording-result" element={<Suspense fallback={<div role="status">加载中…</div>}><RecordingResultLabPage /></Suspense>} />
         <Route path="/labs/artwork-studio" element={<Suspense fallback={<div role="status">加载中…</div>}><ArtworkStudioLabPage /></Suspense>} />
         <Route path="/labs/layout" element={<Suspense fallback={<div>加载中…</div>}><LayoutLabPage /></Suspense>} />
         <Route path="/lab/beat-visualizer" element={<Navigate to="/labs/beat-visualizer" replace />} />
-        <Route path="/lab/magnetic-arc-menu" element={<Navigate to="/labs/magnetic-arc-menu" replace />} />
         <Route path="/labs/beat-visualizer" element={<Suspense fallback={<div>加载中…</div>}><BeatVisualizerLabPage /></Suspense>} />
 
         <Route path="/labs/music-symbol" element={<Suspense fallback={<div>加载中…</div>}><MusicSymbolLabPage /></Suspense>} />
-
-        <Route path="/labs/magnetic-arc-menu" element={<Suspense fallback={<div>加载中…</div>}><MagneticArcMenuDemo /></Suspense>} />
+        <Route path="/labs/components" element={<Suspense fallback={<LoadingState label="正在打开全局组件…" />}><ComponentsLabPage /></Suspense>} />
 
         {/* 帮助页 */}
         <Route path="/help" element={<Suspense fallback={<div role="status">加载中…</div>}><HelpPage /></Suspense>} />

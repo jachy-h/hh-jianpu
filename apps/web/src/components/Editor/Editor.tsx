@@ -208,6 +208,8 @@ interface EditorProps {
   sourceRangeToLocate?: { from: number; to: number } | null;
   /** 每次递增时把编辑器选区折叠到光标处，用于点击预览空白处取消选中。 */
   clearSelectionToken?: number;
+  /** 进入 /score 时请求聚焦编辑器，等 CodeMirror 初始化后生效。 */
+  focusRequest?: number;
   onSelectionChange?: (range: { from: number; to: number } | null) => void;
 }
 
@@ -219,7 +221,7 @@ function formatDelay(ms: number): string {
 /**
  * 简谱文本编辑器（CodeMirror 6）
  */
-const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, clearSelectionToken, scrollToLine, onSelectionChange }) => {
+const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, clearSelectionToken, focusRequest, scrollToLine, onSelectionChange }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [copied, setCopied] = useState(false);
@@ -227,6 +229,9 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
   const [activeErrorIndex, setActiveErrorIndex] = useState(0);
   // 记录上一次由内部变更产生的值，避免 value prop 变化时重复写回 EditorView
   const internalValueRef = useRef<string>(value);
+  const focusRequestRef = useRef(focusRequest);
+  focusRequestRef.current = focusRequest;
+  const lastFocusRequestRef = useRef(focusRequest);
   // 记录上一次滚动的行号，避免重复调用 onScroll
   const callbacksRef = useRef({ onChange, onSelectionChange });
   callbacksRef.current = { onChange, onSelectionChange };
@@ -263,6 +268,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
     });
 
     viewRef.current = view;
+    if (focusRequestRef.current) view.focus();
 
     return () => {
       view.destroy();
@@ -270,6 +276,13 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 已挂载时收到新的聚焦请求（例如切换到另一首曲谱），同样不滚动页面。
+  useEffect(() => {
+    if (!focusRequest || focusRequest === lastFocusRequestRef.current) return;
+    lastFocusRequestRef.current = focusRequest;
+    viewRef.current?.focus();
+  }, [focusRequest]);
 
   // ── 滚动事件监听（独立的 effect，避免重新创建 EditorView）────────────────
   useEffect(() => {

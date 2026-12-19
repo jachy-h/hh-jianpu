@@ -237,7 +237,7 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
         placement="top"
       >
         <div
-          className={`min-w-0 flex-1 ${hasPitch ? 'cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link' : ''}`}
+          className={`min-w-0 flex-1 ${hasPitch ? 'cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus' : ''}`}
           role={hasPitch ? 'button' : undefined}
           tabIndex={hasPitch ? 0 : undefined}
           aria-pressed={hasPitch ? active : undefined}
@@ -658,7 +658,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
                 id="recording-instrument-key"
                 value={draftInstrumentKey}
                 onChange={event => setDraftInstrumentKey(event.target.value as KeyName)}
-                className="mt-0.5 w-full cursor-pointer bg-transparent text-xl font-semibold outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-highlight"
+                className="mt-0.5 w-full cursor-pointer bg-transparent text-xl font-semibold outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
               >
                 {KEY_OPTIONS.map(key => <option key={key} value={key}>{key}</option>)}
               </select>

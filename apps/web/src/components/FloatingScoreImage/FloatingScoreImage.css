@@ -106,7 +106,7 @@
 }
 
 .floating-image :focus-visible {
-  outline: 2px solid var(--hh-link);
+  outline: 2px solid var(--hh-outline);
   outline-offset: 2px;
 }
 

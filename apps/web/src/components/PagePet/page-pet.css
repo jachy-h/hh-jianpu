@@ -134,43 +134,9 @@
   pointer-events: auto;
 }
 
-/* ── 躲进 Logo 后露出的尾巴 ─────────────────────────────── */
-.page-pet-den {
-  position: relative;
-  display: inline-flex;
-}
-
-.page-pet-den__tail {
-  position: absolute;
-  left: -7px;
-  bottom: -7px;
-  z-index: -1;
-  width: 18px;
-  height: 23px;
-  pointer-events: none;
-  transform-origin: 85% 90%;
-  animation: page-pet-tail-wag 3.2s ease-in-out infinite;
-}
-
-.page-pet-den__tail svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-@keyframes page-pet-tail-wag {
-  0%, 100% { transform: rotate(0deg); }
-  35% { transform: rotate(-10deg); }
-  70% { transform: rotate(3deg); }
-}
-
 @media (max-width: 639.98px) {
-  /* 小屏幕手机不显示黑猫，也不显示 Logo 后的尾巴。 */
+  /* 小屏幕手机不显示黑猫。 */
   .page-pet-layer {
-    display: none;
-  }
-
-  .page-pet-den__tail {
     display: none;
   }
 }
@@ -181,10 +147,6 @@
   }
 
   .page-pet__bubble {
-    animation: none;
-  }
-
-  .page-pet-den__tail {
     animation: none;
   }
 }

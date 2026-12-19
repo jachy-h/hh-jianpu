@@ -86,7 +86,7 @@ interface MobilePlayerBarProps {
 }
 
 const optionButtonClass = (active: boolean) =>
-  `rounded-xl border px-3 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link ${
+  `rounded-xl border px-3 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
     active
       ? 'selected-control font-medium'
       : 'secondary-control'

@@ -14,9 +14,6 @@ import { withScoreKey } from '../../services/recordingKeyPrompt';
 import { ensureScoresReconciled } from '../../services/myScores';
 import { myScorePath } from '../../services/scoreRoutes';
 import { useStore } from '../../store/useStore';
-import { usePracticeInstrument } from '../../hooks/usePracticeInstrument';
-import { PRACTICE_INSTRUMENT_COPY, PRACTICE_INSTRUMENT_OPTIONS } from '../../practiceInstrumentConfig';
-import { DIFFICULTY_INSTRUMENT_LABELS } from '../DifficultyStars/config';
 import { RECORDING_GRADE_DOT_CLASS } from './recordingGradeStyle';
 import PracticeScoreChart from './PracticeScoreChart';
 import {
@@ -123,7 +120,6 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, unit, grade }) => (
 const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) => {
   const navigate = useNavigate();
   const myScores = useStore(state => state.myScores);
-  const [practiceInstrument, setPracticeInstrument] = usePracticeInstrument();
 
   const [entries, setEntries] = useState<RecordingEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -350,7 +346,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
       {/* 标题栏 */}
       <div className="flex shrink-0 items-start justify-between gap-4 border-b border-barline bg-paper px-5 py-4 sm:px-6">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-paper text-highlight shadow-sm ring-1 ring-focus">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-paper text-highlight shadow-sm ring-1 ring-link">
             <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
               <rect x="9" y="3" width="6" height="11" rx="3" />
               <path d="M5 11a7 7 0 0 0 14 0" />
@@ -371,33 +367,6 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-          <div className="flex items-center gap-1.5">
-            <Tooltip content={PRACTICE_INSTRUMENT_COPY.hint} placement="bottom">
-              <span className="hidden text-[10px] text-secondary sm:inline">{PRACTICE_INSTRUMENT_COPY.label}</span>
-            </Tooltip>
-            <div
-              role="group"
-              aria-label={PRACTICE_INSTRUMENT_COPY.label}
-              className="flex items-center rounded-full bg-control p-0.5 ring-1 ring-inset ring-divider"
-            >
-              {PRACTICE_INSTRUMENT_OPTIONS.map(option => {
-                const selected = practiceInstrument === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setPracticeInstrument(option.id)}
-                    className={`rounded-full px-2 py-1 text-[11px] leading-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
-                      selected ? 'bg-selection text-link' : 'text-secondary hover:text-ink'
-                    }`}
-                  >
-                    {DIFFICULTY_INSTRUMENT_LABELS[option.id]}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
           <button
             type="button"
             onClick={onClose}
@@ -496,7 +465,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                   >
                     <span
                       className={`grid h-6 w-6 shrink-0 place-items-center rounded-full bg-paper ring-1 ${
-                        isActive ? 'text-highlight ring-focus' : 'text-secondary ring-divider'
+                        isActive ? 'text-highlight ring-link' : 'text-secondary ring-divider'
                       }`}
                     >
                       <ScoreIcon />

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { GOATCOUNTER_TOTAL_API } from '../analyticsConfig';
+import { GOATCOUNTER_TOTAL_API, siteViewCountText } from '../analyticsConfig';
 import {
   fetchSiteViewCount,
   parseSiteViewCount,
@@ -35,6 +35,11 @@ describe('站点累计浏览量', () => {
       expect(parseSiteViewCount(null)).toBeNull();
       expect(parseSiteViewCount(-1)).toBeNull();
     });
+  });
+
+  it('展示文案使用英文访问统计表述', () => {
+    expect(siteViewCountText.label((1234).toLocaleString('zh-CN')))
+      .toBe('1,234 visits to this site');
   });
 
   it('请求 TOTAL 并解析带分隔符的数字', async () => {

@@ -18,17 +18,24 @@ const FILE_FORMAT = 'hh-jianpu-practice-sessions';
 const FILE_VERSION = 1;
 /** 损坏或异常数据的上限，避免把 localStorage 撑爆。 */
 const MAX_SESSIONS = 20000;
+/** 单次练习会话可记录的最长时长（秒），避免异常时钟数据把统计放大。 */
+export const MAX_PRACTICE_SESSION_DURATION_SEC = 24 * 60 * 60;
+const COMMUNITY_SCORE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface PracticeSession {
   readonly id: string;
   readonly scoreId: string;
   readonly at: number;
+  /** 本次练习来自哪一首社区曲谱（UUID）；本地副本或曲库练习缺省。 */
+  readonly communityScoreId?: string;
   /** 本次练习的录音评分 0–100；没有录音或已删除分数时缺省。 */
   readonly total?: number;
   /** 产生该评分的录音 ID；旧会话可以缺少。 */
   readonly clipId?: string;
   /** 分数被手动删除的时间；存在时不再保留 total，合并时以清除为准。 */
   readonly scoreClearedAt?: number;
+  /** 本次练习实际播放时长（秒）；旧会话或升级前数据缺省。 */
+  readonly durationSec?: number;
 }
 
 export interface PracticeBaseline {
@@ -62,33 +69,54 @@ function sanitizeSession(value: unknown): PracticeSession | null {
     id?: unknown;
     scoreId?: unknown;
     at?: unknown;
+    communityScoreId?: unknown;
     total?: unknown;
     clipId?: unknown;
     scoreClearedAt?: unknown;
+    durationSec?: unknown;
   };
   if (typeof record.id !== 'string' || !isSafeStorageSegment(record.id)) return null;
   if (typeof record.scoreId !== 'string' || !isSafeStorageSegment(record.scoreId)) return null;
   if (typeof record.at !== 'number' || !Number.isFinite(record.at) || record.at <= 0) return null;
+  const communityScoreId = sanitizeCommunityScoreId(record.communityScoreId);
   const clipId = typeof record.clipId === 'string' && isSafeStorageSegment(record.clipId)
     ? record.clipId : undefined;
   const scoreClearedAt = typeof record.scoreClearedAt === 'number'
     && Number.isFinite(record.scoreClearedAt) && record.scoreClearedAt > 0
     ? record.scoreClearedAt : undefined;
   const total = scoreClearedAt !== undefined ? undefined : sanitizeScore(record.total);
+  const durationSec = sanitizeDuration(record.durationSec);
   return {
     id: record.id,
     scoreId: record.scoreId,
     at: record.at,
+    ...(communityScoreId !== undefined ? { communityScoreId } : {}),
     ...(total !== undefined ? { total } : {}),
     ...(clipId !== undefined ? { clipId } : {}),
     ...(scoreClearedAt !== undefined ? { scoreClearedAt } : {}),
+    ...(durationSec !== undefined ? { durationSec } : {}),
   };
+}
+
+/** 社区曲谱 UUID 只接受标准 36 位格式，非法来源不写入会话。 */
+export function sanitizeCommunityScoreId(value: unknown): string | undefined {
+  return typeof value === 'string' && COMMUNITY_SCORE_ID_PATTERN.test(value)
+    ? value.toLowerCase()
+    : undefined;
 }
 
 /** 评分只接受 0–100 的有限数字，取整后写入。 */
 function sanitizeScore(value: unknown): number | undefined {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) return undefined;
   return Math.round(value);
+}
+
+/** 练习时长只接受正数且在单次上限内，取整到秒。 */
+function sanitizeDuration(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0
+      || value > MAX_PRACTICE_SESSION_DURATION_SEC) return undefined;
+  const rounded = Math.round(value);
+  return rounded > 0 ? rounded : undefined;
 }
 
 function sanitizeBaseline(value: unknown): PracticeBaseline | null {
@@ -188,11 +216,16 @@ function mergeSession(existing: PracticeSession | undefined, incoming: PracticeS
   if (!existing) return incoming;
   const clearedAt = Math.max(existing.scoreClearedAt ?? 0, incoming.scoreClearedAt ?? 0);
   const clipId = existing.clipId ?? incoming.clipId;
+  const communityScoreId = existing.communityScoreId ?? incoming.communityScoreId;
+  const durationSec = Math.max(existing.durationSec ?? 0, incoming.durationSec ?? 0);
+  const duration = durationSec > 0 ? { durationSec } : {};
   if (clearedAt > 0) {
     return {
       id: existing.id,
       scoreId: existing.scoreId,
       at: existing.at,
+      ...duration,
+      ...(communityScoreId !== undefined ? { communityScoreId } : {}),
       ...(clipId !== undefined ? { clipId } : {}),
       scoreClearedAt: clearedAt,
     };
@@ -202,6 +235,8 @@ function mergeSession(existing: PracticeSession | undefined, incoming: PracticeS
     id: existing.id,
     scoreId: existing.scoreId,
     at: existing.at,
+    ...duration,
+    ...(communityScoreId !== undefined ? { communityScoreId } : {}),
     ...(scored.total !== undefined ? { total: scored.total } : {}),
     ...(clipId !== undefined ? { clipId } : {}),
   };
@@ -341,14 +376,82 @@ function sessionId(at: number): string {
   return `${Math.floor(at).toString(36)}-${random}`;
 }
 
-/** 记录一次练习会话，返回写入后的本地快照。 */
-export function recordPracticeSession(scoreId: string, at = Date.now()): PracticeSessionsSnapshot {
-  const canonical = resolveScoreAlias(scoreId);
+export interface RecordedPracticeSession {
+  readonly snapshot: PracticeSessionsSnapshot;
+  readonly sessionId: string;
+}
+
+/** 把本地曲谱已有但缺少社区来源的练习会话补记为匹配到的社区曲谱。 */
+export function attachCommunityScoreToPracticeSessions(scoreId: string, communityScoreId: string): boolean {
+  const validCommunityScoreId = sanitizeCommunityScoreId(communityScoreId);
+  if (validCommunityScoreId === undefined) return false;
+  const ids = new Set(collectScoreIds(scoreId));
   const snapshot = loadPracticeSessions();
+  let changed = false;
+  const sessions = snapshot.sessions.map(session => {
+    if (!ids.has(session.scoreId) || session.communityScoreId !== undefined) return session;
+    changed = true;
+    return { ...session, communityScoreId: validCommunityScoreId };
+  });
+  if (!changed) return false;
+  persistPracticeSessions({ ...snapshot, sessions });
+  void syncPracticeSessionsToFileSystem();
+  return true;
+}
+
+/** 记录一次练习会话并返回会话 ID，供播放结束后补写实际练习时长。 */
+export function recordPracticeSessionWithId(
+  scoreId: string,
+  at = Date.now(),
+  communityScoreId?: string,
+): RecordedPracticeSession {
+  const canonical = resolveScoreAlias(scoreId);
+  const validCommunityScoreId = sanitizeCommunityScoreId(communityScoreId);
+  const snapshot = loadPracticeSessions();
+  const id = sessionId(at);
   const next = persistPracticeSessions({
     ...snapshot,
-    sessions: [...snapshot.sessions, { id: sessionId(at), scoreId: canonical, at }].slice(-MAX_SESSIONS),
-    deleted: Object.fromEntries(Object.entries(snapshot.deleted).filter(([id]) => id !== canonical)),
+    sessions: [
+      ...snapshot.sessions,
+      {
+        id,
+        scoreId: canonical,
+        at,
+        ...(validCommunityScoreId !== undefined ? { communityScoreId: validCommunityScoreId } : {}),
+      },
+    ].slice(-MAX_SESSIONS),
+    deleted: Object.fromEntries(Object.entries(snapshot.deleted).filter(([entryId]) => entryId !== canonical)),
+  });
+  void syncPracticeSessionsToFileSystem();
+  return { snapshot: next, sessionId: id };
+}
+
+/** 记录一次练习会话，返回写入后的本地快照。 */
+export function recordPracticeSession(
+  scoreId: string,
+  at = Date.now(),
+  communityScoreId?: string,
+): PracticeSessionsSnapshot {
+  return recordPracticeSessionWithId(scoreId, at, communityScoreId).snapshot;
+}
+
+/**
+ * 更新一次练习会话的实际播放时长（秒）。
+ *
+ * 同一会话暂停后恢复会传入累计总时长；只增不减，合并目录时取较大值。
+ */
+export function updatePracticeSessionDuration(sessionId: string, durationSec: number): PracticeSessionsSnapshot | null {
+  if (!isSafeStorageSegment(sessionId)) return null;
+  const safeDuration = sanitizeDuration(durationSec);
+  if (safeDuration === undefined) return null;
+  const snapshot = loadPracticeSessions();
+  const target = snapshot.sessions.find(session => session.id === sessionId);
+  if (!target) return null;
+  if ((target.durationSec ?? 0) >= safeDuration) return snapshot;
+  const next = persistPracticeSessions({
+    ...snapshot,
+    sessions: snapshot.sessions.map(session =>
+      session.id === sessionId ? { ...session, durationSec: safeDuration } : session),
   });
   void syncPracticeSessionsToFileSystem();
   return next;
@@ -429,6 +532,7 @@ export function clearPracticeScoreForRecording(scoreId: string, createdAt: numbe
     id: target.id,
     scoreId: target.scoreId,
     at: target.at,
+    ...(target.communityScoreId !== undefined ? { communityScoreId: target.communityScoreId } : {}),
     ...(target.clipId !== undefined ? { clipId: target.clipId } : {}),
     scoreClearedAt,
   };

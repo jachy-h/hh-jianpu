@@ -46,7 +46,7 @@
   cursor: pointer;
   transition: opacity .15s;
 }
-.timbre-preview:focus-visible { outline: 3px solid var(--hh-link); outline-offset: 3px; }
+.timbre-preview:focus-visible { outline: 3px solid var(--hh-outline); outline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) {
   .timbre-picture:not(:hover) .timbre-preview:not(:focus-visible):not([aria-pressed="true"]) {
     opacity: 0;

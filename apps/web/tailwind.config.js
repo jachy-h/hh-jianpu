@@ -34,7 +34,7 @@ export default {
         'accent-soft': color('accent-soft'),
         'beat-active': color('beat-active'),
         'note-active': color('note-active'),
-        'focus': color('focus'),
+        'focus': color('outline'),
         'muted': color('disabled-foreground'),
         'disabled': color('disabled-background'),
         'success': color('success-text'),

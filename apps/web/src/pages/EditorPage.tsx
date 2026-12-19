@@ -24,10 +24,19 @@ import { loadFollowMode, loadSheetMode, saveFollowMode, saveSheetMode, type Foll
 import { readStaffModel, type StaffModel } from '../features/staff-view/model';
 import { STAFF_SHEET_COPY } from '../features/staff-view/formal';
 import { getLibraryScore } from '../services/scoreLibrary';
-import { getCommunityScore } from '../services/communityScores';
-import { parseScoreRoute } from '../services/scoreRoutes';
+import {
+  communityConfigured, findCommunityScoreBySourceHash, getCommunityScore,
+} from '../services/communityScores';
+import CommunityTagList from '../components/CommunityScores/CommunityTagList';
+import { myScorePath, parseScoreRoute } from '../services/scoreRoutes';
 import { scoreRouteText } from '../scoreRouteConfig';
-import { findMyScore, getFilesystemSyncState, reauthorizeFilesystemSync, retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState } from '../services/myScores';
+import { entryFocusTarget, focusPlaybackArea } from '../services/playbackFocus';
+import {
+  findMyScore, findMyScoreBySourceHash, getFilesystemSyncState, reauthorizeFilesystemSync,
+  retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState,
+} from '../services/myScores';
+import { attachCommunityScoreToPracticeSessions } from '../services/practiceSessions';
+import { scoreSourceHash } from '../services/scoreHash';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 
 const Editor = lazy(() => import('../components/Editor/Editor'));
@@ -79,6 +88,23 @@ class StaffLoadBoundary extends React.Component<
   }
 }
 
+interface CommunityPracticeMatch {
+  readonly id: string;
+  readonly sourceHash: string;
+}
+
+/** 读取社区直达跳转本地曲谱时携带的源码哈希匹配信息。 */
+function readCommunityPracticeMatch(state: unknown): CommunityPracticeMatch | null {
+  if (typeof state !== 'object' || state === null) return null;
+  const match = (state as { communityPracticeMatch?: unknown }).communityPracticeMatch;
+  if (typeof match !== 'object' || match === null) return null;
+  const record = match as Record<string, unknown>;
+  if (typeof record.id !== 'string' || typeof record.sourceHash !== 'string') return null;
+  return /^[0-9a-f]{64}$/.test(record.sourceHash)
+    ? { id: record.id, sourceHash: record.sourceHash }
+    : null;
+}
+
 function initialRouteStatus(pathname: string): RouteStatus {
   const route = parseScoreRoute(pathname);
   if (route.kind === 'new') return { phase: 'ready' };
@@ -98,6 +124,8 @@ const EditorPage: React.FC = () => {
   const isMobile = useIsMobile();
   const [mobileView, setMobileView] = useState<'read' | 'edit'>(openEditor ? 'edit' : 'read');
   const [routeStatus, setRouteStatus] = useState<RouteStatus>(() => initialRouteStatus(location.pathname));
+  const [communityTags, setCommunityTags] = useState<readonly string[]>([]);
+  const [communityTitle, setCommunityTitle] = useState<string | null>(null);
   const [routeReloadToken, setRouteReloadToken] = useState(0);
   const [mobileChromeVisible, setMobileChromeVisible] = useState(true);
   const [currentMeasure, setCurrentMeasure] = useState(0);
@@ -160,6 +188,9 @@ const EditorPage: React.FC = () => {
   const [isPlaybackFocused, setIsPlaybackFocused] = useState(false);
   const [isWindowFocused, setIsWindowFocused] = useState(() => typeof document !== 'undefined' && document.hasFocus());
   const [isControlPinned] = useState(true);
+  const [isEditorPanelCollapsed, setIsEditorPanelCollapsed] = useState<boolean | null>(null);
+  const [editorFocusRequest, setEditorFocusRequest] = useState(0);
+  const pendingEntryFocusRef = useRef(true);
   const sync = useScoreSourceSync(score, source);
   const [respectSourceLineBreaks, setRespectSourceLineBreaks] = useState(true);
   const [layoutMode, setLayoutMode] = useState<'natural' | 'aligned' | 'time'>('natural');
@@ -217,64 +248,110 @@ const EditorPage: React.FC = () => {
   useLayoutEffect(() => {
     const currentRoute = parseScoreRoute(location.pathname);
     let cancelled = false;
+    const controller = new AbortController();
+    setCommunityTags(current => current.length === 0 ? current : []);
+    setCommunityTitle(current => current === null ? current : null);
+    const store = useStore.getState();
+    // 先清空社区练习来源；命中本地/社区等价曲谱后再按源码哈希重新绑定。
+    store.setCommunityPracticeScoreId(null);
     if (currentRoute.kind === 'new') {
       setRouteStatus({ phase: 'ready' });
-      return;
+      return () => { cancelled = true; controller.abort(); };
     }
-    useStore.getState().stop();
+    store.stop();
     const redirectInvalidId = () => {
       navigate('/', { replace: true, state: { notice: scoreRouteText.invalidId } });
     };
     if (currentRoute.kind === 'unknown') {
       setRouteStatus({ phase: 'loading' });
       redirectInvalidId();
-      return;
+      return () => { cancelled = true; controller.abort(); };
     }
     if (currentRoute.kind === 'local') {
       const target = findMyScore(currentRoute.id);
       if (!target) {
         setRouteStatus({ phase: 'loading' });
         redirectInvalidId();
-        return;
+        return () => { cancelled = true; controller.abort(); };
       }
       const state = useStore.getState();
       if (state.currentScoreId !== target.id) {
         state.loadMyScore(currentRoute.id);
         if (useStore.getState().currentScoreId !== target.id) {
           setRouteStatus({ phase: 'error', message: scoreRouteText.saveError, retryable: true });
-          return;
+          return () => { cancelled = true; controller.abort(); };
         }
       }
       setRouteStatus({ phase: 'ready' });
-      return;
+
+      const applyCommunityMatch = (match: CommunityPracticeMatch) => {
+        if (cancelled) return;
+        const current = useStore.getState();
+        if (current.currentScoreId !== target.id
+            || scoreSourceHash(current.source) !== match.sourceHash) return;
+        current.setCommunityPracticeScoreId(match.id, match.sourceHash);
+        if (attachCommunityScoreToPracticeSessions(target.id, match.id)) {
+          void import('../services/practiceSharing')
+            .then(({ syncSharedPracticeIfEnabled }) => syncSharedPracticeIfEnabled())
+            .catch(() => undefined);
+        }
+      };
+      const localHash = scoreSourceHash(target.source);
+      const provided = readCommunityPracticeMatch(location.state);
+      if (provided && provided.sourceHash === localHash) {
+        applyCommunityMatch(provided);
+      } else if (communityConfigured) {
+        void findCommunityScoreBySourceHash(localHash, controller.signal)
+          .then((entry) => {
+            if (entry) applyCommunityMatch({ id: entry.id, sourceHash: localHash });
+          })
+          .catch(() => undefined);
+      }
+      return () => { cancelled = true; controller.abort(); };
     }
     if (currentRoute.kind === 'library') {
       if (!getLibraryScore(currentRoute.categoryId, currentRoute.scoreId)) {
         setRouteStatus({ phase: 'loading' });
         redirectInvalidId();
-        return;
+        return () => { cancelled = true; controller.abort(); };
       }
       if (!useStore.getState().loadLibraryScore(currentRoute.categoryId, currentRoute.scoreId)) {
         setRouteStatus({ phase: 'error', message: scoreRouteText.saveError, retryable: true });
-        return;
+        return () => { cancelled = true; controller.abort(); };
       }
       setRouteStatus({ phase: 'ready' });
-      return;
+      return () => { cancelled = true; controller.abort(); };
     }
     setRouteStatus({ phase: 'loading' });
-    const controller = new AbortController();
     void getCommunityScore(currentRoute.id, controller.signal)
       .then((entry) => {
         if (cancelled || controller.signal.aborted) return;
         if (!entry) {
           setRouteStatus({ phase: 'loading' });
-          redirectInvalidId();
+          try {
+            localStorage.setItem('hh-jianpu:active-library-tab', 'community');
+          } catch {
+            // 存储不可用时仅返回首页。
+          }
+          navigate('/', { replace: true, state: { notice: scoreRouteText.communityGone } });
+          return;
+        }
+        const sourceHash = scoreSourceHash(entry.source);
+        const local = findMyScoreBySourceHash(sourceHash);
+        if (local) {
+          navigate(myScorePath(local.id), {
+            replace: true,
+            state: { communityPracticeMatch: { id: entry.id, sourceHash } },
+          });
           return;
         }
         if (!useStore.getState().loadSourceAsDraft(entry.source)) {
           setRouteStatus({ phase: 'error', message: scoreRouteText.saveError, retryable: true });
           return;
         }
+        useStore.getState().setCommunityPracticeScoreId(entry.id, sourceHash);
+        setCommunityTags(entry.tags ?? []);
+        setCommunityTitle(entry.title);
         setRouteStatus({ phase: 'ready' });
       })
       .catch((error: unknown) => {
@@ -286,7 +363,7 @@ const EditorPage: React.FC = () => {
       cancelled = true;
       controller.abort();
     };
-  }, [location.pathname, routeReloadToken, navigate]);
+  }, [location.pathname, location.state, routeReloadToken, navigate]);
 
   useEffect(() => {
     setBrowseMeasure(null);
@@ -338,6 +415,25 @@ const EditorPage: React.FC = () => {
     if (isMobile) setMobileView(openEditor ? 'edit' : 'read');
   }, [location.pathname, isMobile, openEditor]);
 
+  // 每次进入 /score（含切换到另一首曲谱）重新决定默认焦点。
+  useEffect(() => {
+    pendingEntryFocusRef.current = true;
+  }, [location.pathname]);
+
+  // 进入 /score：编辑区折叠则聚焦播放区，否则聚焦编辑区；每次进入只执行一次。
+  useEffect(() => {
+    if (routeStatus.phase !== 'ready' || !score || !pendingEntryFocusRef.current) return;
+    if (isMobile && mobileView !== (openEditor ? 'edit' : 'read')) return;
+    if (!isMobile && isEditorPanelCollapsed === null) return;
+    const editorCollapsed = isMobile ? mobileView !== 'edit' : isEditorPanelCollapsed === true;
+    if (entryFocusTarget(editorCollapsed) === 'editor') {
+      pendingEntryFocusRef.current = false;
+      setEditorFocusRequest(request => request + 1);
+      return;
+    }
+    if (focusPlaybackArea()) pendingEntryFocusRef.current = false;
+  }, [routeStatus.phase, score, location.pathname, isMobile, mobileView, openEditor, isEditorPanelCollapsed]);
+
   useEffect(() => {
     if (playbackStatus === 'idle') setCurrentMeasure(0);
   }, [playbackStatus]);
@@ -377,6 +473,14 @@ const EditorPage: React.FC = () => {
   staffModelRef.current = staffModel;
   const isStaffSheet = sheetMode === 'staff' || sheetMode === 'both';
   const showStaff = isStaffSheet && staffCompatible && !staffFailed;
+
+  // 播放区内部从简谱切换到五线谱会重建焦点节点，原节点带焦点时交给新节点。
+  useEffect(() => {
+    if (!isPlaybackFocused) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement) return;
+    focusPlaybackArea();
+  }, [showStaff, staffReady, isPlaybackFocused]);
 
   useEffect(() => {
     if (sync.scrollToMeasure === previousEditorScroll.current) return;
@@ -488,6 +592,7 @@ const EditorPage: React.FC = () => {
         clearSelectionToken={sync.clearSelectionToken}
         onSelectionChange={sync.handleSelectionChange}
         sourceRangeToLocate={sync.sourceRangeToLocate}
+        focusRequest={editorFocusRequest}
       />
     </Suspense>
   );
@@ -715,9 +820,10 @@ const EditorPage: React.FC = () => {
           <span className="text-sm text-played">编辑简谱</span>
         ) : (
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            {score?.metadata.title && (
-              <span className="min-w-0 max-w-full truncate text-sm text-played">— {score.metadata.title}</span>
+            {(communityTitle ?? score?.metadata.title) && (
+              <span className="min-w-0 max-w-full truncate text-sm text-played">— {communityTitle ?? score?.metadata.title}</span>
             )}
+            {communityTags.length > 0 && <CommunityTagList tags={communityTags} />}
             {playbackError && (
               <span className="flex items-center gap-2 text-xs text-error" role="alert">
                 {playbackError}
@@ -833,6 +939,7 @@ const EditorPage: React.FC = () => {
               left={editorContent}
               right={scoreContent}
               focusedPanel={focusedPanel}
+              onCollapsedChange={setIsEditorPanelCollapsed}
               warm
               minLeftWidth={300}
               minRightWidth={300}
@@ -890,7 +997,7 @@ const EditorPage: React.FC = () => {
             onMetronomeEnabledChange={setMetronomeEnabled}
             followMode={followMode}
             onFollowModeChange={handleFollowModeChange}
-            scoreTitle={score?.metadata.title}
+            scoreTitle={communityTitle ?? score?.metadata.title}
             scoreMeta={scoreMeta}
           />
         )}

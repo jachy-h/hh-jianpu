@@ -44,6 +44,8 @@
   --hh-rgb-link-hover: var(--hh-rgb-primary-pressed);
   --hh-rgb-link-pressed: 18, 52, 160;
   --hh-rgb-focus: var(--hh-rgb-palette-electric-azure);
+  /* 焦点轮廓统一使用中性墨色，避免出现蓝色 outline。 */
+  --hh-rgb-outline: var(--hh-rgb-text-primary);
   --hh-rgb-success: var(--hh-rgb-palette-ufo-green);
   --hh-rgb-success-text: 17, 106, 58;
   --hh-rgb-success-soft: 229, 251, 236;
@@ -88,6 +90,7 @@
   --hh-link-hover: rgb(var(--hh-rgb-link-hover));
   --hh-link-pressed: rgb(var(--hh-rgb-link-pressed));
   --hh-focus: rgb(var(--hh-rgb-focus));
+  --hh-outline: rgb(var(--hh-rgb-outline));
   --hh-success: rgb(var(--hh-rgb-success));
   --hh-success-text: rgb(var(--hh-rgb-success-text));
   --hh-success-soft: rgb(var(--hh-rgb-success-soft));

@@ -37,7 +37,7 @@ const TONE_CLASSES = {
     hint: 'text-secondary',
   },
   dark: {
-    trigger: 'border-dark-border bg-dark-panel text-on-dark enabled:hover:bg-dark-hover enabled:active:bg-dark-base focus-visible:outline-dark-focus disabled:bg-dark-base disabled:text-dark-muted',
+    trigger: 'border-dark-border bg-dark-panel text-on-dark enabled:hover:bg-dark-hover enabled:active:bg-dark-base focus-visible:outline-on-dark disabled:bg-dark-base disabled:text-dark-muted',
     menu: 'border-dark-border bg-dark-panel text-on-dark',
     option: 'text-on-dark',
     optionHighlighted: 'bg-dark-hover',

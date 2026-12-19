@@ -15,9 +15,12 @@ describe('实验室画廊', () => {
     const html = renderToStaticMarkup(<LabsPage />);
     expect(html).toContain('labs-gallery-page');
     expect(html).toContain('class="labs-list labs-gallery"');
-    expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(12);
-    expect((html.match(/class="labs-cover labs-cover--/g) ?? [])).toHaveLength(12);
-    expect(html).toContain('href="/labs/difficulty"');
+    expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(11);
+    expect((html.match(/class="labs-cover labs-cover--/g) ?? [])).toHaveLength(11);
+    expect(html).not.toContain('href="/labs/difficulty"');
+    expect(html).not.toContain('href="/labs/magnetic-arc-menu"');
+    expect(html).not.toContain('磁吸弧形菜单');
+    expect(html).toContain('href="/labs/components"');
     expect(html).toContain('href="/labs/staff"');
   });
 });

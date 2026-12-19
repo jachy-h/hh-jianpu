@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.95.3';
 import { isValidCommunityInvite, normalizeCommunityInvite } from './invite.ts';
+import { createDefaultCommunityNickname, isValidCommunityNickname } from './nickname.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -33,13 +34,14 @@ Deno.serve(async (request) => {
     return reply(400, 'invalid_fields');
   }
   const loginName = username.trim().toLowerCase();
-  // 昵称不再是注册必填项，未提供时沿用用户名，之后可在社区账号里修改。
-  const displayName = (typeof nickname === 'string' ? nickname.trim() : '') || loginName;
+  // 未提供昵称时在服务端生成唯一的默认昵称；有提供时沿用原校验。
+  const providedNickname = typeof nickname === 'string' ? nickname : '';
+  const hasProvidedNickname = providedNickname.trim().length > 0;
   const code = normalizeCommunityInvite(invite);
   const passwordBytes = encoder.encode(password).length;
   if (!/^[a-z0-9_]{3,24}$/.test(loginName)
       || !isValidCommunityInvite(code)
-      || !displayName || Array.from(displayName).length > 32 || /[\p{Cc}\u2028\u2029]/u.test(displayName)
+      || (hasProvidedNickname && !isValidCommunityNickname(providedNickname))
       || Array.from(password).length < 10 || passwordBytes > 72) {
     return reply(400, 'invalid_fields');
   }
@@ -56,6 +58,21 @@ Deno.serve(async (request) => {
       .select('code_hash').eq('code_hash', inviteHash).is('used_at', null).is('revoked_at', null).maybeSingle();
     if (lookupError) return reply(503, 'unavailable');
     if (!inviteRow) return reply(409, 'invite_unavailable');
+
+    let displayName = hasProvidedNickname ? providedNickname.trim() : '';
+    if (!displayName) {
+      for (let attempt = 0; attempt < 5 && !displayName; attempt += 1) {
+        const candidate = createDefaultCommunityNickname();
+        const { data: existing, error: nicknameLookupError } = await admin
+          .from('community_profiles')
+          .select('user_id')
+          .ilike('nickname', candidate)
+          .limit(1);
+        if (nicknameLookupError) return reply(503, 'unavailable');
+        if (!existing || existing.length === 0) displayName = candidate;
+      }
+      if (!displayName) return reply(503, 'unavailable');
+    }
 
     const { error } = await admin.auth.admin.createUser({
       email: `${loginName}@community.hh-jianpu.invalid`,

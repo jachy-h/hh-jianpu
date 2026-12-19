@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>社区分享 · 山水小版画设计稿</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; background:#f1f2f6; color:#2f3542; font:16px/24px -apple-system,"PingFang SC",sans-serif }
+main { width:min(736px,100% - 32px); margin:clamp(24px,8vh,96px) auto }
+header { border-bottom:1px solid #d3d9e1; padding-bottom:20px; margin-bottom:26px }
+h1 { font:600 28px/1.5 "Songti SC",serif; letter-spacing:.1em; margin:8px 0 }
+small,footer { font-size:12px; color:#57606f }
+h2 { font-size:14px; margin:0 0 8px }
+section { display:grid; grid-template-columns:repeat(3,1fr); gap:8px }
+article { isolation:isolate; position:relative; overflow:hidden; min-width:0; padding:12px 16px; border-radius:8px; border:1px solid #dfe4ea; background:radial-gradient(ellipse 60% 120% at right 65%,var(--wash),transparent),#fff }
+article svg { position:absolute; right:0; bottom:0; z-index:-1; width:min(82%,198px); height:100%; color:var(--ink); mask-image:linear-gradient(to right,transparent 1%,#0001 27%,#0005 53%,#000e 84%,black) }
+p { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin:0 }
+p+p { font-size:12px; color:#57606f; line-height:16px }
+article:has(aside:empty) svg { width:min(82%,165px) }
+aside { display:flex; gap:4px; margin-top:4px; flex-wrap:wrap }
+span { background:#f1f2f6; color:#57606f; font-size:11px; line-height:11px; padding:2px 6px; border:1px solid #dfe4ea; border-radius:99px }
+.jade { --ink:#287670; --wash:#dcefe8 }
+.indigo { --ink:#305e97; --wash:#e0ecfa }
+.clay { --ink:#aa5840; --wash:#fae6d8 }
+.iris { --ink:#695693; --wash:#eee8f6 }
+footer { margin-top:26px; border-top:1px solid #d3d9e1; padding-top:12px }
+@media(max-width:1023px) { section { grid-template-columns:repeat(2,1fr) } }
+@media(max-width:639px) { section { grid-template-columns:1fr } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+  <linearGradient id="gold" x2=".2" y2="1">
+    <stop stop-color="#cc8a39"/><stop offset="1" stop-color="#f6d897"/>
+  </linearGradient>
+  <g id="sun">
+    <circle r="9" fill="url(#gold)"/>
+    <circle r="11.5" fill="none" stroke="#c5954f" stroke-width=".55" opacity=".55"/>
+  </g>
+  <g id="slope" stroke="currentColor" stroke-width=".75" fill="none">
+    <path d="M0 89C76 90 94 81 120 62S154 7 203 21
+      M0 90C74 90 95 82 122 63S156 10 203 24
+      M0 91C72 90 96 83 124 64S158 13 203 27
+      M0 92C70 90 97 84 126 65S160 16 203 30
+      M0 93C68 90 98 85 128 66S162 19 203 33
+      M0 94C66 90 99 86 130 67S164 22 203 36
+      M0 95C64 90 100 87 132 68S166 25 203 39
+      M0 96C62 90 101 88 134 69S168 28 203 42"/>
+  </g>
+  <g id="tide" stroke="currentColor" stroke-width=".8" fill="none">
+    <path d="M0 90C60 92 79 35 126 54S173 67 207 42
+      M0 90C60 92 80 37 127 56S174 68 207 45
+      M0 90C60 92 81 39 128 58S175 69 207 48
+      M0 90C60 92 82 41 129 60S176 70 207 51
+      M0 90C60 92 83 43 130 62S177 71 207 54
+      M0 90C60 92 84 45 131 64S178 72 207 57
+      M0 90C60 92 85 47 132 66S179 73 207 60
+      M0 90C60 92 86 49 133 68S180 74 207 63"/>
+  </g>
+  <g id="pass" fill="currentColor">
+    <path opacity=".12" d="M0 76 Q65 71 103 41 T166 33 T210 15V95H0Z"/>
+    <path opacity=".17" d="M0 94 C105 83 107 77 139 44 S181 16 207 22 V95H0Z"/>
+    <use href="#slope" opacity=".8"/>
+    <use href="#slope" x="16" y="24" opacity=".55"/>
+    <path opacity=".2" d="M0 90C60 92 79 35 126 54S173 67 207 42V95H0Z"/>
+    <use href="#tide" opacity=".8"/>
+    <use href="#tide" y="17" opacity=".6"/>
+    <path d="M44 90C136 85 117 8 200 15" stroke="#c39354" fill="none" stroke-width=".85"/>
+  </g>
+  <g id="bay" fill="currentColor">
+    <path opacity=".16" d="M0 90C76 77 93 4 143 31S175 49 211 28V95H0Z"/>
+    <path opacity=".13" d="M0 90C60 92 79 35 126 54S173 67 207 42V95H0Z" transform="translate(-4 -14)"/>
+    <use href="#tide" x="-4" y="-14" opacity=".65"/>
+    <use href="#tide" x="4" y="2" opacity=".42"/>
+    <path opacity=".23" d="M0 90C92 90 108 90 136 73S172 28 213 29V99H0Z"/>
+    <use href="#slope" x="16" y="10"/>
+    <use href="#slope" x="32" y="34" opacity=".8"/>
+    <path d="M88 88C149 82 149 28 202 25" stroke="#c39354" fill="none" stroke-width=".9"/>
+  </g>
+  <g id="mist" fill="currentColor">
+    <path opacity=".15" d="M0 89C108 77 104 50 137 41S173 9 206 10V96H0Z"/>
+    <path opacity=".18" d="M0 82C100 88 91 10 136 37S175 66 208 50V96H0Z"/>
+    <use href="#tide" transform="translate(32 -33) scale(.86 1.3)" opacity=".74"/>
+    <use href="#tide" transform="translate(38 -13) scale(.86 1.3)" opacity=".6"/>
+    <path opacity=".24" d="M0 92Q102 91 142 73T217 30V95H0Z"/>
+    <use href="#slope" transform="translate(-2 31) scale(1 .72)" opacity=".9"/>
+    <use href="#slope" transform="translate(14 48) scale(1 .72)" opacity=".7"/>
+    <path d="M65 91C120 54 101 3 156 45Q186 72 210 43" stroke="#c39354" fill="none" stroke-width=".85"/>
+  </g>
+</defs>
+</svg>
+<main>
+<header><small>哈哈简谱　 /　 社区分享　 ·　 卡片设计稿</small>
+<h1>山水小版画</h1>
+<small>把一段旋律的起伏，藏进纸上的远山。</small></header>
+<h2>最新曲谱</h2>
+<section>
+<article class="jade">
+  <svg viewBox="0 0 200 90" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><use href="#sun" x="139" y="21"/><use href="#pass"/></svg>
+  <p>春江花月夜</p><p>山中客 · 2026-12-18</p><aside><span>#民乐</span><span>#洞箫</span></aside>
+</article>
+<article class="indigo">
+  <svg viewBox="0 0 200 90" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><use href="#bay"/></svg>
+  <p>海上钢琴师</p><p>远航 · 2026-12-18</p><aside><span>#电影</span></aside>
+</article>
+<article class="clay">
+  <svg viewBox="0 0 200 90" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><use href="#sun" x="158" y="28"/><use href="#mist"/></svg>
+  <p>夕阳箫鼓</p><p>匿名分享 · 2026-12-17</p><aside><span>#琵琶</span><span>#古曲</span></aside>
+</article>
+<article class="iris">
+  <svg viewBox="0 0 200 90" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><use href="#mist" transform="translate(-28 6) scale(1.16 .94)"/></svg>
+  <p>月光奏鸣曲 · 第一乐章</p><p>一苇 · 2026-12-16</p><aside></aside>
+</article>
+<article class="jade">
+  <svg viewBox="0 0 200 90" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><use href="#sun" x="165" y="27"/><use href="#bay" transform="translate(-14 7) scale(1.08 .95)"/></svg>
+  <p>绿袖子</p><p>南风 · 2026-12-16</p><aside><span>#口琴</span><span>#独奏</span></aside>
+</article>
+<article class="indigo">
+  <svg viewBox="0 0 200 90" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><use href="#pass" transform="translate(-44 9) scale(1.24 .92)"/></svg>
+  <p>雪落下的声音</p><p>海盐 · 2026-12-15</p><aside><span>#流行</span><span>#初学</span></aside>
+</article>
+</section>
+<footer>示例曲目　 /　 缩放窗口可查看单列、双列和三列排布。正式图案将随每首曲谱变化。</footer>
+</main>
+</body>
+</html>

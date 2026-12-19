@@ -10,7 +10,10 @@ import Modal from '../ui/Modal';
 import RecordingScoreTip from './RecordingScoreTip';
 
 import { loadRecordingResultDefaults, saveRecordingResultDefaults } from './recordingResultDefaults';
-import { resetRecordingResultLayout, RESULT_CONFIG_COPY, type RecordingResultLayoutField } from './recordingResultConfig';
+import {
+  resetRecordingResultLayout, RESULT_CONFIG_COPY, shouldShowResultArtworkPicker,
+  type RecordingResultLayoutField,
+} from './recordingResultConfig';
 import { RecordingResultLayoutControl } from './RecordingResultLayoutControl';
 import { getRecordingResultHistory } from './recordingResultHistory';
 import type { RecordingClip, RecordingResultState } from './useRecording';
@@ -21,7 +24,8 @@ import {
   RESULT_FORMAT_OPTIONS, RESULT_INSTRUMENT_OPTIONS, loadResultHiddenParts, saveResultHiddenParts,
   saveResultStyle, type ResultHiddenParts,
 } from './recordingResultPreference';
-import { recordingResultTemplates } from './result-templates';
+import { ArtworkPicker } from '../ArtworkPicker';
+import { recordingResultTemplates, resolveResultArtwork, type ResultArtworkPresentation } from './result-templates';
 import { formatResultDate } from './result-templates/resultChart';
 import { ResultPostcard } from './result-templates/ResultPostcard';
 import { createPostcardScore, DEFAULT_POSTCARD_SCORE_OPTIONS, getPracticedMeasureIndex, POSTCARD_DESKTOP_QUERY } from './result-templates/postcardScore';
@@ -62,7 +66,10 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
   const [defaults, setDefaults] = useState(loadRecordingResultDefaults);
   const [hidden, setHidden] = useState(loadResultHiddenParts);
   const [style, setStyle] = useState(() => loadResultStyle(defaults.instrument));
-  const [xiaoArtwork] = useState(() => recordingResultTemplates.xiao.pickArtwork());
+  const [selectedArtworks, setSelectedArtworks] = useState<Partial<Record<ResultInstrument, ResultArtworkPresentation>>>(() => ({
+    xiao: recordingResultTemplates.xiao.pickArtwork(),
+    harmonica: recordingResultTemplates.harmonica.pickArtwork(),
+  }));
   const [postcardSelection, setPostcardSelection] = useState<{ clipId: string; start: number } | null>(null);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const postcardRef = useRef<SVGSVGElement>(null);
@@ -97,7 +104,7 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
   const { score } = result;
   const title = result.scoreSnapshot.metadata.title?.trim() || '未命名曲谱';
   const template = recordingResultTemplates[instrument];
-  const artwork = instrument === 'xiao' ? xiaoArtwork : template.defaultArtwork;
+  const artwork = selectedArtworks[instrument] ?? template.defaultArtwork;
   const { View, exportImage, renderPoster } = template;
   const templateProps = {
     title,
@@ -151,6 +158,13 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
 
   const handleMeasureChange = (start: number) => {
     setPostcardSelection({ clipId, start });
+    setDownloadState(null);
+  };
+
+  const handleArtworkChange = (artworkId: string) => {
+    const nextArtwork = resolveResultArtwork(template, artworkId);
+    if (nextArtwork.id === artwork.id) return;
+    setSelectedArtworks(previous => ({ ...previous, [instrument]: nextArtwork }));
     setDownloadState(null);
   };
 
@@ -234,6 +248,18 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
           {adjustOpen && (
             <RecordingResultLayoutControl defaults={defaults} hidden={hidden} disabled={downloadPhase === 'pending'}
               onChange={handleLayoutChange} onHiddenChange={handleHiddenChange} onReset={handleResetLayout}>
+              {shouldShowResultArtworkPicker(template.artworks.length) && (
+                <ArtworkPicker
+                  artworks={template.artworks}
+                  selectedId={artwork.id}
+                  onSelect={handleArtworkChange}
+                  title={RESULT_CONFIG_COPY.artworkTitle}
+                  hint={RESULT_CONFIG_COPY.artworkHint}
+                  ariaLabelPrefix={RESULT_CONFIG_COPY.artworkAriaLabelPrefix}
+                  tone="dark"
+                  disabled={downloadPhase === 'pending'}
+                />
+              )}
               {canSelectMeasure && (
                 <PostcardMeasureControl key={clipId} start={startMeasure} total={measureCount}
                   excerpt={postcard} disabled={downloadPhase === 'pending'} onChange={handleMeasureChange} />

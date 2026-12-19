@@ -33,6 +33,8 @@ interface ResizablePanelsProps {
   defaultLeftWidth?: number;
   defaultExpanded?: boolean;
   focusedPanel?: 'editor' | 'preview' | null;
+  /** 编辑区折叠状态变化时通知父组件，供进入页面时决定默认焦点。 */
+  onCollapsedChange?: (collapsed: boolean) => void;
   /** 暖纸主题：主编辑页的双栏分隔使用暖灰。 */
   warm?: boolean;
 }
@@ -56,6 +58,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   defaultLeftWidth = 50, // 默认 50%
   defaultExpanded = false,
   focusedPanel,
+  onCollapsedChange,
   warm = false,
 }) => {
   const [panelState, setPanelState] = useState<PanelState>(() => defaultExpanded ? 'expanded' : getInitialPanelState());
@@ -69,6 +72,10 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const edgeBorder = warm ? 'border-divider' : 'border-barline';
   const dragTone = warm ? 'bg-divider hover:bg-selection-hover' : 'bg-barline hover:bg-selection-hover';
+
+  useEffect(() => {
+    onCollapsedChange?.(isCollapsed);
+  }, [isCollapsed, onCollapsedChange]);
 
   const handleToggleEditor = useCallback(() => {
     setIsDragging(false);

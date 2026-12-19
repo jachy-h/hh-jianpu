@@ -13,6 +13,12 @@ import { getActiveDirectoryHandle } from './storageLocation';
 import { PRACTICE_LOG_FILE_NAME } from './storageLayout';
 import { toPracticeDateKey } from './practiceDate';
 import {
+  PRACTICE_CALENDAR_WEEK_COUNT,
+  buildPracticeCalendarWeeks,
+  type PracticeCalendarDayBase,
+  type PracticeCalendarWeek,
+} from './practiceCalendar';
+import {
   clearPracticeSessions,
   practiceSessionDays,
   scanPracticeSessionsFromFileSystem,
@@ -26,27 +32,18 @@ const PRACTICE_LOG_FILE_FORMAT = 'hh-jianpu-practice-log';
 const PRACTICE_LOG_FILE_VERSION = 1;
 
 /** 热力图固定展示的周数（含当前周）。 */
-export const HEATMAP_WEEK_COUNT = 53;
+export const HEATMAP_WEEK_COUNT = PRACTICE_CALENDAR_WEEK_COUNT;
 /** 热力图色阶数量：0 为未练习，1–4 为练习强度。 */
 export const HEATMAP_LEVEL_MAX = 4;
 
 export type PracticeLog = Readonly<Record<string, number>>;
 
-export interface PracticeHeatmapDay {
-  readonly dateKey: string;
-  readonly date: Date;
+export interface PracticeHeatmapDay extends PracticeCalendarDayBase {
   readonly count: number;
   readonly level: number;
-  readonly isToday: boolean;
-  readonly isFuture: boolean;
 }
 
-export interface PracticeHeatmapWeek {
-  /** 周一到周日固定 7 天。 */
-  readonly days: readonly PracticeHeatmapDay[];
-  /** 该周第一天所在月份变化时显示的月份标签。 */
-  readonly monthLabel: string | null;
-}
+export type PracticeHeatmapWeek = PracticeCalendarWeek<PracticeHeatmapDay>;
 
 export interface PracticeHeatmapData {
   readonly weeks: readonly PracticeHeatmapWeek[];
@@ -58,21 +55,6 @@ export interface PracticeHeatmapData {
 }
 
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-}
-
-/** 取所在周的周一（周日算上一周的周日）。 */
-function startOfWeekMonday(date: Date): Date {
-  const day = date.getDay();
-  const offset = (day + 6) % 7;
-  return addDays(date, -offset);
-}
 
 function sanitizePracticeLog(value: unknown): PracticeLog {
   if (!value || typeof value !== 'object') return {};
@@ -275,53 +257,34 @@ export function practiceLevelForCount(count: number, maxCount: number): number {
 
 /** 生成以 `endDate` 所在周为最后一列、共 53 周的热力图数据。 */
 export function buildPracticeHeatmap(log: PracticeLog, endDate = new Date()): PracticeHeatmapData {
-  const today = startOfDay(endDate);
-  const todayTime = today.getTime();
+  const today = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
   const todayKey = toPracticeDateKey(today);
-  const lastWeekMonday = startOfWeekMonday(today);
-  const firstMonday = addDays(lastWeekMonday, -(HEATMAP_WEEK_COUNT - 1) * 7);
-
-  const rawWeeks: Array<{
-    readonly days: Array<Omit<PracticeHeatmapDay, 'level'>>;
-    readonly monthLabel: string | null;
-  }> = [];
+  const baseWeeks = buildPracticeCalendarWeeks(today);
 
   let totalCount = 0;
   let activeDays = 0;
   let maxCount = 0;
-  let previousMonth: number | null = null;
 
-  for (let weekIndex = 0; weekIndex < HEATMAP_WEEK_COUNT; weekIndex += 1) {
-    const weekMonday = addDays(firstMonday, weekIndex * 7);
-    const monthLabel = previousMonth === null || weekMonday.getMonth() !== previousMonth
-      ? `${weekMonday.getMonth() + 1}月`
-      : null;
-    previousMonth = weekMonday.getMonth();
-
-    const days: Array<Omit<PracticeHeatmapDay, 'level'>> = [];
-    for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
-      const date = addDays(weekMonday, dayIndex);
-      const dateKey = toPracticeDateKey(date);
-      const isFuture = date.getTime() > todayTime;
-      const count = isFuture ? 0 : log[dateKey] ?? 0;
-      if (!isFuture) {
+  const countedWeeks = baseWeeks.map((week) => ({
+    monthLabel: week.monthLabel,
+    days: week.days.map((day): Omit<PracticeHeatmapDay, 'level'> => {
+      const count = day.isFuture ? 0 : log[day.dateKey] ?? 0;
+      if (!day.isFuture) {
         totalCount += count;
         if (count > 0) activeDays += 1;
         if (count > maxCount) maxCount = count;
       }
-      days.push({
-        dateKey,
-        date,
+      return {
+        dateKey: day.dateKey,
+        date: day.date,
         count,
-        isToday: dateKey === todayKey,
-        isFuture,
-      });
-    }
+        isToday: day.isToday,
+        isFuture: day.isFuture,
+      };
+    }),
+  }));
 
-    rawWeeks.push({ days, monthLabel });
-  }
-
-  const weeks: PracticeHeatmapWeek[] = rawWeeks.map((week) => ({
+  const weeks: PracticeHeatmapWeek[] = countedWeeks.map((week) => ({
     monthLabel: week.monthLabel,
     days: week.days.map((day) => ({
       ...day,
@@ -330,11 +293,12 @@ export function buildPracticeHeatmap(log: PracticeLog, endDate = new Date()): Pr
   }));
 
   // 今天还没练时，连续天数从昨天往前数，不把“今天还没开始”算作中断。
-  let streakCursor = (log[todayKey] ?? 0) > 0 ? today : addDays(today, -1);
+  const previousDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  let streakCursor = (log[todayKey] ?? 0) > 0 ? today : previousDay;
   let currentStreak = 0;
   while ((log[toPracticeDateKey(streakCursor)] ?? 0) > 0) {
     currentStreak += 1;
-    streakCursor = addDays(streakCursor, -1);
+    streakCursor = new Date(streakCursor.getFullYear(), streakCursor.getMonth(), streakCursor.getDate() - 1);
   }
 
   return { weeks, totalCount, activeDays, currentStreak, maxCount };

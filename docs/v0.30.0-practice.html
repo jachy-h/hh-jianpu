@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>社区练习记录 · 哈哈简谱设计稿</title>
+<style>
+:root{--bg:#f1f2f6;--line:#dfe4ea;--ink:#2f3542;--muted:#57606f;--blue:#285ffc;--soft:#edf3ff;--accent:#ffda5b}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.55 "PingFang SC","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+button,select{color:inherit;font:inherit;cursor:pointer;background:none;border:0;border-radius:6px;padding:0;min-height:30px}
+button:hover{color:var(--blue);background:var(--soft)}
+button:focus-visible,select:focus-visible,#graph:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+button:disabled,select:disabled{opacity:.45;cursor:default}
+main{width:min(736px,100% - 32px);margin:clamp(18px,6vh,72px) auto}
+header,.bar,.caption,footer,.group,.legend,.actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{padding-bottom:18px;border-bottom:1px solid #d2d9e3;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:18px;letter-spacing:.02em}h2{font-size:15px}
+header p,aside,.legend,.actions,.bar,footer{font-size:12px;color:var(--muted)}
+header p{margin-top:3px}
+select{background:white;padding:4px 6px;border:1px solid var(--line)}
+label{font-size:12px;color:var(--muted)}
+nav{display:flex;gap:2px;background:white;padding:3px;border:1px solid var(--line);border-radius:11px}
+nav button{min-width:108px;font-size:13px;font-weight:600;border-radius:8px;padding:2px 12px}
+nav [aria-pressed=true]{color:var(--blue);background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+.bar{margin:22px 0 12px;flex-wrap:wrap}
+#scores{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+article{border-radius:9px;border:1px solid var(--line);background:radial-gradient(ellipse 105% 90% at 86% 2%,var(--tint),transparent),#fff;padding:13px 16px}
+article strong{font:600 16px/1.6 "Songti SC","STSong",serif}
+article p{font-size:12px;color:var(--muted);margin-top:4px}
+#card{margin-top:24px;padding:16px 20px 10px;background:white;border-radius:12px;border:1px solid var(--line);--c1:#cddfff;--c2:#8eb5ff;--c3:#5086fe;--c4:#285ffc}
+#card.private{--c1:#dbf9e5;--c2:#b6f4cb;--c3:#93edaf;--c4:#60de88}
+.caption{flex-wrap:wrap;min-height:32px}
+.group{gap:6px;font-size:13px}
+#details{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+#details b{font-size:18px;color:var(--blue)}
+#details span{color:var(--muted)}
+.step{font:20px/1 sans-serif;width:28px}
+#graph{position:relative;touch-action:pan-y;outline-offset:4px;margin:10px 0 6px;cursor:crosshair}
+#calendar{display:grid;grid-template-rows:20px repeat(7,10px);gap:2px;grid-auto-flow:column;grid-template-columns:16px;grid-auto-columns:10px;justify-content:space-between;font-size:10px;line-height:10px;color:var(--muted)}
+.month{white-space:nowrap;align-self:center}
+i{display:block;width:10px;height:10px;border-radius:2px;background:var(--line)}
+[data-level="1"]{background:var(--c1)}[data-level="2"]{background:var(--c2)}[data-level="3"]{background:var(--c3)}[data-level="4"]{background:var(--c4)}
+i.current{outline:1.5px solid var(--ink);outline-offset:1px}
+.legend{gap:3px;font-size:11px}.legend span{padding-right:4px}
+.actions{gap:12px}.actions button,#notice button{color:var(--blue);padding:0 4px}
+footer{flex-wrap:wrap;margin-top:9px}
+#notice{min-height:122px;display:grid;place-content:center;text-align:center;color:var(--muted);gap:8px;font-size:13px}
+#notice button{justify-self:center}
+aside{margin:15px 0;text-align:center}
+dialog{border:none;border-radius:14px;width:min(410px,92%);padding:24px;color:var(--ink);box-shadow:0 12px 55px #26345826}
+dialog::backdrop{background:#2f354252}
+dialog p{margin:12px 0;color:var(--muted);line-height:1.75;font-size:13px}
+dialog button{background:var(--blue);color:white;padding:4px 18px;float:right}
+[hidden]{display:none!important}
+@media(max-width:660px){
+#card{padding:12px 13px 7px}#scores{grid-template-columns:repeat(2,1fr)}article{padding:10px 12px}article:nth-child(n+5){display:none}
+.caption{display:block}.group{margin-top:5px;gap:2px}.step{min-width:30px;min-height:36px}#details{gap:5px;font-size:12px}#details b{font-size:15px}
+#graph{margin-top:5px}.actions{gap:5px}.actions,.legend{font-size:11px}nav button{min-width:84px}.bar{margin-top:15px}#card{margin-top:16px}
+}
+@media(max-width:380px){.caption{position:relative;padding-top:6px}.group{margin-top:10px}.step{position:absolute;top:0;right:0}#prev{right:42px}#details{min-height:24px}header{padding-bottom:10px}article p{font-size:11px}.bar span{display:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div><h1>社区练习记录</h1><p>交互设计稿 · 以下均为演示数据</p></div>
+<label>预览状态　<select id="scenario"><option value="ok">正常</option><option value="today">今日人数不足</option><option value="empty">暂无公开数据</option><option value="loading">加载中</option><option value="error">加载失败</option></select></label>
+</header>
+<div class="bar">
+<nav aria-label="对比两个分类的记录"><button id="mine" aria-pressed="false">我的谱子</button><button id="community" aria-pressed="true">社区分享</button></nav>
+<span id="scope">社区曲谱 · 列表示意</span>
+</div>
+<div id="scores"></div>
+<section id="card" aria-labelledby="heading">
+<div class="caption">
+<h2 id="heading">社区练习记录</h2>
+<div class="group" id="summary">
+<button class="step" id="prev" aria-label="前一天">‹</button>
+<p id="details" aria-live="polite"></p>
+<button class="step" id="next" aria-label="后一天">›</button>
+</div>
+</div>
+<div id="graph" role="slider" tabindex="0" aria-label="练习日期，左右切换周，上下切换天" aria-valuemin="0">
+<div id="calendar" aria-hidden="true"></div>
+</div>
+<div id="notice" role="status" hidden><p id="message"></p><button id="retry" hidden>重试</button></div>
+<footer>
+<div class="legend" id="legend"><span id="metric">人数</span>少 <i></i><i data-level="1"></i><i data-level="2"></i><i data-level="3"></i><i data-level="4"></i> 多</div>
+<div class="actions"><span id="range">含所有曲谱</span><button id="reset" hidden>回到今天</button><button id="about">统计说明</button></div>
+</footer>
+</section>
+<aside id="guide">点按色块查看当天汇总，也可聚焦热力图后用方向键选择日期。</aside>
+</main>
+<dialog id="info" aria-labelledby="infoTitle">
+<h2 id="infoTitle">社区练习记录怎么算？</h2>
+<p>包含参与社区统计的账号练过的所有曲谱。按练习设备的本地日期统计，今天的数字会随同步更新。</p>
+<p>同一个账号每天只算一人。各设备练习遍数和时长相加，暂停时间不计，部分早期记录没有时长。</p>
+<p>每天至少有 3 个账号练习才展示汇总。灰色表示暂无公开数据。四档蓝色由浅到深分别表示 3–5 人、6–10 人、11–20 人、21 人及以上。</p>
+<p>任何人都能看汇总。可在「社区账号」里关闭「参与社区统计」，删除账号已上传的统计，保留本机练习记录。</p>
+<form method="dialog"><button>知道了</button></form>
+</dialog>
+<script>
+const $ = id => document.getElementById(id)
+const today = new Date(2026,11,19)
+const dateAt = n => new Date(2026,11,19+n)
+const label = n => n===0 ? '今天' : (dateAt(n).getFullYear()===2026?'':'去年')+(dateAt(n).getMonth()+1)+'月'+dateAt(n).getDate()+'日'
+const songs = [
+ ['茉莉花','清溪 · 12月19日','#e0f2e8'],['送别','晚风 · 12月18日','#fff0ce'],['小星星','半拍 · 12月18日','#e0ecff'],
+ ['彩云追月','竹音 · 12月16日','#f3e6ff'],['欢乐颂','南桥 · 12月15日','#dff3f3'],['紫竹调','小禾 · 12月14日','#ffe9dc']
+]
+let personal=false, picked=0, first, cells
+function sample(n) {
+ const r = Math.abs(Math.sin((n-1)*12.9898)*43758.5453)%1
+ if(personal) return n>=-3?4+n:r<.64?0:Math.ceil((r-.64)*14)
+ if(!n) return $('scenario').value==='today'?0:28
+ const people=Math.floor(r*(18+9*Math.cos(n/17)+(dateAt(n).getDay()%6===0?9:0)))
+ return people<3?0:people
+}
+function show(n) {
+ const v=sample(n)
+ const count=n===0?126:v*4+Math.abs(n)%8
+ const mins=count*6
+ const time=(mins>=60?Math.floor(mins/60)+' 小时 ':'')+mins%60+' 分钟'
+ const text=personal ? label(n)+'　练习 '+v+' 遍' : v ?
+ '<span>'+label(n)+'</span><b>'+v+' 人</b><span>· '+count+' 遍 · '+time+'</span>' : label(n)+'　暂无公开数据'
+ $('details').innerHTML=text
+ $('graph').setAttribute('aria-valuenow',n-first)
+ $('graph').setAttribute('aria-valuetext',dateAt(n).getFullYear()+'年 '+$('details').textContent)
+ $('calendar').querySelector('.current')?.classList.remove('current')
+ cells.get(n)?.classList.add('current')
+ $('prev').disabled=picked===first
+ $('next').disabled=picked===0
+ $('reset').hidden=picked===0
+}
+function choose(n){picked=Math.max(first,Math.min(0,n));show(picked)}
+function draw(){
+ const mode=personal?'ok':$('scenario').value
+ const visible=['ok','today'].includes(mode)
+ for(const id of ['graph','legend','summary']) $(id).hidden=!visible
+ $('notice').hidden=visible
+ $('retry').hidden=mode!=='error'
+ $('about').hidden=personal
+ $('reset').hidden=true
+ $('guide').textContent=personal?'本机记录示意 · 现有连续天数和下载功能保留，设计稿不读取本机数据。':'点按色块查看当天汇总，也可聚焦热力图后用方向键选择日期。'
+ if(!visible){
+ $('message').textContent={error:'社区练习记录加载失败',empty:'这段时间还没有可公开的练习记录',loading:'正在加载社区练习记录…'}[mode]
+ $('guide').textContent='曲谱列表仍可使用。切换预览状态可查看其他情况。'
+ return
+ }
+ const weeks=Math.min(53,Math.floor(($('graph').clientWidth-16)/12))
+ first=-(weeks-1)*7-(today.getDay()+6)%7
+ $('graph').setAttribute('aria-valuemax',-first)
+ const grid=$('calendar')
+ grid.innerHTML=['','一','','三','','五','',''].map(t=>'<span>'+t+'</span>').join('')
+ cells=new Map()
+ let last=-10
+ for(let w=0;w<weeks;w++){
+ const start=first+w*7,d=dateAt(start)
+ const head=document.createElement('span')
+ head.className='month'
+ if(((!w&&d.getDate()<=16)||d.getDate()<=7)&&w-last>=3&&w<=weeks-2){
+ head.textContent=d.getMonth()+1+'月'
+ last=w
+ }
+ grid.append(head)
+ for(let n=start;n<start+7&&n<=0;n++){
+ const e=document.createElement('i'),v=sample(n)
+ e.dataset.n=n
+ e.dataset.level=personal?Math.min(4,v):v===0?0:v<=5?1:v<=10?2:v<=20?3:4
+ grid.append(e)
+ cells.set(n,e)
+ }
+ }
+ choose(picked)
+}
+function render(isMine){
+ personal=isMine
+ picked=0
+ $('mine').setAttribute('aria-pressed',personal)
+ $('community').setAttribute('aria-pressed',!personal)
+ $('scenario').disabled=personal
+ $('scope').textContent=personal?'本机曲谱 · 列表示意':'社区曲谱 · 列表示意'
+ $('scores').innerHTML=songs.slice(0,personal?3:6).map(([name,by,color],i)=>'<article style="--tint:'+(personal?'#fff':color)+'"><strong>'+name+'</strong><p>'+(personal?['练习于 今天','练习于 昨天','更新于 12月10日'][i]:by)+'</p></article>').join('')
+ $('heading').textContent=personal?'练习记录 · 连续 4 天':'社区练习记录'
+ $('metric').textContent=personal?'遍数':'人数'
+ $('range').textContent=personal?'下载练习记录':'含所有曲谱'
+ $('card').classList.toggle('private',personal)
+ draw()
+}
+$('mine').onclick=()=>render(true)
+$('community').onclick=()=>render(false)
+$('scenario').onchange=()=>render(false)
+$('retry').onclick=()=>{$('scenario').value='ok';render(false)}
+$('about').onclick=()=>$('info').showModal()
+$('prev').onclick=()=>choose(picked-1)
+$('next').onclick=()=>choose(picked+1)
+$('reset').onclick=()=>{choose(0);$('graph').focus()}
+$('graph').onkeydown=e=>{
+ const dest={ArrowUp:picked-1,ArrowDown:picked+1,ArrowLeft:picked-7,ArrowRight:picked+7,Home:first,End:0}[e.key]
+ if(dest!==undefined){e.preventDefault();choose(dest)}
+}
+$('graph').onpointermove=e=>{if(e.pointerType==='mouse'&&e.target.dataset.n)show(Number(e.target.dataset.n))}
+$('graph').onpointerleave=()=>show(picked)
+$('graph').onclick=e=>{if(e.target.dataset.n)choose(Number(e.target.dataset.n))}
+render(false)
+let width=$('card').clientWidth
+new ResizeObserver(()=>{
+ if(width===$('card').clientWidth)return
+ width=$('card').clientWidth
+ draw()
+}).observe($('card'))
+</script>
+</body>
+</html>

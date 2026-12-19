@@ -415,6 +415,12 @@ pnpm release [patch|minor|major|X.Y.Z] [--yes] [--issue=N]
 
 ---
 
+## Supabase 操作
+
+- 需要操作 Supabase（迁移、RPC、表结构、测试 SQL、Edge Function 等）时，**直接使用 supabase CLI 帮用户完成**，例如 `supabase db query --remote --file <path> --yes`、`supabase migration list --remote`、`supabase functions deploy ...`；不要只给出手动 Dashboard / SQL Editor 步骤让用户代为执行。
+- 当前仓库已关联生产项目 `hhjianpu (aplmbczsugxfgjtczltv)`。远端 migration 历史为空时不要直接 `supabase db push`（会重跑历史迁移）；按顺序用 `db query --remote --file` 执行待应用单个迁移，并对生产有风险的操作先说明将要执行的命令与影响。
+- SQL 测试脚本以事务包裹并 `rollback`，可用 `supabase db query --remote --yes --file supabase/tests/<name>.sql` 执行，执行后核对无测试数据残留。
+
 ## 通用 UI 组件
 
 ### Tooltip（全局统一悬浮提示）
