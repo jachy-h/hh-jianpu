@@ -20,3 +20,24 @@ export function saveFollowMode(mode: FollowMode): void {
     // 偏好不可写时只保留本次会话内的状态。
   }
 }
+
+export type SheetMode = 'jianpu' | 'staff' | 'both';
+
+const SHEET_MODE_KEY = 'hh-jianpu:sheet-mode';
+
+export function loadSheetMode(): SheetMode {
+  try {
+    const value = localStorage.getItem(SHEET_MODE_KEY);
+    return value === 'staff' || value === 'both' ? value : 'jianpu';
+  } catch {
+    return 'jianpu';
+  }
+}
+
+export function saveSheetMode(mode: SheetMode): void {
+  try {
+    localStorage.setItem(SHEET_MODE_KEY, mode);
+  } catch {
+    // 偏好不可写时只保留本次会话内的状态。
+  }
+}

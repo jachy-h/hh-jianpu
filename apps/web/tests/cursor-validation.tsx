@@ -58,7 +58,7 @@ button.onclick = async () => {
     let previous = player.getPlaybackPosition();
     const frame = () => {
       const time = context.immediate();
-      const line = container.querySelector<SVGLineElement>('line[stroke="#2563EB"][aria-hidden="true"]');
+      const line = container.querySelector<SVGLineElement>('line[stroke="#17569A"][aria-hidden="true"]');
       const values = analyser?.getValue();
       const waveform = values instanceof Float32Array ? values : values?.[0];
       let amplitude = 0;
@@ -120,7 +120,7 @@ background.onclick = async () => {
       setTimeout(() => {
         const position = player.getPlaybackPosition();
         const expected = position && resolveTimeCursor(layout, position.measureNumber, position.writtenBeat);
-        const line = container.querySelector<SVGLineElement>('line[stroke="#2563EB"][aria-hidden="true"]');
+        const line = container.querySelector<SVGLineElement>('line[stroke="#17569A"][aria-hidden="true"]');
         const x = line ? Number(line.getAttribute('x1')) : null;
         const errorPx = expected && x !== null ? x - expected.x : null;
         backgroundResult.textContent = JSON.stringify({ passed: sawHidden && errorPx !== null && Math.abs(errorPx) < 6,

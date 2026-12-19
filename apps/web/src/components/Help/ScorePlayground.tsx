@@ -46,8 +46,8 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
   };
 
   return (
-    <div className="my-4 overflow-hidden rounded-xl border border-barline bg-paper">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-barline bg-white px-3 py-2.5">
+    <div className="my-4 overflow-hidden rounded-xl border border-divider bg-score-paper">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider bg-control px-3 py-2.5">
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="选择试写示例">
           {presets.map(item => (
             <button
@@ -55,17 +55,17 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
               type="button"
               onClick={() => setActiveId(item.id)}
               aria-pressed={item.id === activeId}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-highlight ${
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
                 item.id === activeId
-                  ? 'bg-blue-50 text-blue-700'
-                  : 'text-stone-600 hover:bg-stone-100 hover:text-ink'
+                  ? 'bg-link-soft text-link'
+                  : 'text-secondary hover:bg-score-paper hover:text-ink'
               }`}
             >
               {item.label}
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2 text-xs text-stone-500">
+        <div className="flex items-center gap-2 text-xs text-secondary">
           <span aria-live="polite">
             {isPreviewPending
               ? '预览更新中…'
@@ -77,7 +77,7 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
             <button
               type="button"
               onClick={handleReset}
-              className="rounded-md border border-barline bg-white px-2 py-1 font-medium text-stone-600 hover:bg-stone-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-highlight"
+              className="rounded-md border border-divider bg-score-paper px-2 py-1 font-medium text-secondary hover:bg-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
             >
               恢复示例
             </button>
@@ -86,15 +86,15 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
       </div>
 
       <div className="grid md:grid-cols-2">
-        <div className="h-80 min-h-0 border-b border-barline md:h-[22rem] md:border-b-0 md:border-r">
+        <div className="h-80 min-h-0 border-b border-divider md:h-[22rem] md:border-b-0 md:border-r">
           <Editor
             value={source}
             onChange={handleChange}
             parseErrors={isPreviewPending ? NO_ERRORS : parsed.errors}
           />
         </div>
-        <div className="flex h-80 min-h-0 flex-col bg-white md:h-[22rem]">
-          <div className="flex shrink-0 items-center justify-between border-b border-barline px-3 py-2 text-xs text-stone-500">
+        <div className="flex h-80 min-h-0 flex-col bg-score-paper md:h-[22rem]">
+          <div className="flex shrink-0 items-center justify-between border-b border-divider px-3 py-2 text-xs text-secondary">
             <span>曲谱预览</span>
             <span className="hidden sm:inline">改数字，谱面会跟着变</span>
           </div>
@@ -108,7 +108,7 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
                 respectSourceLineBreaks
               />
             ) : (
-              <div className="flex h-full items-center justify-center px-4 text-center text-sm leading-6 text-stone-500">
+              <div className="flex h-full items-center justify-center px-4 text-center text-sm leading-6 text-secondary">
                 暂时没有可预览的谱面。{parsed.errors[0]?.message ?? '试着写一个数字音符。'}
               </div>
             )}
@@ -116,7 +116,7 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
         </div>
       </div>
 
-      <p className="border-t border-barline bg-stone-50 px-3 py-2 text-[11px] leading-5 text-stone-500">
+      <p className="border-t border-divider bg-control px-3 py-2 text-[11px] leading-5 text-secondary">
         这里的修改只在当前页面生效，不会保存。想留下改好的版本，用编辑器工具栏的复制按钮带走源码。
       </p>
     </div>

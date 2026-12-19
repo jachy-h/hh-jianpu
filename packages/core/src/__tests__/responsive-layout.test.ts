@@ -19,10 +19,10 @@ describe('容器自适应排版', () => {
       : `${first}\n${second}`;
     const result = parse(source);
     expect(result.errors).toEqual([]);
-    const wide = createLayout(result.score!, { width: 1600 });
+    const wide = createLayout(result.score!, { width: 1600, marginLeft: 40 });
     expect(wide.lines.map(line => line.measures.map(item => item.measure.number)))
       .toEqual([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]]);
-    const narrow = createLayout(result.score!, { width: 360 });
+    const narrow = createLayout(result.score!, { width: 360, marginLeft: 40 });
     expect(narrow.lines.length).toBeGreaterThan(2);
     expect(narrow.lines.some(line => line.measures[0].measure.number === 6)).toBe(true);
     expect(narrow.lines.flatMap(line => line.measures.map(item => item.measure.number)))

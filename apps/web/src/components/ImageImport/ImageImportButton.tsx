@@ -20,7 +20,7 @@ export const ImageImportButton: React.FC<ImageImportButtonProps> = ({ onClick })
       </svg>
     )}
     label="识图"
-    tip="从简谱图片识别，图片只在本机处理"
+    tip="从简谱图片识别，可上传、拖拽或粘贴，图片只在本机处理"
     onClick={onClick}
     ariaLabel="从图片识别简谱"
   />

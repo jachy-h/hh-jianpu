@@ -1,6 +1,6 @@
 {
   "name": "@hh-jianpu/web",
-  "version": "0.16.4",
+  "version": "0.24.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -25,14 +25,15 @@
     "@hh-jianpu/score-view": "workspace:*",
     "@jachy/black-cat": "0.4.1",
     "@lezer/highlight": "^1.2.3",
+    "@supabase/supabase-js": "~2.95.3",
     "canvas-confetti": "^1.9.4",
     "jsonc-parser": "^3.3.1",
     "motion": "^14.8.0",
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
     "react-router-dom": "^7.13.1",
-    "three": "^0.187.0",
     "tone": "^15.0.4",
+    "vexflow": "^5.11.0",
     "zustand": "^4.5.0"
   },
   "devDependencies": {
@@ -40,7 +41,6 @@
     "@types/node": "^25.3.1",
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",
-    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.3.0",
     "autoprefixer": "^10.4.0",
     "postcss": "^8.4.0",

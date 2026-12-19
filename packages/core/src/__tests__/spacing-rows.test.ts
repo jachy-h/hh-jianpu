@@ -18,7 +18,7 @@ describe('行内间距', () => {
 describe('自动拆行', () => {
   it('优先均衡拆分并保留源码换行', () => {
     const score = parse('Q 1 2 3 | 1 2 3 | 1 2 3 | 1 2 3 | 1 2 3 |\nQ 1 2 3 | 1 2 3 |').score!;
-    const layout = createLayout(score, { width: 650, noteFontSize: 24 });
+    const layout = createLayout(score, { width: 650, noteFontSize: 24, marginLeft: 40 });
     expect(layout.lines.map(line => line.measures.length)).toEqual([2, 3, 2]);
     const last = layout.lines[1].measures;
     expect(last[last.length - 1].x + last[last.length - 1].width).toBeLessThanOrEqual(610.01);

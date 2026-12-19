@@ -34,6 +34,47 @@ beforeEach(() => {
   location.type = 'localStorage';
 });
 
+describe('本地曲谱 ID', () => {
+  it('新建曲谱使用 14 位 m_ 短 ID，旧 ID 仍可读取', async () => {
+    const service = await import('../services/myScores');
+    const created = service.createMyScore('1 2 3 4', '新谱');
+    expect(created.id).toMatch(/^m_[0-9a-z]{12}$/);
+    expect(created.id).toHaveLength(14);
+    expect(created.id.startsWith('score-')).toBe(false);
+    storage.setItem('hh-jianpu-my-scores', JSON.stringify([{ id: 'score-legacy', title: '旧谱', source: '1 2 3 4', createdAt: 1, updatedAt: 1 }]));
+    expect(service.findMyScore('score-legacy')?.title).toBe('旧谱');
+  });
+
+  it('同一毫秒随机数碰撞时重新生成', async () => {
+    const service = await import('../services/myScores');
+    vi.spyOn(Date, 'now').mockReturnValue(1765000000000);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.1).mockReturnValueOnce(0.1).mockReturnValueOnce(0.2);
+    const first = service.createMyScore('1 2 3 4', '第一首');
+    const second = service.createMyScore('5 6 7 1', '第二首');
+    expect(first.id).not.toBe(second.id);
+    expect(first.id).toMatch(/^m_[0-9a-z]{12}$/);
+    expect(second.id).toMatch(/^m_[0-9a-z]{12}$/);
+  });
+});
+
+describe('按完整源码哈希查找本地曲谱', () => {
+  it('精确比较原文，换行或空格不同不匹配，同源码取活动时间最近的一首', async () => {
+    const service = await import('../services/myScores');
+    const { scoreSourceHash } = await import('../services/scoreHash');
+    const base = '标题：春风\nQ 1 2 3 4 |';
+    storage.setItem('hh-jianpu-my-scores', JSON.stringify([
+      { id: 'm_old', title: '旧副本', source: base, createdAt: 1, updatedAt: 10 },
+      { id: 'm_new', title: '新副本', source: base, createdAt: 2, updatedAt: 20, lastPracticedAt: 30 },
+      { id: 'm_crlf', title: 'CRLF', source: base.replace(/\n/g, '\r\n'), createdAt: 3, updatedAt: 100 },
+    ]));
+
+    expect(service.findMyScoreBySourceHash(scoreSourceHash(base))?.id).toBe('m_new');
+    expect(service.findMyScoreBySourceHash(scoreSourceHash(base.replace(/\n/g, '\r\n')))?.id).toBe('m_crlf');
+    expect(service.findMyScoreBySourceHash(scoreSourceHash('标题：春风\nQ 1  2 3 4 |'))).toBeNull();
+    expect(service.findMyScoreBySourceHash('bad')).toBeNull();
+  });
+});
+
 describe('备份导入', () => {
   it('版本化全量备份可往返恢复，重复项跳过，ID 冲突保留独立副本', async () => {
     const service = await import('../services/myScores');
@@ -144,6 +185,27 @@ describe('练习统计', () => {
     expect(loadPracticeLog()['2026-12-08']).toBe(1);
   });
 
+  it('打开曲谱只更新 lastOpenedAt，不改变更新时间，并可随单首文件和备份恢复', async () => {
+    const service = await import('../services/myScores');
+    const original = service.createMyScore('1 2 3 4', '打开测试');
+    const openedAt = original.updatedAt + 5_000;
+    const opened = service.markScoreOpened(original.id, openedAt)!;
+    expect(opened.updatedAt).toBe(original.updatedAt);
+    expect(opened.lastOpenedAt).toBe(openedAt);
+    expect(service.findMyScore(original.id)?.lastOpenedAt).toBe(openedAt);
+
+    const text = service.serializeScoreFile(opened);
+    expect(parseJsonc(text)).toMatchObject({ lastOpenedAt: openedAt });
+    storage.clear();
+    expect(service.importScoreFile(text)).toEqual({ imported: 1, skipped: 0 });
+    expect(service.findMyScore(original.id)?.lastOpenedAt).toBe(openedAt);
+
+    const backup = service.serializeMyScoresBackup([opened]);
+    storage.clear();
+    expect(service.importScoreFile(backup)).toEqual({ imported: 1, skipped: 0 });
+    expect(service.findMyScore(original.id)?.lastOpenedAt).toBe(openedAt);
+  });
+
   it('列表按最近编辑或练习排序，并保留练习字段的导出导入', async () => {
     const service = await import('../services/myScores');
     const a = service.createMyScore('1 2 3 4', 'A');
@@ -179,7 +241,7 @@ describe('目录备份与恢复', () => {
   it('同时读取根目录旧版曲谱与“曲谱”子目录曲谱', async () => {
     const directory = new TestDirectory();
     directory.files.set('旧版.jsonc', JSON.stringify(score('score-legacy')));
-    (await directory.getDirectoryHandle('曲谱', { create: true })).files.set('score-new.jsonc', JSON.stringify(score('score-new')));
+    (await directory.getDirectoryHandle('曲谱', { create: true })).files.set('score-new.jsonc', JSON.stringify(score('score-new', '5 6 7 1')));
     location.handle = directory;
     const service = await import('../services/myScores');
 
@@ -303,6 +365,31 @@ describe('目录备份与恢复', () => {
     expect(service.getFilesystemSyncState().error).toBeNull();
     expect(scoresDir(directory).files.has(`${a.id}.jsonc`)).toBe(true);
   });
+
+  it('练习备份失败时显示目录错误，使用曲库的重试入口恢复', async () => {
+    location.type = 'fileSystem';
+    const directory = new TestDirectory();
+    location.handle = directory;
+    const service = await import('../services/myScores');
+    const practice = await import('../services/practiceSessions');
+    const read = directory.getFileHandle.bind(directory);
+    const fileName = 'hh-jianpu-practice-sessions.json';
+    const getFile = vi.spyOn(directory, 'getFileHandle').mockImplementation(async (name, options) => {
+      const handle = await read(name, options);
+      if (name !== fileName) return handle;
+      return { ...handle, createWritable: async () => { throw new Error('练习备份写入失败'); } };
+    });
+
+    practice.recordPracticeSession('score-1', 1000);
+    await practice.syncPracticeSessionsToFileSystem();
+    expect(service.getFilesystemSyncState()).toMatchObject({ status: 'error', error: '练习备份写入失败' });
+    expect(practice.loadPracticeSessions().sessions).toHaveLength(1);
+
+    getFile.mockRestore();
+    await service.retryFilesystemSync();
+    expect(service.getFilesystemSyncState()).toMatchObject({ status: 'saved', error: null });
+    expect(JSON.parse(directory.files.get(fileName)!).sessions).toHaveLength(1);
+  });
 });
 
 describe('完全相同的曲谱检测', () => {
@@ -322,6 +409,105 @@ describe('完全相同的曲谱检测', () => {
     expect(service.findIdenticalScore('标题：A\n1 2 3 4 ', null)).toBeNull();
     expect(service.findIdenticalScore('标题：A\n\n1 2 3 4', null)).toBeNull();
     expect(service.findIdenticalScore('标题：B\n1 2 3 4', null)).toBeNull();
+  });
+});
+
+describe('共享目录归并与删除', () => {
+  it('同名同谱文在本地与目录中各一份时合并为一条，并记录别名', async () => {
+    const directory = new TestDirectory();
+    const scoresDirectory = await directory.getDirectoryHandle('曲谱', { create: true });
+    const remote = { ...score('score-remote', '1 2 3 4', 20), createdAt: 5, practiceCount: 5 };
+    scoresDirectory.files.set('score-remote.jsonc', JSON.stringify(remote));
+    storage.setItem('hh-jianpu-my-scores', JSON.stringify([
+      { ...score('score-local', '1 2 3 4', 30), createdAt: 9, practiceCount: 3 },
+    ]));
+    location.handle = directory;
+    location.type = 'fileSystem';
+
+    const service = await import('../services/myScores');
+    const result = await service.scanScoresFromFileSystem();
+    expect(result.scores.map(item => item.id)).toEqual(['score-remote']);
+    expect(service.findMyScore('score-local')?.id).toBe('score-remote');
+    expect(service.findMyScore('score-local')?.updatedAt).toBe(30);
+    // 首次迁移时历史练习次数取两端较大值。
+    expect(service.findMyScore('score-remote')?.practiceCount).toBe(5);
+
+    const { loadScoreAliases } = await import('../services/scoreAliases');
+    expect(loadScoreAliases()).toMatchObject({ 'score-local': 'score-remote' });
+    // 重复扫描按别名收敛，不会再生成条目。
+    expect((await service.scanScoresFromFileSystem()).scores).toHaveLength(1);
+  });
+
+  it('清单按并集写回：本环境没扫描过的目录曲谱不会被删除', async () => {
+    const directory = new TestDirectory();
+    const scoresDirectory = await directory.getDirectoryHandle('曲谱', { create: true });
+    scoresDirectory.files.set('score-remote.jsonc', JSON.stringify(score('score-remote', '5 6 7 1')));
+    directory.files.set('hh-jianpu-manifest.json', JSON.stringify({
+      version: 1, scoreIds: ['score-remote'], deletedIds: [],
+    }));
+    storage.setItem('hh-jianpu-my-scores', JSON.stringify([score('score-local', '1 2 3 4')]));
+    location.handle = directory;
+    location.type = 'fileSystem';
+
+    const service = await import('../services/myScores');
+    await service.retryFilesystemSync();
+
+    expect(scoresDirectory.files.has('score-remote.jsonc')).toBe(true);
+    expect(directory.deletes).not.toContain('score-remote.jsonc');
+    const manifest = JSON.parse(directory.files.get('hh-jianpu-manifest.json')!);
+    expect(manifest.version).toBe(2);
+    expect(manifest.scoreIds).toEqual(expect.arrayContaining(['score-local', 'score-remote']));
+  });
+
+  it('应用另一环境的删除墓碑，删除本地曲谱', async () => {
+    const directory = new TestDirectory();
+    directory.files.set('hh-jianpu-manifest.json', JSON.stringify({
+      version: 2,
+      scoreIds: [],
+      deletedIds: ['score-gone'],
+      deleted: [{ id: 'score-gone', at: 100, recordings: 'kept' }],
+      mergedInto: {},
+    }));
+    storage.setItem('hh-jianpu-my-scores', JSON.stringify([score('score-gone', '1 2 3 4', 50)]));
+    location.handle = directory;
+    location.type = 'fileSystem';
+
+    const service = await import('../services/myScores');
+    const result = await service.scanScoresFromFileSystem();
+    expect(result.scores).toHaveLength(0);
+    expect(service.findMyScore('score-gone')).toBeNull();
+  });
+
+  it('删除后又被编辑或重新导入的曲谱不会被旧墓碑删掉', async () => {
+    const directory = new TestDirectory();
+    directory.files.set('hh-jianpu-manifest.json', JSON.stringify({
+      version: 2,
+      scoreIds: ['score-alive'],
+      deletedIds: ['score-alive'],
+      deleted: [{ id: 'score-alive', at: 100, recordings: 'deleted' }],
+      mergedInto: {},
+    }));
+    storage.setItem('hh-jianpu-my-scores', JSON.stringify([score('score-alive', '1 2 3 4', 200)]));
+    location.handle = directory;
+    location.type = 'fileSystem';
+
+    const service = await import('../services/myScores');
+    const result = await service.scanScoresFromFileSystem();
+    expect(result.scores.map(item => item.id)).toEqual(['score-alive']);
+  });
+
+  it('v1 清单没有新增字段时仍能读取、合并与写回 v2', async () => {
+    const directory = new TestDirectory();
+    directory.files.set('hh-jianpu-manifest.json', JSON.stringify({ version: 1, scoreIds: [], deletedIds: [] }));
+    const scoresDirectory = await directory.getDirectoryHandle('曲谱', { create: true });
+    scoresDirectory.files.set('score-v1.jsonc', JSON.stringify(score('score-v1', '1 2 3 4')));
+    location.handle = directory;
+    location.type = 'fileSystem';
+
+    const service = await import('../services/myScores');
+    const result = await service.scanScoresFromFileSystem();
+    expect(result.scores.map(item => item.id)).toEqual(['score-v1']);
+    expect(JSON.parse(directory.files.get('hh-jianpu-manifest.json')!).version).toBe(2);
   });
 });
 
@@ -359,4 +545,79 @@ describe('实验室只读选谱', () => {
     });
     expect(requestDirectoryPermission).not.toHaveBeenCalled();
   });
+});
+
+it('谱库部分损坏时禁止覆盖浏览器数据和目录备份', async () => {
+  const directory = new TestDirectory();
+  location.handle = directory;
+  location.type = 'fileSystem';
+  const service = await import('../services/myScores');
+  const original = service.createMyScore('1 2 3 4', '原谱');
+  await service.migrateScoresToFileSystem();
+  const before = scoresDir(directory).files.get(original.id + '.jsonc');
+  expect(before).toBeDefined();
+  const damaged = JSON.stringify([original, { id: 'incomplete' }]);
+  storage.setItem('hh-jianpu-my-scores', damaged);
+  await service.retryFilesystemSync();
+  expect(service.getFilesystemSyncState().status).toBe('error');
+  expect(() => service.createMyScore('5 6 7 1', '新谱')).toThrow('无法完整读取');
+  expect(storage.getItem('hh-jianpu-my-scores')).toBe(damaged);
+  expect(scoresDir(directory).files.get(original.id + '.jsonc')).toBe(before);
+});
+
+it('本地缓存清空后重新选中旧目录可以恢复曾经同步的曲谱', async () => {
+  const directory = new TestDirectory();
+  location.handle = directory;
+  location.type = 'fileSystem';
+  const service = await import('../services/myScores');
+  const original = service.createMyScore('1 2 3 4', '旧谱');
+  await service.migrateScoresToFileSystem();
+  storage.setItem('hh-jianpu-my-scores', '[]');
+  await service.migrateScoresToFileSystem();
+  expect(service.loadMyScores()).toEqual([original]);
+  expect(scoresDir(directory).files.has(original.id + '.jsonc')).toBe(true);
+});
+
+it('排队的快照不会在切换目录后写入新目录', async () => {
+  const original = new TestDirectory();
+  const replacement = new TestDirectory();
+  location.type = 'fileSystem';
+  location.handle = original;
+  const service = await import('../services/myScores');
+  service.createMyScore('1 2 3 4', '排队中的谱');
+  location.handle = replacement;
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(replacement.directories.size).toBe(0);
+  expect(replacement.writes).toEqual([]);
+});
+
+it('目录清单无法读取时保留原清单和曲谱文件', async () => {
+  const directory = new TestDirectory();
+  location.handle = directory;
+  location.type = 'fileSystem';
+  const service = await import('../services/myScores');
+  const original = service.createMyScore('1 2 3 4', '原谱');
+  await service.migrateScoresToFileSystem();
+  const originalFile = scoresDir(directory).files.get(original.id + '.jsonc');
+  directory.files.set('hh-jianpu-manifest.json', '{');
+  service.deleteMyScore(original.id);
+  await service.retryFilesystemSync();
+  expect(service.getFilesystemSyncState().status).toBe('error');
+  expect(directory.files.get('hh-jianpu-manifest.json')).toBe('{');
+  expect(scoresDir(directory).files.get(original.id + '.jsonc')).toBe(originalFile);
+});
+
+it('本地删除保存失败后重试同步不会删除目录副本', async () => {
+  const directory = new TestDirectory();
+  location.handle = directory;
+  location.type = 'fileSystem';
+  const service = await import('../services/myScores');
+  const original = service.createMyScore('1 2 3 4', '原谱');
+  await service.migrateScoresToFileSystem();
+  storage.failWritesFor = 'hh-jianpu-my-scores';
+  expect(() => service.deleteMyScore(original.id)).toThrow();
+  storage.failWritesFor = null;
+  await service.retryFilesystemSync();
+  expect(service.findMyScore(original.id)).toEqual(original);
+  expect(scoresDir(directory).files.has(original.id + '.jsonc')).toBe(true);
 });

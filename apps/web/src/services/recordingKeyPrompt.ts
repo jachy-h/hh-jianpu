@@ -117,59 +117,53 @@ export function rememberInstrumentKey(key: KeyName): void {
   }
 }
 
-/** 调号名称不同即生成练习版；只改调号，音符保持不变。 */
+/**
+ * 读取当前应使用的乐器调号：优先当天匹配的跳过记录，其次最近确认的调号，
+ * 没有偏好时回退到当前曲谱调号或 C。
+ */
+export function readEffectiveInstrumentKey(
+  scoreKey: KeyName | undefined,
+  scoreId: string | null,
+  now: Date = new Date(),
+): KeyName {
+  const skip = readTodayKeyPromptSkip(scoreId, now);
+  if (skip && scoreKey && skip.scoreKey === scoreKey) return skip.instrumentKey;
+  return readLastInstrumentKey() ?? scoreKey ?? 'C';
+}
+
+/**
+ * 保存一次乐器调号选择：记住最近调号，并按“本曲谱今天不再提示”的勾选状态
+ * 写入或清除当天跳过记录。
+ */
+export function saveInstrumentKeyChoice(
+  scoreId: string | null,
+  scoreKey: KeyName,
+  instrumentKey: KeyName,
+  dontRemindToday: boolean,
+  now: Date = new Date(),
+): void {
+  rememberInstrumentKey(instrumentKey);
+  if (!scoreId) return;
+  if (dontRemindToday) rememberKeyPromptSkip(scoreId, instrumentKey, scoreKey, now);
+  else forgetKeyPromptSkip(scoreId);
+}
+
+/** 调号名称不同时需要按乐器调号临时录音。 */
 export function needsKeyChange(from: KeyName, to: KeyName): boolean {
   return from !== to;
 }
 
-/** 生成“原曲名-X调练习版”标题，避免同名曲谱反复改调后标题越叠越长。 */
-export function buildPracticeTitle(baseTitle: string, instrumentKey: KeyName): string {
-  const cleaned = baseTitle.trim() || '未命名曲谱';
-  const stripped = cleaned.replace(/[-－]\s*[A-G](?:#|b)?调练习版$/, '').trim();
-  return `${stripped || cleaned}-${instrumentKey}调练习版`;
-}
-
-/** 同步替换源码元信息里的标题，不依赖标题一定存在于开头。 */
-export function replaceSourceTitle(source: string, title: string): string {
-  const titleHeader = /^(\s*(?:标题|title)\s*[:：]).*$/mi;
-  if (titleHeader.test(source)) {
-    return source.replace(titleHeader, (_match, prefix: string) => `${prefix}${title}`);
-  }
-  return source.startsWith('---')
-    ? source.replace(/^---\s*\n/, separator => `${separator}标题：${title}\n`)
-    : `标题：${title}\n${source}`;
-}
-
-/** 只替换源码里的调号行，其余文本（包括音符和格式）原样保留。 */
-export function replaceSourceKey(source: string, key: KeyName): string {
-  const keyHeader = /^(\s*(?:调号|key)\s*[:：]\s*).*$/mi;
-  if (keyHeader.test(source)) {
-    return source.replace(keyHeader, (_match, prefix: string) => `${prefix}${key}`);
-  }
-  return source.startsWith('---')
-    ? source.replace(/^---\s*\n/, separator => `${separator}调号：${key}\n`)
-    : `调号：${key}\n${source}`;
-}
-
-export interface PracticeVersion {
-  readonly source: string;
-  readonly title: string;
-}
-
 /**
- * 按乐器调号生成练习版源码：只替换源码里的调号和标题，音符不作移调。
- * 调号一致时返回 null，调用方直接录音即可。
+ * 克隆曲谱并替换元信息里的调号，只用于本次录音的播放和评分。
+ * 不修改源码、标题或曲谱库，录音结束后调用方直接丢弃即可。
  */
-export function createPracticeVersion(
-  score: Score,
-  source: string,
-  instrumentKey: KeyName,
-): PracticeVersion | null {
-  if (score.metadata.key === instrumentKey) return null;
-
-  const title = buildPracticeTitle(score.metadata.title ?? '', instrumentKey);
+export function withScoreKey(score: Score, key: KeyName | undefined): Score {
+  if (!key || score.metadata.key === key) return score;
   return {
-    source: replaceSourceTitle(replaceSourceKey(source, instrumentKey), title),
-    title,
+    ...score,
+    metadata: {
+      ...score.metadata,
+      key,
+    },
   };
 }

@@ -18,6 +18,7 @@ import { createTimeLayout } from './time-layout.js';
 import { createDuetLayout } from './duet-layout.js';
 import { calculateDynamicSpacing } from './dynamic-spacing.js';
 import { calculateNoteBoundingBox } from './bounding-box.js';
+import { LAYOUT_TUNING, type LayoutTuning } from './layout-tuning.js';
 
 /** 布局配置 */
 export interface LayoutConfig {
@@ -45,21 +46,23 @@ export interface LayoutConfig {
   lyricsOffset: number;
   /** 歌词字号比例（相对音符） */
   lyricsFontSizeRatio: number;
+  /** 可选的排版参数覆盖；省略时使用生产配置 LAYOUT_TUNING。 */
+  tuning?: LayoutTuning;
 }
 
-/** 默认布局配置 */
+/** 默认布局配置；可调比例与上下限以 LAYOUT_TUNING 为准。 */
 export const DEFAULT_LAYOUT_CONFIG: LayoutConfig = {
   width: 800,
   layoutMode: 'natural',
   respectSourceLineBreaks: true,
   noteSpacing: 40,
   noteFontSize: 18,
-  lineHeight: 60,
-  lineGap: 30,
-  marginLeft: 40,
-  marginTop: 100,  // 增加顶部边距以容纳扩展元信息
-  lyricsOffset: 16,
-  lyricsFontSizeRatio: 0.85,
+  lineHeight: LAYOUT_TUNING.natural.minLineHeight,
+  lineGap: LAYOUT_TUNING.natural.minLineGap,
+  marginLeft: LAYOUT_TUNING.shared.marginLeft,
+  marginTop: LAYOUT_TUNING.shared.marginTop,  // 增加顶部边距以容纳扩展元信息
+  lyricsOffset: 18 * LAYOUT_TUNING.shared.lyricOffsetRatio,
+  lyricsFontSizeRatio: LAYOUT_TUNING.shared.lyricsFontSizeRatio,
 };
 
 /**
@@ -67,18 +70,28 @@ export const DEFAULT_LAYOUT_CONFIG: LayoutConfig = {
  */
 export function createLayout(score: Score, config: Partial<LayoutConfig> = {}): ScoreLayout {
   const cfg = { ...DEFAULT_LAYOUT_CONFIG, ...config };
-  if (cfg.layoutMode === 'time') return createTimeLayout(score, cfg);
+  const tuning = config.tuning ?? LAYOUT_TUNING;
+  cfg.tuning = tuning;
+  cfg.marginLeft = config.marginLeft ?? tuning.shared.marginLeft;
+  cfg.marginTop = config.marginTop ?? tuning.shared.marginTop;
+  cfg.lyricsFontSizeRatio = config.lyricsFontSizeRatio ?? tuning.shared.lyricsFontSizeRatio;
+  if (cfg.layoutMode === 'time') {
+    cfg.lineGap = config.lineGap ?? tuning.time.lineGap;
+    return createTimeLayout(score, cfg);
+  }
   if (score.secondaryVoice) {
     const layout = createDuetLayout(score, cfg);
-    return cfg.layoutMode === 'aligned' ? alignScoreLayout(layout, cfg.noteFontSize, Math.max(cfg.marginLeft, cfg.noteFontSize * 2.2), Math.max(cfg.lineGap, cfg.noteFontSize * 2)) : layout;
+    return cfg.layoutMode === 'aligned'
+      ? alignScoreLayout(layout, cfg, tuning)
+      : layout;
   }
-  cfg.lineHeight = Math.max(cfg.lineHeight, cfg.noteFontSize * 3.3);
-  cfg.lineGap = Math.max(cfg.lineGap, cfg.noteFontSize * 1.6);
-  cfg.lyricsOffset = config.lyricsOffset ?? cfg.noteFontSize * DEFAULT_LAYOUT_CONFIG.lyricsOffset / 18;
-  const availableWidth = Math.max(cfg.noteFontSize * 2, cfg.width - cfg.marginLeft * 2);
+  cfg.lineHeight = Math.max(config.lineHeight ?? 0, cfg.noteFontSize * tuning.natural.lineHeightRatio, tuning.natural.minLineHeight);
+  cfg.lineGap = Math.max(config.lineGap ?? 0, cfg.noteFontSize * tuning.natural.lineGapRatio, tuning.natural.minLineGap);
+  cfg.lyricsOffset = config.lyricsOffset ?? cfg.noteFontSize * tuning.shared.lyricOffsetRatio;
+  const availableWidth = Math.max(cfg.noteFontSize * tuning.natural.minAvailableWidthRatio, cfg.width - cfg.marginLeft * 2);
   const maxMeasures = cfg.measuresPerLine === undefined ? Infinity : Math.max(1, Math.floor(cfg.measuresPerLine));
   const baseWidth = availableWidth / maxMeasures;
-  const padding = 18 * 0.8;
+  const padding = 18 * tuning.natural.measurePaddingRatio;
   // 每个音符拥有独立的空间；长歌词组会扩展该音符的空间，避免与相邻歌词重叠。
   const metrics = score.measures.map((measure) => {
     const spacing = calculateDynamicSpacing(measure.notes.filter(note => note.type !== 'breath' || !note.barlineSide), 18);
@@ -98,9 +111,9 @@ export function createLayout(score: Score, config: Partial<LayoutConfig> = {}): 
       }
       return Math.max(spacing, 2 * Math.max(-box.left, box.right), note.type === 'note' && note.accidental ? cfg.noteFontSize * 1.25 : 0, lyricWidth + 18 * 0.4);
     });
-    const leftPadding = padding + (measure.repeatStart ? cfg.noteFontSize : 0);
-    const rightPadding = padding + (measure.repeatEnd ? cfg.noteFontSize : 0);
-    const weights = measure.notes.map((note, index) => slots[index] === 0 ? 0 : Math.sqrt(Math.max(0.25, durationInBeats(note))) * 18 * 1.8);
+    const leftPadding = padding + (measure.repeatStart ? cfg.noteFontSize * tuning.natural.repeatPaddingRatio : 0);
+    const rightPadding = padding + (measure.repeatEnd ? cfg.noteFontSize * tuning.natural.repeatPaddingRatio : 0);
+    const weights = measure.notes.map((note, index) => slots[index] === 0 ? 0 : Math.sqrt(Math.max(0.25, durationInBeats(note))) * 18 * tuning.natural.beatSpacingRatio);
     return { measure, slots, weights, leftPadding, rightPadding, width: Math.max(baseWidth, leftPadding + rightPadding + slots.reduce((sum, slot) => sum + slot, 0)) };
   });
 
@@ -114,7 +127,7 @@ export function createLayout(score: Score, config: Partial<LayoutConfig> = {}): 
   const scales: number[] = [];
   for (const [lineIndex, lineGroup] of groups.entries()) {
     const rowCount = Math.max(1, ...lineGroup.map(({ measure }) => measure.lyricLines?.length ?? 1));
-    const lineHeight = cfg.lineHeight + (rowCount - 1) * cfg.noteFontSize * cfg.lyricsFontSizeRatio * 1.6;
+    const lineHeight = cfg.lineHeight + (rowCount - 1) * cfg.noteFontSize * cfg.lyricsFontSizeRatio * tuning.natural.lyricRowGapRatio;
     let currentX = cfg.marginLeft;
     const measures: MeasureLayout[] = [];
     const rowWidth = (scale: number): number => lineGroup.reduce((sum, metric) => sum + Math.max(metric.width,
@@ -163,10 +176,10 @@ export function createLayout(score: Score, config: Partial<LayoutConfig> = {}): 
     }
     layoutWidth = Math.max(layoutWidth, currentX + cfg.marginLeft);
     lines.push({ measures, y: lineY, height: lineHeight });
-    lineY += lineHeight + Math.max(cfg.lineGap, cfg.lyricsOffset + cfg.noteFontSize * 0.6);
+    lineY += lineHeight + Math.max(cfg.lineGap, cfg.lyricsOffset + cfg.noteFontSize * tuning.natural.lyricClearanceRatio);
   }
   const layout = { width: layoutWidth, height: lineY, lines, allNotes };
-  return cfg.layoutMode === 'aligned' ? alignScoreLayout(layout, cfg.noteFontSize, cfg.marginLeft, Math.max(cfg.lineGap, cfg.lyricsOffset + cfg.noteFontSize * 0.6)) : layout;
+  return cfg.layoutMode === 'aligned' ? alignScoreLayout(layout, cfg, tuning) : layout;
 }
 
 /**
@@ -190,8 +203,9 @@ function calculateLyricsPositions(
     return notePositions.flatMap(notePos => {
       if (!isLyricNote(notePos.note)) return [];
       const syllable = row.syllables[syllableIndex++];
+      const rowGap = config.tuning?.natural.lyricRowGapRatio ?? LAYOUT_TUNING.natural.lyricRowGapRatio;
       return syllable ? [{ ...syllable, x: notePos.x,
-        y: lineY + config.lineHeight + config.lyricsOffset + rowIndex * config.noteFontSize * config.lyricsFontSizeRatio * 1.6,
+        y: lineY + config.lineHeight + config.lyricsOffset + rowIndex * config.noteFontSize * config.lyricsFontSizeRatio * rowGap,
         noteIndex: notePos.index }] : [];
     });
   });

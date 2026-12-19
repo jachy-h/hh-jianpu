@@ -3,50 +3,91 @@ import type { Score } from '@hh-jianpu/core';
 import { createShareCardBlob } from '@hh-jianpu/score-view';
 import type { ShareCardFormat } from '@hh-jianpu/score-view';
 import Modal from '../ui/Modal';
-import { SHARE_CARD_BRAND, SHARE_CARD_FORMATS, SHARE_CARD_SITE_URL, SHARE_CARD_TAGLINE, shareCardFileName } from './share-card-utils';
+import Tooltip from '../ui/Tooltip';
+import {
+  PRACTICE_CARD_DESCRIPTION, PRACTICE_CARD_TITLE,
+  SHARE_CARD_BRAND, SHARE_CARD_FORMATS, SHARE_CARD_SITE_URL, SHARE_CARD_TAGLINE, shareCardFileName,
+} from './share-card-utils';
+import { PracticeArtworkPicker } from './PracticeArtworkPicker';
+import { createPracticePostcardBlobs } from './exportPracticePostcard';
+import { DEFAULT_PRACTICE_CARD_ARTWORK_ID } from './practicePostcard';
 
 type ShareCardStatus = 'generating' | 'ready' | 'error';
+
+interface ShareCardPage {
+  readonly blob: Blob;
+  readonly preview: string;
+  readonly fileName: string;
+}
 
 interface ShareCardModalProps {
   readonly isOpen: boolean;
   readonly onClose: () => void;
   readonly score: Score;
+  /** practice：编辑器旧练习卡；postcard：列表页完整谱面练习卡。 */
+  readonly variant?: 'practice' | 'postcard';
+  /** 曲名缺失时使用列表中的曲谱名。 */
+  readonly fallbackTitle?: string;
 }
 
-/** 分享卡预览；图片全部在本地生成，不上传曲谱。 */
-export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose, score }) => {
+/** 练习卡预览；图片全部在本地生成，不上传曲谱。 */
+export const ShareCardModal: React.FC<ShareCardModalProps> = ({
+  isOpen, onClose, score, variant = 'practice', fallbackTitle,
+}) => {
   const generationRef = useRef(0);
   const isOpenRef = useRef(isOpen);
   const [status, setStatus] = useState<ShareCardStatus>('generating');
   const [format, setFormat] = useState<ShareCardFormat>('portrait');
-  const [preview, setPreview] = useState<string | null>(null);
-  const [blob, setBlob] = useState<Blob | null>(null);
+  const [artworkId, setArtworkId] = useState(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
+  const [pages, setPages] = useState<readonly ShareCardPage[]>([]);
+  const [pageIndex, setPageIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
-  const fileName = shareCardFileName(score.metadata.title ?? '', format);
+  const isPostcard = variant === 'postcard';
+  const displayTitle = score.metadata.title?.trim() || fallbackTitle?.trim() || '未命名曲谱';
+  const currentPage = pages[pageIndex] ?? pages[0];
+  const pageCount = pages.length;
+
+  useEffect(() => () => {
+    for (const page of pages) URL.revokeObjectURL(page.preview);
+  }, [pages]);
 
   const generate = useCallback(async (generation: number) => {
     setStatus('generating');
     setError(null);
     setNotice('');
     try {
-      const next = await createShareCardBlob(score, {
-        brand: SHARE_CARD_BRAND,
-        tagline: SHARE_CARD_TAGLINE,
-        siteUrl: SHARE_CARD_SITE_URL,
-        qrUrl: `${import.meta.env.BASE_URL}share-card-qr.png`,
-        format,
-      });
-      if (generation !== generationRef.current || !isOpenRef.current) return;
-      setBlob(next);
-      setPreview(URL.createObjectURL(next));
+      if (isPostcard) {
+        const blobs = await createPracticePostcardBlobs(score, { title: fallbackTitle, artworkId });
+        if (generation !== generationRef.current || !isOpenRef.current) return;
+        setPages(blobs.map(page => ({
+          blob: page.blob,
+          fileName: page.fileName,
+          preview: URL.createObjectURL(page.blob),
+        })));
+      } else {
+        const next = await createShareCardBlob(score, {
+          brand: SHARE_CARD_BRAND,
+          tagline: SHARE_CARD_TAGLINE,
+          siteUrl: SHARE_CARD_SITE_URL,
+          qrUrl: `${import.meta.env.BASE_URL}share-card-qr.png`,
+          format,
+        });
+        if (generation !== generationRef.current || !isOpenRef.current) return;
+        setPages([{
+          blob: next,
+          fileName: shareCardFileName(score.metadata.title ?? '', format),
+          preview: URL.createObjectURL(next),
+        }]);
+      }
+      setPageIndex(0);
       setStatus('ready');
     } catch (cause) {
       if (generation !== generationRef.current || !isOpenRef.current) return;
       setStatus('error');
       setError(cause instanceof Error ? cause.message : '生成失败，请重试');
     }
-  }, [format, score]);
+  }, [artworkId, fallbackTitle, format, isPostcard, score]);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -55,21 +96,17 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
   useEffect(() => {
     if (!isOpen) return;
     const generation = ++generationRef.current;
-    setPreview(null);
-    setBlob(null);
+    setPages([]);
+    setPageIndex(0);
     setNotice('');
     void generate(generation);
   }, [isOpen, generate]);
 
-  // 预览地址变化或弹窗关闭时回收，避免 blob URL 泄漏。
-  useEffect(() => () => {
-    if (preview) URL.revokeObjectURL(preview);
-  }, [preview]);
-
   useEffect(() => {
     if (!isOpen) {
-      setPreview(null);
-      setBlob(null);
+      setPages([]);
+      setPageIndex(0);
+      setArtworkId(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
     }
   }, [isOpen]);
 
@@ -82,42 +119,69 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
     && typeof navigator.share === 'function'
     && typeof navigator.canShare === 'function';
 
-  const handleDownload = () => {
-    if (!preview) return;
+  const downloadPage = (page: ShareCardPage) => {
     const anchor = document.createElement('a');
-    anchor.href = preview;
-    anchor.download = fileName;
+    anchor.href = page.preview;
+    anchor.download = page.fileName;
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
-    setNotice('已下载 PNG');
+  };
+
+  const handleDownloadCurrent = () => {
+    if (!currentPage) return;
+    downloadPage(currentPage);
+    setNotice(pageCount > 1 ? `已下载第 ${pageIndex + 1} 页 PNG` : '已下载 PNG');
+  };
+
+  const handleDownloadAll = () => {
+    if (!pages.length) return;
+    if (pages.length === 1) {
+      downloadPage(pages[0]);
+      setNotice('已下载 PNG');
+      return;
+    }
+    for (const page of pages) downloadPage(page);
+    setNotice(`已开始下载 ${pages.length} 张 PNG，如浏览器询问请允许下载多个文件`);
   };
 
   const handleCopy = async () => {
-    if (!blob) return;
+    if (!currentPage) return;
     try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      setNotice('图片已复制，可以粘贴到聊天窗口');
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': currentPage.blob })]);
+      setNotice(pageCount > 1 ? `第 ${pageIndex + 1} 页图片已复制，可以粘贴到聊天窗口` : '图片已复制，可以粘贴到聊天窗口');
     } catch {
       setNotice('当前浏览器不支持复制图片，请下载后发送');
     }
   };
 
   const handleNativeShare = async () => {
-    if (!blob) return;
-    const file = new File([blob], fileName, { type: 'image/png' });
-    let supported = false;
-    try {
-      supported = navigator.canShare({ files: [file] });
-    } catch {
-      supported = false;
-    }
-    if (!supported) {
+    if (!currentPage) return;
+    const toFile = (page: ShareCardPage) => new File([page.blob], page.fileName, { type: 'image/png' });
+    const supports = (files: File[]) => {
+      try {
+        return navigator.canShare({ files });
+      } catch {
+        return false;
+      }
+    };
+    const allFiles = pages.map(toFile);
+    let files = allFiles;
+    if (isPostcard && pageCount > 1 && !supports(allFiles)) {
+      const single = [toFile(currentPage)];
+      if (supports(single)) {
+        files = single;
+        setNotice(`当前浏览器只能一次分享一张，将分享第 ${pageIndex + 1} 页`);
+      } else {
+        setNotice('当前浏览器不支持直接分享，请下载图片');
+        return;
+      }
+    } else if (!supports(files)) {
       setNotice('当前浏览器不支持直接分享，请下载图片');
       return;
     }
     try {
-      await navigator.share({ files: [file], title: `哈哈简谱｜${score.metadata.title || '未命名曲谱'}` });
+      await navigator.share({ files, title: `哈哈简谱｜${displayTitle}` });
     } catch (cause) {
       if ((cause as Error).name !== 'AbortError') setNotice('分享未完成，请重试或下载图片');
     }
@@ -128,24 +192,30 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
     void generate(generation);
   };
 
+  const secondaryButtonClass = 'rounded-lg border border-divider bg-paper px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-select-border hover:text-link disabled:cursor-not-allowed disabled:opacity-40';
+
   return (
     <Modal
       open={isOpen}
       onClose={onClose}
-      onConfirm={handleDownload}
+      onConfirm={isPostcard ? handleDownloadAll : handleDownloadCurrent}
       labelledBy="share-card-title"
       className="max-w-2xl"
     >
       <div className="flex shrink-0 items-start justify-between gap-4 border-b border-barline px-5 py-4 sm:px-6">
         <div>
-          <h2 id="share-card-title" className="text-base font-semibold">分享这张练习卡</h2>
-          <p className="mt-1 text-xs leading-5 text-played">本地生成，不会上传曲谱。</p>
+          <h2 id="share-card-title" className="text-base font-semibold">
+            {isPostcard ? PRACTICE_CARD_TITLE : '分享这张练习卡'}
+          </h2>
+          <p className="mt-1 text-xs leading-5 text-played">
+            {isPostcard ? PRACTICE_CARD_DESCRIPTION : '本地生成，不会上传曲谱。'}
+          </p>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="关闭分享卡"
-          className="rounded-md p-1 text-played transition-colors hover:bg-stone-100 hover:text-ink"
+          className="rounded-md p-1 text-played transition-colors hover:bg-canvas hover:text-ink"
         >
           <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
@@ -154,30 +224,35 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
       </div>
 
       <div className="min-h-[240px] flex-1 overflow-y-auto px-5 py-5 sm:px-6">
-        <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="分享卡尺寸">
-          {SHARE_CARD_FORMATS.map(item => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setFormat(item.id)}
-              aria-pressed={format === item.id}
-              title={`${item.label} · ${item.hint}`}
-              className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
-                format === item.id
-                  ? 'border-blue-300 bg-blue-50 font-medium text-blue-700'
-                  : 'border-gray-200 bg-white text-gray-500 hover:border-blue-200 hover:text-blue-600'
-              }`}
-            >
-              {item.label}
-              <span className="ml-1 hidden text-[11px] font-normal opacity-70 sm:inline">{item.hint}</span>
-            </button>
-          ))}
-        </div>
+        {isPostcard && (
+          <PracticeArtworkPicker selectedId={artworkId} onSelect={setArtworkId} />
+        )}
+        {!isPostcard && (
+          <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="分享卡尺寸">
+            {SHARE_CARD_FORMATS.map(item => (
+              <Tooltip key={item.id} content={`${item.label} · ${item.hint}`} placement="top">
+                <button
+                  type="button"
+                  onClick={() => setFormat(item.id)}
+                  aria-pressed={format === item.id}
+                  className={`rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
+                    format === item.id
+                      ? 'border-select-border bg-selection font-medium text-link'
+                      : 'border-divider bg-paper text-secondary hover:border-divider hover:text-link'
+                  }`}
+                >
+                  {item.label}
+                  <span className="ml-1 hidden text-[11px] font-normal opacity-70 sm:inline">{item.hint}</span>
+                </button>
+              </Tooltip>
+            ))}
+          </div>
+        )}
 
         {status === 'generating' && (
           <div className="flex h-64 flex-col items-center justify-center gap-3 text-sm text-played">
             <span className="h-8 w-8 animate-spin rounded-full border-2 border-barline border-t-highlight" aria-hidden="true" />
-            <p role="status">正在生成分享卡…</p>
+            <p role="status">{isPostcard ? '正在生成练习卡…' : '正在生成分享卡…'}</p>
           </div>
         )}
 
@@ -187,29 +262,54 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
             <button
               type="button"
               onClick={handleRetry}
-              className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-100"
+              className="rounded-lg border border-divider bg-selection px-3 py-2 text-xs font-medium text-link transition-colors hover:bg-selection"
             >
               重试
             </button>
           </div>
         )}
 
-        {status === 'ready' && preview && (
-          <img
-            src={preview}
-            alt={`《${score.metadata.title || '未命名曲谱'}》的曲谱分享卡预览`}
-            className="mx-auto max-h-[58vh] w-auto max-w-full rounded-lg border border-barline bg-white shadow-sm"
-          />
+        {status === 'ready' && currentPage && (
+          <div className="flex flex-col items-center gap-3">
+            <img
+              src={currentPage.preview}
+              alt={`《${displayTitle}》的${isPostcard ? '练习卡' : '曲谱分享卡'}预览${pageCount > 1 ? `，第 ${pageIndex + 1} 页` : ''}`}
+              className="mx-auto max-h-[58vh] w-auto max-w-full rounded-lg border border-barline bg-paper shadow-sm"
+            />
+            {isPostcard && pageCount > 1 && (
+              <div className="flex items-center gap-3" role="group" aria-label="练习卡分页">
+                <button
+                  type="button"
+                  onClick={() => setPageIndex(index => Math.max(0, index - 1))}
+                  disabled={pageIndex === 0}
+                  className={secondaryButtonClass}
+                >
+                  上一页
+                </button>
+                <span className="text-xs text-secondary" role="status" aria-live="polite">
+                  第 {pageIndex + 1} / {pageCount} 页
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPageIndex(index => Math.min(pageCount - 1, index + 1))}
+                  disabled={pageIndex >= pageCount - 1}
+                  className={secondaryButtonClass}
+                >
+                  下一页
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
 
       <div className="shrink-0 border-t border-barline px-5 py-4 sm:px-6">
-        {notice && <p role="status" className="mb-2 text-xs text-blue-700">{notice}</p>}
+        {notice && <p role="status" className="mb-2 text-xs text-link">{notice}</p>}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50"
+            className="rounded-lg border border-divider bg-paper px-3 py-2 text-xs font-medium text-secondary transition-colors hover:bg-canvas"
           >
             关闭
           </button>
@@ -218,7 +318,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
               type="button"
               onClick={() => { void handleCopy(); }}
               disabled={status !== 'ready'}
-              className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition-colors hover:border-blue-300 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
+              className={secondaryButtonClass}
             >
               复制图片
             </button>
@@ -228,18 +328,28 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ isOpen, onClose,
               type="button"
               onClick={() => { void handleNativeShare(); }}
               disabled={status !== 'ready'}
-              className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition-colors hover:border-blue-300 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
+              className={secondaryButtonClass}
             >
               系统分享
             </button>
           )}
+          {isPostcard && pageCount > 1 && (
+            <button
+              type="button"
+              onClick={handleDownloadCurrent}
+              disabled={status !== 'ready'}
+              className={secondaryButtonClass}
+            >
+              下载本页
+            </button>
+          )}
           <button
             type="button"
-            onClick={handleDownload}
+            onClick={isPostcard ? handleDownloadAll : handleDownloadCurrent}
             disabled={status !== 'ready'}
-            className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-lg primary-action px-3 py-2 text-xs font-medium"
           >
-            下载图片
+            {isPostcard && pageCount > 1 ? `下载全部 ${pageCount} 张` : '下载原图'}
           </button>
         </div>
       </div>

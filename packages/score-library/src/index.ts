@@ -1,6 +1,15 @@
 import { SCORE_LIBRARY_DATA } from './resources.generated.js';
 export { loadScoreLibrary } from './loader.js';
 export type { ScoreTemplate, ScoreCategory } from './loader.js';
+export {
+  COMMUNITY_SHORT_ID_PATTERN,
+  SCORE_ID_LENGTH,
+  TIMED_SCORE_ID_PATTERN,
+  createTimedScoreId,
+  isScoreId,
+  type TimedScoreIdOptions,
+  type TimedScoreIdPrefix,
+} from './scoreId.js';
 import type { ScoreTemplate } from './loader.js';
 export const ALL_SCORE_CATEGORIES = SCORE_LIBRARY_DATA;
 const library = ALL_SCORE_CATEGORIES;
@@ -13,5 +22,5 @@ export function getLibraryScore(categoryId: string, scoreId: string): ScoreTempl
 }
 
 /** 优先使用小星星；移除该资源时回退到首个已开放曲目或空谱。 */
-export const DEFAULT_SCORE_SOURCE = getLibraryScore('examples', 'twinkle')?.source
+export const DEFAULT_SCORE_SOURCE = getLibraryScore('examples', 'l_mxpsrp0s4c7f')?.source
   ?? SCORE_CATEGORIES.flatMap(category => category.scores)[0]?.source ?? '';

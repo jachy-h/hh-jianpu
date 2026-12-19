@@ -1,0 +1,353 @@
+.components-lab {
+  min-height: 100vh;
+  padding: 32px clamp(24px, 7vw, 100px);
+  background: var(--hh-background);
+  color: var(--hh-text-primary);
+  font-family: Georgia, 'Songti SC', serif;
+}
+
+.components-lab-header,
+.components-lab-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  font: 11px/1.5 sans-serif;
+  letter-spacing: 0.14em;
+  color: var(--hh-text-secondary);
+}
+
+.components-lab-header a {
+  color: var(--hh-text-primary);
+  text-decoration: none;
+}
+
+.components-lab-header a:hover {
+  text-decoration: underline;
+}
+
+.components-lab-intro {
+  width: min(100%, 950px);
+  margin: clamp(64px, 11vh, 120px) auto 72px;
+}
+
+.components-lab-intro > p {
+  margin: 0;
+  font: 11px sans-serif;
+  letter-spacing: 0.2em;
+  color: var(--hh-link);
+}
+
+.components-lab-intro h1 {
+  margin: 22px 0;
+  font-size: clamp(42px, 6vw, 72px);
+  font-weight: 400;
+  letter-spacing: -0.04em;
+}
+
+.components-lab-intro > div {
+  color: var(--hh-text-secondary);
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+.components-lab-section {
+  width: min(100%, 950px);
+  margin: 0 auto 64px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hh-border);
+}
+
+.components-lab-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.components-lab-heading h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.components-lab-heading span {
+  font: 10px sans-serif;
+  letter-spacing: 0.16em;
+  color: var(--hh-text-secondary);
+}
+
+.components-lab-description {
+  margin: 12px 0 20px;
+  max-width: 68ch;
+  color: var(--hh-text-secondary);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.components-lab-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid var(--hh-border);
+  border-radius: 12px;
+  background: var(--hh-surface);
+  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+.components-lab-card--form {
+  max-width: 560px;
+}
+
+.components-lab-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.components-lab-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.components-lab-dark-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--hh-text-primary);
+  color: var(--hh-on-dark);
+}
+
+.components-lab-dark-button {
+  padding: 7px 14px;
+  border: 1px solid var(--hh-dark-border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--hh-on-dark);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.components-lab-dark-button:hover {
+  background: var(--hh-dark-hover);
+}
+
+.components-lab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--hh-text-secondary);
+}
+
+.components-lab-dark-chip.components-lab-field {
+  color: var(--hh-on-dark);
+}
+
+.components-lab-dark-chip.components-lab-field > span {
+  color: var(--hh-dark-muted);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.components-lab-value {
+  font-size: 13px;
+  color: var(--hh-text-secondary);
+}
+
+.components-lab-value strong {
+  color: var(--hh-text-primary);
+  font-weight: 600;
+}
+
+.components-lab-tooltip-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.components-lab-tooltip-content button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.components-lab-text-tip {
+  font-size: 13px;
+  color: var(--hh-link);
+  cursor: default;
+}
+
+.components-lab-receipt-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+.components-lab-receipt-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 8px 12px 0;
+}
+
+.components-lab-receipt-label {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--hh-text-secondary);
+}
+
+.components-lab-loading-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+}
+
+.components-lab-loading-panel {
+  display: grid;
+  min-height: 160px;
+  border: 1px dashed var(--hh-border);
+  border-radius: 10px;
+  background: var(--hh-background);
+}
+
+.components-lab-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--hh-border);
+}
+
+.components-lab-modal-header h2,
+.components-lab-overlay-panel h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.components-lab-modal-header button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--hh-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.components-lab-modal-header button:hover {
+  background: var(--hh-background);
+  color: var(--hh-text-primary);
+}
+
+.components-lab-modal-body {
+  margin: 0;
+  padding: 16px 20px;
+  color: var(--hh-text-secondary);
+  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.components-lab-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--hh-border);
+  background: var(--hh-background);
+  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+.components-lab-overlay-panel {
+  width: min(100%, 440px);
+  padding: 20px;
+  border: 1px solid var(--hh-border);
+  border-radius: 12px;
+  background: var(--hh-paper, var(--hh-surface));
+  color: var(--hh-text-primary);
+  box-shadow: 0 24px 60px -32px rgba(var(--hh-rgb-text-primary), 0.45);
+  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
+.components-lab-overlay-panel p {
+  margin: 10px 0 18px;
+  color: var(--hh-text-secondary);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.components-lab-overlay-panel .components-lab-modal-footer {
+  padding: 14px 0 0;
+  background: transparent;
+}
+
+.components-lab-footer {
+  width: min(100%, 950px);
+  margin: 0 auto;
+  padding-top: 20px;
+  border-top: 1px solid var(--hh-border);
+}
+
+@media (max-width: 720px) {
+  .components-lab {
+    padding: 24px 20px 32px;
+  }
+
+  .components-lab-intro {
+    margin: 48px auto;
+  }
+
+  .components-lab-section {
+    margin-bottom: 48px;
+  }
+
+  .components-lab-heading {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .components-lab-card {
+    padding: 16px;
+  }
+
+  .components-lab-loading-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .components-lab-footer {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .components-lab-dark-button {
+    transition: none;
+  }
+}

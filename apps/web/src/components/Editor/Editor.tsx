@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { ParseError } from '@hh-jianpu/core';
 import { AUTO_SAVE_DELAY_MS } from '../../config';
 import TextTip from '../ui/TextTip';
+import Tooltip from '../ui/Tooltip';
 import { TransposeModal } from '../Transpose';
 
 import { EditorView, lineNumbers, highlightActiveLine, keymap, hoverTooltip } from '@codemirror/view';
@@ -207,6 +208,8 @@ interface EditorProps {
   sourceRangeToLocate?: { from: number; to: number } | null;
   /** 每次递增时把编辑器选区折叠到光标处，用于点击预览空白处取消选中。 */
   clearSelectionToken?: number;
+  /** 进入 /score 时请求聚焦编辑器，等 CodeMirror 初始化后生效。 */
+  focusRequest?: number;
   onSelectionChange?: (range: { from: number; to: number } | null) => void;
 }
 
@@ -218,7 +221,7 @@ function formatDelay(ms: number): string {
 /**
  * 简谱文本编辑器（CodeMirror 6）
  */
-const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, clearSelectionToken, scrollToLine, onSelectionChange }) => {
+const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, clearSelectionToken, focusRequest, scrollToLine, onSelectionChange }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [copied, setCopied] = useState(false);
@@ -226,6 +229,9 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
   const [activeErrorIndex, setActiveErrorIndex] = useState(0);
   // 记录上一次由内部变更产生的值，避免 value prop 变化时重复写回 EditorView
   const internalValueRef = useRef<string>(value);
+  const focusRequestRef = useRef(focusRequest);
+  focusRequestRef.current = focusRequest;
+  const lastFocusRequestRef = useRef(focusRequest);
   // 记录上一次滚动的行号，避免重复调用 onScroll
   const callbacksRef = useRef({ onChange, onSelectionChange });
   callbacksRef.current = { onChange, onSelectionChange };
@@ -254,6 +260,8 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
       state: EditorState.create({
         doc: value,
         extensions: buildExtensions((newVal) => {
+          // 外部 value 已由调用方应用，CodeMirror 同步时无需再次触发保存。
+          if (internalValueRef.current === newVal) return;
           internalValueRef.current = newVal;
           callbacksRef.current.onChange(newVal);
         }, range => callbacksRef.current.onSelectionChange?.(range)),
@@ -262,6 +270,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
     });
 
     viewRef.current = view;
+    if (focusRequestRef.current) view.focus();
 
     return () => {
       view.destroy();
@@ -269,6 +278,13 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 已挂载时收到新的聚焦请求（例如切换到另一首曲谱），同样不滚动页面。
+  useEffect(() => {
+    if (!focusRequest || focusRequest === lastFocusRequestRef.current) return;
+    lastFocusRequestRef.current = focusRequest;
+    viewRef.current?.focus();
+  }, [focusRequest]);
 
   // ── 滚动事件监听（独立的 effect，避免重新创建 EditorView）────────────────
   useEffect(() => {
@@ -352,9 +368,11 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
   return (
     <div className="h-full flex flex-col">
       {/* 标题栏 */}
-      <div className="text-xs text-played px-3 py-2 border-b border-barline select-none flex items-center justify-between flex-shrink-0">
+      <div className="editor-toolbar text-xs text-played px-3 py-2 border-b border-barline select-none flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-2">
-          <span title="选中源码可高亮对应音符；点击谱面可定位源码，两侧滚动同步">简谱源码</span>
+          <Tooltip content="选中源码可高亮对应音符；点击谱面可定位源码，两侧滚动同步" placement="bottom">
+            <span>简谱源码</span>
+          </Tooltip>
           {/* 复制按钮 */}
           <TextTip
             onClick={async () => {
@@ -363,7 +381,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
               setTimeout(() => setCopied(false), 2000);
             }}
             className={
-              "text-gray-400 transition-colors" + (copied ? " text-green-500" : "")
+              "text-secondary transition-colors" + (copied ? " text-success" : "")
             }
             aria-label="复制简谱源码"
             tipContent={copied ? "已复制" : "复制简谱源码"}
@@ -383,7 +401,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
           {/* 移调按钮 */}
           <button
             onClick={() => setIsTransposeOpen(true)}
-            className="flex items-center gap-1 px-2 py-1 text-xs text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded transition-colors"
+            className="flex items-center gap-1 px-2 py-1 text-xs text-secondary hover:text-ink hover:bg-canvas rounded transition-colors"
             aria-label="移调"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -395,7 +413,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
           {isAutoSaving ? (
             <TextTip
               tipContent={`每${formatDelay(AUTO_SAVE_DELAY_MS)}自动保存`}
-              color="#9CA3AF"
+              color="var(--hh-text-secondary)"
               position="top"
             >
               保存中…
@@ -403,7 +421,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
           ) : saveBlocked ? (
             <TextTip
               tipContent="本次修改未写入我的曲谱，可点击提示中的「保存」手动保存"
-              color="#D97706"
+              color="var(--hh-warning-text)"
               position="top"
             >
               未保存（重复曲谱）
@@ -411,7 +429,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
           ) : lastSavedAt ? (
             <TextTip
               tipContent={`每${formatDelay(AUTO_SAVE_DELAY_MS)}自动保存`}
-              color="#16A34A"
+              color="var(--hh-success-text)"
               position="top"
               className="opacity-70"
             >
@@ -420,15 +438,16 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
           ) : null}
           {/* 解析错误数量 */}
           {parseErrors.length > 0 && (
-            <button
-              type="button"
-              onClick={handleLocateError}
-              className="text-red-600 hover:text-red-700 underline decoration-dotted underline-offset-2"
-              aria-label={`定位第 ${activeErrorIndex + 1} 个解析错误`}
-              title="点击定位到源码中的错误"
-            >
-              {parseErrors.length} 个错误
-            </button>
+            <Tooltip content="点击定位到源码中的错误" placement="bottom">
+              <button
+                type="button"
+                onClick={handleLocateError}
+                className="text-error hover:text-error underline decoration-dotted underline-offset-2"
+                aria-label={`定位第 ${activeErrorIndex + 1} 个解析错误`}
+              >
+                {parseErrors.length} 个错误
+              </button>
+            </Tooltip>
           )}
         </span>
       </div>
@@ -437,7 +456,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
       {saveBlocked && (
         <div
           role="status"
-          className="flex flex-shrink-0 items-start gap-2 border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-700"
+          className="flex flex-shrink-0 items-start gap-2 border-b border-divider bg-warning-soft px-3 py-2 text-xs leading-5 text-warning"
         >
           <span className="min-w-0 flex-1">
             检测到与「{duplicateTitle ?? '另一首曲谱'}」完全相同的谱，本次修改没有保存。
@@ -447,7 +466,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
             <button
               type="button"
               onClick={onForceSave}
-              className="shrink-0 font-medium underline underline-offset-2 hover:text-amber-900"
+              className="shrink-0 font-medium underline underline-offset-2 hover:text-warning"
             >
               保存
             </button>

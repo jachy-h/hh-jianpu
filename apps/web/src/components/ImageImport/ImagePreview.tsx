@@ -21,7 +21,7 @@ export const ImagePreview: React.FC<ImagePreviewProps> = ({ file, onRemove }) =>
   const fileSizeMB = (file.size / (1024 * 1024)).toFixed(2);
 
   return (
-    <div className="relative border-2 border-barline rounded-lg overflow-hidden bg-gray-50">
+    <div className="relative border-2 border-barline rounded-lg overflow-hidden bg-canvas">
       {/* 图片 */}
       <img
         src={previewUrl}
@@ -30,7 +30,7 @@ export const ImagePreview: React.FC<ImagePreviewProps> = ({ file, onRemove }) =>
       />
 
       {/* 信息栏 */}
-      <div className="absolute bottom-0 left-0 right-0 bg-black bg-opacity-70 text-white px-3 py-2 text-sm">
+      <div className="absolute bottom-0 left-0 right-0 bg-scrim/90 text-paper px-3 py-2 text-sm">
         <div className="flex items-center justify-between">
           <div>
             <div className="font-medium">{file.name}</div>
@@ -38,7 +38,7 @@ export const ImagePreview: React.FC<ImagePreviewProps> = ({ file, onRemove }) =>
           </div>
           <button
             onClick={onRemove}
-            className="px-2 py-1 bg-red-500 hover:bg-red-600 rounded text-xs transition-colors"
+            className="px-2 py-1 danger-action rounded text-xs transition-colors"
             aria-label="移除图片"
           >
             移除

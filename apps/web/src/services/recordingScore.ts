@@ -13,9 +13,18 @@ const WRONG_WEIGHT = 0.4;
 
 export type RecordingGrade = 'perfect' | 'great' | 'good' | 'keep-going';
 
+/** 评分到评级；练习趋势等其他入口复用同一分档。 */
+export function totalGrade(total: number): RecordingGrade {
+  return total >= 95 ? 'perfect' : total >= 85 ? 'great' : total >= 70 ? 'good' : 'keep-going';
+}
+
 export interface RecordingScore {
   /** 0–100 的总分。 */
   readonly total: number;
+  /** 0–100 的音准分（三档加权后取整，不乘完成度）。 */
+  readonly pitchScore: number;
+  /** 录音进度占整曲的比例；旧录音可以缺少进度。 */
+  readonly completeness?: number;
   readonly excellentPercent: number;
   readonly goodPercent: number;
   readonly wrongPercent: number;
@@ -44,8 +53,17 @@ const GRADE_TEXT: Record<RecordingGrade, GradeText> = {
   perfect: { gradeLabel: '完美', headline: 'PERFECT', message: '音准非常稳定，状态完美！' },
   great: { gradeLabel: '很棒', headline: 'GREAT', message: '大部分音都很准，继续保持！' },
   good: { gradeLabel: '不错', headline: 'GOOD', message: '整体完成得不错，再稳一点会更好。' },
-  'keep-going': { gradeLabel: '继续加油', headline: 'KEEP GOING', message: '已经完整演奏一遍，下次一定会更准！' },
+  'keep-going': { gradeLabel: '继续加油', headline: 'KEEP GOING', message: '这次练习已经记下，继续加油！' },
 };
+
+/** 旧录音没有进度时，沿用音符覆盖判断结算点型。 */
+export function isPartialRecording(score: RecordingScore): boolean {
+  return score.completeness === undefined ? score.practicedNoteCount < score.totalNoteCount : score.completeness < 1;
+}
+
+export function isRecordingCompleteness(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+}
 
 /** 曲谱中每个发声元素对应的绝对 MIDI；延音线沿用前一个音。 */
 function buildCorrectPitches(score: Score): { pitches: Map<number, number>; totalNoteCount: number } {
@@ -73,10 +91,10 @@ function buildCorrectPitches(score: Score): { pitches: Map<number, number>; tota
 
 /**
  * 按录音音高轨迹计算评分。
- * 只统计本次实际录到的采样，因此中途停止时不会把未练习的后半段计入分母；
+ * 有效采样决定音准分，录音进度决定完整度。旧录音沿用音准分。
  * 双声部或没有有效采样时返回 null。
  */
-export function scoreRecording(score: Score | null, samples: readonly PitchSample[]): RecordingScore | null {
+export function scoreRecording(score: Score | null, samples: readonly PitchSample[], completeness?: number): RecordingScore | null {
   if (!score || score.secondaryVoice) return null;
   const { pitches, totalNoteCount } = buildCorrectPitches(score);
   const practicedNotes = new Set<number>();
@@ -99,13 +117,17 @@ export function scoreRecording(score: Score | null, samples: readonly PitchSampl
   const excellentPercent = Math.round((excellentCount / evaluatedCount) * 100);
   const goodPercent = Math.round((goodCount / evaluatedCount) * 100);
   const wrongPercent = Math.max(0, 100 - excellentPercent - goodPercent);
-  const total = Math.round((
+  const pitchScore = (
     (excellentCount * EXCELLENT_WEIGHT + goodCount * GOOD_WEIGHT + wrongCount * WRONG_WEIGHT)
     / evaluatedCount
-  ) * 100);
-  const grade: RecordingGrade = total >= 95 ? 'perfect' : total >= 85 ? 'great' : total >= 70 ? 'good' : 'keep-going';
+  ) * 100;
+  const progress = isRecordingCompleteness(completeness) ? completeness : undefined;
+  const total = Math.round(pitchScore * (progress ?? 1));
+  const grade: RecordingGrade = totalGrade(total);
   return {
     total,
+    pitchScore: Math.round(pitchScore),
+    ...(progress !== undefined ? { completeness: progress } : {}),
     excellentPercent,
     goodPercent,
     wrongPercent,

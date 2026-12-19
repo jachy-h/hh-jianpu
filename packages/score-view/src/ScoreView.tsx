@@ -1,16 +1,19 @@
 import './style.css';
 import React, { useMemo, useEffect, useState, useRef, useCallback } from 'react';
 import { createLayout, createNoteMetrics, getMeasureTimeSignatures, getScoreVoices } from '@hh-jianpu/core';
-import type { Score, PlaybackPosition, TimeCursor } from '@hh-jianpu/core';
-import { PlaybackCursor } from './PlaybackCursor.js';
+import type { LayoutConfig, Score, ScoreLayout, PlaybackPosition, TimeCursor } from '@hh-jianpu/core';
+import { PlaybackCursor, RUNNING_CAT_BOTTOM_SPACE } from './PlaybackCursor.js';
+import { CountInIndicator } from './CountInIndicator.js';
+import { countInIndicatorPlacement } from './count-in-placement.js';
 import { createSlurSegments } from './slur-segments.js';
 import { createIntroSegments } from './intro-segments.js';
 import MeasureView from './MeasureView.js';
 import { isPlaybackJump, playbackScrollTop, shouldRepositionCursor, smoothScrollStep } from './playback-scroll.js';
 import { createFollowResumeTimer } from './follow-resume.js';
 import { PitchOverlay, type PitchOverlaySource } from './pitch-overlay.js';
+import { SCORE_COLORS } from './score-colors.js';
 
-interface ScoreViewProps {
+export interface ScoreViewProps {
   /** 编辑器选区（UTF-16），与播放高亮独立。 */
   selectedSourceRange?: { from: number; to: number } | null;
   /** 点击音符或小节时返回原文范围，支持键盘确认。 */
@@ -19,6 +22,8 @@ interface ScoreViewProps {
   onClearSourceRange?: () => void;
   /** 手动滚动时报告视口顶部谱行的首小节。 */
   onScrollMeasure?: (number: number, voiceId?: 'upper' | 'lower') => void;
+  /** 任意滚动（含自动跟谱）后报告视口顶部谱行的首小节，用于切换谱式时保留浏览位置。 */
+  onVisibleMeasureChange?: (number: number) => void;
   /** 播放定位到新小节时报告小节编号。 */
   onPlaybackMeasureChange?: (number: number) => void;
   score: Score;
@@ -30,8 +35,14 @@ interface ScoreViewProps {
   layoutMode?: 'natural' | 'aligned' | 'time';
   /** 紧凑播放视图：省略重复标题和扩展说明，只保留调号与拍号。 */
   compactHeader?: boolean;
+  /** 只保留播放游标与预备拍，隐藏简谱本身；用于对齐显示五线谱行的宿主。 */
+  hideNotation?: boolean;
   /** 显式播放状态，区分暂停时仍保留的音符高亮。 */
   isPlaying?: boolean;
+  /** 预备拍总拍数；与 countInRemaining 同时提供时在第一个音符左侧显示倒计时动画。 */
+  countInTotal?: number;
+  /** 预备拍当前剩余拍数；0 或省略表示未在预备拍。 */
+  countInRemaining?: number;
   playbackStatus?: 'idle' | 'playing' | 'paused';
   readPlaybackPosition?: () => PlaybackPosition | null;
   /** 手动浏览后闲置多久恢复跟随；省略或 0 表示不自动恢复。 */
@@ -52,6 +63,21 @@ interface ScoreViewProps {
   scrollToMeasure?: number;
   /** 录音音高叠加层；双声部曲谱暂不渲染。 */
   pitchOverlay?: PitchOverlaySource | null;
+  /** 预览/实验室用的布局覆盖；生产调用保持省略。 */
+  layoutConfig?: Partial<LayoutConfig>;
+  /** 可选的外部布局变换：在共享布局上增加附加谱行空间（如五线谱+简谱对齐）。 */
+  layoutTransform?: (layout: ScoreLayout) => ScoreLayout;
+  /** 可选叠加层：与曲谱 SVG 共用滚动坐标，用于绘制对齐的附加谱行。 */
+  systemOverlay?: (context: {
+    readonly layout: ScoreLayout;
+    readonly width: number;
+    readonly height: number;
+    readonly scoreOffset: number;
+  }) => React.ReactNode;
+  /** 供宿主页接入曲谱滚动区自身的焦点与键盘操作。 */
+  viewportProps?: Pick<React.HTMLAttributes<HTMLDivElement>,
+    'className' | 'role' | 'aria-label' | 'aria-keyshortcuts' | 'onClick' | 'onFocus' | 'onBlur' | 'onKeyDown'>
+    & { 'data-playback-area'?: string };
 }
 
 const ScoreView: React.FC<ScoreViewProps> = ({
@@ -60,6 +86,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   onSourceRangeSelect,
   onClearSourceRange,
   onScrollMeasure,
+  onVisibleMeasureChange,
   onPlaybackMeasureChange,
   currentNoteIndex,
   activeNoteIndices,
@@ -68,7 +95,10 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   respectSourceLineBreaks,
   layoutMode,
   compactHeader = false,
+  hideNotation = false,
   isPlaying = false,
+  countInTotal = 0,
+  countInRemaining = 0,
   playbackStatus = 'idle',
   readPlaybackPosition,
   followResumeDelayMs,
@@ -82,6 +112,10 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   loopSelection,
   scrollToMeasure,
   pitchOverlay = null,
+  layoutConfig,
+  layoutTransform,
+  systemOverlay,
+  viewportProps,
 }) => {
   // 响应式：根据预览容器宽度自动调整
   const [containerWidth, setContainerWidth] = useState(width || 800);
@@ -92,9 +126,11 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   const [viewportHeight, setViewportHeight] = useState(0);
   const userScroll = useRef(false);
   const lastVisibleMeasure = useRef<number>();
+  const lastViewportMeasure = useRef<number>();
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const interactionHeld = useRef(false);
   const previousScroll = useRef<{ layout: ReturnType<typeof createLayout>; line: number; measure: number; height: number } | null>(null);
+  const wasCountIn = useRef(false);
 
   useEffect(() => {
     if (followMode !== 'manual') setFollowPlayback(true);
@@ -153,20 +189,31 @@ const ScoreView: React.FC<ScoreViewProps> = ({
 
   const finalWidth = width || containerWidth;
 
-  const layout = useMemo(
+  const baseLayout = useMemo(
     () => createLayout(score, {
       width: finalWidth,
       measuresPerLine,
       respectSourceLineBreaks,
       layoutMode,
       noteFontSize,
-      lineHeight: Math.max(60, noteFontSize * 3.3),
-      // 时值模式为 1.5 倍黑猫在播放线下方保留空间，避免覆盖下一行。
-      ...(layoutMode === 'time' ? { lineGap: 50 } : {}),
       ...(compactHeader ? { marginTop: 48 } : {}),
+      ...layoutConfig,
     }),
-    [score, finalWidth, measuresPerLine, respectSourceLineBreaks, layoutMode, noteFontSize, compactHeader]
+    [score, finalWidth, measuresPerLine, respectSourceLineBreaks, layoutMode, noteFontSize, compactHeader, layoutConfig]
   );
+  const layout = useMemo(
+    () => layoutTransform ? layoutTransform(baseLayout) : baseLayout,
+    [baseLayout, layoutTransform]
+  );
+
+  const firstNote = useMemo(
+    () => layout.allNotes.find(position => position.note.type === 'note' || position.note.type === 'rest') ?? layout.allNotes[0],
+    [layout]
+  );
+  const countInActive = countInRemaining > 0 && countInTotal > 0 && Boolean(firstNote);
+
+  // 时值模式在最后一行下方还有播放小猫，SVG 需要额外的底部画布，否则会被裁掉。
+  const canvasHeight = layout.height + (layoutMode === 'time' && readPlaybackPosition ? RUNNING_CAT_BOTTOM_SPACE : 0);
 
   // 以最长谱行为基准整体居中，保留各行共同的左起点。
   const scoreOffset = useMemo(() => {
@@ -273,6 +320,34 @@ const ScoreView: React.FC<ScoreViewProps> = ({
     }
   }, [playbackStatus]);
 
+  // 预备拍开始时把第一个音符所在谱行带回视野，确保左侧倒计时提示可见。
+  useEffect(() => {
+    const started = countInActive && !wasCountIn.current;
+    wasCountIn.current = countInActive;
+    if (!started || !firstNote || !autoFollow) return;
+    const container = containerRef.current;
+    if (!container) return;
+    const line = layout.lines.find(item =>
+      item.measures.some(measure => measure.measure.number === firstNote.measureNumber)
+      || item.secondaryMeasures?.some(measure => measure.measure.number === firstNote.measureNumber));
+    if (!line) return;
+    const top = playbackScrollTop(line.y, container.clientHeight, container.scrollHeight);
+    const maxLeft = Math.max(0, container.scrollWidth - container.clientWidth);
+    const left = layoutMode === 'time'
+      ? Math.max(0, Math.min(maxLeft, firstNote.x + scoreOffset - container.clientWidth * 0.35))
+      : 0;
+    const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    cursorScroll.current = null;
+    verticalSmooth.current = null;
+    previousScroll.current = null;
+    if (typeof container.scrollTo === 'function') {
+      container.scrollTo({ top, left, behavior: reducedMotion ? 'auto' : 'smooth' });
+    } else {
+      container.scrollTop = top;
+      container.scrollLeft = left;
+    }
+  }, [countInActive, firstNote, layout, autoFollow, layoutMode, scoreOffset]);
+
   // 每次换行主动将播放行放到视口上方三分之一处；手动浏览后暂停跟随。
   useEffect(() => {
     const container = containerRef.current;
@@ -336,15 +411,21 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           恢复播放跟随
         </button>
       )}
-      <div ref={containerRef} className="score-view" onClick={(event) => {
+      <div ref={containerRef} {...viewportProps} className={`score-view ${viewportProps?.className ?? ''}`.trim()} onClick={(event) => {
         const target = event.target;
         if (target instanceof Element && target.closest('[role="button"]')) return;
         onClearSourceRange?.();
+        viewportProps?.onClick?.(event);
       }} onPointerDown={() => { userScroll.current = true; }} onScroll={() => {
         const container = containerRef.current;
-        if (!container || !userScroll.current || isPlaying) return;
+        if (!container) return;
         const line = layout.lines.find(item => item.y + item.height > container.scrollTop + 20) ?? layout.lines[layout.lines.length - 1];
         const measure = line?.measures[0];
+        if (measure && lastViewportMeasure.current !== measure.measure.number) {
+          lastViewportMeasure.current = measure.measure.number;
+          onVisibleMeasureChange?.(measure.measure.number);
+        }
+        if (!userScroll.current || isPlaying) return;
         if (measure && lastVisibleMeasure.current !== measure.measure.number) {
           lastVisibleMeasure.current = measure.measure.number;
           onScrollMeasure?.(measure.measure.number, measure.voiceId);
@@ -361,13 +442,16 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           touchStart.current = null;
         }
       }} onTouchEnd={() => { touchStart.current = null; }} onTouchCancel={() => { touchStart.current = null; }} onKeyDown={(event) => {
+        viewportProps?.onKeyDown?.(event);
+        if (event.defaultPrevented) return;
         userScroll.current = true;
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) setFollowPlayback(false);
-      }} tabIndex={0} aria-label="曲谱预览">
+      }} tabIndex={0} aria-label={viewportProps?.['aria-label'] ?? '曲谱预览'}>
+      <div className="score-canvas" style={{ width: layout.width, height: canvasHeight }}>
       <svg
         width={layout.width}
-        height={layout.height}
-        viewBox={`0 0 ${layout.width} ${layout.height}`}
+        height={canvasHeight}
+        viewBox={`0 0 ${layout.width} ${canvasHeight}`}
         className="score-svg"
       >
         {/* 标题 */}
@@ -378,7 +462,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
             textAnchor="middle"
             fontSize={22}
             fontWeight={600}
-            fill="#1C1917"
+            fill={SCORE_COLORS.ink}
           >
             {score.metadata.title}
           </text>
@@ -390,7 +474,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           y={compactHeader ? 20 : 65}
           textAnchor="middle"
           fontSize={13}
-          fill="#94A3B8"
+          fill={SCORE_COLORS.muted}
           fontFamily="'JetBrains Mono', monospace"
         >
           1={score.metadata.key}  {score.metadata.timeSignature.beats}/{score.metadata.timeSignature.beatValue}{!compactHeader && `  ♩=${score.metadata.tempo}`}
@@ -400,26 +484,19 @@ const ScoreView: React.FC<ScoreViewProps> = ({
         {!compactHeader && renderExtendedMetadata(score, layout.width)}
 
         <g transform={`translate(${scoreOffset}, 0)`}>
+        {!hideNotation && (<>
         {/* 小节 */}
         {layout.lines.map((line, lineIdx) => (
           <g
             key={lineIdx}
           >
-            {currentNoteIndex >= 0 && playbackMeasure !== undefined && line.measures.some(item => item.measure.number === playbackMeasure) && (
+            {focusCurrentLine && currentNoteIndex >= 0 && line.measures.some(item => item.measure.number === playbackMeasure) && (
               <>
-                <rect x={Math.max(0, (line.measures[0]?.x ?? 0) - 12)} y={line.y - 6}
-                  width={Math.max(0, layout.width - scoreOffset - Math.max(0, (line.measures[0]?.x ?? 0) - 12) - 12)}
-                  height={Math.max(line.height, ...[...line.measures, ...(line.secondaryMeasures ?? [])].flatMap(measure =>
-                    (measure.lyrics ?? []).filter(lyric => !lyric.isPlaceholder).map(lyric => lyric.y - line.y + noteFontSize * 0.5))) + 12} rx={8} fill="#2563EB" opacity={focusCurrentLine ? 0.1 : 0.07} pointerEvents="none" />
-                {focusCurrentLine && (
-                  <rect x={Math.max(0, (line.measures[0]?.x ?? 0) - 15)} y={line.y - 6}
-                    width={3}
-                    height={Math.max(line.height, ...[...line.measures, ...(line.secondaryMeasures ?? [])].flatMap(measure =>
-                      (measure.lyrics ?? []).filter(lyric => !lyric.isPlaceholder).map(lyric => lyric.y - line.y + noteFontSize * 0.5))) + 12} rx={1.5} fill="#2563EB" opacity={0.8} pointerEvents="none" />
-                )}
-                {focusCurrentLine && latestActive && !(layoutMode === 'time' && readPlaybackPosition) && (
+                <rect x={Math.max(0, (line.measures[0]?.x ?? 0) - 15)} y={line.y - 6}
+                  width={3} height={line.height + 12} rx={1.5} fill={SCORE_COLORS.beat} pointerEvents="none" />
+                {latestActive && !(layoutMode === 'time' && readPlaybackPosition) && (
                   <line x1={latestActive.x} x2={latestActive.x} y1={line.y + 2} y2={line.y + line.height - 2}
-                    stroke="#2563EB" strokeWidth={1.5} opacity={0.4} pointerEvents="none" />
+                    stroke={SCORE_COLORS.outline} strokeWidth={1.5} pointerEvents="none" />
                 )}
               </>
             )}
@@ -429,7 +506,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
               y1={line.y + 8}
               x2={line.measures[0]?.x ?? 0}
               y2={line.y + line.height - 8}
-              stroke="#D6D3D1"
+              stroke={SCORE_COLORS.barline}
               strokeWidth={1}
             />
             {line.secondaryMeasures && (() => {
@@ -438,9 +515,9 @@ const ScoreView: React.FC<ScoreViewProps> = ({
               const bottom = line.y + line.height - 8;
               const mid = (top + bottom) / 2;
               return <g aria-label="双声部联谱">
-                <path d={`M ${x},${top} C ${x - 12},${top} ${x},${mid - 12} ${x - 12},${mid} C ${x},${mid + 12} ${x - 12},${bottom} ${x},${bottom}`} fill="none" stroke="#57534E" strokeWidth={1.5} />
-                {[line.measures, line.secondaryMeasures].map((row, index) => <text key={index} x={row[0]?.x} y={(row[0]?.y ?? top) + noteFontSize * 0.65} fontSize={noteFontSize * 0.55} fill="#78716C">{voices[index].name}</text>)}
-                {(layoutMode !== 'time' || !readPlaybackPosition) && latestActive && line.measures.some(item => item.measure.number === latestActive.measureNumber) && <rect x={latestActive.x - 3} y={top} width={6} height={bottom - top} fill="#2563EB" opacity={0.16} pointerEvents="none" />}
+                <path d={`M ${x},${top} C ${x - 12},${top} ${x},${mid - 12} ${x - 12},${mid} C ${x},${mid + 12} ${x - 12},${bottom} ${x},${bottom}`} fill="none" stroke={SCORE_COLORS.ink} strokeWidth={1.5} />
+                {[line.measures, line.secondaryMeasures].map((row, index) => <text key={index} x={row[0]?.x} y={(row[0]?.y ?? top) + noteFontSize * 0.65} fontSize={noteFontSize * 0.55} fill={SCORE_COLORS.muted}>{voices[index].name}</text>)}
+                {(layoutMode !== 'time' || !readPlaybackPosition) && latestActive && line.measures.some(item => item.measure.number === latestActive.measureNumber) && <rect x={latestActive.x - 3} y={top} width={6} height={bottom - top} fill={SCORE_COLORS.beat} opacity={0.28} pointerEvents="none" />}
               </g>;
             })()}
             {[...line.measures, ...(line.secondaryMeasures ?? [])].map((measureLayout) => {
@@ -455,6 +532,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
                 <MeasureView
                   key={`${measureLayout.voiceId ?? 'upper'}-${measureLayout.measure.number}`}
                   layout={measureLayout}
+                  isCurrentMeasure={currentNoteIndex >= 0 && measureLayout.measure.number === playbackMeasure}
                   timeSignature={signature}
                   showTimeSignature={showTimeSignature}
                   joinedRepeatStart={Boolean([...line.measures, ...(line.secondaryMeasures ?? [])].some(previous =>
@@ -483,14 +561,17 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           </g>
         ))}
 
+        </>
+        )}
         {layoutMode === 'time' && readPlaybackPosition && <PlaybackCursor layout={layout} status={playbackStatus}
           readPosition={readPlaybackPosition} onPosition={handleCursorPosition} />}
         {/* 前奏小括号（源码方括号，按行成对渲染） */}
+        {!hideNotation && (<>
         {intros.flatMap((segment) => {
           const current = voiceIndex(segment.voiceId);
           const hasActive = segment.notes.some((note) => note.index === current);
           const hasPlayed = segment.notes.some((note) => current >= 0 && note.index < current);
-          const stroke = hasActive ? '#2563EB' : hasPlayed ? '#94A3B8' : '#1C1917';
+          const stroke = hasActive ? SCORE_COLORS.active : hasPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink;
           const key = `intro-${segment.voiceId ?? 'upper'}-${segment.group}-${segment.line}`;
           return [
             <path key={`${key}-open`} d={segment.openPath} fill="none" stroke={stroke} strokeWidth={1.5} strokeLinecap="round" opacity={0.8} />,
@@ -502,13 +583,25 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           const current = voiceIndex(segment.voiceId);
           const hasActive = segment.notes.some((note) => note.index === current);
           const hasPlayed = segment.notes.some((note) => current >= 0 && note.index < current);
-          return <path key={`slur-${segment.voiceId}-${segment.group}-${segment.line}`} d={segment.path} fill="none" stroke={hasActive ? '#2563EB' : hasPlayed ? '#94A3B8' : '#1C1917'} strokeWidth={noteMetrics.slur.strokeWidth} opacity={0.8} />;
+          return <path key={`slur-${segment.voiceId}-${segment.group}-${segment.line}`} d={segment.path} fill="none" stroke={hasActive ? SCORE_COLORS.active : hasPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink} strokeWidth={noteMetrics.slur.strokeWidth} opacity={0.8} />;
         })}
         {pitchOverlay && !score.secondaryVoice && (
           <PitchOverlay layout={layout} score={score} noteFontSize={noteFontSize} source={pitchOverlay} />
         )}
+        </>)}
+        {countInActive && firstNote && (() => {
+          const placement = countInIndicatorPlacement(firstNote.x, firstNote.y, noteFontSize);
+          return <CountInIndicator key={countInRemaining} x={placement.x} y={placement.y} radius={placement.radius}
+            remaining={countInRemaining} total={countInTotal} />;
+        })()}
         </g>
       </svg>
+      {systemOverlay && (
+        <div className="score-system-overlay">
+          {systemOverlay({ layout, width: layout.width, height: canvasHeight, scoreOffset })}
+        </div>
+      )}
+      </div>
       </div>
     </div>
   );
@@ -536,7 +629,7 @@ function renderExtendedMetadata(score: Score, width: number) {
       y={85}
       textAnchor="middle"
       fontSize={12}
-      fill="#78716C"
+      fill={SCORE_COLORS.muted}
       fontFamily="'JetBrains Mono', monospace"
     >
       {parts.join('  ')}

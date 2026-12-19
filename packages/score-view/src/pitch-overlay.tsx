@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { KEY_SEMITONE_OFFSET, noteToAbsoluteMidi } from '@hh-jianpu/core';
-import type { LineLayout, MeasureLayout, Note, Score, ScoreLayout } from '@hh-jianpu/core';
+import type { KeyName, LineLayout, MeasureLayout, Note, Score, ScoreLayout } from '@hh-jianpu/core';
 import { describePitchDeviation } from './pitch-deviation.js';
 
 /** 录音音高轨迹中的一个采样点。 */
@@ -21,6 +21,8 @@ export interface PitchOverlaySnapshot {
   readonly samples: readonly PitchSample[];
   /** 试听进度（秒）；null 表示显示完整轨迹。 */
   readonly revealTime: number | null;
+  /** 录音时实际使用的调号；缺省时使用当前曲谱调号。 */
+  readonly key?: KeyName;
 }
 
 export interface PitchOverlaySource {
@@ -74,9 +76,9 @@ interface PerformanceRun {
   readonly points: readonly PerformancePoint[];
 }
 
-const GREEN = '#16A34A';
-const BLUE = '#2563EB';
-const DEVIATION = '#D97706';
+const GREEN = 'var(--hh-success-text)';
+const BLUE = 'var(--hh-link)';
+const DEVIATION = 'var(--hh-warning-text)';
 /** 绿色准确区的半宽：±25 音分（四分之一半音）。 */
 const ACCURATE_CENTS = 25;
 
@@ -318,7 +320,7 @@ export const PitchOverlay: React.FC<PitchOverlayProps> = ({ layout, score, noteF
 
   const geometry = useMemo(() => {
     if (score.secondaryVoice) return null;
-    const keyOffset = KEY_SEMITONE_OFFSET[score.metadata.key] ?? 0;
+    const keyOffset = KEY_SEMITONE_OFFSET[snapshot.key ?? score.metadata.key] ?? 0;
     const pitches = collectPitches(layout, keyOffset);
     if (pitches.length === 0) return null;
     let minPitch = Math.min(...pitches);
@@ -334,7 +336,7 @@ export const PitchOverlay: React.FC<PitchOverlayProps> = ({ layout, score, noteF
       correctPaths: buildCorrectPaths(scales, keyOffset),
       correctPitches: buildCorrectPitches(scales, keyOffset),
     };
-  }, [layout, score, noteFontSize]);
+  }, [layout, score, noteFontSize, snapshot.key]);
 
   const performanceRuns = useMemo(() => {
     if (!geometry || !snapshot.active || snapshot.samples.length === 0) return [];
@@ -396,10 +398,10 @@ export const PitchOverlay: React.FC<PitchOverlayProps> = ({ layout, score, noteF
   return (
     <g ref={overlayRef} className="pitch-overlay" aria-hidden="true" pointerEvents="none">
       {geometry.correctPaths.map((d, index) => (
-        <path key={`correct-${index}`} d={d} fill="none" stroke={GREEN} strokeWidth={1.8} opacity={0.82} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+        <path key={`correct-${index}`} d={d} fill="none" stroke={GREEN} strokeWidth={1.8} strokeDasharray="5 3" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
       ))}
       {performanceRuns.map((run, index) => (
-        <path key={`performance-${index}`} d={run.path} fill="none" stroke={BLUE} strokeWidth={2.2} opacity={0.92} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
+        <path key={`performance-${index}`} d={run.path} fill="none" stroke={BLUE} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />
       ))}
       {hover && deviation && (
         <g pointerEvents="none">
@@ -411,9 +413,9 @@ export const PitchOverlay: React.FC<PitchOverlayProps> = ({ layout, score, noteF
           <circle cx={hover.x} cy={hover.correctY} r={2.5} fill={GREEN} />
           <circle cx={hover.x} cy={hover.y} r={2.5} fill={BLUE} />
           <g transform={`translate(${tooltipX}, ${tooltipY})`}>
-            <rect width={tooltipWidth} height={tooltipHeight} rx={6} fill="#1C1917" opacity={0.92} />
-            <text x={9} y={17} fill="#FDE68A" fontSize={11} fontWeight={600}>{deviation.value}</text>
-            <text x={9} y={32} fill="#E7E5E4" fontSize={10}>{deviation.hint}</text>
+            <rect width={tooltipWidth} height={tooltipHeight} rx={6} fill="var(--hh-tooltip-background)" opacity={0.92} />
+            <text x={9} y={17} fill="var(--hh-warning-soft)" fontSize={11} fontWeight={600}>{deviation.value}</text>
+            <text x={9} y={32} fill="var(--hh-tooltip-foreground)" fontSize={10}>{deviation.hint}</text>
           </g>
         </g>
       )}

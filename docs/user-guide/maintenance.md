@@ -8,6 +8,7 @@
 | 播放控件、移调、保存、导入、目录恢复 | `getting-started.md`、网页帮助与常见问题 |
 | 公共曲谱分类、曲目 | 网页帮助、使用指南中的数量和名称、`docs/score-library.md` |
 | 音色加载与播放行为 | 网页帮助、使用指南、`docs/playback-instruments.md` |
+| 帮助页版本、更新日志 | `apps/web/src/pages/HelpPage.tsx`、`apps/web/src/pages/ChangelogPage.tsx`、`CHANGELOG.md` |
 
 ## 完成前检查
 

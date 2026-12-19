@@ -10,22 +10,22 @@ import type { Extension } from '@codemirror/state';
 // 项目色系常量（与 tailwind.config.js 同步）
 // ============================================================
 const C = {
-  paper: '#FAFAF9',
-  ink: '#1C1917',
-  highlight: '#2563EB',
-  played: '#94A3B8',
-  error: '#DC2626',
-  barline: '#D6D3D1',
+  paper: 'var(--hh-surface)',
+  ink: 'var(--hh-text-primary)',
+  highlight: 'var(--hh-link)',
+  played: 'var(--hh-played)',
+  error: 'var(--hh-error-text)',
+  barline: 'var(--hh-border)',
   // 扩展色（语法高亮专用）
-  metaKey: '#7C3AED',   // 紫：元信息关键字
-  metaVal: '#059669',   // 绿：元信息值 / 歌词
-  modifier: '#D97706',  // 琥珀：减时线、升降号、附点、八度
-  deco: '#0EA5E9',      // 天蓝：圆滑线、倚音、波音、换气
-  muted: '#64748B',     // 暗灰：延长线
-  lineNum: '#A8A29E',   // 行号色
-  activeLine: '#F4F4F0',// 当前行背景
-  cursor: '#1C1917',
-  selection: 'rgba(37,99,235,0.15)',
+  metaKey: 'var(--hh-syntax-meta)',
+  metaVal: 'var(--hh-success-text)',
+  modifier: 'var(--hh-warning-text)',
+  deco: 'var(--hh-link)',
+  muted: 'var(--hh-text-secondary)',
+  lineNum: 'var(--hh-text-secondary)',
+  activeLine: 'var(--hh-background)',
+  cursor: 'var(--hh-text-primary)',
+  selection: 'var(--hh-primary-soft)',
 };
 
 // ============================================================

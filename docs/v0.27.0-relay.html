@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同曲接力 · 哈哈简谱社区设计稿</title>
+<style>
+*{box-sizing:border-box}
+:root{--blue:#285ffc;--ink:#2f3542;--muted:#57606f;--line:#dfe4ea;--yellow:#ffda5b;--ice:#edf3ff}
+body{margin:0;background:#f1f2f6;color:var(--ink);font:15px/1.65 "PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+input{accent-color:var(--blue);width:18px;height:18px;margin:0 7px 0 0;vertical-align:middle}
+label,summary{cursor:pointer}
+:focus-visible{outline:3px solid #112a84;outline-offset:4px}
+header,nav,.row,.actions,footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header,main,footer{width:min(100% - 32px,920px);margin:auto}
+header,footer,.row{justify-content:space-between}
+header{padding:36px 0 22px}
+header strong{font-size:19px;letter-spacing:.04em}
+small,footer,.note,aside{color:var(--muted);font-size:13px}
+nav{gap:6px}
+nav a{padding:6px 11px;border-radius:6px;color:var(--muted);font-size:14px}
+body:not(:has(:target)) [href="#hall"].step,body:has(#hall:target) .step[href="#hall"],body:has(#play:target) .step[href="#play"],body:has(#share:target) .step[href="#share"],body:has(#return:target) .step[href="#return"],body:has(#score:target) .step[href="#score"]{background:var(--ink);color:white}
+section{display:none;scroll-margin-top:150px}
+section:target,body:not(:has(:target)) #hall{display:block}
+.paper{background:white;border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,40px);box-shadow:0 8px 26px #2f354209}
+h1,h2,p{margin:0}
+h1{font-size:24px}
+h2{font-size:18px}
+p{color:var(--muted)}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:var(--ice);border-radius:12px;margin:22px 0 30px;padding:26px 30px}
+.hero svg{position:absolute;right:0;bottom:0;width:44%;z-index:-1}
+.hero h2,.song{font:700 36px/1.4 "Songti SC","STSong",serif;letter-spacing:.1em;margin:8px 0}
+.flag{font-size:13px;font-weight:600;color:#1849bf}
+.actions{margin-top:22px;gap:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 18px;border-radius:9px;background:var(--blue);color:white;font-weight:600}
+.btn:hover{background:#1e56eb;text-decoration:none}
+.light{background:var(--ice);color:#1849bf}
+.light:hover{background:#dce8ff}
+.mark{background:linear-gradient(transparent 62%,var(--yellow) 62%);padding:0 2px}
+.list{margin-top:12px}
+.item{padding:16px 0;border-top:1px solid var(--line)}
+.item strong{display:block;font-size:17px}
+.item:last-child{padding-bottom:0}
+.tag{font-size:13px;color:var(--muted);font-weight:400;margin-left:8px}
+aside{margin:16px auto 0;max-width:64ch;text-align:center}
+footer{margin:32px auto;padding:16px 0;border-top:1px solid #ced6e0}
+.center{text-align:center}
+.center .actions{justify-content:center}
+.music{display:grid;grid-template-columns:1fr 1fr;gap:28px 0;margin:36px auto 30px;max-width:620px}
+.music div{border-right:1.5px solid var(--ink);font:600 clamp(20px,4.4vw,36px)/1.15 Georgia,serif;word-spacing:.5em;position:relative}
+.music div:before{content:attr(data-n);position:absolute;top:-18px;left:8px;color:var(--muted);font:12px Georgia,serif}
+.music b{background:var(--yellow);border-radius:5px;padding:0 .14em}
+.clap input{position:absolute;opacity:0}
+.clap span{display:inline-block;padding:8px 12px;border:1px solid #bdc5d1;border-radius:30px}
+.clap :focus-visible + span{outline:3px solid var(--blue)}
+.clap :checked + span{background:#fff8db;border-color:var(--yellow)}
+.clap input:not(:checked) + span .yes,.clap :checked + span .no{display:none}
+.narrow{max-width:580px;margin:auto}
+.preview{margin:20px 0;background:var(--ice);border-radius:10px;padding:18px 20px}
+.preview h2{margin:4px 0 8px;font-size:22px}
+fieldset{padding:0;border:0;margin:0 0 22px;display:flex;flex-wrap:wrap;gap:8px}
+legend{font-weight:600;padding:0 0 10px}
+fieldset label{font-size:14px;border-radius:8px;border:1px solid var(--line);padding:10px}
+fieldset label:has(:checked){border-color:var(--blue);color:#1741c4;background:var(--ice)}
+fieldset input{width:15px;height:15px}
+details{margin:16px 0}
+details p{padding:12px 0 0}
+pre{overflow:auto;background:#f1f2f6;padding:12px;line-height:1.8;font-size:14px}
+.private{border-left:4px solid var(--yellow);padding:6px 14px;margin:24px 0;background:#fff8db}
+@media(max-width:700px){
+header{padding:18px 0 14px;gap:10px}nav{gap:3px}nav a{font-size:13px;padding:6px 8px}
+.hero{padding:18px;margin:18px 0 22px}
+.hero svg{width:42%;bottom:auto;top:4px}
+.hero p{font-size:14px}.hero h2{font-size:28px}
+.row{gap:10px}.item .tag{display:none}.btn{font-size:14px;padding:9px 14px}
+.music div{word-spacing:.26em}.music div:before{left:2px}
+h1{font-size:21px}.paper{border-radius:12px}.actions{gap:12px}.center .actions{flex-direction:column}
+}
+@media(max-width:420px){.hero svg{top:16px;width:38%}.item .btn{min-height:40px;padding:8px 12px}.hero .actions{margin-top:14px}}
+</style>
+<header>
+  <strong>♫ 哈哈简谱　<small>社区设计稿</small></strong>
+  <nav aria-label="切换设计场景">
+    <a class="step" href="#hall">社区</a>
+    <a class="step" href="#score">发谱</a>
+    <a class="step" href="#play">跟练</a>
+    <a class="step" href="#share">接棒</a>
+    <a class="step" href="#return">次日</a>
+  </nav>
+</header>
+<main>
+<section id="hall">
+  <div class="paper">
+    <div class="row"><h1>社区分享</h1><a href="#score">＋ 分享曲谱</a></div>
+    <details><summary>匿名乐友 · 仅本机</summary>
+      <p>拍手、接棒无需注册。清除本站数据后，无法在这个浏览器找回原来的匿名身份。</p>
+      <p><label><input type="checkbox" checked>参与本站匿名使用统计</label></p>
+      <small>用随机编号区分浏览器，仅记录首次访问日和首次使用日。关闭不影响社区互动。</small>
+    </details>
+    <div class="hero">
+      <svg viewBox="0 0 340 218" aria-hidden="true">
+        <circle cx="196" cy="120" r="92" fill="#ffda5b"/>
+        <g transform="rotate(-9 180 130)" stroke="#285ffc" stroke-width="1.6" fill="none">
+          <path d="M0 118Q65 83 161 115T362 98M0 132Q65 97 161 129T362 112M0 146Q65 111 161 143T362 126M0 160Q65 125 161 157T362 140M0 174Q65 139 161 171T362 154"/>
+          <g stroke-width="3.4" fill="#285ffc"><ellipse cx="52" cy="123" rx="9" ry="6"/><path d="M60 123V79L101 76V120H99V85L60 88"/><ellipse cx="92" cy="120" rx="9" ry="6"/></g>
+        </g>
+        <path d="M90 220Q86 196 74 183Q40 143 24 169Q10 195 40 193" fill="none" stroke="#232833" stroke-width="17" stroke-linecap="round"/>
+        <path fill="#232833" d="M103 220Q94 187 113 158L109 87Q109 75 119 82L161 108Q188 99 219 108L259 78Q269 71 269 85L267 152Q288 183 274 220Z"/>
+        <g fill="#ffda5b"><ellipse cx="151" cy="152" rx="17" ry="19"/><ellipse cx="225" cy="152" rx="17" ry="19"/></g>
+        <g fill="#232833"><ellipse cx="145" cy="147" rx="7" ry="13"/><ellipse cx="219" cy="147" rx="7" ry="13"/></g>
+        <path d="M183 168l5 4 5-4m-5 4q-6 11-12 3m12-3q6 11 12 3" stroke="white" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M296 59v27m-13-14h26m-181-40v18m-9-9h18" stroke="#285ffc" stroke-width="4"/>
+      </svg>
+      <span class="flag">本周一起练</span>
+      <h2>小星星</h2>
+      <p>第 5–8 小节，放慢到 0.75 倍。<br>试着把每一拍都吹稳。</p>
+      <div class="actions"><a class="btn" href="#play">跟练这段　→</a><small>站点推荐</small></div>
+    </div>
+    <h2><span class="mark">大家在练</span></h2>
+    <div class="list">
+      <div class="row item">
+        <div><strong>小星星 <span class="tag">#入门　#童谣</span></strong><p>第 5–8 小节 · 0.75× · 还在慢练</p></div>
+        <div class="row">
+          <label class="clap"><input type="checkbox" aria-label="鼓掌"><span>拍手 <b class="no">2</b><b class="yes">3 ✓</b></span></label>
+          <a href="#play" class="btn light">我也练</a>
+        </div>
+      </div>
+    </div>
+    <details><summary>最新曲谱</summary><div class="row item"><div><strong>小星星</strong><small>匿名分享 · 今天　#入门　#童谣</small></div><a href="#play">打开曲谱 →</a></div></details>
+  </div>
+  <aside>点「拍手」试试鼓励别人，或跟练一段。曲谱与练法都不显示账号昵称。</aside>
+</section>
+<section id="score">
+  <div class="paper narrow">
+    <div class="row"><h1>分享到社区</h1><a href="#hall">取消</a></div>
+    <div class="preview"><span class="flag">其他人会看到</span><h2>小星星</h2><p>匿名分享　#入门　#童谣</p></div>
+    <details open><summary>检查即将公开的完整谱文</summary>
+    <pre>---
+标题：小星星
+调号：C
+拍号：4/4
+---
+Q 1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 - |
+Q 5 5 4 4 | 3 3 2 - | 5 5 4 4 | 3 3 2 - |</pre></details>
+    <p>任何人都能查看和复制完整源码。请检查署名、歌词和备注，确认有权分享这份谱。</p>
+    <div class="actions"><a class="btn" href="#hall">确认公开曲谱</a><a href="#hall">暂不发布</a></div>
+  </div>
+  <aside>完整曲谱由受邀账号发布。这里展示登录后的确认步骤，拍手和接棒无需注册。</aside>
+</section>
+<section id="play">
+  <div class="paper">
+    <div class="row"><a href="#hall">← 社区分享</a><small>跟练片段　·　示意谱面</small></div>
+    <div class="center">
+      <h1 class="song">小星星</h1><p>1 = C　 4/4　 ·　循环第 5–8 小节</p>
+      <div class="music">
+        <div data-n="5"><b>5</b> 5 4 4</div><div data-n="6">3 3 2 –</div>
+        <div data-n="7">5 5 4 4</div><div data-n="8">3 3 2 –</div>
+      </div>
+      <p>0.75× 慢练　·　来自一位还在慢练的乐友</p>
+      <div class="actions"><a class="btn" href="#share">练完了，接一棒 →</a><a href="#hall">只在本机练习</a></div>
+      <details><summary>邀朋友一起练</summary><p>来一起慢练《小星星》第 5–8 小节。</p><small>邀请只含公开谱和练法设置。撤下这条练法后，链接仍能打开公开谱。</small></details>
+    </div>
+  </div>
+  <aside>这里展示播放停止后的状态。朋友从邀请链接进入时，需自己点「跟练这段」开始播放。</aside>
+</section>
+<section id="share">
+  <div class="paper narrow">
+    <div class="row"><h1>接一棒</h1><a href="#play">返回</a></div>
+    <div class="preview"><span class="flag">公开给所有人 · 匿名</span><h2>小星星</h2><p>第 5–8 小节　·　0.75× 慢练</p></div>
+    <fieldset><legend>这次练得怎么样？</legend>
+      <label><input type="radio" name="mood">刚开始学</label>
+      <label><input type="radio" name="mood" checked>还在慢练</label>
+      <label><input type="radio" name="mood">这一段顺了</label>
+    </fieldset>
+    <p>大家能看到曲谱、练法、你选的这句话和日期。录音留在本机，站点保留匿名身份以便撤下。</p>
+    <p class="note">只有这个浏览器能管理这条练法。共用浏览器的人也能管理，清除本站数据后无法找回。</p>
+    <div class="private"><label><input type="checkbox">明天继续练这一段</label><br><small>只在本机首页提醒，共用设备的人也能看到。无需发帖。</small></div>
+    <div class="actions"><a href="#return" class="btn">匿名发布</a><a href="#hall">不发布，完成</a></div>
+  </div>
+  <aside>可以试选进度和本机提醒。「匿名发布」跳到次日示例，查看收到回应的样子。</aside>
+</section>
+<section id="return">
+  <div class="paper narrow">
+    <div class="row"><h1>我的谱子</h1><small>次日 · 本机提醒已开启</small></div>
+    <div class="private"><strong>昨天练到《小星星》第 5–8 小节</strong><p>今天再试一次？</p><div class="actions"><a class="btn" href="#play">继续练　→</a><a href="#hall">略过</a></div></div>
+    <h2>社区回应　<small>仅自己可见</small></h2>
+    <div class="list">
+      <div class="item"><strong>有人接着练了《小星星》</strong><p>你分享的第 5–8 小节还收到了 2 次掌声。</p></div>
+    </div>
+    <div class="actions"><a href="#hall">看看大家在练什么 →</a></div>
+  </div>
+  <aside>为便于走查，这里并列展示首页提醒与社区内的私密回执。两者各自独立。</aside>
+</section>
+</main>
+<footer><span>设计走查 · 所有数据均为示例，不播放、不上传、不保存。</span><a href="v0.27.0-plan.md">阅读方案 ↗</a></footer>
+</html>

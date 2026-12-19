@@ -11,11 +11,11 @@ const renderMeasure = (source: string, joinedRepeatEnd = false, joinedRepeatStar
 };
 
 describe('结束线与组合反复 SVG', () => {
-  it('将结束线绘制为一条黑色粗线', () => {
+  it('区分黑色结束线与灰色普通小节线', () => {
     const svg = renderMeasure('1 2 3 4 ||');
-    expect(svg).toMatch(/<line[^>]*stroke="#1C1917"[^>]*stroke-width="3"/);
+    expect(svg).toMatch(/<line[^>]*stroke="var\(--hh-note\)"[^>]*stroke-width="3"/);
     expect(svg).not.toContain('反复记号');
-    expect(renderMeasure('1 2 3 4 |')).toMatch(/<line[^>]*stroke="#D6D3D1"[^>]*stroke-width="1"/);
+    expect(renderMeasure('1 2 3 4 |')).toMatch(/<line[^>]*stroke="var\(--hh-barline\)"[^>]*stroke-width="1"/);
   });
 
   it('将同一行组合反复绘制为一条黑线和左右四个点', () => {

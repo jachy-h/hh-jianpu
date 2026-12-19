@@ -13,11 +13,11 @@
   max-height: calc(100dvh - 16px);
   resize: both;
   overflow: hidden;
-  background: #fff;
-  border: 1px solid #b5c6ae;
+  background: var(--hh-surface);
+  border: 1px solid var(--hh-border);
   border-radius: 9px;
   box-shadow: 0 10px 32px #1b382434;
-  color: #233a32;
+  color: var(--hh-text-primary);
 }
 
 .floating-image.is-collapsed {
@@ -33,7 +33,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 6px;
-  background: #e7ede1;
+  background: var(--hh-background);
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -46,14 +46,14 @@
   padding: 5px;
   border: 0;
   background: transparent;
-  color: #233a32;
+  color: var(--hh-text-primary);
   font: inherit;
   font-size: .83rem;
   cursor: inherit;
   white-space: nowrap;
 }
 
-.floating-image-grip span { color: #5d6c62; }
+.floating-image-grip span { color: var(--hh-text-secondary); }
 
 .floating-image-filename {
   flex: 1;
@@ -61,7 +61,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #5d6c62;
+  color: var(--hh-text-secondary);
   font-size: .75rem;
 }
 
@@ -69,17 +69,17 @@
   flex: none;
   min-height: 33px;
   padding: 5px 11px;
-  border: 1px solid #d6ddd4;
+  border: 1px solid var(--hh-border);
   border-radius: 5px;
-  background: #fff;
-  color: #233a32;
+  background: var(--hh-surface);
+  color: var(--hh-text-primary);
   font-size: .8rem;
   font-weight: 550;
   cursor: pointer;
   transition: background .15s, border-color .15s;
 }
 
-.floating-image-action:hover { background: #eaf1e9; border-color: #a9bbaf; }
+.floating-image-action:hover { background: var(--hh-primary-soft); border-color: var(--hh-control-border); }
 
 .floating-image-scroll {
   flex: 1 1 auto;
@@ -101,12 +101,12 @@
   left: 0;
   right: 0;
   pointer-events: none;
-  background: #ffd86230;
-  border-block: 1px solid #ca8c38a8;
+  background: var(--hh-warning-soft);
+  border-block: 1px solid var(--hh-warning-text);
 }
 
 .floating-image :focus-visible {
-  outline: 2px solid #367c65;
+  outline: 2px solid var(--hh-outline);
   outline-offset: 2px;
 }
 

@@ -2,25 +2,30 @@
  * 图片导入面板
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { useStore } from '../../store/useStore';
 import { ImagePreview } from './ImagePreview';
 import { RecognitionResult } from './RecognitionResult';
 import { RecognitionWaiting } from '../../features/recognition-lab/RecognitionWaiting';
+import { clipboardImageFile } from './clipboardImage';
+import { PromptCopyAction } from './PromptCopyAction';
 import { validateImage } from '../../services/ocr';
 import Modal from '../ui/Modal';
 
 interface ImageImportModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** 编辑页在弹窗未打开时粘贴的图片；挂载后直接显示预览。 */
+  initialFile?: File | null;
   /** 应用识别结果后把原图交给编辑器，用于悬浮对照查看。 */
   onApplied?: (image: { url: string; name: string }) => void;
 }
 
-export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onClose, onApplied }) => {
+export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onClose, initialFile, onApplied }) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [recognizedImage, setRecognizedImage] = useState<{ preview: Blob; name: string } | null>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [selectionError, setSelectionError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { ocrStatus, ocrResult, ocrError, ocrProgress, ocrImagePixels, recognizeImage, applyOCRResult, clearOCRState } =
@@ -34,6 +39,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
   const resetState = () => {
     setSelectedFile(null);
     setRecognizedImage(null);
+    setSelectionError(null);
     clearOCRState();
   };
 
@@ -43,23 +49,26 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
     onClose();
   };
 
-  // 文件选择
-  const handleFileSelect = (file: File) => {
+  // 选中图片：文件选择、拖拽和粘贴共用同一条校验路径
+  const selectFile = useCallback((file: File) => {
     const error = validateImage(file);
     if (error) {
-      alert(error.message);
+      setSelectionError(error.message);
       return;
     }
+    setSelectionError(null);
     setSelectedFile(file);
     clearOCRState();
-  };
+  }, [clearOCRState]);
 
   // 点击选择文件
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      handleFileSelect(file);
+      selectFile(file);
     }
+    // 允许再次选择同一文件
+    e.target.value = '';
   };
 
   // 拖拽处理
@@ -80,13 +89,34 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
 
     const file = e.dataTransfer.files?.[0];
     if (file) {
-      handleFileSelect(file);
+      selectFile(file);
     }
   };
 
+  // 弹窗内直接粘贴图片：载入预览，由用户确认后再识别
+  useEffect(() => {
+    if (!isOpen) return;
+    const handlePaste = (event: ClipboardEvent) => {
+      if (busy) return;
+      const file = clipboardImageFile(event.clipboardData);
+      if (!file) return;
+      event.preventDefault();
+      selectFile(file);
+    };
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
+  }, [isOpen, busy, selectFile]);
+
+  // 编辑页在弹窗关闭时粘贴的图片：挂载后直接作为待识别图片
+  useEffect(() => {
+    if (!isOpen || !initialFile) return;
+    selectFile(initialFile);
+  }, [isOpen, initialFile, selectFile]);
+
   // 开始识别
   const handleRecognize = async () => {
-    if (!selectedFile) return;
+    if (!selectedFile || busy) return;
+    setSelectionError(null);
     const image = await recognizeImage(selectedFile);
     setRecognizedImage(image);
   };
@@ -156,15 +186,15 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
                     onClick={() => fileInputRef.current?.click()}
                     className={`border-2 border-dashed rounded-lg p-12 text-center cursor-pointer transition-colors ${
                       dragActive
-                        ? 'border-highlight bg-blue-50'
-                        : 'border-barline hover:border-highlight hover:bg-gray-50'
+                        ? 'border-highlight bg-selection'
+                        : 'border-barline hover:border-highlight hover:bg-canvas'
                     }`}
                   >
                     <div className="space-y-3">
                       <div className="text-6xl">📷</div>
                       <div>
                         <p className="text-lg font-medium text-ink">
-                          拖拽图片到此处或点击选择文件
+                          拖拽图片到此处、点击选择文件，或直接粘贴图片
                         </p>
                         <p className="text-sm text-played mt-2">
                           支持 JPG、PNG、WebP 格式，最大 10MB
@@ -183,13 +213,19 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
 
                 {/* 图片预览 */}
                 {selectedFile && (
-                  <ImagePreview file={selectedFile} onRemove={() => setSelectedFile(null)} />
+                  <ImagePreview
+                    file={selectedFile}
+                    onRemove={() => {
+                      setSelectedFile(null);
+                      clearOCRState();
+                    }}
+                  />
                 )}
 
                 {/* 错误提示 */}
-                {ocrError && (
-                  <div className="bg-red-50 border border-red-200 rounded-md p-4">
-                    <p className="text-sm font-medium text-red-800">❌ {ocrError.message}</p>
+                {(selectionError || ocrError) && (
+                  <div className="bg-error-soft border border-error-mark rounded-md p-4">
+                    <p className="text-sm font-medium text-error">❌ {selectionError ?? ocrError?.message}</p>
                   </div>
                 )}
               </div>
@@ -208,25 +244,28 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
 
         {/* 底部操作栏（仅在未识别时显示） */}
         {!ocrResult && ocrStatus !== 'done' && (
-          <div className="flex shrink-0 justify-end gap-3 border-t border-barline bg-paper px-6 py-4">
-            <button
-              onClick={handleClose}
-              className="px-4 py-2 border border-barline text-ink rounded-md hover:bg-gray-50 transition-colors"
-            >
-              取消
-            </button>
-            <button
-              onClick={handleRecognize}
-              disabled={
-                !selectedFile ||
-                ocrStatus === 'preprocessing' ||
-                ocrStatus === 'recognizing' ||
-                ocrStatus === 'postprocessing'
-              }
-              className="px-4 py-2 bg-highlight text-white rounded-md hover:bg-opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              开始识别
-            </button>
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-barline bg-paper px-6 py-4">
+            <PromptCopyAction />
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleClose}
+                className="px-4 py-2 border border-barline text-ink rounded-md hover:bg-canvas transition-colors"
+              >
+                取消
+              </button>
+              <button
+                onClick={handleRecognize}
+                disabled={
+                  !selectedFile ||
+                  ocrStatus === 'preprocessing' ||
+                  ocrStatus === 'recognizing' ||
+                  ocrStatus === 'postprocessing'
+                }
+                className="px-4 py-2 primary-action rounded-md"
+              >
+                开始识别
+              </button>
+            </div>
           </div>
         )}
     </Modal>

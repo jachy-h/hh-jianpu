@@ -1,4 +1,5 @@
 export { default as ScoreView } from './ScoreView.js';
+export type { ScoreViewProps } from './ScoreView.js';
 export { default as MeasureView } from './MeasureView.js';
 export { default as NoteView } from './NoteView.js';
 export { createSlurSegments } from './slur-segments.js';
@@ -12,3 +13,11 @@ export type { PitchSample, PitchOverlaySnapshot, PitchOverlaySource } from './pi
 
 export { RunningCat, RUNNING_CAT_FRAMES, RUNNING_CAT_GEOMETRY } from './RunningCat.js';
 export type { RunningCatProps } from './RunningCat.js';
+export { RUNNING_CAT_ANCHOR_GAP, RUNNING_CAT_BOTTOM_SPACE } from './PlaybackCursor.js';
+export { startCursorAnimation } from './cursor-animation.js';
+export { isPlaybackJump, playbackScrollTop, smoothScrollStep } from './playback-scroll.js';
+export { createFollowResumeTimer } from './follow-resume.js';
+
+export { readDesignColor } from './score-colors.js';
+
+export { ScoreExcerpt } from './ScoreExcerpt.js';

@@ -1,6 +1,9 @@
 export { getScoreVoices, durationInBeats, isLyricNote, getMeasureTimeSignatures } from './music.js';
 export { parse } from './parser/index.js';
 export { createLayout } from './renderer/index.js';
+export type { LayoutConfig } from './renderer/index.js';
+export { LAYOUT_TUNING } from './renderer/layout-tuning.js';
+export type { LayoutTuning } from './renderer/layout-tuning.js';
 export {
   createNoteMetrics,
   lineCountForBase,
@@ -29,3 +32,21 @@ export { scheduleNotes, selectMeasureSegment, activeNoteIndices, sustainingNotes
 export { resolveTimeCursor } from './renderer/time-cursor.js';
 export type { TimeCursor } from './renderer/time-cursor.js';
 export type { PlaybackPosition } from './player/position.js';
+
+export { calculateNoteBoundingBox } from './renderer/bounding-box.js';
+export {
+  extractDifficulty,
+  DIFFICULTY_DIMENSIONS,
+  DIFFICULTY_INSTRUMENTS,
+  DIFFICULTY_MAX_STARS,
+  DIFFICULTY_PROFILES,
+} from './difficulty/index.js';
+export type {
+  DifficultyDimension,
+  DifficultyFeatures,
+  DifficultyFlag,
+  DifficultyInstrument,
+  DifficultyProfile,
+  ExtractedDifficulty,
+  ExtractedDifficultyDimension,
+} from './difficulty/index.js';

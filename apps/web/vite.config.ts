@@ -1,17 +1,14 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import glbInline from './vite-plugin-glb-inline';
-import audioInline from './vite-plugin-audio-inline';
 import appVersion from './vite-plugin-app-version';
 import { createScoreLibraryMiddleware } from './server/score-library/api.mjs';
+import { createArtworkStudioMiddleware } from './server/artwork-studio/api.mjs';
 import { GOATCOUNTER_COUNT_ENDPOINT } from './src/analyticsConfig';
 
 export default defineConfig({
   // GitHub Pages 部署时使用仓库名作为 base 路径, 这里用子域名了，所以直接设置为根路径
   base: '/',
   plugins: [
-    glbInline(),
-    audioInline(),
     appVersion(),
     react(),
     {
@@ -20,6 +17,10 @@ export default defineConfig({
         server.middlewares.use(createScoreLibraryMiddleware({
           // 资源文件在 Vite root 之外，写入后主动失效模块缓存，确保刷新能读到新数据。
           onLibraryUpdated: () => server.moduleGraph.invalidateAll(),
+        }));
+        server.middlewares.use(createArtworkStudioMiddleware({
+          // 导入新插画会改写 xiaoArtworks.ts，失效模块缓存让实验室选项立即刷新。
+          onArtworkImported: () => server.moduleGraph.invalidateAll(),
         }));
       },
       transformIndexHtml() {

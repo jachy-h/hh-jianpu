@@ -22,7 +22,7 @@ export interface PillSelectProps<T extends string> {
 export const ChevronIcon: React.FC<{ open: boolean }> = ({ open }) => (
   <svg
     viewBox="0 0 24 24"
-    className={`h-3 w-3 shrink-0 text-stone-400 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+    className={`h-3 w-3 shrink-0 text-secondary transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
     fill="none"
     stroke="currentColor"
     strokeWidth="2"
@@ -33,7 +33,7 @@ export const ChevronIcon: React.FC<{ open: boolean }> = ({ open }) => (
 );
 
 const CheckIcon: React.FC = () => (
-  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 text-[#e2785c]" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 text-link" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
     <path d="m5 12 4.5 4.5L19 7" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
@@ -145,10 +145,10 @@ export const PillSelect = <T extends string>({
     options.map((option, index) => {
       const active = option.value === value;
       const rowBackground = index === highlighted
-        ? 'bg-white/85'
+        ? 'bg-selection-hover'
         : active
-          ? 'bg-white/75'
-          : 'bg-white/55';
+          ? 'bg-selection'
+          : 'bg-paper';
       return (
         <button
           key={option.value}
@@ -157,13 +157,13 @@ export const PillSelect = <T extends string>({
           aria-selected={active}
           onMouseEnter={() => setHighlighted(index)}
           onClick={() => choose(option)}
-          className={`flex w-full items-center justify-between gap-4 rounded-xl px-3 py-2 text-left transition ${rowBackground} ${
-            active ? 'text-stone-900' : 'text-stone-600'
-          } hover:bg-white/85`}
+          className={`flex w-full items-center justify-between gap-4 rounded-md px-3 py-2 text-left transition ${rowBackground} ${
+            active ? 'text-ink' : 'text-secondary'
+          } hover:bg-selection-hover`}
         >
           <span className="min-w-0">
             <span className="block text-xs font-semibold">{option.label}</span>
-            {option.hint && <span className="mt-0.5 hidden text-[10px] font-normal text-stone-400 sm:block">{option.hint}</span>}
+            {option.hint && <span className="mt-0.5 hidden text-[10px] font-normal text-secondary sm:block">{option.hint}</span>}
           </span>
           {active && <CheckIcon />}
         </button>
@@ -181,7 +181,7 @@ export const PillSelect = <T extends string>({
         aria-controls={open ? listID : undefined}
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
-        className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-stone-300/80 bg-white/80 px-2.5 text-xs font-medium text-stone-700 shadow-sm outline-none transition hover:bg-white focus-visible:border-stone-400 focus-visible:ring-2 focus-visible:ring-[#e2785c]/40 disabled:cursor-not-allowed disabled:opacity-40 sm:px-3 ${className}`}
+        className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap field-control px-2.5 text-xs font-medium disabled:cursor-not-allowed sm:px-3 ${className}`}
       >
         <span>{selected?.label}</span>
         <ChevronIcon open={open} />
@@ -190,7 +190,7 @@ export const PillSelect = <T extends string>({
       {open && isMobile && typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[60] flex items-end justify-center bg-stone-900/20 p-3"
+            className="fixed inset-0 z-[60] flex items-end justify-center bg-scrim/30 p-3"
             onPointerDown={(event) => {
               if (event.target === event.currentTarget) close();
             }}
@@ -198,15 +198,15 @@ export const PillSelect = <T extends string>({
             <div
               ref={sheetRef}
               tabIndex={-1}
-              className="w-full max-w-sm overflow-hidden rounded-3xl border border-white/80 bg-[#f8f4e9]/95 shadow-[0_24px_60px_-20px_rgba(55,62,48,0.65)] outline-none backdrop-blur-xl"
+              className="w-full max-w-sm overflow-hidden rounded-lg border border-divider bg-paper outline-none"
             >
               <div className="flex items-center justify-between px-4 pb-1 pt-3">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">{label}</span>
+                <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-secondary">{label}</span>
                 <button
                   type="button"
                   aria-label="关闭"
                   onClick={() => close()}
-                  className="grid h-7 w-7 place-items-center rounded-full text-stone-400 transition hover:bg-white/70 hover:text-stone-700"
+                  className="grid h-7 w-7 place-items-center rounded-full text-secondary transition hover:bg-selection hover:text-ink"
                 >
                   ×
                 </button>
@@ -229,7 +229,7 @@ export const PillSelect = <T extends string>({
           id={listID}
           role="listbox"
           aria-label={label}
-          className={`absolute z-50 min-w-full w-max max-w-[min(18rem,calc(100vw-2rem))] space-y-0.5 overflow-y-auto rounded-2xl border border-white/80 bg-[#f8f4e9]/95 p-1.5 shadow-[0_18px_45px_-18px_rgba(55,62,48,0.55)] backdrop-blur-xl ${
+          className={`absolute z-50 min-w-full w-max max-w-[min(18rem,calc(100vw-2rem))] space-y-0.5 overflow-y-auto rounded-md border border-divider bg-paper p-1.5 shadow-sm ${
             placement === 'bottom'
               ? `top-full mt-2 ${forcedLandscape ? 'max-h-[min(20rem,50vw)]' : 'max-h-[min(20rem,50vh)]'}`
               : `bottom-full mb-2 ${forcedLandscape ? 'max-h-[min(16rem,60vw)]' : 'max-h-[min(16rem,48vh)]'}`

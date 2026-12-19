@@ -12,6 +12,7 @@ import { melodyOnly } from "./melody";
 import type { OcrBackend } from "./engine/ocr";
 import type { RecognizedScore, StaffRow } from "./engine/types";
 import { recognizeGeometry, type GeometryRow } from "./geometry/recognize";
+import { maskFingeringCards } from "./geometry/fingering";
 import { faintBarCandidate, printedCandidate, type ContrastCandidate, type PrintedCandidate } from "./geometry/candidates";
 import { pairedSamePitchArches, recheckPrintedText, serializeScore } from "./fuse/serialize";
 import { protectedMeasureIndexes, recognizePrintedGroups } from "./fuse/printed-repair";
@@ -70,7 +71,7 @@ export async function recognizeDocument(
   const report = createProgressReporter(options.onProgress);
   report('decode', 0.01, '正在读取图片');
   const decodeStart = performance.now();
-  const rgba = await decodeToImage(bytes, mime);
+  const rgba = maskFingeringCards(await decodeToImage(bytes, mime));
   const bin = rgbaToBinary(rgba.data, rgba.width, rgba.height);
   const gray = { data: toGray(rgba.data, rgba.width, rgba.height), width: rgba.width, height: rgba.height };
   const decodeMs = performance.now() - decodeStart;

@@ -113,6 +113,63 @@ describe('Player lifecycle and musical timing', () => {
     expect(player.getPlaybackPosition()).toBeNull();
   });
 
+  it('保留停止前的录音进度，按整首演奏拍数计入休止、延音和反复', async () => {
+    const player = new Player();
+    player.loadScore(parse('Q ||: 1 0 | 3 - :|| 5 6 |').score!);
+    player.setMetronomeEnabled(false);
+    audio.transport.ticks = 0;
+    await player.play(2);
+    audio.transport.ticks = 192;
+    expect(player.getPlaybackProgress()).toBe(0);
+    audio.transport.ticks = 192 * 4;
+    player.pause();
+    player.setTempo(60);
+    expect(player.getPlaybackProgress()).toBe(0.2);
+    await player.play();
+    audio.transport.ticks = 192 * 7;
+    player.stop();
+    audio.transport.ticks = 0;
+    expect(player.getPlaybackProgress()).toBe(0.5);
+    player.stop();
+    expect(player.getPlaybackProgress()).toBe(0.5);
+    player.dispose();
+  });
+
+  it('选中中段时从区间起点计进度，回绕后最多累计一个区间', async () => {
+    const player = makePlayer();
+    player.setLoopRange({ startMeasure: 2, endMeasure: 2 });
+    player.setMetronomeEnabled(false);
+    audio.transport.ticks = 0;
+    await player.play();
+    expect(player.getPlaybackProgress()).toBe(0);
+    audio.transport.ticks = 192;
+    expect(player.getPlaybackProgress()).toBe(0.125);
+    const loopEnd = audio.transport.on.mock.calls[0][1] as (time: number) => void;
+    loopEnd(2);
+    audio.draw.splice(0).forEach(callback => callback());
+    audio.transport.ticks = 0;
+    expect(player.getPlaybackProgress()).toBe(0.5);
+    loopEnd(4);
+    audio.draw.splice(0).forEach(callback => callback());
+    audio.transport.ticks = 192;
+    player.stop();
+    expect(player.getPlaybackProgress()).toBe(0.5);
+    player.dispose();
+  });
+
+  it('正常播到曲末时保留 100% 进度，即使时钟随后复位', async () => {
+    const player = makePlayer();
+    player.setMetronomeEnabled(false);
+    audio.transport.ticks = 0;
+    await player.play();
+    const endEvents = audio.events.filter(event => event.time === '1536i');
+    endEvents.forEach(event => event.callback(4));
+    audio.draw.splice(0).forEach(callback => callback());
+    expect(player.status).toBe('idle');
+    expect(player.getPlaybackProgress()).toBe(1);
+    player.dispose();
+  });
+
   it('does not let a second instance cancel the active Web transport', async () => {
     const first = makePlayer(); const second = makePlayer();
     first.setLoopRange({ startMeasure: 1, endMeasure: 1 });

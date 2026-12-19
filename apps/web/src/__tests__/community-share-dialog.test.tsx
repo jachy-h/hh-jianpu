@@ -1,0 +1,61 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('react-dom', async () => {
+  const actual = await vi.importActual<typeof import('react-dom')>('react-dom');
+  return { ...actual, createPortal: (node: React.ReactNode) => node };
+});
+
+vi.mock('react-router-dom', () => ({
+  Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode } & Record<string, unknown>) => (
+    <a href={to} {...rest}>{children}</a>
+  ),
+}));
+
+import CommunityShareDialog from '../components/CommunityScores/CommunityShareDialog';
+import { communityText as copy } from '../communityScoresConfig';
+
+const SCORE = {
+  id: 'm_abc',
+  title: '分享测试曲',
+  source: '1 2 3 4 |',
+  createdAt: 1,
+  updatedAt: 2,
+};
+
+describe('分享曲谱弹窗', () => {
+  it('首屏展示分享方式选择与统一关闭入口，不包含退出社区账号按钮', () => {
+    vi.stubGlobal('document', { body: {} });
+    try {
+      const html = renderToStaticMarkup(
+        <CommunityShareDialog
+          score={SCORE}
+          onClose={() => undefined}
+          onPracticeCard={() => undefined}
+          onViewCommunity={() => undefined}
+        />,
+      );
+      expect(html).toContain(copy.share);
+      expect(html).toContain('分享测试曲');
+      expect(html).toContain('role="tablist"');
+      expect(html).toContain('role="tab"');
+      expect(html).toContain('aria-selected="true"');
+      expect(html).toContain('aria-controls="community-share-panel-community"');
+      expect(html).toContain('aria-controls="community-share-panel-card"');
+      expect(html).toContain(copy.shareToCommunity);
+      expect(html).toContain(copy.practiceCard);
+      expect(html).toContain(copy.shareToCommunityHint);
+      expect(html).toContain(copy.shareStepCommunity);
+      expect(html).toContain(`aria-label="${copy.close}"`);
+      expect(html).not.toContain(copy.switchAccount);
+      expect(html).not.toContain('退出社区账号');
+      expect(copy.immutableNotice).toContain('不可修改');
+      expect(copy.immutableNotice).toContain('新的社区曲谱');
+      expect('overwrite' in copy).toBe(false);
+      expect('saveAs' in copy).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

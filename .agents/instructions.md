@@ -139,6 +139,13 @@ export { parse } from './parser.js';
 export * from './types.js';
 ```
 
+### 固定文案与配置
+
+- ✅ **集中配置**: 面向用户的固定文案（鼓励语、海报短句、提示语、帮助话术等）和可调参数，统一放在 `apps/web/src/*Config.ts` 或同目录的独立配置文件中，例如 `config.ts`（应用常量）、`practiceConfig.ts`（练习鼓励语）、`practiceQuotes.ts`（练习海报短句）、`analyticsConfig.ts`（站点统计）。
+- ✅ **单一信源**: 新增或修改固定文案时只改配置文件，组件通过 import 读取，不在 JSX、事件处理或工具函数里复制同一份文案。
+- ✅ **组件保持轻量**: 组件只负责读取配置并渲染，挑选/计算逻辑可以跟配置放在同一文件（如 `practiceEncouragementForCount`、`getPracticeQuote`），方便测试。
+- ✅ **例外**: 单个按钮、标签等一次性短文本可以留在组件内；一旦成组出现、需要复用或需要统一调整措辞，就抽到配置文件。
+
 ---
 
 ## 架构指南
@@ -408,9 +415,29 @@ pnpm release [patch|minor|major|X.Y.Z] [--yes] [--issue=N]
 
 ---
 
+## Supabase 操作
+
+- 需要操作 Supabase（迁移、RPC、表结构、测试 SQL、Edge Function 等）时，**直接使用 supabase CLI 帮用户完成**，例如 `supabase db query --remote --file <path> --yes`、`supabase migration list --remote`、`supabase functions deploy ...`；不要只给出手动 Dashboard / SQL Editor 步骤让用户代为执行。
+- 当前仓库已关联生产项目 `hhjianpu (aplmbczsugxfgjtczltv)`。远端 migration 历史为空时不要直接 `supabase db push`（会重跑历史迁移）；按顺序用 `db query --remote --file` 执行待应用单个迁移，并对生产有风险的操作先说明将要执行的命令与影响。
+- SQL 测试脚本以事务包裹并 `rollback`，可用 `supabase db query --remote --yes --file supabase/tests/<name>.sql` 执行，执行后核对无测试数据残留。
+
 ## 通用 UI 组件
 
-### ButtonTip（带悬浮提示的按钮）
+### Tooltip（全局统一悬浮提示）
+
+```tsx
+<Tooltip content="保存到分类" placement="top">
+  <button type="button">保存</button>
+</Tooltip>
+```
+
+**主要 props**: `content`(必填), `placement`(top/bottom/left/right，默认 top), `tone`(default/light，默认 default), `trigger`(hover/click，默认 hover), `disabled`
+
+- 气泡通过 Portal 挂到最近的弹窗根节点或 `document.body`，不会被列表行等 `overflow-hidden` 容器裁切；定位、翻转、避让与箭头统一由 `@floating-ui/react-dom` 处理。
+- 直接用 `Tooltip` 包裹交互按钮、图标或截断文本；不要再写原生 `title` 提示（表单原生校验输入除外）。
+- `ButtonTip`、`TextTip` 保留为兼容适配层，内部同样走 `Tooltip`；新代码优先使用 `Tooltip`。
+
+### ButtonTip（带悬浮提示的按钮，兼容保留）
 
 ```tsx
 <ButtonTip tipContent="播放音乐" onClick={handlePlay} variant="primary">播放</ButtonTip>
@@ -418,10 +445,10 @@ pnpm release [patch|minor|major|X.Y.Z] [--yes] [--issue=N]
 
 **主要 props**: `tipContent`(必填), `position`(默认 bottom), `variant`(primary/secondary/ghost/danger/nude), `size`(sm/md/lg)
 
-### TextTip（悬浮提示文本）
+### TextTip（悬浮提示文本，兼容保留）
 
 ```tsx
-<TextTip tipContent="每 30 秒自动保存" color="text-green-600">已自动保存</TextTip>
+<TextTip tipContent="每 30 秒自动保存" color="text-success">已自动保存</TextTip>
 ```
 
 ---

@@ -4,13 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./colors.css": "./dist/colors.css",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node -e \"require('fs').copyFileSync('src/style.css', 'dist/style.css'); require('fs').cpSync('src/assets', 'dist/assets', {recursive:true})\"",
+    "build": "tsc -p tsconfig.json && node -e \"require('fs').copyFileSync('src/style.css', 'dist/style.css'); require('fs').copyFileSync('src/colors.css', 'dist/colors.css'); require('fs').cpSync('src/assets', 'dist/assets', {recursive:true})\"",
     "lint": "eslint src/",
     "test": "vitest run --passWithNoTests"
   },

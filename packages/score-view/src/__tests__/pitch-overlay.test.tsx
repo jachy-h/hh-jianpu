@@ -25,10 +25,28 @@ describe('谱面音高叠加层', () => {
       <ScoreView score={score} currentNoteIndex={-1} width={600}
         pitchOverlay={sourceOf({ active: true, samples, revealTime: null })} />,
     );
-    expect(html).toContain('#16A34A');
-    expect(html).toContain('#2563EB');
-    expect(html).toContain('stroke-width="1.8"');
+    expect(html).toContain('var(--hh-success-text)');
+    expect(html).toContain('var(--hh-link)');
+    expect(html).toContain('stroke-width="1.8" stroke-dasharray="5 3"');
     expect(html).toContain('stroke-width="2.2"');
+  });
+
+  it('仅当前小节有淡蓝底，当前音符有独立轮廓和状态', () => {
+    const score = parse('Q 1 2 3 4 | 5 6 7 1 ||').score!;
+    const html = renderToStaticMarkup(<ScoreView score={score} currentNoteIndex={5} width={600} />);
+    expect(html.match(/data-current-measure=/g)).toHaveLength(1);
+    expect(html).toContain('data-current-measure="2"');
+    expect(html).toContain('aria-current="true"');
+    expect(html).toContain('fill="var(--hh-note-active)" stroke="var(--hh-note-outline)"');
+  });
+
+  it('录音调号覆盖时按录音调号绘制正确音高', () => {
+    const score = parse('Q 1 2 3 4 | 5 6 7 1 |').score!;
+    const render = (key?: 'G') => renderToStaticMarkup(
+      <ScoreView score={score} currentNoteIndex={-1} width={600}
+        pitchOverlay={sourceOf({ active: true, samples, revealTime: null, ...(key ? { key } : {}) })} />,
+    );
+    expect(render('G')).not.toBe(render());
   });
 
   it('偏差提示用音分和音程描述音准', () => {
@@ -45,8 +63,8 @@ describe('谱面音高叠加层', () => {
       <ScoreView score={score} currentNoteIndex={-1} width={600}
         pitchOverlay={sourceOf({ active: true, samples, revealTime: -1 })} />,
     );
-    expect(html).toContain('#16A34A');
-    expect(html).not.toContain('#2563EB');
+    expect(html).toContain('var(--hh-success-text)');
+    expect(html).not.toContain('var(--hh-link)');
   });
 
   it('没有激活的录音时不渲染叠加层', () => {
@@ -55,8 +73,8 @@ describe('谱面音高叠加层', () => {
       <ScoreView score={score} currentNoteIndex={-1} width={600}
         pitchOverlay={sourceOf({ active: false, samples, revealTime: null })} />,
     );
-    expect(html).not.toContain('#16A34A');
-    expect(html).not.toContain('#2563EB');
+    expect(html).not.toContain('var(--hh-success-text)');
+    expect(html).not.toContain('var(--hh-link)');
   });
 
   it('双声部曲谱暂不渲染音高线', () => {
@@ -65,7 +83,7 @@ describe('谱面音高叠加层', () => {
       <ScoreView score={score} currentNoteIndex={-1} width={600}
         pitchOverlay={sourceOf({ active: true, samples, revealTime: null })} />,
     );
-    expect(html).not.toContain('#16A34A');
-    expect(html).not.toContain('#2563EB');
+    expect(html).not.toContain('var(--hh-success-text)');
+    expect(html).not.toContain('var(--hh-link)');
   });
 });

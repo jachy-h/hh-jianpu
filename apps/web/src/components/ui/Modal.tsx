@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 interface ModalProps {
   readonly open: boolean;
   readonly onClose: () => void;
-  /** 回车确认：焦点不在输入控件或按钮上时，按回车执行主操作。 */
+  /** 回车（overlay 变体也含空格）确认：焦点不在输入控件或按钮上时执行主操作。 */
   readonly onConfirm?: () => void;
   readonly labelledBy?: string;
   readonly describedBy?: string;
@@ -17,12 +17,17 @@ interface ModalProps {
    * overlay：自绘遮罩，用于需要与页面层叠配合的动效弹窗（如彩带）。
    */
   readonly variant?: 'dialog' | 'overlay';
+  /**
+   * 关闭后优先把焦点交给该函数返回的元素；返回空时回到打开前的焦点。
+   * 用于从播放条打开的设置弹窗回到播放区等“操作入口不在编辑区”的场景。
+   */
+  readonly returnFocus?: () => HTMLElement | null;
   readonly children: React.ReactNode;
 }
 
 const INTERACTIVE_SELECTOR = 'button, a, input, textarea, select, [contenteditable="true"], [data-modal-enter-ignore]';
 
-const DIALOG_BASE_CLASS = 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl border border-barline bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/40 open:flex';
+const DIALOG_BASE_CLASS = 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col overflow-hidden rounded-lg border border-divider bg-paper p-0 text-ink shadow-sm backdrop:bg-scrim/45 open:flex';
 
 const isInteractiveTarget = (target: EventTarget | null): boolean => (
   target instanceof HTMLElement && Boolean(target.closest(INTERACTIVE_SELECTOR))
@@ -31,6 +36,7 @@ const isInteractiveTarget = (target: EventTarget | null): boolean => (
 /**
  * 统一弹窗：原生 <dialog> 自带焦点约束、Escape 关闭与顶层显示。
  * 确认型弹窗传入 onConfirm 后，回车等同于主操作；
+ * overlay 变体因焦点落在弹窗根节点上，空格也可确认。
  * 主按钮可加 data-modal-autofocus，打开时自动聚焦，回车即触发。
  */
 const Modal: React.FC<ModalProps> = ({
@@ -42,17 +48,55 @@ const Modal: React.FC<ModalProps> = ({
   className = '',
   closeOnBackdrop = true,
   variant = 'dialog',
+  returnFocus,
   children,
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   const onConfirmRef = useRef(onConfirm);
+  const returnFocusRef = useRef(returnFocus);
+  const focusBeforeOpenRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     onCloseRef.current = onClose;
     onConfirmRef.current = onConfirm;
+    returnFocusRef.current = returnFocus;
   });
+
+  // 记录打开前的焦点，关闭后恢复；二级弹窗打开时由二级弹窗接管恢复。
+  useEffect(() => {
+    if (!open) return;
+    const active = document.activeElement;
+    focusBeforeOpenRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    return () => {
+      const previous = focusBeforeOpenRef.current;
+      focusBeforeOpenRef.current = null;
+      window.requestAnimationFrame(() => {
+        const preferred = returnFocusRef.current?.();
+        if (preferred?.isConnected) {
+          // 已经有新的弹层拿到焦点时不抢回，避免关闭时连带打开的下一个弹窗失焦。
+          const activeElement = document.activeElement;
+          if (activeElement instanceof HTMLElement
+            && activeElement !== preferred
+            && activeElement.closest('dialog[open], [role="dialog"][aria-modal="true"]')) return;
+          preferred.focus({ preventScroll: true });
+          return;
+        }
+        if (!previous?.isConnected) return;
+        const activeElement = document.activeElement;
+        // 原生 <dialog> 已把焦点还给入口，或用户已点选其他控件时保持现状；
+        // 同时关闭多层弹窗时，上一层留下的隐藏节点不算有效焦点。
+        const activeInClosedDialog = activeElement instanceof HTMLElement
+          && Boolean(activeElement.closest('dialog:not([open])'));
+        if (activeElement instanceof HTMLElement
+          && activeElement !== previous
+          && activeElement !== document.body
+          && !activeInClosedDialog) return;
+        previous.focus({ preventScroll: true });
+      });
+    };
+  }, [open]);
 
   useEffect(() => {
     if (variant !== 'dialog') return;
@@ -81,9 +125,12 @@ const Modal: React.FC<ModalProps> = ({
         onCloseRef.current();
         return;
       }
-      if (event.key !== 'Enter' || !onConfirmRef.current || event.isComposing || event.repeat) return;
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if (!onConfirmRef.current || event.isComposing || event.repeat) return;
       if (isInteractiveTarget(event.target)) return;
       event.preventDefault();
+      // 空格在编辑页是播放/暂停快捷键，确认关闭后不再让页面响应。
+      event.stopPropagation();
       onConfirmRef.current();
     };
     document.addEventListener('keydown', handleKeyDown);

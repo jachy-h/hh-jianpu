@@ -64,6 +64,9 @@ jobs:
         run: pnpm check:boundaries
 
       - name: Build web application
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: pnpm build:web
 
       - name: Upload artifact

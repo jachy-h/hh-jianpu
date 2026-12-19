@@ -1,4 +1,4 @@
-import { parse, scheduleNotes, type Score } from '@hh-jianpu/core';
+import { KEY_SEMITONE_OFFSET, midiToNote, noteToAbsoluteMidi, parse, scheduleNotes, type KeyName, type Note, type Score } from '@hh-jianpu/core';
 
 const PITCH_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 
@@ -6,10 +6,31 @@ export function formatFollowPitch(midi: number): string {
   return `${PITCH_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
 }
 
-export interface FollowNote {
+export type FollowNotation = Pick<Note, 'pitch' | 'octave' | 'accidental'>;
+
+export function followNotation(midi: number, key: KeyName): FollowNotation {
+  return midiToNote(midi - KEY_SEMITONE_OFFSET[key]);
+}
+
+export function followOctaveLabel(octave: number): string {
+  if (octave === 0) return '中音';
+  if (octave === -1) return '低音';
+  if (octave === 1) return '高音';
+  return `${octave < 0 ? '低' : '高'} ${Math.abs(octave)} 个八度`;
+}
+
+export function followAccidental(accidental: FollowNotation['accidental']): string {
+  return accidental === 'sharp' ? '♯' : accidental === 'flat' ? '♭' : accidental === 'natural' ? '♮' : '';
+}
+
+export interface FollowPitch {
+  readonly midi: number;
+  readonly notation: FollowNotation;
+}
+
+export interface FollowNote extends FollowPitch {
   readonly index: number;
   readonly pitch: string;
-  readonly midi: number;
 }
 
 export interface FollowFrame {
@@ -25,15 +46,20 @@ interface SoundingNote {
 
 /** 复用实际发声事件；休止和断奏间隙不亮，长音继承播放器合并后的时值。 */
 export function createFollowTimeline(score: Score): FollowFrame[] {
+  const key = score.metadata.key;
   const events: SoundingNote[] = scheduleNotes(score).flatMap(event => {
     if (event.voiceId === 'lower' || event.frequency === null) return [];
     const start = Math.max(0, event.startBeat);
     const end = event.startBeat + (event.soundingDurationBeats ?? event.durationBeats);
     if (end <= start) return [];
     const midi = Math.round(69 + 12 * Math.log2(event.frequency / 440));
+    const written = event.note.type === 'note' ? event.note : null;
+    const notation = written && noteToAbsoluteMidi(written, KEY_SEMITONE_OFFSET[key]) === midi
+      ? { pitch: written.pitch, octave: written.octave, accidental: written.accidental }
+      : followNotation(midi, key);
     return [{
       start, end,
-      note: { index: event.index, pitch: formatFollowPitch(midi), midi },
+      note: { index: event.index, pitch: formatFollowPitch(midi), midi, notation },
     }];
   }).sort((a, b) => a.start - b.start);
 

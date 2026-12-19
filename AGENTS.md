@@ -57,6 +57,7 @@ pnpm lint         # Lint 检查
 - 接口用 `interface`，命名 `PascalCase`
 - 函数 `camelCase`，常量 `UPPER_SNAKE_CASE`
 - React: 箭头函数 + `React.FC`，`handle` 前缀事件处理
+- 固定配置文案（鼓励语、海报短句、提示语等）放独立配置文件，不在组件里硬编码
 - Commit: Conventional Commits (`feat:`, `fix:`, `docs:`, etc.)
 
 ### 工作流
@@ -84,6 +85,12 @@ pnpm lint         # Lint 检查
 - 不要主动提交commit, 只有在用户要求时才会提交
 - 不要绕过 `pnpm release` 手工改版本号、打标签或推送发布
 
+## 本地开发服务与端口
+
+- 未经用户明确同意，不得启动新的本地服务或绑定新端口，包括用于开发、预览、临时测试和浏览器验证的服务。
+- 需要浏览器验证时，先检查并复用已经运行的本项目服务。目前优先检查 `http://127.0.0.1:4000`。
+- 如果已有服务不可用，先用无需监听端口的方式完成可做的验证。确实需要新开端口时，说明用途和拟用端口，等待用户确认。
+
 
 > **以上是快速参考。详细规范请阅读 `.agents/instructions.md`。**
 
@@ -105,4 +112,11 @@ For every document you write:
 2. Never produce `.txt`, `.docx`, `.pdf`, `.xlsx`, or other word-processor/office formats unless the user explicitly asks for that format by name.
 3. Keep prose plain and skimmable: headings, short paragraphs, lists, and tables where they help. No screenshots of text, no images of tables.
 4. Put project documents under `docs/` with a descriptive filename in the project's existing style; update the existing file instead of creating a near-duplicate.
+
+## Configuration
+When a tool or project needs to store global (per-user) configuration:
+
+1. Store it under `~/.config/{project}`, where `{project}` is the lowercase project name (for example `~/.config/aspec/`).
+2. Do not put user-level config directly in `~/` as `~/.{project}rc` or `~/.{project}/`; follow the XDG config layout so it is discoverable and easy to back up.
+3. Keep project-specific settings inside the repository (e.g. `aspec.json`, `.pi/settings.json`); `~/.config/{project}` is only for global, machine-local state that must not be committed.
 <!-- aspec:end -->

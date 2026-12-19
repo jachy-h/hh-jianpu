@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>哈哈简谱品牌配色</title>
+<link rel="stylesheet" href="../packages/score-view/src/colors.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--hh-background);color:var(--hh-text-primary);font:15px/1.55 "PingFang SC","Microsoft YaHei",sans-serif}
+main,header{width:min(1040px,92%);margin:auto}
+header,.row,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:76px;font-weight:650;font-size:19px}
+img{width:34px;vertical-align:middle;margin-right:9px}
+small,code,.label{font:12px/1.6 Menlo,monospace;color:var(--hh-text-secondary)}
+.label{letter-spacing:.12em}
+.hero{isolation:isolate;position:relative;overflow:hidden;background:var(--hh-primary-soft);color:var(--hh-text-primary);padding:42px 5%;border-radius:18px}
+.hero svg{position:absolute;height:100%;right:0;top:0;z-index:-1}
+.hero .label{color:var(--hh-text-primary)}
+h1,h2,h3{font-family:"Songti SC","STSong","Noto Serif CJK SC",serif;margin:0}
+h1{font-size:clamp(38px,5vw,62px);letter-spacing:.07em;margin:10px 0}
+p{margin:0}
+.sheet{margin-top:20px;background:var(--hh-surface);border:1px solid var(--hh-border);border-radius:16px;overflow:hidden}
+article{padding:26px 5%}
+h2{text-align:center;font-size:29px;letter-spacing:.16em}
+.meta{color:var(--hh-text-secondary);font-size:14px;margin:4px 0 14px}
+#music{display:grid;grid-template-columns:repeat(4,1fr);row-gap:20px;padding:12px 0}
+.measure{display:flex;justify-content:space-around;position:relative;padding:7px 2px;color:var(--hh-note)}
+.measure:after{content:"";position:absolute;right:0;height:30px;top:calc(50% - 15px);border-right:1px solid var(--hh-barline)}
+.measure:last-child:after{border-right:4px double var(--hh-barline)}
+.measure:has(.now){background:var(--hh-measure-active);border-radius:8px}
+button{font:inherit;cursor:pointer;border:none;background:transparent;color:inherit;border-radius:8px;padding:9px 16px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--hh-focus);outline-offset:3px}
+.note{width:22%;max-width:42px;padding:0;font:600 29px/48px Georgia,serif;position:relative}
+.past{color:var(--hh-played)}
+.note:hover,.toggle[aria-pressed=true]{background:var(--hh-primary-soft);color:var(--hh-link)}
+.note.now{background:var(--hh-note-active);color:var(--hh-note-active-foreground);box-shadow:inset 0 0 0 2px var(--hh-note-outline)}
+.now:after{content:"";position:absolute;bottom:2px;left:15%;width:70%;height:4px;background:var(--hh-beat-active);border-radius:5px}
+nav{background:var(--hh-surface);padding:16px 5%;border-top:1px solid var(--hh-border)}
+.primary{background:var(--hh-primary);color:var(--hh-primary-foreground);font-weight:600}
+.primary:hover{background:var(--hh-primary-hover)}
+.primary:active{background:var(--hh-primary-pressed)}
+.toggle{border:1px solid var(--hh-control-border)}
+.toggle[aria-pressed=true]{border-color:var(--hh-focus)}
+.toggle:hover{background:var(--hh-selection-hover)}
+input{min-width:60px;flex:1;accent-color:var(--hh-primary)}
+section{margin:42px 0}
+h3{font-size:25px}
+#samples{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;margin:20px 0 12px;overflow:hidden;border-radius:12px}
+#samples button{border-radius:0;text-align:left;padding:30px 16px 14px;font-weight:600}
+#samples small{display:block;color:inherit}
+details{border-bottom:1px solid var(--hh-border);padding:16px 0}
+summary{cursor:pointer;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 6px}
+.grid button{background:var(--hh-surface);text-align:left;display:flex;align-items:center;gap:12px;padding:12px}
+.grid button:hover{box-shadow:inset 0 0 0 1px var(--hh-focus)}
+i{flex:none;width:38px;height:44px;border-radius:6px;border:1px solid var(--hh-border)}
+code{display:block;overflow-wrap:anywhere}
+footer{padding:20px 0 44px;color:var(--hh-text-secondary);flex-wrap:wrap}
+#status{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--hh-primary);color:var(--hh-primary-foreground);border-radius:6px;white-space:nowrap}
+#status:not(:empty){padding:10px 16px}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.hero svg{right:-100px}.hero p{max-width:52%}}
+@media(max-width:650px){
+header{height:62px}.label{font-size:10px}.hero{padding:24px 6% 100px}.hero svg{height:135px;top:auto;bottom:-25px;right:-16px}.hero p{max-width:none;font-size:13px}
+#music{grid-template-columns:repeat(2,1fr);row-gap:8px}.note{font-size:24px;line-height:40px}
+article{padding:16px 4%}.meta{font-size:12px;margin-top:10px}
+nav{flex-wrap:wrap;padding:12px 4%}input{order:4;flex-basis:100%}nav small{margin-left:auto}
+#samples{grid-template-columns:repeat(2,1fr)}#samples button:first-child{grid-column:span 2}
+#samples button{padding:12px}.grid{grid-template-columns:1fr}h3{font-size:22px}
+}
+</style>
+<header><span><img src="../apps/web/public/logo.png" alt="">哈哈简谱</span><span class="label">品牌配色　/　COLOR STUDY</span></header>
+<main>
+<div class="hero">
+<svg viewBox="0 0 520 250" aria-hidden="true">
+<circle cx="354" cy="104" r="64" fill="var(--hh-accent)"/>
+<path d="M312 179h100m-56 16h58m-28 16h30" stroke="var(--hh-text-primary)" stroke-width="3" /><text x="354" y="124" text-anchor="middle" font-size="58" fill="var(--hh-text-primary)">5</text>
+</svg>
+<h1>哈哈简谱配色</h1>
+<p>鲜亮蓝用于操作，浅蓝标出当前音符。<br>小猫眼睛的黄色点缀推荐和分享卡，沙金色用于录音完成时的庆祝效果。</p>
+</div>
+<div class="sheet">
+<article>
+<h2>欢乐颂</h2>
+<div class="row meta"><span>1 = C　 4/4　 ♩ = 96</span><span>贝多芬 曲 · 片段</span></div>
+<div id="music"></div>
+</article>
+<nav>
+<button class="primary" id="play">▶　播放</button>
+<button class="toggle" id="loop" aria-pressed="false">循环</button>
+<input type="range" min="0" max="31" value="6" aria-label="定位节拍">
+<small id="position"></small>
+</nav>
+</div>
+<section>
+<div class="row"><h3>品牌色谱</h3><button class="toggle" id="download">查看 CSS</button></div>
+<div id="samples"></div>
+<p>点击色块复制色值，展开下表复制 CSS 变量。点播放或选一个音符，查看蓝底当前音与淡蓝当前小节。</p>
+</section>
+<div id="groups"></div>
+<footer>浅色主题 · 界面与 SVG 共用同一组变量 <small id="contrast"></small></footer>
+</main>
+<div role="status" id="status"></div>
+<script>
+const $ = s => document.querySelector(s)
+const notes='334554321123322–334554321123211–'.split('')
+const music=$('#music'), slider=$('input'), play=$('#play'), loop=$('#loop')
+let index=6, timer, audio, tone
+notes.forEach((note,n)=>{
+  if(n%4===0) music.insertAdjacentHTML('beforeend','<div class="measure"></div>')
+  const b=document.createElement('button')
+  b.className='note'
+  b.textContent=note
+  b.setAttribute('aria-label', '第'+(n+1)+'拍 '+(note==='–'?'延音':note))
+  b.onclick=()=>seek(n)
+  music.lastChild.append(b)
+})
+function draw(){
+  music.querySelectorAll('button').forEach((b,n)=>{
+    b.className='note '+(n===index?'now':n<index?'past':'')
+    b.setAttribute('aria-current',String(index===n))
+  })
+  slider.value=index
+  $('#position').textContent='第 '+(Math.floor(index/4)+1)+' / 8 小节'
+}
+function sound(){
+  tone?.stop()
+  const t=audio.currentTime, gain=audio.createGain()
+  tone=audio.createOscillator()
+  tone.frequency.value=[0,261.63,293.66,329.63,349.23,392][Number(notes[index]==='–'?notes[index-1]:notes[index])]
+  tone.connect(gain).connect(audio.destination)
+  gain.gain.setValueAtTime(0,t)
+  gain.gain.linearRampToValueAtTime(.14,t+.015)
+  const end=t+(notes[index+1]==='–'?1.2:.58)
+  gain.gain.exponentialRampToValueAtTime(.0001,end)
+  tone.start()
+  tone.stop(end)
+}
+function stop(){
+  clearInterval(timer)
+  timer=null
+  tone?.stop()
+  play.textContent='▶　播放'
+}
+function seek(n){stop();index=n;draw()}
+slider.oninput=()=>seek(+slider.value)
+loop.onclick=()=>loop.setAttribute('aria-pressed',String(loop.getAttribute('aria-pressed')!=='true'))
+play.onclick=async()=>{
+  if(timer)return stop()
+  audio??=new AudioContext()
+  await audio.resume()
+  if(timer)return
+
+  play.textContent='Ⅱ　暂停'
+  draw()
+  sound()
+  timer=setInterval(()=>{
+    if(++index===notes.length){
+      if(loop.getAttribute('aria-pressed')==='false'){stop();index=0;draw();return}
+      index=0
+    }
+    draw()
+    if(notes[index]!=='–')sound()
+  },625)
+}
+draw()
+const style=getComputedStyle(document.documentElement)
+const rgb=k=>style.getPropertyValue('--hh-rgb-'+k).trim().split(',').map(Number)
+const value=k=>'#'+rgb(k).map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()
+let timeout
+async function copy(s){
+  try{await navigator.clipboard.writeText(s);$('#status').textContent='已复制 '+s}
+  catch{$('#status').textContent=s}
+  clearTimeout(timeout)
+  timeout=setTimeout(()=>$('#status').textContent='',2000)
+}
+for(const [k,name,fg] of [['primary','主按钮','primary-foreground'],['note-active','当前音符','note-active-foreground'],['accent','珊瑚色','text-primary'],['accent-warm','沙金色','text-primary'],['surface','谱纸','text-primary']]){
+  const b=document.createElement('button')
+  b.style.background=value(k)
+  b.style.color=value(fg)
+  b.innerHTML=name+'<small>'+value(k)+'</small>'
+  b.onclick=()=>copy(value(k))
+  $('#samples').append(b)
+}
+const palette = [
+  'golden-sand', 'coral', 'wild-watermelon', 'peace', 'grisaille', 'orange',
+  'bruschetta-tomato', 'watermelon', 'bay-wharf', 'prestige-blue', 'lime-soap',
+  'french-sky-blue', 'saturated-sky', 'white', 'city-lights', 'ufo-green',
+  'clear-chill', 'bright-greek', 'anti-flash-white', 'twinkle-blue',
+]
+const groups = [
+ ['20 个原始色值', palette.map(name => ['palette-' + name, name.replaceAll('-', ' ').toUpperCase()])],
+ ['背景与文字',[['background','浅灰白'],['surface','谱纸与卡片'],['text-primary','正文'],['text-secondary','辅助文字'],['border','分割线'],['control-border','控件边界']]],
+ ['品牌与交互',[['primary','主操作'],['primary-hover','悬停'],['primary-pressed','按下'],['primary-soft','选中底色'],['accent','珊瑚色'],['accent-warm','沙金色'],['link','链接'],['focus','焦点轮廓']]],
+ ['谱面与反馈',[['note','音符'],['played','已播放'],['note-active','当前音符'],['measure-active','当前小节'],['beat-active','节拍与进度'],['success','正确绿'],['success-text','成功文字'],['error','错误红'],['error-text','错误文字'],['warning-text','提示文字']]],
+]
+for(const [title, items] of groups){
+  const d=document.createElement('details')
+  d.open=true
+  d.innerHTML='<summary>'+title+'</summary><div class="grid"></div>'
+  for(const [name,label] of items){
+    const key=(name.startsWith('palette-')?'--hh-rgb-':'--hh-')+name, hex=value(name)
+    const b=document.createElement('button')
+    b.innerHTML='<i></i><span>'+label+'　<small>'+hex+'</small><code>'+key+'</code></span>'
+    b.firstChild.style.background=hex
+    b.onclick=()=>copy('var('+key+')')
+    d.lastChild.append(b)
+  }
+  $('#groups').append(d)
+}
+$('#download').onclick=()=>location.assign(document.querySelector('link[rel=stylesheet]').href)
+function luminance(key){
+  return rgb(key).reduce((sum,n,index)=>{
+    const c=n/255
+    return sum+[.2126,.7152,.0722][index]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4)
+  },0)
+}
+function ratio(a,b){
+  const values=[luminance(a),luminance(b)].sort((first,second)=>second-first)
+  return ((values[0]+.05)/(values[1]+.05)).toFixed(2)
+}
+$('#contrast').textContent='谱字 '+ratio('note','surface')+':1　当前音 '+ratio('note-active-foreground','note-active')+':1'
+</script>
+</html>

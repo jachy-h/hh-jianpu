@@ -1,11 +1,10 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { createLayout, createNoteMetrics, getMeasureTimeSignatures } from '@hh-jianpu/core';
+import { createLayout } from '@hh-jianpu/core';
 import type { Score } from '@hh-jianpu/core';
-import MeasureView from './MeasureView.js';
-import { createSlurSegments } from './slur-segments.js';
-import { createIntroSegments } from './intro-segments.js';
+import { ScoreExcerpt } from './ScoreExcerpt.js';
+import { readDesignColor } from './score-colors.js';
 
 export type ShareCardFormat = 'portrait' | 'square' | 'story';
 
@@ -102,38 +101,26 @@ function cardTitle(score: Score, options: ShareCardOptions): string {
 /** 使用谱面同一套布局与音符组件，导出完整行的开头片段。 */
 export function createScoreExcerpt(score: Score): string {
   const layout = createLayout(score, { width: 720, noteFontSize: 26, marginTop: 48, respectSourceLineBreaks: false, measuresPerLine: 3 });
-  const metrics = createNoteMetrics(26);
-  const strokeWidth = metrics.slur.strokeWidth;
   const lines = layout.lines.slice(0, score.secondaryVoice ? 1 : 2);
   const last = lines[lines.length - 1];
   const height = last ? last.y + last.height + 32 : 180;
-  const signatures = getMeasureTimeSignatures(score.measures, score.metadata.timeSignature);
-  const timeSignatures = new Map(score.measures.map((measure, index) => [measure.number, signatures[index]]));
   const host = document.createElement('div');
   const root = createRoot(host);
   try {
     flushSync(() => root.render(React.createElement('svg', { xmlns: 'http://www.w3.org/2000/svg', width: 720, height, viewBox: `0 0 720 ${height}` },
-      ...lines.flatMap(line => [...line.measures, ...(line.secondaryMeasures ?? [])].map(measure => {
-        const signature = timeSignatures.get(measure.measure.number);
-        const differsFromInitial = signature !== undefined
-          && (signature.beats !== score.metadata.timeSignature.beats || signature.beatValue !== score.metadata.timeSignature.beatValue);
-        return React.createElement(MeasureView, {
-          key: `${measure.voiceId}-${measure.measure.number}`, layout: measure, currentNoteIndex: layout.allNotes.find(note => note.note.type === 'note')?.index ?? -1, noteFontSize: 26,
-          timeSignature: signature,
-          showTimeSignature: measure.voiceId !== 'lower' && (Boolean(measure.measure.timeSignatureChange)
-            || (line.measures[0] === measure && differsFromInitial)),
-          joinedRepeatStart: [...line.measures, ...(line.secondaryMeasures ?? [])].some(previous => previous.voiceId === measure.voiceId && previous.measure.number === measure.measure.number - 1 && previous.measure.combinedRepeat),
-          joinedRepeatEnd: Boolean(measure.measure.combinedRepeat && [...line.measures, ...(line.secondaryMeasures ?? [])].some(next => next.voiceId === measure.voiceId && next.measure.number === measure.measure.number + 1 && next.measure.repeatStart)),
-        });
-      })),
-      ...createSlurSegments(layout, 26).filter(segment => segment.line < lines.length).map(segment => React.createElement('path', { key: `${segment.voiceId}-${segment.group}-${segment.line}`, d: segment.path, fill: 'none', stroke: '#1c1917', strokeWidth })),
-      ...createIntroSegments(layout, 26).filter(segment => segment.line < lines.length).flatMap(segment => [
-        React.createElement('path', { key: `${segment.voiceId}-intro-${segment.group}-${segment.line}-open`, d: segment.openPath, fill: 'none', stroke: '#1c1917', strokeWidth, strokeLinecap: 'round' }),
-        React.createElement('path', { key: `${segment.voiceId}-intro-${segment.group}-${segment.line}-close`, d: segment.closePath, fill: 'none', stroke: '#1c1917', strokeWidth, strokeLinecap: 'round' }),
-      ]),
+      React.createElement(ScoreExcerpt, { score, layout, lineLimit: lines.length, noteFontSize: 26,
+        currentNoteIndex: layout.allNotes.find(note => note.note.type === 'note')?.index ?? -1 }),
+
     )));
     const svg = host.querySelector('svg');
     if (!svg) throw new Error('无法生成曲谱片段');
+    const colors = getComputedStyle(document.documentElement);
+    for (const element of svg.querySelectorAll('[fill], [stroke]')) {
+      for (const attribute of ['fill', 'stroke']) {
+        const match = element.getAttribute(attribute)?.match(/^var\(--hh-([a-z-]+)\)$/);
+        if (match) element.setAttribute(attribute, readDesignColor(match[1], colors));
+      }
+    }
     return new XMLSerializer().serializeToString(svg);
   } finally { root.unmount(); }
 }
@@ -179,49 +166,68 @@ async function renderShareCardCanvas(score: Score, options: ShareCardOptions): P
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('无法生成分享图片');
 
-  ctx.fillStyle = '#f5f0e5'; ctx.fillRect(0, 0, width, height);
-  ctx.strokeStyle = '#e4dac8'; ctx.lineWidth = 1;
-  for (let y = 24; y < height; y += 12) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
-  ctx.fillStyle = '#fbf8f0'; ctx.fillRect(frame, frame, width - frame * 2, height - frame * 2);
+  const colors = getComputedStyle(document.documentElement);
+  const ink = readDesignColor('text-primary', colors);
+  const secondary = readDesignColor('text-secondary', colors);
+  const primary = readDesignColor('primary', colors);
+  const accent = readDesignColor('accent', colors);
+  const progress = readDesignColor('beat-active', colors);
+  const onPrimary = readDesignColor('primary-foreground', colors);
+  const paper = readDesignColor('surface', colors);
+  const border = readDesignColor('border', colors);
 
-  ctx.fillStyle = '#aa4936'; ctx.font = `bold ${headerSize}px sans-serif`; ctx.fillText('♪  动态简谱 · 跟着音符一起练', margin, layout.headerY);
-  ctx.textAlign = 'left'; ctx.fillStyle = '#817463'; ctx.font = `${introSize}px sans-serif`; ctx.fillText('今日，练这一首', margin, layout.introY);
-  ctx.fillStyle = '#302b28'; ctx.font = `bold ${layout.titleSize}px serif`;
+  ctx.fillStyle = primary;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = paper;
+  ctx.fillRect(frame, frame, width - frame * 2, height - frame * 2);
+
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.arc(width - margin - headerSize * 1.4, layout.headerY - headerSize * 0.4, headerSize * 1.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = ink;
+  ctx.font = `bold ${headerSize}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText('♪', width - margin - headerSize * 1.4, layout.headerY);
+  ctx.textAlign = 'left';
+  ctx.fillText('动态简谱 · 跟着音符一起练', margin, layout.headerY);
+  ctx.textAlign = 'left'; ctx.fillStyle = secondary; ctx.font = `${introSize}px sans-serif`; ctx.fillText('今日，练这一首', margin, layout.introY);
+  ctx.fillStyle = ink; ctx.font = `bold ${layout.titleSize}px serif`;
   // 长曲名缩小字号，保留完整标题。
   while (ctx.measureText(name).width > titleMaxWidth && Number.parseInt(ctx.font.match(/\d+/)?.[0] ?? '56') > 22) {
     const size = Number.parseInt(ctx.font.match(/\d+/)?.[0] ?? '56') - 2; ctx.font = `bold ${size}px serif`;
   }
   ctx.fillText(name, margin - 2, layout.titleY, titleMaxWidth);
 
-  ctx.fillStyle = '#817463'; ctx.font = `${layout.metaSize}px serif`;
+  ctx.fillStyle = secondary; ctx.font = `${layout.metaSize}px serif`;
   ctx.fillText(`1=${score.metadata.key}     ${score.metadata.timeSignature.beats}/${score.metadata.timeSignature.beatValue}     ♩=${score.metadata.tempo}`, margin, layout.metaY);
-  ctx.strokeStyle = '#cbbba3'; ctx.beginPath(); ctx.moveTo(margin, layout.ruleY); ctx.lineTo(width - margin, layout.ruleY); ctx.stroke();
+  ctx.strokeStyle = border; ctx.beginPath(); ctx.moveTo(margin, layout.ruleY); ctx.lineTo(width - margin, layout.ruleY); ctx.stroke();
 
   const scale = Math.min(1, layout.excerptMaxHeight / excerpt.height);
   ctx.drawImage(excerpt, (width - 720 * scale) / 2, layout.excerptTop + (layout.excerptMaxHeight - excerpt.height * scale) / 2, 720 * scale, excerpt.height * scale);
 
-  ctx.fillStyle = '#817463'; ctx.font = `${captionSize}px sans-serif`; ctx.fillText('蓝色音符随播放移动 · 曲谱节选', margin, layout.captionY);
+  ctx.fillStyle = secondary; ctx.font = `${captionSize}px sans-serif`; ctx.fillText('蓝色音符随播放移动 · 曲谱节选', margin, layout.captionY);
 
   const progressRadius = Math.round(width * 0.0244);
   const progressLeft = margin + 22;
   const progressLineStart = margin + 64;
   const progressLineEnd = width - margin - 4;
   const progressFillEnd = progressLineStart + Math.round(200 * width / 900);
-  ctx.fillStyle = '#aa4936'; ctx.beginPath(); ctx.arc(progressLeft, layout.progressY, progressRadius, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fffaf1'; ctx.beginPath();
+  ctx.fillStyle = primary; ctx.beginPath(); ctx.arc(progressLeft, layout.progressY, progressRadius, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = onPrimary; ctx.beginPath();
   ctx.moveTo(progressLeft - 5, layout.progressY - 11);
   ctx.lineTo(progressLeft - 5, layout.progressY + 11);
   ctx.lineTo(progressLeft + 12, layout.progressY);
   ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#dfd4c3'; ctx.lineWidth = Math.max(3, Math.round(width * 0.0055));
+  ctx.strokeStyle = border; ctx.lineWidth = Math.max(3, Math.round(width * 0.0055));
   ctx.beginPath(); ctx.moveTo(progressLineStart, layout.progressY); ctx.lineTo(progressLineEnd, layout.progressY); ctx.stroke();
-  ctx.strokeStyle = '#aa4936'; ctx.beginPath(); ctx.moveTo(progressLineStart, layout.progressY); ctx.lineTo(progressFillEnd, layout.progressY); ctx.stroke();
-  ctx.fillStyle = '#aa4936'; ctx.beginPath(); ctx.arc(progressFillEnd, layout.progressY, Math.round(width * 0.0078), 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = progress; ctx.beginPath(); ctx.moveTo(progressLineStart, layout.progressY); ctx.lineTo(progressFillEnd, layout.progressY); ctx.stroke();
+  ctx.fillStyle = progress; ctx.beginPath(); ctx.arc(progressFillEnd, layout.progressY, Math.round(width * 0.0078), 0, Math.PI * 2); ctx.fill();
 
-  ctx.fillStyle = '#302b28'; ctx.font = `${layout.taglineSize}px serif`; ctx.fillText(tagline, margin, layout.taglineY);
-  ctx.fillStyle = '#9b8e7d'; ctx.font = `${layout.brandSize}px sans-serif`; ctx.fillText(brand, margin, layout.brandY);
+  ctx.fillStyle = ink; ctx.font = `${layout.taglineSize}px serif`; ctx.fillText(tagline, margin, layout.taglineY);
+  ctx.fillStyle = secondary; ctx.font = `${layout.brandSize}px sans-serif`; ctx.fillText(brand, margin, layout.brandY);
   if (options.siteUrl) {
-    ctx.fillStyle = '#9b8e7d'; ctx.font = `${layout.urlSize}px sans-serif`; ctx.fillText(options.siteUrl, margin, layout.urlY);
+    ctx.fillStyle = secondary; ctx.font = `${layout.urlSize}px sans-serif`; ctx.fillText(options.siteUrl, margin, layout.urlY);
   }
 
   if (qr) {
@@ -229,7 +235,7 @@ async function renderShareCardCanvas(score: Score, options: ShareCardOptions): P
     const qrX = width - margin - qrSize;
     const qrY = height - margin - qrSize;
     ctx.drawImage(qr, qrX, qrY, qrSize, qrSize);
-    ctx.fillStyle = '#9b8e7d'; ctx.font = `${Math.round(width * 0.0145)}px sans-serif`;
+    ctx.fillStyle = secondary; ctx.font = `${Math.round(width * 0.0145)}px sans-serif`;
     ctx.textAlign = 'center'; ctx.fillText('扫码打开', qrX + qrSize / 2, qrY + qrSize + Math.round(width * 0.02)); ctx.textAlign = 'left';
   }
 

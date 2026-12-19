@@ -1,20 +1,15 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React from 'react';
 import TopBarActionButton from '../Layout/TopBarActionButton';
+import { usePromptCopy, type PromptCopyState } from './usePromptCopy';
 
-/** AI 识谱 Prompt 的静态资源地址，随 Vite base 部署。 */
-const PROMPT_URL = `${import.meta.env.BASE_URL}prompts/hh-jianpu-transcribe.md`;
-const COPY_RESET_MS = 3000;
-
-type CopyState = 'idle' | 'loading' | 'copied' | 'error';
-
-const BUTTON_LABELS: Record<CopyState, string> = {
+const BUTTON_LABELS: Record<PromptCopyState, string> = {
   idle: '复制 Prompt',
   loading: '复制中…',
   copied: '已复制',
   error: '复制失败',
 };
 
-const TIPS: Record<CopyState, string> = {
+const TIPS: Record<PromptCopyState, string> = {
   idle: '复制 AI 识谱 Prompt，与简谱截图一起发给 AI 即可生成源码',
   loading: '正在读取 Prompt…',
   copied: '已复制，粘贴给 AI 并附上简谱截图即可',
@@ -26,29 +21,7 @@ const TIPS: Record<CopyState, string> = {
  * 首次点击时读取静态 Prompt，之后复用内存缓存；复制结果短暂显示在按钮上。
  */
 const PromptCopyButton: React.FC = () => {
-  const [copyState, setCopyState] = useState<CopyState>('idle');
-  const promptRef = useRef<string | null>(null);
-  const resetTimerRef = useRef<ReturnType<typeof setTimeout>>();
-
-  useEffect(() => () => clearTimeout(resetTimerRef.current), []);
-
-  const handleCopy = useCallback(async () => {
-    if (copyState === 'loading') return;
-    clearTimeout(resetTimerRef.current);
-    setCopyState('loading');
-    try {
-      if (!promptRef.current) {
-        const response = await fetch(PROMPT_URL);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        promptRef.current = await response.text();
-      }
-      await navigator.clipboard.writeText(promptRef.current);
-      setCopyState('copied');
-    } catch {
-      setCopyState('error');
-    }
-    resetTimerRef.current = setTimeout(() => setCopyState('idle'), COPY_RESET_MS);
-  }, [copyState]);
+  const { copyState, copy } = usePromptCopy();
 
   return (
     <TopBarActionButton
@@ -60,11 +33,11 @@ const PromptCopyButton: React.FC = () => {
       )}
       label={BUTTON_LABELS[copyState]}
       tip={TIPS[copyState]}
-      onClick={() => void handleCopy()}
+      onClick={() => void copy()}
       ariaLabel={`复制 AI 识谱 Prompt（Beta）：${BUTTON_LABELS[copyState]}`}
       className="max-sm:hidden"
       badge={(
-        <span className="rounded bg-amber-100 px-1 py-px text-[9px] font-semibold leading-none tracking-wide text-amber-700">
+        <span className="rounded bg-warning-soft px-1 py-px text-[9px] font-semibold leading-none tracking-wide text-warning">
           BETA
         </span>
       )}

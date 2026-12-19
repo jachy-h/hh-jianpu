@@ -17,3 +17,4 @@ packages/score-library/src/resources.generated.ts
 
 # Local promotion drafts and assets
 /docs/宣传/
+/supabase/.temp/

@@ -19,7 +19,7 @@ export const RecognitionResult: React.FC<RecognitionResultProps> = ({
   return (
     <div className="space-y-4">
       {/* 成功标题 */}
-      <div className="flex items-center gap-2 text-green-600">
+      <div className="flex items-center gap-2 text-success">
         <span className="text-2xl">✅</span>
         <h3 className="text-lg font-semibold">识别完成</h3>
       </div>
@@ -30,7 +30,7 @@ export const RecognitionResult: React.FC<RecognitionResultProps> = ({
         <textarea
           value={result.source}
           readOnly
-          className="w-full h-64 px-3 py-2 border border-barline rounded-md bg-gray-50 text-ink font-mono text-sm resize-none focus:outline-none"
+          className="w-full h-64 px-3 py-2 border border-barline rounded-md bg-canvas text-ink font-mono text-sm resize-none focus:outline-none"
         />
       </div>
 
@@ -46,9 +46,9 @@ export const RecognitionResult: React.FC<RecognitionResultProps> = ({
 
       {/* 警告信息 */}
       {result.warnings.length > 0 && (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3">
-          <p className="text-sm font-medium text-yellow-800 mb-1">⚠️ 注意事项：</p>
-          <ul className="text-sm text-yellow-700 space-y-1">
+        <div className="bg-warning-soft border border-divider rounded-md p-3">
+          <p className="text-sm font-medium text-warning mb-1">⚠️ 注意事项：</p>
+          <ul className="text-sm text-warning space-y-1">
             {result.warnings.map((warning, index) => (
               <li key={index}>• {warning}</li>
             ))}
@@ -57,8 +57,8 @@ export const RecognitionResult: React.FC<RecognitionResultProps> = ({
       )}
 
       {/* 提示 */}
-      <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
-        <p className="text-sm text-blue-800">
+      <div className="bg-selection border border-divider rounded-md p-3">
+        <p className="text-sm text-link">
           💡 请在编辑器中检查并修正识别结果。识别准确率受图片质量影响。
         </p>
       </div>
@@ -67,19 +67,19 @@ export const RecognitionResult: React.FC<RecognitionResultProps> = ({
       <div className="flex justify-end gap-3 pt-2">
         <button
           onClick={onCancel}
-          className="px-4 py-2 border border-barline text-ink rounded-md hover:bg-gray-50 transition-colors"
+          className="px-4 py-2 border border-barline text-ink rounded-md hover:bg-canvas transition-colors"
         >
           取消
         </button>
         <button
           onClick={() => onApply('append')}
-          className="px-4 py-2 border border-highlight text-highlight rounded-md hover:bg-blue-50 transition-colors"
+          className="px-4 py-2 border border-highlight text-highlight rounded-md hover:bg-selection transition-colors"
         >
           追加到末尾
         </button>
         <button
           onClick={() => onApply('replace')}
-          className="px-4 py-2 bg-highlight text-white rounded-md hover:bg-opacity-90 transition-colors"
+          className="px-4 py-2 primary-action rounded-md"
         >
           替换内容
         </button>

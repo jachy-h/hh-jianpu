@@ -15,9 +15,11 @@ export const RUNNING_CAT_GEOMETRY = {
   pawY: 12.5,
 } as const;
 
+export const RUNNING_CAT_DEFAULT_SCALE = 1.5;
+
 const FRAMES = RUNNING_CAT_FRAMES;
 const { frameWidth: FRAME_WIDTH, frameHeight: FRAME_HEIGHT, pawX: PAW_X, pawY: PAW_Y } = RUNNING_CAT_GEOMETRY;
-const DEFAULT_SCALE = 1.5;
+const DEFAULT_SCALE = RUNNING_CAT_DEFAULT_SCALE;
 
 export interface RunningCatProps {
   /** 要推的位置，位于外层 SVG 的坐标系。 */

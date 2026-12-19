@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestDirectory } from './test-directory';
+import { TestStorage } from './test-storage';
 
 const location = vi.hoisted(() => ({
   handle: null as unknown,
@@ -15,7 +16,12 @@ vi.mock('../services/storageLocation', () => ({
   requestDirectoryPermission: vi.fn(async () => true),
 }));
 
+let storage: TestStorage;
+
 beforeEach(() => {
+  vi.resetModules();
+  storage = new TestStorage();
+  vi.stubGlobal('localStorage', storage);
   location.handle = null;
   location.type = 'localStorage';
   location.supported = true;
@@ -38,7 +44,7 @@ describe('录音目录持久化', () => {
     const pitchTrack = [{ t: 0, m: 60, b: 0 }, { t: 0.5, m: 62, b: 1 }];
     const result = await service.saveRecordingClip({
       id: 'clip-1', scoreId: 'score-1', mimeType: 'audio/webm;codecs=opus',
-      durationSec: 12.5, createdAt: 100, blob: sampleBlob(), pitchTrack,
+      durationSec: 12.5, createdAt: 100, blob: sampleBlob(), pitchTrack, scoreKey: 'G', completeness: 0.2,
     });
     expect(result.warning).toBeNull();
 
@@ -47,7 +53,7 @@ describe('录音目录持久化', () => {
     const metadata = JSON.parse(scoreDirectory?.files.get('clip-1.json') ?? '{}');
     expect(metadata).toMatchObject({
       format: 'hh-jianpu-recording', version: 1, id: 'clip-1', scoreId: 'score-1',
-      durationSec: 12.5, fileName: 'clip-1.webm', pitchTrack,
+      durationSec: 12.5, fileName: 'clip-1.webm', pitchTrack, scoreKey: 'G', completeness: 0.2,
     });
   });
 
@@ -58,12 +64,12 @@ describe('录音目录持久化', () => {
     const pitchTrack = [{ t: 0, m: 60, b: 0 }, { t: 0.5, m: 62, b: 1 }];
     await service.saveRecordingClip({
       id: 'clip-1', scoreId: 'score-1', mimeType: 'audio/webm;codecs=opus',
-      durationSec: 12.5, createdAt: 100, blob: sampleBlob(), pitchTrack,
+      durationSec: 12.5, createdAt: 100, blob: sampleBlob(), pitchTrack, scoreKey: 'G', completeness: 0,
     });
 
     const loaded = await service.loadRecordingClips('score-1');
     expect(loaded).toHaveLength(1);
-    expect(loaded[0]).toMatchObject({ id: 'clip-1', scoreId: 'score-1', durationSec: 12.5, pitchTrack });
+    expect(loaded[0]).toMatchObject({ id: 'clip-1', scoreId: 'score-1', durationSec: 12.5, pitchTrack, scoreKey: 'G', completeness: 0 });
     expect(loaded[0].blob.type).toBe('audio/webm;codecs=opus');
     expect(new Uint8Array(await loaded[0].blob.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3, 4]));
   });
@@ -144,6 +150,70 @@ describe('录音目录持久化', () => {
     })).rejects.toMatchObject({ code: 'write-failed' });
   });
 
+  it('按别名把同一首谱的旧录音归到 canonical，并保留原始存储 ID', async () => {
+    const directory = new TestDirectory();
+    location.handle = directory;
+    const service = await import('../services/recordings');
+    // 合并前分别录在旧 ID 和 canonical 下。
+    await service.saveRecordingClip({
+      id: 'clip-old', scoreId: 'score-old', mimeType: 'audio/webm',
+      durationSec: 3, createdAt: 100, blob: sampleBlob(),
+    });
+    await service.saveRecordingClip({
+      id: 'clip-new', scoreId: 'score-new', mimeType: 'audio/webm',
+      durationSec: 5, createdAt: 300, blob: sampleBlob(),
+    });
+    const { saveScoreAliases } = await import('../services/scoreAliases');
+    saveScoreAliases({ 'score-old': 'score-new' });
+
+    const clips = await service.loadRecordingClips('score-new');
+    expect(clips.map(clip => clip.id)).toEqual(['clip-new', 'clip-old']);
+    expect(clips.map(clip => clip.scoreId)).toEqual(['score-new', 'score-new']);
+    expect(clips.map(clip => clip.storageScoreId)).toEqual(['score-new', 'score-old']);
+    await expect(service.countRecordingClips('score-new')).resolves.toBe(2);
+    expect((await service.loadAllRecordingClips()).map(clip => clip.scoreId))
+      .toEqual(['score-new', 'score-new']);
+  });
+
+  it('删除单条录音写入墓碑，读取时过滤另一环境缓存中的同一录音', async () => {
+    const directory = new TestDirectory();
+    location.handle = directory;
+    const service = await import('../services/recordings');
+    await service.saveRecordingClip({
+      id: 'clip-1', scoreId: 'score-1', mimeType: 'audio/webm',
+      durationSec: 3, createdAt: 100, blob: sampleBlob(),
+    });
+    await service.deleteRecordingClip('score-1', 'clip-1');
+
+    const tombstones = JSON.parse(directory.files.get('hh-jianpu-deleted-recordings.json') ?? '{}');
+    expect(tombstones.clips['clip-1']).toBeTypeOf('number');
+    await expect(service.loadRecordingClips('score-1')).resolves.toEqual([]);
+    await expect(service.loadAllRecordingClips()).resolves.toEqual([]);
+    await expect(service.countRecordingClips('score-1')).resolves.toBe(0);
+  });
+
+  it('删除整首曲谱的录音时一并清理别名目录并写墓碑', async () => {
+    const directory = new TestDirectory();
+    location.handle = directory;
+    const service = await import('../services/recordings');
+    await service.saveRecordingClip({
+      id: 'clip-old', scoreId: 'score-old', mimeType: 'audio/webm',
+      durationSec: 3, createdAt: 100, blob: sampleBlob(),
+    });
+    await service.saveRecordingClip({
+      id: 'clip-new', scoreId: 'score-new', mimeType: 'audio/webm',
+      durationSec: 3, createdAt: 200, blob: sampleBlob(),
+    });
+    const { saveScoreAliases } = await import('../services/scoreAliases');
+    saveScoreAliases({ 'score-old': 'score-new' });
+
+    await service.deleteRecordingsForScore('score-new');
+    expect(recordingsRoot(directory).directories.has('score-old')).toBe(false);
+    expect(recordingsRoot(directory).directories.has('score-new')).toBe(false);
+    const tombstones = JSON.parse(directory.files.get('hh-jianpu-deleted-recordings.json') ?? '{}');
+    expect(Object.keys(tombstones.clips).sort()).toEqual(['clip-new', 'clip-old']);
+  });
+
   it('录音前检查存储位置：无目录时要求选择，不支持目录 API 时退回浏览器', async () => {
     const service = await import('../services/recordings');
     await expect(service.ensureRecordingStorage()).rejects.toMatchObject({ code: 'needs-directory' });
@@ -155,4 +225,26 @@ describe('录音目录持久化', () => {
     location.handle = null;
     await expect(service.ensureRecordingStorage()).resolves.toBe('browser');
   });
+});
+
+it('目录录音删除可重试，文件清理失败时仍按持久化删除记录过滤', async () => {
+  const directory = new TestDirectory();
+  location.handle = directory;
+  location.type = 'fileSystem';
+  const service = await import('../services/recordings');
+  await service.saveRecordingClip({
+    id: 'retry-clip', scoreId: 'score-1', mimeType: 'audio/webm', durationSec: 3,
+    createdAt: 100, blob: sampleBlob(),
+  });
+  location.handle = null;
+  await expect(service.deleteRecordingClip('score-1', 'retry-clip')).rejects.toThrow('重新授权');
+  location.handle = directory;
+  directory.failWrites = true;
+  await expect(service.deleteRecordingClip('score-1', 'retry-clip')).rejects.toThrow();
+  expect((await service.loadAllRecordingClips()).map(clip => clip.id)).toContain('retry-clip');
+  directory.failWrites = false;
+  recordingsRoot(directory).directories.get('score-1')!.failDeletes = true;
+  await service.deleteRecordingClip('score-1', 'retry-clip');
+  await service.deleteRecordingClip('score-1', 'retry-clip');
+  await expect(service.loadAllRecordingClips()).resolves.toEqual([]);
 });

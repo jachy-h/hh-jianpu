@@ -45,6 +45,8 @@ export class Player {
   private activePlaybackNotes: ScheduledNote[] = [];
   private playbackDelayBeats = 0;
   private playbackMeasures: PlaybackMeasure[] = [];
+  private playbackProgress: { totalBeats: number; limitBeats: number; completed: boolean } | null = null;
+  private lastPlaybackProgress: number | undefined;
   private _score: Score | null = null;  // 保存曲谱，播放时按当前 tempo 重新计算时序
   private readonly instrumentDefinitions: Map<string, InstrumentInfo>;
   private readonly voices = new Map<VoiceId, PlaybackInstrument>();
@@ -457,6 +459,10 @@ export class Player {
     const loopDurationBeats = segment?.durationBeats ?? 0;
     this.activePlaybackNotes = selectedNotes;
     this.playbackMeasures = this._score ? createPlaybackMeasures(this._score, range, segment?.startBeat ?? 0) : [];
+    const fullMeasures = range && this._score ? createPlaybackMeasures(this._score, null) : this.playbackMeasures;
+    const totalBeats = fullMeasures[fullMeasures.length - 1]?.endBeat ?? 0;
+    this.lastPlaybackProgress = undefined;
+    this.playbackProgress = totalBeats > 0 ? { totalBeats, limitBeats: segment?.durationBeats ?? totalBeats, completed: false } : null;
     // 在启动时间轴前准备声部适配器，奏法作为每个音符的发声参数传入。
     for (const event of selectedNotes) {
       if (event.frequency !== null) this.getInstrumentForEvent(event);
@@ -490,6 +496,9 @@ export class Player {
     if (range && segment) {
       this.loopEndHandler = (time: number) => {
         if (generation !== this.playbackGeneration) return;
+        runtime.draw.schedule(() => {
+          if (generation === this.playbackGeneration && this.playbackProgress) this.playbackProgress.completed = true;
+        }, time);
         for (const event of this.soundingNotes.keys()) this.endNote(event, time);
       };
       transport.onLoop(this.loopEndHandler);
@@ -515,7 +524,9 @@ export class Player {
         const endBeat = delayBeats + lastNote.startBeat + lastNote.durationBeats;
         transport.schedule((time: number) => {
           runtime.draw.schedule(() => {
-            if (generation === this.playbackGeneration) this.stop();
+            if (generation !== this.playbackGeneration) return;
+            if (this.playbackProgress) this.playbackProgress.completed = true;
+            this.stop();
           }, time);
         }, beatToTransportTime(endBeat));
       }
@@ -556,6 +567,8 @@ export class Player {
    * 停止
    */
   stop(): void {
+    this.lastPlaybackProgress = this.getPlaybackProgress();
+    this.playbackProgress = null;
     this.playbackGeneration++;
     this.activePlaybackNotes = [];
     this.playbackMeasures = [];
@@ -594,6 +607,16 @@ export class Player {
   /** 播放时间轴上的连续四分音符位置，从当前播放区间起算。 */
   get playbackBeat(): number {
     return Math.max(0, (this.runtime?.transport.beat ?? 0) - this.playbackDelayBeats);
+  }
+
+  /** 返回已走过的区间占整曲的比例，停止后保留终点供录音收尾。 */
+  getPlaybackProgress(): number | undefined {
+    const progress = this.playbackProgress;
+    if (!progress || !this.runtime) return this.lastPlaybackProgress;
+    const transport = this.runtime.transport;
+    const beat = Math.max(0, (transport.presentationBeat ?? transport.beat) - this.playbackDelayBeats);
+    const played = progress.completed ? progress.limitBeats : Math.min(beat, progress.limitBeats);
+    return Math.min(1, played / progress.totalBeats);
   }
 
   /** 获取与当前播放会话关联的原谱拍点；无播放会话时返回 null。 */

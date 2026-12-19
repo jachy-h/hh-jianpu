@@ -10,15 +10,30 @@ export function formatResultDate(date: Date): string {
   return DATE_FORMAT.format(date);
 }
 
+/** SVG 与 Canvas 使用相同的坐标和标记尺寸。 */
+export const CHART_STYLE = {
+  width: 310,
+  height: 59,
+  haloRadius: 8,
+  haloOpacity: 0.16,
+  labelY: 55,
+  averageCenterRadius: 1.4,
+  strokeWidth: 1.6,
+} as const;
+
+/** 固定纵轴刻度，在低分圆点与分数之间留出间距。 */
 export function getResultChart(points: readonly RecordingResultPoint[]) {
-  const latest = points[points.length - 1];
-  const prior = points[points.length - 2];
-  const delta = prior ? latest.total - prior.total : 0;
-  const change = delta === 0 ? '±0' : delta > 0 ? `+${delta}` : `−${-delta}`;
-  const positions = points.map((point, index) => ({
-    ...point,
-    x: prior ? 14 + 282 * index / (points.length - 1) : 144,
-    y: 38 - (point.total - 60) * 0.48,
-  }));
-  return { latest, prior, change, positions };
+  const first = points.length === 1;
+  const positions = points.map((point, index) => {
+    const current = index === points.length - 1;
+    return {
+      ...point,
+      current,
+      x: first ? 144 : 14 + 282 * index / (points.length - 1),
+      y: 37.5 - point.total * 0.285,
+      radius: current ? 5 : point.average ? 4 : 3,
+      hollow: Boolean(point.average) || point.partial,
+    };
+  });
+  return { first, positions };
 }

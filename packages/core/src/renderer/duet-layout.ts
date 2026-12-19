@@ -3,6 +3,7 @@ import { durationInBeats, getScoreVoices, isLyricNote } from '../music.js';
 import { calculateNoteBoundingBox } from './bounding-box.js';
 import { groupMeasures } from './line-groups.js';
 import type { LayoutConfig } from './layout.js';
+import { LAYOUT_TUNING } from './layout-tuning.js';
 
 interface TimedNote {
   readonly position: NotePosition;
@@ -15,11 +16,13 @@ interface TimedNote {
 export function createDuetLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
   const voices = getScoreVoices(score);
   const font = cfg.noteFontSize;
-  const margin = Math.max(cfg.marginLeft, 18 * 2.2);
-  const available = Math.max(font * 2, cfg.width - margin * 2);
+  const tuning = cfg.tuning ?? LAYOUT_TUNING;
+  const duet = tuning.duet;
+  const margin = Math.max(cfg.marginLeft, 18 * duet.minMarginRatio);
+  const available = Math.max(font * duet.minAvailableWidthRatio, cfg.width - margin * 2);
   const maxMeasures = cfg.measuresPerLine === undefined ? Infinity : Math.max(1, Math.floor(cfg.measuresPerLine));
-  const gap = 18 * 0.7;
-  const padding = 18;
+  const gap = 18 * duet.noteGapRatio;
+  const padding = duet.measurePadding;
   const indices = voices.map(voice => voice.indexOffset);
   const count = Math.max(...voices.map(voice => voice.measures.length));
   let measureBeat = 0;
@@ -50,30 +53,30 @@ export function createDuetLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
           const nextNote = notes[next].position.note;
           if (nextNote.type !== 'breath' || !nextNote.barlineSide) remaining++;
         }
-        return { ...entry, offset: -remaining * font * 1.4 };
+        return { ...entry, offset: -remaining * font * duet.graceStepRatio };
       });
       return { measure, notes: timed, duration: beat };
     });
     const duration = Math.max(...rows.map(row => row.duration));
     const isAnchored = (entry: TimedNote): boolean => entry.position.note.type === 'breath' && Boolean(entry.position.note.barlineSide);
     const beats = [...new Set(rows.flatMap(row => row.notes.filter(entry => !isAnchored(entry)).map(note => note.beat)))].sort((a, b) => a - b);
-    const leftPadding = padding + (rows.some(row => row.measure.repeatStart) ? font : 0);
-    const rightPadding = padding + (rows.some(row => row.measure.repeatEnd) ? font : 0);
+    const leftPadding = padding + (rows.some(row => row.measure.repeatStart) ? font * duet.repeatPaddingRatio : 0);
+    const rightPadding = padding + (rows.some(row => row.measure.repeatEnd) ? font * duet.repeatPaddingRatio : 0);
     let cursor = leftPadding;
     let previousRight = 0;
     let previousBeat = 0;
     const centers = new Map<number, number>();
     for (const beat of beats) {
-      let left = font * 0.4;
-      let right = font * 0.4;
+      let left = font * duet.minNoteMarginRatio;
+      let right = font * duet.minNoteMarginRatio;
       for (const row of rows) for (const entry of row.notes.filter(note => note.beat === beat && !isAnchored(note))) {
         const box = calculateNoteBoundingBox(entry.position.note, font, entry.offset, 0).horizontal;
         const lyricWidth = Math.max(0, ...entry.lyrics.map(lyric => lyric && !lyric.isPlaceholder
-          ? Array.from(lyric.text).reduce((sum, char) => sum + (char.codePointAt(0)! > 255 ? 1 : 0.65), 0) * font * cfg.lyricsFontSizeRatio : 0));
-        left = Math.max(left, -box.left, lyricWidth / 2 - entry.offset, entry.position.note.type === 'note' && entry.position.note.accidental ? font * 0.625 - entry.offset : 0);
+          ? Array.from(lyric.text).reduce((sum, char) => sum + (char.codePointAt(0)! > 255 ? 1 : duet.narrowLyricWidth), 0) * font * cfg.lyricsFontSizeRatio : 0));
+        left = Math.max(left, -box.left, lyricWidth / 2 - entry.offset, entry.position.note.type === 'note' && entry.position.note.accidental ? font * duet.accidentalLeftRatio - entry.offset : 0);
         right = Math.max(right, box.right, lyricWidth / 2 + entry.offset);
       }
-      cursor += centers.size ? Math.max(previousRight + gap + left, (beat - previousBeat) * 18 * 2) : left;
+      cursor += centers.size ? Math.max(previousRight + gap + left, (beat - previousBeat) * 18 * duet.beatSpacingRatio) : left;
       centers.set(beat, cursor);
       previousRight = right;
       previousBeat = beat;
@@ -103,21 +106,21 @@ export function createDuetLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
     }
     rowExtras.push(extraWidth);
     const geometry = voices.map((_, voiceIndex) => {
-      let top = font * 1.7;
-      let bottom = font * 1.5;
+      let top = font * duet.topPaddingRatio;
+      let bottom = font * duet.bottomPaddingRatio;
       let hasLyrics = false;
       let lyricRows = 1;
       for (const metric of lineGroup) for (const entry of metric.rows[voiceIndex].notes) {
         const box = calculateNoteBoundingBox(entry.position.note, font, 0, 0).vertical;
-        top = Math.max(top, -box.top + (entry.position.slurGroup !== undefined ? font * 1.6 : font * 0.5));
-        bottom = Math.max(bottom, box.bottom + font * 0.5);
+        top = Math.max(top, -box.top + (entry.position.slurGroup !== undefined ? font * duet.slurHeadroomRatio : font * duet.notePaddingRatio));
+        bottom = Math.max(bottom, box.bottom + font * duet.notePaddingRatio);
         hasLyrics ||= entry.lyrics.some(lyric => lyric && !lyric.isPlaceholder);
         lyricRows = Math.max(lyricRows, entry.lyrics.length);
       }
       const lyricY = top + bottom + font * cfg.lyricsFontSizeRatio;
-      return { top, lyricY, height: lyricY + (hasLyrics ? font * 0.6 : 0) + (lyricRows - 1) * font * cfg.lyricsFontSizeRatio * 1.6 };
+      return { top, lyricY, height: lyricY + (hasLyrics ? font * duet.lyricClearanceRatio : 0) + (lyricRows - 1) * font * cfg.lyricsFontSizeRatio * duet.lyricRowGapRatio };
     });
-    const rowY = [y, y + geometry[0].height + font * 0.7];
+    const rowY = [y, y + geometry[0].height + font * duet.rowGapRatio];
     const measures: MeasureLayout[][] = [[], []];
     let x = margin;
     for (const metric of lineGroup) {
@@ -138,16 +141,16 @@ export function createDuetLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
           return position;
         });
         const lyrics = row.notes.flatMap((entry, index) => entry.lyrics.flatMap((lyric, verse) => lyric ? [{ ...lyric, x: notes[index].x,
-          y: rowY[voiceIndex] + geo.lyricY + verse * font * cfg.lyricsFontSizeRatio * 1.6, noteIndex: notes[index].index }] : []));
+          y: rowY[voiceIndex] + geo.lyricY + verse * font * cfg.lyricsFontSizeRatio * duet.lyricRowGapRatio, noteIndex: notes[index].index }] : []));
         measures[voiceIndex].push({ measure: row.measure, voiceId: voices[voiceIndex].id, x, y: rowY[voiceIndex],
           width: measureWidth, height: geo.height, notes, lyrics });
       });
       x += measureWidth;
     }
-    const height = geometry[0].height + font * 0.7 + geometry[1].height;
+    const height = geometry[0].height + font * duet.rowGapRatio + geometry[1].height;
     lines.push({ measures: measures[0], secondaryMeasures: measures[1], y, height });
     width = Math.max(width, x + margin);
-    y += height + Math.max(cfg.lineGap, 36);
+    y += height + Math.max(cfg.lineGap, duet.minLineGap);
   }
   // 全曲索引按声部连续排列，和调度、编辑器源码映射共享同一规则。
   allNotes.sort((a, b) => a.index - b.index);

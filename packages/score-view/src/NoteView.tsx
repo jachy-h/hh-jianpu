@@ -1,6 +1,7 @@
 import React from 'react';
 import { createNoteMetrics, lineCountForBase, lineOffset, lowOctaveOffset } from '@hh-jianpu/core';
 import type { NoteElement } from '@hh-jianpu/core';
+import { SCORE_COLORS } from './score-colors.js';
 
 interface NoteViewProps {
   note: NoteElement;
@@ -36,9 +37,7 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
   const display = getNoteDisplay(note);
 
   // 确定样式类
-  let fillColor = '#1C1917'; // ink
-  if (isActive) fillColor = '#2563EB'; // highlight
-  else if (isPlayed) fillColor = '#94A3B8'; // played
+  const fillColor = isActive ? SCORE_COLORS.active : isPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink;
 
   // 换气符号特殊渲染
   if (note.type === 'breath') {
@@ -49,6 +48,7 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
         role={onClick ? 'button' : undefined}
         tabIndex={onClick ? 0 : undefined}
         aria-label={onClick ? `选择音符 ${display}` : undefined}
+        aria-current={isActive ? "true" : undefined}
         onKeyDown={event => {
           if (onClick && (event.key === 'Enter' || event.key === ' ')) {
             event.preventDefault(); event.stopPropagation(); onClick(index);
@@ -108,6 +108,7 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
         role={onClick ? 'button' : undefined}
         tabIndex={onClick ? 0 : undefined}
         aria-label={onClick ? `选择音符 ${display}` : undefined}
+        aria-current={isActive ? "true" : undefined}
         onKeyDown={event => {
           if (onClick && (event.key === 'Enter' || event.key === ' ')) {
             event.preventDefault(); event.stopPropagation(); onClick(index);
@@ -123,8 +124,10 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
           width={28}
           height={28}
           rx={4}
-          fill="#2563EB"
-          fillOpacity={0.1}
+          fill={SCORE_COLORS.activeBackground}
+          stroke={SCORE_COLORS.noteOutline}
+          strokeWidth={1}
+          pointerEvents="none"
         />
       )}
 

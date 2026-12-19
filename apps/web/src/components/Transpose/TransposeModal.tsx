@@ -102,7 +102,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
     >
         <div className="flex shrink-0 items-center justify-between border-b px-4 py-4 sm:px-6">
           <h2 id="transpose-title" className="text-lg font-semibold">移调设置</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          <button onClick={onClose} className="text-secondary hover:text-secondary">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -110,20 +110,20 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
         </div>
 
         <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
-          <div className="bg-gray-50 rounded-lg p-4">
-            <div className="text-sm font-medium text-gray-700 mb-2">📝 当前谱面信息</div>
+          <div className="bg-canvas rounded-lg p-4">
+            <div className="text-sm font-medium text-ink mb-2">📝 当前谱面信息</div>
               {hasInvalidDuet && <p role="alert" className="text-sm text-error">请先修正双声部语法或小节时值错误，再移调。</p>}
-            <div className="text-sm text-gray-600">
+            <div className="text-sm text-secondary">
               <div>调号：{currentKey}</div>
               <div>最低音：{lowestNote ? formatPitch(lowestNote.pitch, lowestNote.octave) : '未知'}</div>
             </div>
           </div>
 
           <div>
-            <div className="text-sm font-medium text-gray-700 mb-3">🎯 目标设置</div>
+            <div className="text-sm font-medium text-ink mb-3">🎯 目标设置</div>
 
             <div className="mb-4">
-              <div className="text-xs text-gray-500 mb-2">目标调号（手动选择）</div>
+              <div className="text-xs text-secondary mb-2">目标调号（手动选择）</div>
               <div className="flex flex-wrap gap-2">
                 {KEY_OPTIONS.map((key) => (
                   <button
@@ -134,8 +134,8 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
                     }}
                     className={`px-3 py-1.5 rounded text-sm ${
                       mode === 'key' && selectedKey === key
-                        ? 'bg-blue-500 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        ? 'bg-brand text-on-brand'
+                        : 'bg-canvas text-ink hover:bg-divider'
                     }`}
                   >
                     {key}
@@ -143,20 +143,20 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
                 ))}
               </div>
               {mode === 'key' && keySemitones !== 0 && (
-                <div className="mt-2 text-sm text-blue-600">
+                <div className="mt-2 text-sm text-link">
                   {keySemitones > 0 ? `升高 ${keySemitones} 半音` : `降低 ${-keySemitones} 半音`}
                 </div>
               )}
             </div>
 
             <div className="flex items-center gap-4 my-4">
-              <div className="flex-1 h-px bg-gray-200"></div>
-              <span className="text-sm text-gray-400">或者</span>
-              <div className="flex-1 h-px bg-gray-200"></div>
+              <div className="flex-1 h-px bg-divider"></div>
+              <span className="text-sm text-secondary">或者</span>
+              <div className="flex-1 h-px bg-divider"></div>
             </div>
 
             <div>
-              <div className="text-xs text-gray-500 mb-2">适配笛子指法</div>
+              <div className="text-xs text-secondary mb-2">适配笛子指法</div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {FINGERING_OPTIONS.map((opt) => (
                   <button
@@ -167,16 +167,16 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
                     }}
                     className={`px-4 py-2 rounded text-left flex items-center justify-between ${
                       mode === 'fingering' && selectedFingering === opt.value
-                        ? 'bg-blue-50 border border-blue-200'
-                        : 'bg-gray-50 hover:bg-gray-100 border border-transparent'
+                        ? 'bg-selection border border-divider'
+                        : 'bg-canvas hover:bg-canvas border border-transparent'
                     }`}
                   >
                     <span>🪈 {opt.label}</span>
                     {mode === 'fingering' && selectedFingering === opt.value && fingeringSemitones > 0 && (
-                      <span className="text-sm text-blue-600">需上升 {fingeringSemitones} 半音</span>
+                      <span className="text-sm text-link">需上升 {fingeringSemitones} 半音</span>
                     )}
                     {mode === 'fingering' && selectedFingering === opt.value && fingeringSemitones === 0 && lowestNote && (
-                      <span className="text-sm text-green-600">✓ 无需移调</span>
+                      <span className="text-sm text-success">✓ 无需移调</span>
                     )}
                   </button>
                 ))}
@@ -184,20 +184,20 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
             </div>
           </div>
 
-          <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-            <div className="text-sm text-amber-800">
+          <div className="bg-warning-soft border border-divider rounded-lg p-3">
+            <div className="text-sm text-warning">
               ⚠️ 此操作将生成新的简谱源码，不会修改原谱。
             </div>
           </div>
         </div>
 
-        <div className="flex shrink-0 justify-end gap-3 border-t bg-gray-50 px-4 py-4 sm:px-6">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">
+        <div className="flex shrink-0 justify-end gap-3 border-t bg-canvas px-4 py-4 sm:px-6">
+          <button onClick={onClose} className="px-4 py-2 text-sm text-secondary hover:text-ink">
             取消
           </button>
           <button
             onClick={handleApply}
-            className="px-4 py-2 text-sm bg-blue-500 text-white rounded hover:bg-blue-600"
+            className="px-4 py-2 text-sm primary-action rounded-md"
             disabled={currentSemitones === 0}
           >
             确认移调

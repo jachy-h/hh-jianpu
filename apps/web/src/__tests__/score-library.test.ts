@@ -7,14 +7,19 @@ const loadTemplates = (files: Record<string, string>) => loadScoreLibrary({
   ...Object.fromEntries(Object.entries(files).map(([path, text]) => [`test/${path}`, text])),
   'test/category.jsonc': category('test'),
 })[0].scores;
-import { ALL_SCORE_CATEGORIES as allCategories } from '@hh-jianpu/score-library';
+import {
+  ALL_SCORE_CATEGORIES as allCategories,
+  SCORE_ID_LENGTH,
+  TIMED_SCORE_ID_PATTERN,
+  createTimedScoreId,
+} from '@hh-jianpu/score-library';
 const bambooLessons = SCORE_CATEGORIES.find(item => item.id === 'bamboo')!.scores;
 
 const template = (id: string): string => JSON.stringify({ id, name: id, source: '1 2 3 4 ||' });
 
 describe('公共曲谱资源库', () => {
   it('练习(2)在宽度足够时按源码显示五小节和六小节，窄屏保留第二行起点', () => {
-    const lesson = getLibraryScore('bamboo', 'bamboo-practice-2')!;
+    const lesson = getLibraryScore('bamboo', 'l_mxpsrp0rp9fv')!;
     const result = parse(lesson.source);
     expect(result.errors).toEqual([]);
     const score = result.score!;
@@ -37,7 +42,7 @@ describe('公共曲谱资源库', () => {
   });
 
   it('完整保留练习(1)的元信息、十二小节、反复和换气', () => {
-    const lesson = bambooLessons.find(item => item.id === 'bamboo-practice-1')!;
+    const lesson = bambooLessons.find(item => item.id === 'l_mxpsrp0r9hl2')!;
     expect(lesson.name).toBe('练习(1)');
     const score = parse(lesson.source).score!;
     expect(score.metadata).toMatchObject({ title: '练习(1)', key: 'C', tempo: 80, timeSignature: { beats: 4, beatValue: 4 } });
@@ -96,7 +101,7 @@ describe('公共曲谱资源库', () => {
   });
 
   it('首页示例曲谱包含可播放的变拍号示例', () => {
-    const example = getLibraryScore('examples', 'timeSignatureDemo')!;
+    const example = getLibraryScore('examples', 'l_mxpsrp0tzit2')!;
     expect(example.name).toBe('变拍号示例');
     const score = parse(example.source).score!;
     expect(score.metadata.timeSignature).toEqual({ beats: 4, beatValue: 4 });
@@ -104,10 +109,41 @@ describe('公共曲谱资源库', () => {
     expect(score.measures[4].timeSignatureChange).toEqual({ beats: 4, beatValue: 4 });
   });
 
+  it('首页示例曲谱不再包含已迁入社区的六首曲目和东北民谣移调版', () => {
+    const exampleNames = SCORE_CATEGORIES.find(item => item.id === 'examples')!.scores.map(score => score.name);
+    for (const name of ['望春风', '千年', '因为爱情', '当你老了', '萱草花', '送别']) {
+      expect(exampleNames).not.toContain(name);
+    }
+    expect(getLibraryScore('examples', 'wangchunfeng')).toBeUndefined();
+    expect(getLibraryScore('examples', 'dongbei-original')).toBeUndefined();
+  });
+
   it('默认小星星和资源查找使用稳定 ID，未知 ID 不会命中原型属性', () => {
-    expect(DEFAULT_SCORE_SOURCE).toBe(getLibraryScore('examples', 'twinkle')!.source);
+    expect(DEFAULT_SCORE_SOURCE).toBe(getLibraryScore('examples', 'l_mxpsrp0s4c7f')!.source);
     expect(parse(DEFAULT_SCORE_SOURCE).score!.metadata.title).toBe('小星星');
-    expect(getLibraryScore('missing', 'twinkle')).toBeUndefined();
+    expect(getLibraryScore('missing', 'l_mxpsrp0s4c7f')).toBeUndefined();
     expect(getLibraryScore('examples', 'toString')).toBeUndefined();
+  });
+
+  it('曲谱库规范 ID 统一为 14 位 l_ 短 ID，旧 ID 不再保留', () => {
+    for (const score of allCategories.flatMap(item => item.scores)) {
+      expect(score.id, score.name).toMatch(TIMED_SCORE_ID_PATTERN);
+      expect(score.id).toHaveLength(SCORE_ID_LENGTH);
+      expect(score.id.startsWith('score-')).toBe(false);
+    }
+    expect(getLibraryScore('examples', 'twinkle')).toBeUndefined();
+    expect(getLibraryScore('bamboo', 'bamboo-practice-1')).toBeUndefined();
+    expect(getLibraryScore('examples', 'score-1793498501856-2s9x65')).toBeUndefined();
+  });
+
+  it('按 36 进制时间戳和随机数生成短 ID', () => {
+    const now = 1765000000000;
+    const id = createTimedScoreId('m', { now, random: () => 0.5 });
+    expect(id).toHaveLength(SCORE_ID_LENGTH);
+    expect(id).toMatch(/^m_[0-9a-z]{12}$/);
+    expect(id.slice(2, 10)).toBe(now.toString(36).padStart(8, '0'));
+    expect(id.slice(10)).toBe(Math.floor(0.5 * 36 ** 4).toString(36).padStart(4, '0'));
+    expect(createTimedScoreId('l', { now, random: () => 0.999999 })).toMatch(/^l_[0-9a-z]{12}$/);
+    expect(createTimedScoreId('l', { now, random: () => 0.5 }).slice(2)).toBe(id.slice(2));
   });
 });

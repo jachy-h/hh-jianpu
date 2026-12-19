@@ -367,3 +367,81 @@ measureStr += (needSpace ? ' ' : '') + token;
 - 来源: user_feedback
 - 关联文件: apps/web/server/recognition/local.mjs, experiments/jianpu-omr/recognition_input.py, apps/web/server/recognition/local.test.mjs
 - 标签: omr, beam, 减时线, recognition, shareBeam
+
+---
+
+## [LRN-20261219-001] insight
+
+**记录时间**: 2026-12-19T14:20:00+08:00
+**记录者**: opencode
+**优先级**: medium
+**状态**: resolved
+**领域**: web
+
+### 摘要
+社区练习记录上线依赖前置迁移；本地开发服务连接生产 Supabase 时会在迁移应用前显示加载失败，这是预期的非回退状态。
+
+### 详情
+**背景**：实现 v0.30.0 时，本地 `http://127.0.0.1:4000` 已连接线上项目 `aplmbczsugxfgjtczltv`，而 v0.29.0 记录的 `20261220000001_community_feedback_revision.sql` 与本次新增的 `20261223000000_community_practice_calendar.sql` 尚未应用到线上。
+
+**正确做法**：
+- 部署顺序必须先确认 `community_practice_shares.enabled` 的前置迁移，再应用 `get_community_practice_calendar()` 迁移。
+- 加载失败时前端只显示「社区练习记录加载失败」与重试，不回退个人热力图，可用此状态在未迁移环境验证降级。
+- ESLint 的 `no-irregular-whitespace` 会拒绝模板字符串中的全角空格 U+3000，统一写成 `\u3000`。
+
+### 元数据
+- 来源: development
+- 关联文件: supabase/migrations/20261223000000_community_practice_calendar.sql, apps/web/src/communityPracticeCalendarConfig.ts, docs/v0.30.0-progress.md
+- 标签: community, practice-calendar, migration, eslint
+
+---
+
+## [LRN-20261219-002] error
+
+**记录时间**: 2026-12-19T15:05:00+08:00
+**记录者**: opencode
+**优先级**: medium
+**状态**: resolved
+**领域**: supabase
+
+### 摘要
+在生产项目执行带聚合断言的 SQL 回滚测试时，固定日期（如 `utc_today - 10`）可能撞上真实用户数据，导致断言失败。
+
+### 详情
+**背景**：`supabase/tests/community_practice_calendar.sql` 原先固定用 `utc_today - 10` 插入测试账号数据，但生产库当天已有 1 个真实账号的练习记录，聚合结果多出 1 人/1 遍。
+
+**正确做法**：
+- 公开汇总测试在插入前动态挑选窗口内没有 `community_practice_daily` 行的日期，并通过 `set_config(..., true)` 传入后续测试块。
+- 测试仍包在 `begin ... rollback` 中，执行后核对 profiles / daily 等计数确认无测试残留。
+- 只读 `supabase db query --read-only` 使用的角色没有已 revoke public 的新 RPC 执行权限；验证 RPC 时改用 `--yes`（或测试脚本内 `set local role anon/authenticated`）。
+
+### 元数据
+- 来源: development
+- 关联文件: supabase/tests/community_practice_calendar.sql, supabase/migrations/20261224000000_community_practice_calendar_min_one.sql
+- 标签: supabase, sql-test, rpc, production, rollback
+
+---
+
+## [LRN-20261219-003] insight
+
+**记录时间**: 2026-12-19T17:30:00+08:00
+**记录者**: opencode
+**优先级**: medium
+**状态**: resolved
+**领域**: supabase
+
+### 摘要
+社区曲谱 SQL 测试读取 `tags` / `source_hash` / `nickname` 必须查公开视图 `community_score_feed`，且账号测试中「公开视图隐藏昵称」的旧断言已过期。
+
+### 详情
+**背景**：重建 `publish_community_score` 迁移并在生产执行 `supabase/tests/community_scores.sql` / `community_accounts.sql` 回滚测试时，先后暴露两个问题。
+
+**错误与坑**：
+- `authenticated` 对 `community_scores` 底表只有 `id/title/source/version/updated_at` 的列级查询权限，直接 `select tags/source_hash` 会报 `42501 permission denied`；断言应读取 `community_score_feed`。
+- `community_accounts.sql` 仍断言公开视图 `nickname is null`，但后续迁移已恢复昵称列，生产已有非空昵称；旧测试在本次改动前就已过期。
+- 调用带默认参数的 SQL 函数时，第四个位置参数是 `expected_id uuid`，标签数组必须放在第六个参数或显式写 `null, null, array[...]`。
+
+### 元数据
+- 来源: development
+- 关联文件: supabase/tests/community_scores.sql, supabase/tests/community_accounts.sql, supabase/migrations/20270101020000_community_score_immutable.sql
+- 标签: supabase, sql-test, community-scores, permissions, rollback

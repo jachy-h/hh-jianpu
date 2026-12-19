@@ -1,12 +1,16 @@
 import React, { useState } from "react";
 import { MagneticArcMenu } from '../MagneticArcMenu/MagneticArcMenu';
-import RecordingControl from './RecordingControl';
+import RecordingControl, { type RecordingControlHandle } from './RecordingControl';
 import MobilePlayerBar from './MobilePlayerBar';
 import Modal from '../ui/Modal';
+import Tooltip from '../ui/Tooltip';
 import type { PlaybackStatus } from "@hh-jianpu/core";
 import { PLAYBACK_INSTRUMENTS, DEFAULT_INSTRUMENT_ID } from '../../services/timbres';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { getPlaybackArea } from '../../services/playbackFocus';
+import type { SheetMode } from '../../services/playbackPreferences';
+import { STAFF_SHEET_COPY } from '../../features/staff-view/formal';
 
 const DELAY_BEATS = [0, 4, 8, 16] as const;
 const LAYOUT_OPTIONS = [
@@ -28,6 +32,7 @@ const FONT_SIZES = [
 
 interface PlayerBarProps {
   playButtonRef?: React.RefObject<HTMLButtonElement>;
+  recordingControlRef?: React.Ref<RecordingControlHandle>;
   status: PlaybackStatus;
   voices?: { id: 'upper' | 'lower'; name: string }[];
   mutedVoices?: ('upper' | 'lower')[];
@@ -45,6 +50,12 @@ interface PlayerBarProps {
   layoutMode: 'natural' | 'aligned' | 'time';
   onLayoutModeChange: (mode: 'natural' | 'aligned' | 'time') => void;
   onRespectSourceLineBreaksChange: (value: boolean) => void;
+  sheetMode: SheetMode;
+  onSheetModeChange: (mode: SheetMode) => void;
+  staffCompatible: boolean;
+  staffProblem?: string;
+  staffCompare: boolean;
+  onStaffCompareChange: (value: boolean) => void;
   collapsed?: boolean;
   pinned?: boolean;
   onNoteFontSizeChange: (size: number) => void;
@@ -72,14 +83,15 @@ interface PlayerBarProps {
 }
 
 const optionButtonClass = (active: boolean) =>
-  `rounded-xl border px-3 py-2 text-sm transition-colors ${
+  `rounded-xl border px-3 py-2 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
     active
-      ? 'border-blue-300 bg-blue-50 font-medium text-highlight'
-      : 'border-barline bg-white text-ink hover:border-blue-200 hover:bg-stone-50'
+      ? 'selected-control font-medium'
+      : 'secondary-control'
   }`;
 
 const PlayerBar: React.FC<PlayerBarProps> = ({
   playButtonRef,
+  recordingControlRef,
   status,
   voices,
   mutedVoices = [],
@@ -97,6 +109,12 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   layoutMode,
   onLayoutModeChange,
   onRespectSourceLineBreaksChange,
+  sheetMode,
+  onSheetModeChange,
+  staffCompatible,
+  staffProblem,
+  staffCompare,
+  onStaffCompareChange,
   collapsed = false,
   pinned = true,
   onNoteFontSizeChange,
@@ -129,11 +147,16 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   const instrumentLabel = isUsingFallbackInstrument
     ? '临时合成音'
     : PLAYBACK_INSTRUMENTS.find(instrument => instrument.id === instrumentId)?.label ?? '';
+  const staffActive = (sheetMode === 'staff' || sheetMode === 'both') && staffCompatible;
+  const settingsSummary = staffActive
+    ? `${sheetMode === 'both' ? STAFF_SHEET_COPY.both : STAFF_SHEET_COPY.staff}·${STAFF_SHEET_COPY.time}`
+    : LAYOUT_LABELS[layoutMode];
 
   if (isMobile) {
     return (
       <MobilePlayerBar
         playButtonRef={playButtonRef}
+        recordingControlRef={recordingControlRef}
         status={status}
         voices={voices}
         mutedVoices={mutedVoices}
@@ -151,6 +174,12 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         layoutMode={layoutMode}
         onLayoutModeChange={onLayoutModeChange}
         onRespectSourceLineBreaksChange={onRespectSourceLineBreaksChange}
+        sheetMode={sheetMode}
+        onSheetModeChange={onSheetModeChange}
+        staffCompatible={staffCompatible}
+        staffProblem={staffProblem}
+        staffCompare={staffCompare}
+        onStaffCompareChange={onStaffCompareChange}
         onNoteFontSizeChange={onNoteFontSizeChange}
         onPlay={onPlay}
         onPause={onPause}
@@ -190,79 +219,90 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   return (
     <div
       data-page-pet-floor
-      className={`fixed inset-x-0 bottom-0 z-40 flex items-center justify-center border-t border-barline bg-white/85 px-2 pt-1.5 backdrop-blur transition-transform duration-300 ease-in-out sm:gap-2 sm:px-2 sm:pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] sm:pb-2 ${
+      className={`fixed inset-x-0 bottom-0 z-40 flex items-center justify-center border-t border-divider bg-control px-2 pt-1.5 transition-transform duration-300 ease-in-out sm:gap-2 sm:px-2 sm:pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] sm:pb-2 ${
         isCollapsed ? "translate-y-full" : "translate-y-0"
       }`}
     >
       {/* Pin 按钮 */}
-      <button
-        onClick={() => setIsPinned(!isPinned)}
-        aria-label={isPinned ? "取消固定控制条" : "固定控制条"}
-        aria-pressed={isPinned}
-        className={`absolute left-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg transition-all duration-300 sm:left-3 ${
-          isPinned ? "text-highlight" : "text-gray-400 hover:text-gray-600 hover:bg-stone-100"
-        }`}
-        title={isPinned ? "取消固定" : "固定控制条"}
-      >
-        <svg className="rotate-[-30deg]" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
-        </svg>
-      </button>
+      <Tooltip content={isPinned ? "取消固定" : "固定控制条"} placement="top">
+        <button
+          onClick={() => setIsPinned(!isPinned)}
+          aria-label={isPinned ? "取消固定控制条" : "固定控制条"}
+          aria-pressed={isPinned}
+          className={`absolute left-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg transition-all duration-300 sm:left-3 ${
+            isPinned ? "selected-control" : "secondary-control"
+          }`}
+        >
+          <svg className="rotate-[-30deg]" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
+          </svg>
+        </button>
+      </Tooltip>
 
       {/* 按钮区域右移，留出 pin 按钮空间 */}
       <div className="ml-8 flex min-w-0 flex-wrap items-center justify-center gap-1.5 sm:gap-4">
-        <RecordingControl layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} />
+        <RecordingControl layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} controlRef={recordingControlRef} />
 
-        <button
-          onClick={onStop}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ink hover:bg-gray-100"
-          title="停止"
-          aria-label="停止"
-        >
-          <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-            <rect x="4" y="4" width="12" height="12" rx="2" />
-          </svg>
-        </button>
+        <Tooltip content="停止" placement="top">
+          <button
+            onClick={onStop}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg secondary-control"
+            aria-label="停止"
+          >
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <rect x="4" y="4" width="12" height="12" rx="2" />
+            </svg>
+          </button>
+        </Tooltip>
 
-        <button
-          ref={playButtonRef}
+        <Tooltip
+          content={instrumentProgress !== null ? `音色准备中 ${instrumentProgress}%` : isLoading ? "音色准备中" : isMetronomeActive ? "取消倒计时（空格）" : status === "playing" ? "暂停（空格）" : "播放（空格）"}
+          placement="top"
           disabled={isLoading}
-          aria-busy={isLoading}
-          onClick={handlePlayClick}
-          className={`relative grid h-10 w-10 shrink-0 place-items-center rounded-full p-2.5 text-white shadow-md ${
-            isMetronomeActive ? "bg-amber-500 hover:bg-amber-600" : "bg-highlight hover:bg-blue-700"
-          }`}
-          title={instrumentProgress !== null ? `音色准备中 ${instrumentProgress}%` : isLoading ? "音色准备中" : isMetronomeActive ? "点击取消倒计时" : status === "playing" ? "暂停" : "播放"}
-          aria-label={isLoading ? "音色准备中" : isMetronomeActive ? "点击取消倒计时" : status === "playing" ? "暂停" : "播放"}
         >
-          <span role="status" className="sr-only">{isLoading ? '音色准备中' : ''}</span>
-          {instrumentProgress !== null && (
-            <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 40 40">
-              <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2" opacity="0.25" />
-              <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2"
-                pathLength="100" strokeDasharray={`${instrumentProgress} 100`} />
-            </svg>
-          )}
-          {isLoading && instrumentProgress !== null ? (
-            <span className="text-[10px] tabular-nums">{instrumentProgress}%</span>
-          ) : isLoading ? (
-            <svg className="animate-spin" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
-              <path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-            </svg>
-          ) : isMetronomeActive && countdownValue > 0 ? (
-            <span className="flex h-5 w-5 items-center justify-center text-sm font-bold">{countdownValue}</span>
-          ) : status === "playing" ? (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="6" y="5" width="4" height="14" rx="1" />
-              <rect x="14" y="5" width="4" height="14" rx="1" />
-            </svg>
-          ) : (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <polygon points="7,4 20,12 7,20" />
-            </svg>
-          )}
-        </button>
+          <button
+            ref={playButtonRef}
+            disabled={isLoading}
+            aria-busy={isLoading}
+            onClick={handlePlayClick}
+            className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-sm ${
+              isMetronomeActive
+                ? "playback-button-countdown"
+                : status === "playing"
+                  ? "playback-button-active"
+                  : "playback-button"
+            }`}
+            aria-label={isLoading ? "音色准备中" : isMetronomeActive ? "点击取消倒计时" : status === "playing" ? "暂停" : "播放"}
+          >
+            <span role="status" className="sr-only">{isLoading ? '音色准备中' : ''}</span>
+            {instrumentProgress !== null && (
+              <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 40 40">
+                <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2" opacity="0.25" />
+                <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" strokeWidth="2"
+                  pathLength="100" strokeDasharray={`${instrumentProgress} 100`} />
+              </svg>
+            )}
+            {isLoading && instrumentProgress !== null ? (
+              <span className="text-[10px] tabular-nums">{instrumentProgress}%</span>
+            ) : isLoading ? (
+              <svg className="animate-spin" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+                <path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+              </svg>
+            ) : isMetronomeActive && countdownValue > 0 ? (
+              <span className="flex h-5 w-5 items-center justify-center text-sm font-bold">{countdownValue}</span>
+            ) : status === "playing" ? (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="5" width="4" height="14" rx="1" />
+                <rect x="14" y="5" width="4" height="14" rx="1" />
+              </svg>
+            ) : (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="7,4 20,12 7,20" />
+              </svg>
+            )}
+          </button>
+        </Tooltip>
 
         {/* 桌面端常用播放设置；移动端收进右侧设置面板，避免底栏换行过高。 */}
         {isDesktop && <div className="flex flex-wrap items-center justify-center gap-4">
@@ -290,46 +330,50 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
             aria-pressed={!mutedVoices.includes(voice.id)}
             aria-label={`${voice.name}声部${mutedVoices.includes(voice.id) ? '已静音' : '发声中'}`}
             onClick={() => onVoiceMutedChange?.(voice.id, !mutedVoices.includes(voice.id))}
-            className={`rounded border px-2 py-1 text-xs ${mutedVoices.includes(voice.id) ? 'border-barline text-played' : 'border-blue-200 bg-blue-50 text-highlight'}`}>
+            className={`rounded border px-2 py-1 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${mutedVoices.includes(voice.id) ? 'secondary-control' : 'selected-control'}`}>
             {voice.name} {mutedVoices.includes(voice.id) ? '静音' : '发声'}
           </button>)}
 
-          <button type="button" title="播放与排版设置" aria-label={`播放与排版设置：${LAYOUT_LABELS[layoutMode]}`} onClick={() => setSettingsOpen(true)}
-            className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-highlight transition-colors hover:border-blue-300 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-highlight">
-            {LAYOUT_LABELS[layoutMode]}
-          </button>
+          <Tooltip content="播放与排版设置" placement="top">
+            <button type="button" aria-label={`播放与排版设置：${settingsSummary}`} onClick={() => setSettingsOpen(true)}
+              className="rounded-lg secondary-control px-3 py-2 text-xs font-semibold">
+              {settingsSummary}
+            </button>
+          </Tooltip>
         </div>}
 
-        <button type="button" aria-pressed={loopModeActive} onClick={onToggleLoopMode}
-          aria-label={loopModeActive ? '退出循环练习' : '开启循环练习'}
-          title={loopModeActive ? '退出循环练习' : '开启循环练习'}
-          className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-highlight sm:h-auto sm:px-3 sm:py-2 ${loopModeActive ? 'border-blue-300 bg-blue-50 text-highlight' : 'border-barline text-played hover:bg-stone-50'}`}>
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M17 2l4 4-4 4" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v2a4 4 0 0 1-4 4H3" />
-          </svg>
-          <span className="hidden sm:inline">循环</span>
-        </button>
+        <Tooltip content={loopModeActive ? '退出循环练习' : '开启循环练习'} placement="top">
+          <button type="button" aria-pressed={loopModeActive} onClick={onToggleLoopMode}
+            aria-label={loopModeActive ? '退出循环练习' : '开启循环练习'}
+            className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:h-auto sm:px-3 sm:py-2 ${loopModeActive ? 'selected-control' : 'secondary-control'}`}>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M17 2l4 4-4 4" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v2a4 4 0 0 1-4 4H3" />
+            </svg>
+            <span className="hidden sm:inline">循环</span>
+          </button>
+        </Tooltip>
 
         {/* 移动端设置入口 */}
-        {!isDesktop && <button
-          type="button"
-          onClick={() => setSettingsOpen(true)}
-          aria-label={`播放与排版设置：${LAYOUT_LABELS[layoutMode]}`}
-          title="播放与排版设置"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-barline text-played transition-colors hover:bg-stone-50 hover:text-ink"
-        >
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
-            <circle cx="16" cy="7" r="2" />
-            <circle cx="8" cy="17" r="2" />
-          </svg>
-        </button>}
+        {!isDesktop && <Tooltip content="播放与排版设置" placement="top">
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-label={`播放与排版设置：${settingsSummary}`}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg secondary-control"
+          >
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+              <circle cx="16" cy="7" r="2" />
+              <circle cx="8" cy="17" r="2" />
+            </svg>
+          </button>
+        </Tooltip>}
       </div>
 
       {/* 循环段提示浮在底栏上方，不改变底栏高度。 */}
       {loopModeActive && (
         <div className="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex justify-center px-3">
-          <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-blue-200 bg-blue-50/95 px-3 py-1.5 text-[11px] font-semibold text-highlight shadow-lg backdrop-blur" role="status">
+          <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-select-border bg-selection px-3 py-1.5 text-[11px] font-semibold text-link shadow-sm" role="status">
             <span className="min-w-0 text-center">
               {loopSelection
                 ? loopSelection.endMeasure === null
@@ -338,103 +382,182 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                 : '点击小节设置循环段'}
             </span>
             {loopSelection && (
-              <button type="button" onClick={onClearLoopSelection} className="rounded border border-red-200 bg-red-50 px-2 py-1 font-semibold text-error hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-500" title="清除循环">清除循环</button>
+              <Tooltip content="清除循环" placement="top">
+                <button type="button" onClick={onClearLoopSelection} className="rounded border border-divider bg-error-soft px-2 py-1 font-semibold text-error hover:bg-error-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-error">清除循环</button>
+              </Tooltip>
             )}
           </div>
         </div>
       )}
 
-      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} labelledBy="layout-settings-title" className="h-[calc(100dvh-2rem)] max-w-md sm:h-auto">
-        <div className="flex shrink-0 items-start justify-between border-b border-barline px-5 py-4 sm:px-6 sm:py-5">
-          <div><h2 id="layout-settings-title" className="text-lg font-semibold">播放与排版设置</h2><p className="mt-1 text-sm text-played">调整音色、准备拍和曲谱显示</p></div>
-          <button type="button" aria-label="关闭设置" onClick={() => setSettingsOpen(false)} className="rounded px-2 py-1 text-played hover:bg-stone-100">✕</button>
+      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} labelledBy="layout-settings-title" className="h-[calc(100dvh-2rem)] max-w-md sm:h-fit sm:max-w-2xl" returnFocus={getPlaybackArea}>
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-divider px-5 py-4 sm:px-6">
+          <div>
+            <h2 id="layout-settings-title" className="text-lg font-semibold">播放与排版设置</h2>
+            <p className="mt-1 text-sm text-played">调整音色、准备拍和曲谱显示</p>
+          </div>
+          <button type="button" aria-label="关闭设置" onClick={() => setSettingsOpen(false)} className="secondary-control rounded px-2 py-1">✕</button>
         </div>
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
-          <fieldset>
-            <legend className="mb-3 text-sm font-semibold">音色</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {PLAYBACK_INSTRUMENTS.map(instrument => (
-                <button
-                  key={instrument.id}
-                  type="button"
-                  aria-pressed={instrumentId === instrument.id}
-                  onClick={() => onInstrumentChange?.(instrument.id)}
-                  className={optionButtonClass(instrumentId === instrument.id)}
-                >
-                  {instrument.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
 
-          <fieldset>
-            <legend className="mb-3 text-sm font-semibold">预备拍</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {DELAY_BEATS.map(beats => (
-                <button
-                  key={beats}
-                  type="button"
-                  aria-pressed={playDelay === beats}
-                  onClick={() => onPlayDelayChange(beats)}
-                  className={optionButtonClass(playDelay === beats)}
-                >
-                  {beats ? `${beats}拍` : '无'}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+          <div className="space-y-5">
+            <fieldset>
+              <legend className="mb-2 text-sm font-semibold">{STAFF_SHEET_COPY.label}</legend>
+              <div className="grid grid-cols-3 gap-2 sm:max-w-md">
+                {(['jianpu', 'staff', 'both'] as const).map(mode => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={sheetMode === mode}
+                    onClick={() => onSheetModeChange(mode)}
+                    className={optionButtonClass(sheetMode === mode)}
+                  >
+                    {mode === 'jianpu' ? STAFF_SHEET_COPY.jianpu : mode === 'staff' ? STAFF_SHEET_COPY.staff : STAFF_SHEET_COPY.both}
+                  </button>
+                ))}
+              </div>
+              {sheetMode === 'jianpu' ? (
+                <p className="mt-2 text-xs leading-5 text-played">{STAFF_SHEET_COPY.compatibleHint}</p>
+              ) : !staffCompatible ? (
+                <p className="mt-2 rounded-lg border border-divider bg-warning-soft px-3 py-2 text-xs leading-5 text-warning" role="status">
+                  {STAFF_SHEET_COPY.unsupportedPrefix}{staffProblem ?? STAFF_SHEET_COPY.parseErrorReason}
+                </p>
+              ) : sheetMode === 'both' ? (
+                <p className="mt-2 text-xs leading-5 text-played">{STAFF_SHEET_COPY.combinedHint}</p>
+              ) : (
+                <p className="mt-2 text-xs leading-5 text-played">{STAFF_SHEET_COPY.verifyHint}</p>
+              )}
+            </fieldset>
 
-          <fieldset>
-            <legend className="mb-3 text-sm font-semibold">字号</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {FONT_SIZES.map(size => (
-                <button
-                  key={size.value}
-                  type="button"
-                  aria-pressed={noteFontSize === size.value}
-                  onClick={() => onNoteFontSizeChange(size.value)}
-                  className={optionButtonClass(noteFontSize === size.value)}
-                >
-                  {size.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend className="mb-3 text-sm font-semibold">排版模式</legend>
-            <div className="grid gap-2">
-              {LAYOUT_OPTIONS.map(option =>
-                <label key={option.value} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 ${layoutMode === option.value ? 'border-blue-300 bg-blue-50' : 'border-barline hover:bg-stone-50'}`}>
-                  <input type="radio" name="layout-mode" value={option.value} checked={layoutMode === option.value} onChange={() => onLayoutModeChange(option.value)} className="mt-1 accent-blue-600" />
-                  <span><span className="block text-sm font-medium">{option.label}</span><span className="mt-1 block text-xs text-played">{option.description}</span></span>
-                </label>)}
-            </div>
-          </fieldset>
-
-          <label className="flex cursor-pointer items-center justify-between gap-4 border-t border-barline pt-4"><span><span className="block text-sm font-medium">按源码换行</span><span className="mt-1 block text-xs text-played">保留谱文中指定的换行位置</span></span><input type="checkbox" checked={respectSourceLineBreaks} onChange={event => onRespectSourceLineBreaksChange(event.target.checked)} className="h-4 w-4 accent-blue-600" /></label>
-
-          {voices?.length ? (
-            <fieldset className="border-t border-barline pt-4">
-              <legend className="mb-3 text-sm font-semibold">声部</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {voices.map(voice => {
-                  const muted = mutedVoices.includes(voice.id);
-                  return (
-                    <button
-                      key={voice.id}
-                      type="button"
-                      aria-pressed={!muted}
-                      onClick={() => onVoiceMutedChange?.(voice.id, !muted)}
-                      className={optionButtonClass(!muted)}
-                    >
-                      {voice.name} · {muted ? '静音' : '发声'}
-                    </button>
-                  );
-                })}
+            <fieldset>
+              <legend className="mb-2 text-sm font-semibold">音色</legend>
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {PLAYBACK_INSTRUMENTS.map(instrument => (
+                  <button
+                    key={instrument.id}
+                    type="button"
+                    aria-pressed={instrumentId === instrument.id}
+                    onClick={() => onInstrumentChange?.(instrument.id)}
+                    className={optionButtonClass(instrumentId === instrument.id)}
+                  >
+                    {instrument.label}
+                  </button>
+                ))}
               </div>
             </fieldset>
-          ) : null}
+
+            {/* 桌面端双栏：左侧音色/节奏细项，右侧排版；把原本一长列压成两段。 */}
+            <div className="space-y-5 sm:grid sm:grid-cols-2 sm:gap-x-6 sm:gap-y-5 sm:space-y-0">
+              <div className="space-y-5">
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">预备拍</legend>
+                  <div className="grid grid-cols-4 gap-2">
+                    {DELAY_BEATS.map(beats => (
+                      <button
+                        key={beats}
+                        type="button"
+                        aria-pressed={playDelay === beats}
+                        onClick={() => onPlayDelayChange(beats)}
+                        className={optionButtonClass(playDelay === beats)}
+                      >
+                        {beats ? `${beats}拍` : '无'}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+
+                {!staffActive && (
+                  <fieldset>
+                    <legend className="mb-2 text-sm font-semibold">字号</legend>
+                    <div className="grid grid-cols-4 gap-2">
+                      {FONT_SIZES.map(size => (
+                        <button
+                          key={size.value}
+                          type="button"
+                          aria-pressed={noteFontSize === size.value}
+                          onClick={() => onNoteFontSizeChange(size.value)}
+                          className={optionButtonClass(noteFontSize === size.value)}
+                        >
+                          {size.label}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
+
+                {voices?.length ? (
+                  <fieldset>
+                    <legend className="mb-2 text-sm font-semibold">声部</legend>
+                    <div className="grid grid-cols-3 gap-2">
+                      {voices.map(voice => {
+                        const muted = mutedVoices.includes(voice.id);
+                        return (
+                          <button
+                            key={voice.id}
+                            type="button"
+                            aria-pressed={!muted}
+                            onClick={() => onVoiceMutedChange?.(voice.id, !muted)}
+                            className={optionButtonClass(!muted)}
+                          >
+                            {voice.name} · {muted ? '静音' : '发声'}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ) : null}
+              </div>
+
+              <div className="space-y-5">
+                {!staffActive ? (
+                  <>
+                    <fieldset>
+                      <legend className="mb-2 text-sm font-semibold">排版模式</legend>
+                      <div className="grid gap-2">
+                        {LAYOUT_OPTIONS.map(option =>
+                          <label key={option.value} className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-1.5 ${layoutMode === option.value ? 'border-select-border bg-selection hover:bg-selection-hover' : 'border-control-border bg-control hover:bg-selection'}`}>
+                            <input type="radio" name="layout-mode" value={option.value} checked={layoutMode === option.value} onChange={() => onLayoutModeChange(option.value)} className="mt-0.5 accent-link" />
+                            <span className="min-w-0"><span className="block text-sm font-medium">{option.label}</span><span className="mt-0.5 block text-[11px] leading-4 text-played">{option.description}</span></span>
+                          </label>)}
+                      </div>
+                    </fieldset>
+
+                    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-divider px-3 py-2">
+                      <span><span className="block text-sm font-medium">按源码换行</span><span className="mt-0.5 block text-xs text-played">保留谱文中指定的换行位置</span></span>
+                      <input type="checkbox" checked={respectSourceLineBreaks} onChange={event => onRespectSourceLineBreaksChange(event.target.checked)} className="h-4 w-4 accent-link" />
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <fieldset>
+                      <legend className="mb-2 text-sm font-semibold">
+                        {sheetMode === 'both' ? STAFF_SHEET_COPY.combinedLayoutLabel : STAFF_SHEET_COPY.staffLayoutLabel}
+                      </legend>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button type="button" disabled className={optionButtonClass(false)}>{STAFF_SHEET_COPY.natural}</button>
+                        <button type="button" aria-pressed="true" className={`${optionButtonClass(true)} cursor-default`}>{STAFF_SHEET_COPY.time}</button>
+                      </div>
+                      <p className="mt-2 text-xs leading-5 text-played">
+                        {sheetMode === 'both' ? STAFF_SHEET_COPY.combinedLayoutLocked : STAFF_SHEET_COPY.staffLayoutLocked}
+                      </p>
+                    </fieldset>
+
+                    {sheetMode === 'staff' && (
+                      <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-divider px-3 py-2">
+                        <span><span className="block text-sm font-medium">{STAFF_SHEET_COPY.compare}</span><span className="mt-0.5 block text-xs text-played">{STAFF_SHEET_COPY.compareDescription}</span></span>
+                        <input type="checkbox" checked={staffCompare} onChange={event => onStaffCompareChange(event.target.checked)} className="h-4 w-4 accent-link" />
+                      </label>
+                    )}
+
+                    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-divider px-3 py-2">
+                      <span><span className="block text-sm font-medium">按源码换行</span><span className="mt-0.5 block text-xs text-played">保留谱文中指定的换行位置</span></span>
+                      <input type="checkbox" checked={respectSourceLineBreaks} onChange={event => onRespectSourceLineBreaksChange(event.target.checked)} className="h-4 w-4 accent-link" />
+                    </label>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </Modal>
     </div>

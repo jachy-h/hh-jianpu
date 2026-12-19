@@ -1,3 +1,5 @@
+@import './colors.css';
+
 .score-frame {
   position:relative;
   width:100%;
@@ -19,11 +21,11 @@
 }
 .score-frame--fades::before {
   top:0;
-  background:linear-gradient(to bottom, #FAFAF9 0%, rgba(250,250,249,0) 100%)
+  background:linear-gradient(to bottom, var(--score-frame-fade-color, var(--hh-surface)) 0%, rgba(var(--hh-rgb-surface), 0) 100%)
 }
 .score-frame--fades::after {
   bottom:0;
-  background:linear-gradient(to top, #FAFAF9 0%, rgba(250,250,249,0) 100%)
+  background:linear-gradient(to top, var(--score-frame-fade-color, var(--hh-surface)) 0%, rgba(var(--hh-rgb-surface), 0) 100%)
 }
 
 .score-view {
@@ -44,9 +46,20 @@
   display:none
 }
 
+.score-canvas {
+  position:relative;
+  margin:0 auto
+}
+
 .score-svg {
   display:block;
-  margin:0 auto
+  margin:0
+}
+
+.score-system-overlay {
+  position:absolute;
+  inset:0;
+  pointer-events:none
 }
 
 .score-follow {
@@ -54,10 +67,10 @@
   right:12px;
   top:12px;
   z-index:10;
-  border:1px solid #d6d3d1;
-  border-radius:24px;
-  background:#fafaf9;
-  color:#1c1917;
+  border:1px solid var(--score-follow-border, var(--hh-border));
+  border-radius:5px;
+  background:var(--score-follow-bg, var(--hh-surface));
+  color:var(--hh-text-primary);
   padding:8px 14px;
   font-size:12px;
   cursor:pointer
@@ -67,9 +80,9 @@
   cursor:pointer
 }
 
-/* 可点击音符/小节已有自身高亮反馈，去掉浏览器紧贴元素的外侧焦点框。 */
-.score-svg [role="button"]:focus {
-  outline:none
+.score-svg [role="button"]:focus-visible {
+  outline:2px solid var(--hh-outline);
+  outline-offset:2px
 }
 
 
@@ -90,4 +103,43 @@
 @media (prefers-reduced-motion: reduce) {
   .running-cat__frame { animation: none; opacity: 0 }
   .running-cat__frame--0 { opacity: 1 }
+}
+
+/* 预备拍：第一个音符左侧的节拍倒计时。 */
+.score-count-in__beat {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: score-count-in-thump 380ms cubic-bezier(.2, .8, .3, 1) both;
+}
+.score-count-in__pulse {
+  fill: none;
+  stroke: var(--hh-countdown-mark);
+  stroke-width: 2;
+  opacity: .5;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: score-count-in-pulse 600ms ease-out both;
+}
+.score-count-in__disc {
+  fill: var(--hh-countdown-mark);
+  stroke: var(--hh-warning-text);
+  stroke-width: 1;
+}
+.score-count-in__number {
+  fill: var(--hh-warning-text);
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@keyframes score-count-in-thump {
+  0% { transform: scale(.82) }
+  45% { transform: scale(1.12) }
+  100% { transform: scale(1) }
+}
+@keyframes score-count-in-pulse {
+  0% { transform: scale(1); opacity: .7 }
+  100% { transform: scale(2.2); opacity: 0 }
+}
+@media (prefers-reduced-motion: reduce) {
+  .score-count-in__beat, .score-count-in__pulse { animation: none }
 }

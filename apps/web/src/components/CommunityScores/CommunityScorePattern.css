@@ -1,0 +1,51 @@
+.community-score-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.community-score-pattern[data-palette="jade"] {
+  color: #287670;
+  --wash: #dcefe8;
+}
+
+.community-score-pattern[data-palette="indigo"] {
+  color: #305e97;
+  --wash: #e0ecfa;
+}
+
+.community-score-pattern[data-palette="clay"] {
+  color: #aa5840;
+  --wash: #fae6d8;
+}
+
+.community-score-pattern[data-palette="iris"] {
+  color: #695693;
+  --wash: #eee8f6;
+}
+
+.community-score-pattern {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.52;
+  pointer-events: none;
+  user-select: none;
+  background: radial-gradient(ellipse 60% 120% at right 65%, var(--wash), transparent);
+}
+
+.community-score-pattern svg {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(82%, 210px);
+  height: 100%;
+  --fade: linear-gradient(to right, transparent 1%, #0001 27%, #0005 53%, #000e 84%, black);
+  -webkit-mask-image: var(--fade);
+  mask-image: var(--fade);
+}
+
+/* 长曲名或昵称延伸到山脊时，在字形周围留出纸白。 */
+.community-score-card :is(button, p) {
+  text-shadow: 0 0 1px white, 0 0 2px white, 0 0 3px white, 0 0 5px white, 0 0 8px white;
+}

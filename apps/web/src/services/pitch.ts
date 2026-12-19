@@ -9,10 +9,15 @@ const MIN_FREQUENCY = 60;
 const MAX_FREQUENCY = 1500;
 const MIN_RMS = 0.008;
 const MIN_CORRELATION = 0.55;
-const SAMPLE_INTERVAL_MS = 60;
+export const PITCH_SAMPLE_INTERVAL_MS = 60;
+
+interface PitchDetectionOptions {
+  readonly maxFrequency?: number;
+  readonly checkHarmonics?: boolean;
+}
 
 /** 用归一化自相关检测一帧时域数据的基频，返回 MIDI；无清晰音高时返回 null。 */
-export function detectPitchMidi(samples: Float32Array, sampleRate: number): number | null {
+export function detectPitchMidi(samples: Float32Array, sampleRate: number, options?: PitchDetectionOptions): number | null {
   if (samples.length < 64 || !Number.isFinite(sampleRate) || sampleRate <= 0) return null;
 
   const prefixEnergy = new Float32Array(samples.length + 1);
@@ -23,7 +28,8 @@ export function detectPitchMidi(samples: Float32Array, sampleRate: number): numb
   const rms = Math.sqrt(totalEnergy / samples.length);
   if (rms < MIN_RMS) return null;
 
-  const minLag = Math.max(2, Math.floor(sampleRate / MAX_FREQUENCY));
+  const maxFrequency = options?.maxFrequency ?? MAX_FREQUENCY;
+  const minLag = Math.max(2, Math.floor(sampleRate / maxFrequency) - 1);
   const maxLag = Math.min(samples.length - 2, Math.floor(sampleRate / MIN_FREQUENCY));
   if (maxLag <= minLag) return null;
 
@@ -53,6 +59,20 @@ export function detectPitchMidi(samples: Float32Array, sampleRate: number): numb
   }
   if (bestLag < 0) return null;
 
+  if (options?.checkHarmonics) {
+    // 当倍周期的相关性明显更强时，短周期的峰可能来自较响的泛音。
+    const firstLag = bestLag;
+    for (const multiple of [2, 3]) {
+      const center = firstLag * multiple;
+      for (let lag = Math.max(minLag + 1, center - 2); lag <= Math.min(maxLag - 1, center + 2); lag++) {
+        if (correlations[lag] > correlations[bestLag] + 0.08
+          && correlations[lag] > correlations[lag - 1] && correlations[lag] >= correlations[lag + 1]) {
+          bestLag = lag;
+        }
+      }
+    }
+  }
+
   // 抛物线插值细化周期，减少高音区的量化误差。
   const left = correlations[bestLag - 1];
   const center = correlations[bestLag];
@@ -61,7 +81,7 @@ export function detectPitchMidi(samples: Float32Array, sampleRate: number): numb
   const shift = Math.abs(denominator) > 1e-6 ? (left - right) / (2 * denominator) : 0;
   const period = bestLag + Math.max(-0.5, Math.min(0.5, shift));
   const frequency = sampleRate / period;
-  if (!Number.isFinite(frequency) || frequency < MIN_FREQUENCY || frequency > MAX_FREQUENCY) return null;
+  if (!Number.isFinite(frequency) || frequency < MIN_FREQUENCY || frequency > maxFrequency) return null;
   return 69 + 12 * Math.log2(frequency / 440);
 }
 
@@ -72,6 +92,11 @@ export interface PitchSampler {
   stop(): void;
 }
 
+interface PitchSamplingOptions extends PitchDetectionOptions {
+  readonly onFrame?: (midi: number | null) => void;
+  readonly onError?: (error: unknown) => void;
+}
+
 type AudioContextConstructor = new () => AudioContext;
 
 /**
@@ -80,7 +105,8 @@ type AudioContextConstructor = new () => AudioContext;
  */
 export function createPitchSampler(
   stream: MediaStream,
-  onSample: (midi: number) => void,
+  onSample: ((midi: number) => void) | null,
+  options?: PitchSamplingOptions,
 ): PitchSampler | null {
   const globalWindow = window as Window & { webkitAudioContext?: AudioContextConstructor };
   const Constructor = window.AudioContext ?? globalWindow.webkitAudioContext;
@@ -93,11 +119,18 @@ export function createPitchSampler(
     return null;
   }
 
-  const source = context.createMediaStreamSource(stream);
-  const analyser = context.createAnalyser();
-  analyser.fftSize = 4096;
-  analyser.smoothingTimeConstant = 0;
-  source.connect(analyser);
+  let source: MediaStreamAudioSourceNode;
+  let analyser: AnalyserNode;
+  try {
+    source = context.createMediaStreamSource(stream);
+    analyser = context.createAnalyser();
+    analyser.fftSize = 4096;
+    analyser.smoothingTimeConstant = 0;
+    source.connect(analyser);
+  } catch {
+    void context.close().catch(() => undefined);
+    return null;
+  }
   const buffer = new Float32Array(analyser.fftSize);
   // 两两平均降采样到约 22kHz：保留足够长的分析窗，同时把自相关计算量减半。
   const downsampled = new Float32Array(analyser.fftSize / 2);
@@ -110,14 +143,17 @@ export function createPitchSampler(
     for (let index = 0; index < downsampled.length; index += 1) {
       downsampled[index] = (buffer[index * 2] + buffer[index * 2 + 1]) / 2;
     }
-    const midi = detectPitchMidi(downsampled, context.sampleRate / 2);
-    if (midi !== null) onSample(midi);
+    const midi = detectPitchMidi(downsampled, context.sampleRate / 2, options);
+    options?.onFrame?.(midi);
+    if (midi !== null) onSample?.(midi);
   };
 
   const startTimer = () => {
     if (timer !== null || disposed) return;
-    void context.resume().catch(() => undefined);
-    timer = window.setInterval(sample, SAMPLE_INTERVAL_MS);
+    void context.resume().catch(error => {
+      if (!disposed) options?.onError?.(error);
+    });
+    timer = window.setInterval(sample, PITCH_SAMPLE_INTERVAL_MS);
   };
 
   const stopTimer = () => {

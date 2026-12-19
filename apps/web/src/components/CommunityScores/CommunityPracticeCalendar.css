@@ -1,0 +1,42 @@
+/* 社区练习记录：按每日去重人数显示四档蓝色色阶，灰格表示暂无公开数据。 */
+.community-practice-cell {
+  animation: practice-heatmap-cell-in 0.4s ease-out both;
+}
+
+.community-practice-level-0 {
+  background-color: rgb(var(--hh-rgb-border));
+}
+
+.community-practice-level-1 {
+  background-color: #cddfff;
+}
+
+.community-practice-level-2 {
+  background-color: #8eb5ff;
+}
+
+.community-practice-level-3 {
+  background-color: #5086fe;
+}
+
+.community-practice-level-4 {
+  background-color: #285ffc;
+}
+
+.community-practice-cell--active {
+  outline: 1.5px solid var(--hh-text-primary);
+  outline-offset: 1px;
+}
+
+.community-practice-legend {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .community-practice-cell {
+    animation: none;
+  }
+}

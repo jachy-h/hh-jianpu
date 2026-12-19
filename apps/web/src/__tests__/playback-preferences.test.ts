@@ -30,3 +30,26 @@ describe('跟谱偏好', () => {
     expect(loadFollowMode()).toBe('smooth');
   });
 });
+
+describe('谱面偏好', () => {
+  it('默认显示简谱', async () => {
+    const { loadSheetMode } = await import('../services/playbackPreferences');
+    expect(loadSheetMode()).toBe('jianpu');
+  });
+
+  it('记住用户选择的五线谱与五线谱+简谱', async () => {
+    const { loadSheetMode, saveSheetMode } = await import('../services/playbackPreferences');
+    saveSheetMode('staff');
+    expect(loadSheetMode()).toBe('staff');
+    saveSheetMode('both');
+    expect(loadSheetMode()).toBe('both');
+    saveSheetMode('jianpu');
+    expect(loadSheetMode()).toBe('jianpu');
+  });
+
+  it('忽略无法识别的历史值', async () => {
+    storage.setItem('hh-jianpu:sheet-mode', 'unknown');
+    const { loadSheetMode } = await import('../services/playbackPreferences');
+    expect(loadSheetMode()).toBe('jianpu');
+  });
+});

@@ -24,7 +24,7 @@ button.onclick = async () => {
       readPlaybackPosition={reader ? read : undefined} />));
   };
   const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0));
-  const line = () => target.querySelector<SVGLineElement>('line[stroke="#2563EB"][aria-hidden="true"]');
+  const line = () => target.querySelector<SVGLineElement>('line[stroke="#17569A"][aria-hidden="true"]');
   const x = () => Number(line()?.getAttribute('x1'));
   const report: Record<string, boolean> = {};
   try {
@@ -37,7 +37,7 @@ button.onclick = async () => {
     report.catAtLineBottom = Boolean(line()) && catFrames().every(frame =>
       Math.abs(Number(frame.getAttribute('y')) + 12.5 * 1.5 - Number(line()!.getAttribute('y2'))) < 0.01);
     report.catEnlarged = catFrames().every(frame => Number(frame.getAttribute('width')) > 50 && Number(frame.getAttribute('height')) > 45);
-    const nextLineStart = [...target.querySelectorAll<SVGLineElement>('line[stroke="#D6D3D1"]')]
+    const nextLineStart = [...target.querySelectorAll<SVGLineElement>('line[stroke="#AAAEB2"]')]
       .map(item => Number(item.getAttribute('y1')) - 8)
       .find(y => y > Number(line()!.getAttribute('y2')));
     report.catClearsNextLine = nextLineStart !== undefined && catFrames().every(frame =>

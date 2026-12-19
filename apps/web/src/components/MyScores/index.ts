@@ -1,1 +1,0 @@
-export { MyScoresModal } from './MyScoresModal';

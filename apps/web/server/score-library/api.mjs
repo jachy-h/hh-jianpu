@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseJsonc } from 'jsonc-parser';
+import { createTimedScoreId } from '@hh-jianpu/score-library';
 
 /**
  * 本机开发环境的公共曲谱写入接口。
@@ -99,7 +100,7 @@ export function createCategoryId(now, existingIds) {
 }
 
 function createScoreId(now, random) {
-  return `score-${now}-${Math.floor(random() * 36 ** 6).toString(36).padStart(6, '0')}`;
+  return createTimedScoreId('l', { now, random });
 }
 
 function normalizeSource(source) {

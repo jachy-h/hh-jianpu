@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { createNoteMetrics } from '@hh-jianpu/core';
 import type { MeasureLayout, TimeSignature } from '@hh-jianpu/core';
 import NoteView from './NoteView.js';
+import { SCORE_COLORS } from './score-colors.js';
 
 const LONG_PRESS_MS = 480;
 const LONG_PRESS_MOVE_PX = 8;
@@ -18,11 +19,12 @@ interface MeasureViewProps {
   onMeasureClick?: (measureNumber: number, voiceId?: 'upper' | 'lower') => void;
   onMeasureLongPress?: (measureNumber: number, voiceId?: 'upper' | 'lower') => void;
   isLoopSelected?: boolean;
+  isCurrentMeasure?: boolean;
   joinedRepeatStart?: boolean;
   joinedRepeatEnd?: boolean;
 }
 
-const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, timeSignature, showTimeSignature = false, onNoteClick, onMeasureClick, onMeasureLongPress, isLoopSelected = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
+const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, timeSignature, showTimeSignature = false, onNoteClick, onMeasureClick, onMeasureLongPress, isLoopSelected = false, isCurrentMeasure = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
   const { measure, x, y, width, notes } = layout;
   const metrics = createNoteMetrics(noteFontSize);
   const longPressRef = useRef<{ timer: number; startX: number; startY: number; fired: boolean } | null>(null);
@@ -72,8 +74,13 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
     longPressRef.current = null;
     onMeasureClick?.(measure.number, layout.voiceId);
   };
+  const measureHeight = layout.height ?? Math.max(60, noteFontSize * 3.3);
+  const highlightHeight = isCurrentMeasure
+    ? (layout.lyrics ?? []).reduce((height, lyric) => lyric.isPlaceholder
+      ? height : Math.max(height, lyric.y - y + noteFontSize * 0.5 + 3), measureHeight)
+    : measureHeight;
   const barTop = y + 8;
-  const barBottom = y + (layout.height ?? Math.max(60, noteFontSize * 3.3)) - 8;
+  const barBottom = y + measureHeight - 8;
   const repeatCenter = notes.find(position => position.note.type === 'note')?.y ?? (barTop + barBottom) / 2;
 
   // 收集连音组（beamGroup）并渲染连音线
@@ -113,16 +120,21 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
         : onMeasureClick ? `选择第 ${measure.number} 小节` : undefined}
       className={onMeasureClick || onMeasureLongPress ? 'cursor-pointer' : undefined}
     >
-      {onMeasureClick && (
-        <rect x={x} y={y} width={width} height={(layout.height ?? Math.max(60, noteFontSize * 3.3))} fill={isLoopSelected ? '#DBEAFE' : 'transparent'} opacity={isLoopSelected ? 0.65 : 1} />
+      {isCurrentMeasure && (
+        <rect data-current-measure={measure.number} x={x + 1} y={y} width={Math.max(0, width - 2)} height={highlightHeight}
+          rx={4} fill={SCORE_COLORS.currentMeasure} pointerEvents="none" />
+      )}
+      {(onMeasureClick || isLoopSelected) && (
+        <rect x={x} y={y} width={width} height={measureHeight} rx={4} fill="transparent" pointerEvents={onMeasureClick ? undefined : "none"}
+          stroke={isLoopSelected ? SCORE_COLORS.outline : undefined} strokeDasharray={isLoopSelected ? '5 3' : undefined} />
       )}
       {/* 小节线（右侧） */}
       <line
         x1={x + width}
         y1={y + 8}
         x2={x + width}
-        y2={y + (layout.height ?? Math.max(60, noteFontSize * 3.3)) - 8}
-        stroke={measure.finalBarline ? "#1C1917" : "#D6D3D1"}
+        y2={barBottom}
+        stroke={measure.finalBarline ? SCORE_COLORS.ink : SCORE_COLORS.barline}
         strokeWidth={measure.finalBarline ? 3 : 1}
       />
 
@@ -131,7 +143,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
         { visible: measure.repeatStart && !joinedRepeatStart, edge: x, direction: 1, label: '前反复记号' },
         { visible: measure.repeatEnd && !joinedRepeatEnd, edge: x + width, direction: -1, label: '后反复记号' },
       ]).map(({ visible, edge, direction, label }) => visible && (
-        <g key={label} aria-label={label} fill="#1C1917" stroke="#1C1917">
+        <g key={label} aria-label={label} fill={SCORE_COLORS.ink} stroke={SCORE_COLORS.ink}>
           <line x1={edge} x2={edge} y1={barTop} y2={barBottom} strokeWidth={3} />
           <line x1={edge + direction * noteFontSize * 0.3} x2={edge + direction * noteFontSize * 0.3} y1={barTop} y2={barBottom} strokeWidth={1.2} />
           {[-1, 1].map(offset => <circle key={offset} cx={edge + direction * noteFontSize * 0.65} cy={repeatCenter + offset * noteFontSize * 0.22} r={noteFontSize * 0.09} stroke="none" />)}
@@ -139,7 +151,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
       ))}
 
       {joinedRepeatEnd && (
-        <g aria-label="前后反复记号" fill="#1C1917" stroke="#1C1917">
+        <g aria-label="前后反复记号" fill={SCORE_COLORS.ink} stroke={SCORE_COLORS.ink}>
           <line x1={x + width} x2={x + width} y1={barTop} y2={barBottom} strokeWidth={3} />
           {[-1, 1].flatMap(side => [-1, 1].map(offset => (
             <circle key={`${side}-${offset}`} cx={x + width + side * noteFontSize * 0.65}
@@ -154,7 +166,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
           x={x + (measure.repeatStart && !joinedRepeatStart ? noteFontSize * 1.1 : noteFontSize * 0.2)}
           y={y + noteFontSize * 0.62}
           fontSize={noteFontSize * 0.5}
-          fill="#94A3B8"
+          fill={SCORE_COLORS.muted}
           fontFamily="'JetBrains Mono', monospace"
           aria-label={`拍号变为 ${timeSignature.beats}/${timeSignature.beatValue}`}
         >
@@ -162,8 +174,6 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
         </text>
       )}
 
-      {/* 小节编号（调试用，生产环境可隐藏） */}
-      {/* <text x={x + 4} y={y + 12} fontSize={9} fill="#D6D3D1">{measure.number}</text> */}
 
       {/* 连音线（beam） */}
       {Array.from(beamGroups.values()).map((group, idx) => {
@@ -176,9 +186,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
         const hasActive = group.some((n) => n.index === currentNoteIndex);
         const hasPlayed = group.some((n) => currentNoteIndex >= 0 && n.index < currentNoteIndex);
         
-        let strokeColor = '#1C1917'; // ink
-        if (hasActive) strokeColor = '#2563EB'; // highlight
-        else if (hasPlayed) strokeColor = '#94A3B8'; // played
+        const strokeColor = hasActive ? SCORE_COLORS.active : hasPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink;
 
         // 找出需要绘制次级 beam（第二条减时线）的连续段
         // base >= 16 的音符需要次级 beam
@@ -268,7 +276,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
       }).map(position => <rect key={`selection-${position.index}`} data-source-selected="true"
         x={position.x - noteFontSize * 0.65} y={y + 4} width={noteFontSize * 1.3}
         height={(layout.height ?? Math.max(60, noteFontSize * 3.3)) - 8}
-        rx={4} fill="#2563EB" opacity={0.16} pointerEvents="none" />)}
+        rx={4} fill={SCORE_COLORS.outline} opacity={0.16} pointerEvents="none" />)}
       {/* 音符 */}
       {notes.map((notePos) => (
         <NoteView
@@ -301,8 +309,8 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
             y={lyricsPos.y}
             textAnchor="middle"
             fontSize={noteFontSize * 0.85}
-            fill={isHighlight ? '#2563EB' : isPlayed ? '#78716C' : '#57534E'}
-            className="transition-colors duration-150"
+            fill={isHighlight ? SCORE_COLORS.active : isPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink}
+            fontWeight={isHighlight ? 650 : undefined}
           >
             {lyricsPos.text}
           </text>

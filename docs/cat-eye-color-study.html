@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>暖纸与静蓝 · 动态简谱配色对照</title>
+<style>
+*{box-sizing:border-box}
+body{--ink:#1c1917;--canvas:#f6f3ed;--paper:#fffcf5;--controls:#faf8f3;--divider:#d8d2c6;--past:#626c76;--action:#41678b;margin:0;background:var(--canvas);color:var(--ink);font:16px/1.65 "PingFang SC",sans-serif}
+body.previous{--canvas:#fff;--paper:#fafaf9;--controls:#fff;--divider:#d6d3d1}
+main{max-width:1020px;margin:auto;padding:32px 5% 60px}
+nav,.strip{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:26px;margin:0}
+nav{margin:30px 0 16px}button{cursor:pointer;font:inherit;font-weight:600;font-size:14px;background:transparent;color:inherit;border:1px solid;border-radius:40px;padding:8px 17px}button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#score{--line:#eff3f7;--active:#17569a;--beat:#d6e7f9;--lyric:#626c76;--rule:#aaaeb2;background:var(--paper);color:var(--ink);border:1px solid var(--divider);padding:3%}
+.controls{background:var(--controls);border-top:1px solid var(--divider);padding:10px 12px}
+.strip{font-size:14px;font-weight:600}.strip span{color:var(--past)}#notes{display:grid;grid-template-columns:repeat(2,1fr);background:var(--line);padding:28px 0;margin:22px 0}
+.bar{display:flex;justify-content:space-around;border-right:1px solid var(--rule)}.bar:last-child{border-right:4px double}
+.note{display:grid;justify-items:center;cursor:pointer;font-size:18px;gap:12px;padding:0;border:none;border-radius:0;font-weight:400}.note b{font:24px/28px "JetBrains Mono",monospace;width:28px;height:28px;border-radius:4px}
+.note span{color:#57534e}.past b{color:var(--past)}.past span{color:var(--lyric)}.now b{background:var(--beat);color:var(--active)}.now span{color:var(--active)}
+#play{background:var(--action);color:white;border:none;min-width:120px}#step{color:var(--action)}output{font:600 14px Menlo,monospace;color:var(--past)}
+table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}td,th{border-bottom:1px solid #dedede;padding:10px 0}i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:middle;box-shadow:inset 0 0 0 1px #0001}
+h2{font-size:19px;margin:32px 0 8px}p{margin:10px 0;color:var(--past)}
+@media(max-width:650px){#notes{grid-template-columns:1fr;gap:22px;padding:16px 0}.note{gap:5px}.strip,table{font-size:12px}button{padding:8px 12px}}
+</style>
+<main>
+<h1>动态简谱 · 暖纸与静蓝</h1>
+<p>应用背景用浅暖灰，谱纸用更亮的象牙白。深墨和静蓝延续现有的跟谱配色。</p>
+<nav><b>跟谱配色对照</b><div><button aria-pressed="false" id="before">上一版</button> <button aria-pressed="true" id="after">暖纸与静蓝</button></div></nav>
+<div id="score">
+<div class="strip"><strong>夜行小调　·　练习 01</strong><span>1 = C　 4/4　 ♩ = 96</span></div>
+<div id="notes"></div>
+<div class="strip controls"><div><button id="play">▶　走谱</button> <button id="step">下一拍</button></div><output id="count"></output></div>
+</div>
+<p style="font-size:13px;color:var(--past)">静音演示 · 点击音符可以定位。上一版以「纸白与静蓝」方案为基准。</p>
+<h2>推荐配色表</h2>
+<table><thead><tr><th>用途</th><th>上一版</th><th>建议</th></tr></thead><tbody></tbody></table>
+<h2>暖色用于静态背景</h2>
+<p>浅暖灰放在谱面外侧，明亮的象牙白留给乐谱。顶栏和播放条用同一档暖白，分隔线用暖灰。这三档浅色让谱面和操作区有一点层次。</p>
+<p>已唱音符与新谱纸的对比度为 5.22∶1，在当前行底上仍为 4.80∶1。当前深蓝音符和浅蓝底的对比度为 5.88∶1。</p>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const rows = [
+  ['应用背景', 'FFFFFF', 'F6F3ED'],
+  ['谱纸', 'FAFAF9', 'FFFCF5'],
+  ['顶栏与播放条底色', 'FFFFFF', 'FAF8F3'],
+  ['界面分隔线', 'D6D3D1', 'D8D2C6'],
+  ['谱面正文', '1C1917', '1C1917'],
+  ['已播放音符与歌词', '626C76', '626C76'],
+  ['当前音符与歌词', '17569A', '17569A'],
+  ['当前音符底色', 'D6E7F9', 'D6E7F9'],
+  ['当前行底色', 'EFF3F7', 'EFF3F7'],
+  ['播放按钮', '41678B', '41678B'],
+  ['普通小节线', 'AAAEB2', 'AAAEB2'],
+]
+document.querySelector('tbody').innerHTML=rows.map(([name,...colors])=>'<tr><td>'+name+'</td>'+colors.map(c=>'<td><i style="background:#'+c+'"></i>#'+c+'</td>').join('')+'</tr>').join('')
+let beat=3,timer
+const notes=el('notes')
+for(const [i,n] of [...'35653231'].entries()){
+ if(i%4===0)notes.appendChild(document.createElement('div')).className='bar'
+ const item=notes.lastChild.appendChild(document.createElement('button'))
+ item.className='note'
+ item.innerHTML='<b>'+n+'</b><span>'+'月光轻轻落在琴上'[i]+'</span>'
+ item.onclick=()=>{beat=i;draw()}
+}
+function draw(){
+ document.querySelectorAll('.note').forEach((item,i)=>item.className='note '+(i<beat?'past':i===beat?'now':''))
+ el('count').textContent='0'+(beat+1)+' / 08'
+}
+function step(){beat=(beat+1)%8;draw()}
+el('step').onclick=step
+el('play').onclick=()=>{
+ if(timer){clearInterval(timer);timer=null}else timer=setInterval(step,625)
+ el('play').textContent=timer?'Ⅱ　暂停':'▶　走谱'
+}
+for(const id of ['before','after'])el(id).onclick=()=>{
+ document.body.classList.toggle('previous', id === 'before')
+ for(const key of ['before','after'])el(key).setAttribute('aria-pressed',String(key===id))
+}
+draw()
+</script>
+</html>

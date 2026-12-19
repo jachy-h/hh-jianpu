@@ -1,0 +1,51 @@
+.practice-result-measure {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.25rem 0.65rem;
+  margin-bottom: 0.6rem;
+  padding: 0.3rem 0.65rem 0.45rem;
+  border-radius: 0.65rem;
+  background: var(--hh-dark-surface);
+  font-size: 0.85rem;
+}
+
+.practice-result-measure-controls {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.practice-result-measure-controls button,
+.practice-result-measure-controls input {
+  min-height: 2.75rem;
+  border: 1px solid var(--hh-dark-border);
+  border-radius: 0.4rem;
+  text-align: center;
+}
+
+.practice-result-measure-controls button {
+  width: 2.75rem;
+  font-size: 1.35rem;
+}
+
+.practice-result-measure-controls button:enabled:hover {
+  background: var(--hh-dark-hover);
+}
+
+.practice-result-measure-controls button:disabled {
+  opacity: 0.35;
+}
+
+.practice-result-measure-controls input {
+  width: 3.75rem;
+  background: var(--hh-dark-background);
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-result-measure-range {
+  grid-column: 1 / -1;
+  text-align: right;
+  font-size: 0.75rem;
+  color: var(--hh-dark-muted);
+}
