@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-19
+
 ### Added
 - 社区曲谱与「我的谱子」按完整源码 SHA-256 哈希互通：从社区分享进入时，若本机已有源码完全一致的本地曲谱则直接打开该本地曲谱；从「我的谱子」打开与社区曲谱源码一致的谱时，绑定社区练习来源并回填该谱缺失的社区来源练习会话后同步练习数据。
 - 新增全局小票组件 `Receipt`、`ReceiptRows` 与 `ReceiptPopover`：统一奶油纸底、上下锯齿撕口、虚线分隔与透明 Tooltip 外壳，并在全局组件 Lab 增加静态预览与 Popover 交互示例。
