@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const api = vi.hoisted(() => {
   const rpc = vi.fn();
   const getSession = vi.fn();
+  const signInWithPassword = vi.fn();
   const from = vi.fn();
-  const createClient = vi.fn(() => ({ rpc, from, auth: { getSession } }));
-  return { rpc, getSession, from, createClient };
+  const createClient = vi.fn(() => ({ rpc, from, auth: { getSession, signInWithPassword } }));
+  return { rpc, getSession, signInWithPassword, from, createClient };
 });
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: api.createClient }));
@@ -48,6 +49,7 @@ beforeEach(() => {
   api.from.mockReset();
   api.getSession.mockReset();
   api.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  api.signInWithPassword.mockReset();
   api.createClient.mockClear();
   vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable-test-key');
@@ -55,6 +57,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe('社区账号与统计 RPC 封装', () => {
@@ -172,6 +175,131 @@ describe('社区账号与统计 RPC 封装', () => {
     });
     api.rpc.mockReturnValueOnce(rpcResponse(null, new Error('profile failed')));
     await expect(service.getCommunityAccountProfileIfSignedIn()).rejects.toThrow('profile failed');
+  });
+
+  it('空头像资料自动获取并保存随机头像，已有头像不重复请求', async () => {
+    const service = await import('../services/communityScores');
+    const savedAvatar = 'https://images.xxapi.cn/images/head/2726174921.png';
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ code: 200, data: savedAvatar }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    api.getSession.mockResolvedValue({
+      data: { session: { user: { id: '00000000-0000-4000-8000-000000000001' } } },
+      error: null,
+    });
+
+    api.rpc.mockReturnValueOnce(rpcResponse({ nickname: '小星星', avatar_url: null }));
+    api.rpc.mockReturnValueOnce(rpcResponse(savedAvatar));
+    await expect(service.getCommunityAccountProfileIfSignedIn()).resolves.toEqual({
+      nickname: '小星星',
+      avatar_url: savedAvatar,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(api.rpc).toHaveBeenNthCalledWith(1, 'get_community_account_profile');
+    expect(api.rpc).toHaveBeenNthCalledWith(2, 'update_community_avatar_url', {
+      new_avatar_url: savedAvatar,
+    });
+
+    fetchMock.mockClear();
+    api.rpc.mockClear();
+    api.rpc.mockReturnValueOnce(rpcResponse({
+      nickname: '小星星',
+      avatar_url: 'https://images.xxapi.cn/images/head/5379702217.jpg',
+    }));
+    await expect(service.getCommunityAccountProfileIfSignedIn()).resolves.toEqual({
+      nickname: '小星星',
+      avatar_url: 'https://images.xxapi.cn/images/head/5379702217.jpg',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(api.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('默认头像获取或保存失败时静默回退空头像', async () => {
+    const service = await import('../services/communityScores');
+    api.getSession.mockResolvedValue({
+      data: { session: { user: { id: '00000000-0000-4000-8000-000000000001' } } },
+      error: null,
+    });
+
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new Error('network down');
+    }));
+    api.rpc.mockReturnValueOnce(rpcResponse({ nickname: '小星星', avatar_url: null }));
+    await expect(service.getCommunityAccountProfileIfSignedIn()).resolves.toEqual({
+      nickname: '小星星',
+      avatar_url: null,
+    });
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ code: 200, data: 'https://images.xxapi.cn/images/head/1.jpg' }),
+    })));
+    api.rpc.mockReturnValueOnce(rpcResponse({ nickname: '小星星', avatar_url: null }));
+    api.rpc.mockReturnValueOnce(rpcResponse(null, new Error('save failed')));
+    await expect(service.getCommunityAccountProfileIfSignedIn()).resolves.toEqual({
+      nickname: '小星星',
+      avatar_url: null,
+    });
+  });
+
+  it('并发读取空头像资料时共用一次默认头像补全请求', async () => {
+    const service = await import('../services/communityScores');
+    const savedAvatar = 'https://images.xxapi.cn/images/head/2726174921.png';
+    let resolveFetch!: (value: unknown) => void;
+    const fetchMock = vi.fn(() => new Promise(resolve => { resolveFetch = resolve; }));
+    vi.stubGlobal('fetch', fetchMock);
+    api.getSession.mockResolvedValue({
+      data: { session: { user: { id: '00000000-0000-4000-8000-000000000001' } } },
+      error: null,
+    });
+    api.rpc.mockImplementation((name: string) => {
+      if (name === 'get_community_account_profile') {
+        return rpcResponse({ nickname: '小星星', avatar_url: null });
+      }
+      if (name === 'update_community_avatar_url') return rpcResponse(savedAvatar);
+      return rpcResponse(null, new Error(`unexpected rpc: ${name}`));
+    });
+
+    const pending = Promise.all([
+      service.getCommunityAccountProfileIfSignedIn(),
+      service.getCommunityAccountProfileIfSignedIn(),
+    ]);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    resolveFetch({ ok: true, json: async () => ({ code: 200, data: savedAvatar }) });
+    await expect(pending).resolves.toEqual([
+      { nickname: '小星星', avatar_url: savedAvatar },
+      { nickname: '小星星', avatar_url: savedAvatar },
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(api.rpc.mock.calls.filter(([name]) => name === 'update_community_avatar_url')).toHaveLength(1);
+  });
+
+  it('登录成功后读取资料并自动补全默认头像', async () => {
+    const service = await import('../services/communityScores');
+    const savedAvatar = 'https://images.xxapi.cn/images/head/2726174921.png';
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ code: 200, data: savedAvatar }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    api.signInWithPassword.mockResolvedValueOnce({ error: null });
+    api.rpc.mockReturnValueOnce(rpcResponse({ nickname: '小星星', avatar_url: null }));
+    api.rpc.mockReturnValueOnce(rpcResponse(savedAvatar));
+
+    await expect(service.signInToCommunity({
+      username: ' Star ', password: 'password123',
+    })).resolves.toBe('小星星');
+    expect(api.signInWithPassword).toHaveBeenCalledWith({
+      email: 'star@community.hh-jianpu.invalid',
+      password: 'password123',
+    });
+    expect(api.rpc).toHaveBeenNthCalledWith(1, 'get_community_account_profile');
+    await vi.waitFor(() => expect(api.rpc).toHaveBeenNthCalledWith(
+      2, 'update_community_avatar_url', { new_avatar_url: savedAvatar },
+    ));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('更新社区昵称：本地校验空、超长与非法字符，不发起 RPC', async () => {

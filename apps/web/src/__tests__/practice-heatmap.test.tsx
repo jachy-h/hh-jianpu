@@ -21,6 +21,7 @@ import {
 const directoryMock = vi.hoisted(() => ({ handle: null as unknown }));
 vi.mock('../services/storageLocation', () => ({
   getActiveDirectoryHandle: vi.fn(async () => directoryMock.handle),
+  getStorageLocation: vi.fn(async () => ({ type: 'localStorage' })),
 }));
 
 describe('practiceLog', () => {

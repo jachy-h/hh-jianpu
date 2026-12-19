@@ -8,3 +8,14 @@ export function replaceSourceTitle(source: string, title: string): string {
     ? source.replace(/^---\s*\n/, separator => `${separator}标题：${title}\n`)
     : `标题：${title}\n${source}`;
 }
+
+/** 续接识谱结果的正文，保留当前曲谱的标题、调号、拍号和速度。 */
+export function appendRecognizedScore(source: string, recognized: string): string {
+  if (!source.trim()) return recognized;
+  const lines = recognized.split(/\r?\n/);
+  const headerEnd = lines[0]?.trim() === '---'
+    ? lines.findIndex((line, index) => index > 0 && line.trim() === '---')
+    : -1;
+  const body = lines.slice(headerEnd + 1).join('\n').trim();
+  return body ? `${source}\n\n${body}` : source;
+}

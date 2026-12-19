@@ -47,6 +47,7 @@ const CommunityAuthForm: React.FC<CommunityAuthFormProps> = ({ onAuthenticated, 
 
   return (
     <form className="space-y-3" onSubmit={event => void handleSubmit(event)} aria-busy={busy}>
+      <p className="text-xs leading-5 text-secondary">{copy.practiceMergeOnLogin}</p>
       <fieldset className="space-y-3" disabled={busy}>
         <label className="block space-y-1 text-sm">
           <span>{copy.username}</span>

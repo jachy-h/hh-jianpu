@@ -190,12 +190,12 @@ const MyScoresPage: React.FC = () => {
       if (loc.type === 'fileSystem') {
         // 有本地目录：扫描目录文件，合并到 localStorage 后刷新列表
         const scan = await scanScoresFromFileSystem();
+        const practiceLog = await scanPracticeLogFromFileSystem();
         setDirectoryPermissionDenied(getFilesystemSyncState().permissionDenied);
         setStorageError(getFilesystemSyncError());
         if (scan.conflictCopies > 0) {
           setBackupMessage(`发现 ${scan.conflictCopies} 首曲谱在浏览器与目录中的内容不同，已将较旧版本保留为“冲突副本”`);
         }
-        const practiceLog = await scanPracticeLogFromFileSystem();
         setPracticeHeatmap(buildPracticeHeatmap(practiceLog));
       }
       // 无论何种模式，均从 localStorage 刷新 store

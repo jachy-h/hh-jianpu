@@ -772,6 +772,28 @@ const EditorPage: React.FC = () => {
     setRouteReloadToken(token => token + 1);
   };
 
+  const handleDownloadDraft = () => {
+    const url = URL.createObjectURL(new Blob([useStore.getState().source], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = '哈哈简谱-未保存谱文.txt';
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const draftDownload = (
+    <button type="button" onClick={handleDownloadDraft} className="underline hover:no-underline">
+      {scoreRouteText.downloadDraft}
+    </button>
+  );
+  const saveErrorStatus = saveStatus === 'error' && saveError && (
+    <span className="flex flex-wrap items-center gap-2 text-xs text-error" role="status">
+      {saveError}
+      <button type="button" onClick={retrySave} className="underline hover:no-underline">{scoreRouteText.retry}</button>
+      {draftDownload}
+    </span>
+  );
+
   if (routeStatus.phase !== 'ready') {
     return (
       <div className="flex h-dvh flex-col bg-canvas">
@@ -792,6 +814,7 @@ const EditorPage: React.FC = () => {
                     {scoreRouteText.retry}
                   </button>
                 )}
+                {saveStatus === 'error' && draftDownload}
                 <button
                   type="button"
                   onClick={() => navigate('/')}
@@ -817,7 +840,10 @@ const EditorPage: React.FC = () => {
         backLabel={isMobile && mobileView === 'edit' ? '返回读谱' : '我的谱子'}
         hidden={isMobile && mobileView === 'read' && playbackStatus === 'playing' && !mobileChromeVisible}
         subtitle={isMobile && mobileView === 'edit' ? (
-          <span className="text-sm text-played">编辑简谱</span>
+          <span className="flex flex-wrap items-center gap-2 text-sm text-played">
+            编辑简谱
+            {saveErrorStatus}
+          </span>
         ) : (
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {(communityTitle ?? score?.metadata.title) && (
@@ -842,12 +868,7 @@ const EditorPage: React.FC = () => {
             {saveStatus === 'saved' && !isAutoSaving && (
               <span className="text-xs text-success">浏览器已保存</span>
             )}
-            {saveStatus === 'error' && saveError && (
-              <span className="flex items-center gap-2 text-xs text-error" role="status">
-                {saveError}
-                <button onClick={retrySave} className="underline hover:no-underline">重试</button>
-              </span>
-            )}
+            {saveErrorStatus}
             {filesystemSync.status === 'saving' && (
               <span className="text-xs text-secondary">本地文件夹备份中…</span>
             )}

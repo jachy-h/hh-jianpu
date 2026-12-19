@@ -55,14 +55,15 @@ describe('识谱结果保存', () => {
     const { useStore, library } = await setup();
     const a = library.createMyScore(source('A'), 'A');
     const b = library.createMyScore(source('B'), 'B');
-    const recognized = mode === 'replace' ? source('识别结果', '5 6 7 1') : 'Q | 5 6 7 1 |';
-    const expected = mode === 'replace' ? recognized : a.source + '\n\n' + recognized;
+    const recognized = source('识别结果', '5 6 7 1');
+    const expected = mode === 'replace' ? recognized : a.source + '\n\nQ | 5 6 7 1 |';
     useStore.getState().loadMyScore(a.id);
     useStore.setState({ ocrResult: { source: recognized, warnings: [], duration: 1 } });
 
     useStore.getState().applyOCRResult(mode);
     expect(useStore.getState().source).toBe(expected);
     expect(useStore.getState().score?.measures).toHaveLength(mode === 'replace' ? 1 : 2);
+    expect(useStore.getState().parseErrors).toEqual([]);
     useStore.getState().loadMyScore(b.id);
     useStore.getState().loadMyScore(a.id);
     expect(useStore.getState().source).toBe(expected);

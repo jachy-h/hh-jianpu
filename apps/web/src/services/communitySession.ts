@@ -1,5 +1,6 @@
 import { getCommunityClient } from './communityScores';
 import { clearPracticeSharingCache } from './practiceSharing';
+import { setPracticeAccount } from './practiceAccount';
 
 /**
  * 退出当前受邀社区账号的本机会话。
@@ -10,5 +11,6 @@ export async function signOutCommunityAccount(): Promise<void> {
   const client = await getCommunityClient();
   const { error } = await client.auth.signOut({ scope: 'local' });
   if (error) throw error;
+  setPracticeAccount(null);
   clearPracticeSharingCache();
 }

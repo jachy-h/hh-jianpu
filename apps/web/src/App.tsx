@@ -48,11 +48,28 @@ const App: React.FC = () => {
     return () => window.removeEventListener('online', handleOnline);
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    const practice = import('./services/practiceSharing');
+    void practice.then(module => module.observeCommunityPracticeAccount(controller.signal)).catch(() => undefined);
+    const handleOnline = () => {
+      void practice.then(module => module.syncSharedPracticeIfEnabled()).catch(() => undefined);
+    };
+    window.addEventListener('online', handleOnline);
+    return () => {
+      controller.abort();
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
+
   useEffect(() => scheduleIdleAfterPaint(() => {
     void sweepTimbreCache(useStore.getState().instrumentId);
     // 共享目录是真相：启动后静默应用另一环境的合并、删除与练习记录。
     void reconcileStorageOnStartup()
-      .then(() => useStore.getState().refreshMyScores())
+      .then(() => {
+        useStore.getState().refreshMyScores();
+        return import('./services/practiceSharing').then(module => module.syncSharedPracticeIfEnabled());
+      })
       .catch(() => undefined);
   }), []);
 

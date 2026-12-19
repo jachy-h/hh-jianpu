@@ -6,6 +6,7 @@ import {
   COMMUNITY_TITLE_LIMIT, communityText,
 } from '../communityScoresConfig';
 import { communityAvatarText, isCommunityAvatarUrl } from '../communityAvatars';
+import { fetchRandomCommunityAvatar } from './communityAvatarApi';
 import { scoreSourceHash } from './scoreHash';
 
 const url = import.meta.env.VITE_SUPABASE_URL?.trim();
@@ -247,8 +248,13 @@ export async function getCommunityAccount(): Promise<CommunityAccountInfo | null
 }
 
 export async function getCommunityNickname(): Promise<string | null> {
-  const account = await getCommunityAccount();
-  return account ? account.nickname : null;
+  const client = await getCommunityClient();
+  const { data: session, error: sessionError } = await client.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (!session.session) return null;
+  const profile = await readCommunityAccountProfile(client);
+  if (!profile.avatar_url) void ensureCommunityAccountAvatar();
+  return profile.nickname;
 }
 
 export async function signInToCommunity({ username, password }: CommunityCredentials): Promise<string> {
@@ -256,9 +262,10 @@ export async function signInToCommunity({ username, password }: CommunityCredent
   const email = `${username.trim().toLowerCase()}@community.hh-jianpu.invalid`;
   const { error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw new Error(communityText.authError);
-  const nickname = await getCommunityNickname();
-  if (!nickname) throw new Error(communityText.authError);
-  return nickname;
+  const profile = await readCommunityAccountProfile(client);
+  if (!profile.nickname) throw new Error(communityText.authError);
+  if (!profile.avatar_url) void ensureCommunityAccountAvatar();
+  return profile.nickname;
 }
 
 export async function registerCommunityAccount(values: CommunityRegistration): Promise<string> {
@@ -332,12 +339,40 @@ export function parseCommunityAccountProfile(data: unknown): CommunityAccountPro
   };
 }
 
-export async function getCommunityAccountProfile(): Promise<CommunityAccountProfile> {
-  const client = await getCommunityClient();
+let avatarBackfillPromise: Promise<string | null> | null = null;
+
+/** 为未设置头像的当前账号获取并保存一个随机头像；并发调用共用同一请求，失败时静默回退 null。 */
+function ensureCommunityAccountAvatar(): Promise<string | null> {
+  if (!avatarBackfillPromise) {
+    avatarBackfillPromise = fetchRandomCommunityAvatar()
+      .then(url => updateCommunityAvatarUrl(url))
+      .catch(() => null)
+      .then((url) => {
+        avatarBackfillPromise = null;
+        return url;
+      });
+  }
+  return avatarBackfillPromise;
+}
+
+async function readCommunityAccountProfile(client: SupabaseClient): Promise<CommunityAccountProfile> {
   const { data, error } = await client.rpc('get_community_account_profile')
     .abortSignal(AbortSignal.timeout(15000));
   if (error) throw error;
   return parseCommunityAccountProfile(data);
+}
+
+async function withEnsuredCommunityAvatar(
+  profile: CommunityAccountProfile,
+): Promise<CommunityAccountProfile> {
+  if (profile.avatar_url) return profile;
+  const avatarUrl = await ensureCommunityAccountAvatar();
+  return avatarUrl ? { ...profile, avatar_url: avatarUrl } : profile;
+}
+
+export async function getCommunityAccountProfile(): Promise<CommunityAccountProfile> {
+  const client = await getCommunityClient();
+  return withEnsuredCommunityAvatar(await readCommunityAccountProfile(client));
 }
 
 /** 读取当前登录态社区账号资料；未登录时返回 null，不调用头像 RPC。 */
@@ -346,10 +381,7 @@ export async function getCommunityAccountProfileIfSignedIn(): Promise<CommunityA
   const { data: session, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw sessionError;
   if (!session.session) return null;
-  const { data, error } = await client.rpc('get_community_account_profile')
-    .abortSignal(AbortSignal.timeout(15000));
-  if (error) throw error;
-  return parseCommunityAccountProfile(data);
+  return withEnsuredCommunityAvatar(await readCommunityAccountProfile(client));
 }
 
 export async function updateCommunityAvatarUrl(value: string): Promise<string> {
@@ -471,10 +503,24 @@ export async function updateCommunityScoreTags(
     .filter(Boolean);
 }
 
-export async function getCommunityPracticeSharing(): Promise<CommunityPracticeSharing> {
+function practiceRequestSignal(signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(15000);
+  if (!signal) return timeout;
+  if (signal.aborted) return signal;
+  if (typeof AbortSignal.any === 'function') return AbortSignal.any([signal, timeout]);
+  const controller = new AbortController();
+  for (const source of [signal, timeout]) {
+    source.addEventListener('abort', () => controller.abort(source.reason), {
+      once: true, signal: controller.signal,
+    });
+  }
+  return controller.signal;
+}
+
+export async function getCommunityPracticeSharing(signal?: AbortSignal): Promise<CommunityPracticeSharing> {
   const client = await getCommunityClient();
   const { data, error } = await client.rpc('get_community_practice_sharing')
-    .abortSignal(AbortSignal.timeout(15000));
+    .abortSignal(practiceRequestSignal(signal));
   if (error) throw error;
   return parseCommunityPracticeSharing(data);
 }
@@ -507,6 +553,34 @@ export async function syncCommunityPracticeStats(
     p_last_practiced_at: lastPracticedAt,
     p_days: [...days],
   }).abortSignal(AbortSignal.timeout(15000));
+  if (error) throw error;
+  return parseCommunityPracticeSharing(data);
+}
+
+export interface CommunityPracticeEvent {
+  readonly id: string;
+  readonly date: string;
+  readonly practiced_at: string;
+  readonly duration_seconds: number;
+  readonly score_id?: string;
+}
+
+export async function syncCommunityPracticeEvents(
+  accountId: string,
+  deviceId: string,
+  events: readonly CommunityPracticeEvent[],
+  legacyDays: readonly CommunityPracticeDay[],
+  enabled: boolean | null,
+  signal: AbortSignal,
+): Promise<CommunityPracticeSharing> {
+  const client = await getCommunityClient();
+  const { data, error } = await client.rpc('sync_community_practice_events', {
+    p_account_id: accountId,
+    p_device_id: deviceId,
+    p_events: events,
+    p_legacy_days: legacyDays,
+    p_enabled: enabled,
+  }).abortSignal(practiceRequestSignal(signal));
   if (error) throw error;
   return parseCommunityPracticeSharing(data);
 }

@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestDirectory } from './test-directory';
 import { TestStorage } from './test-storage';
 
-const directoryMock = vi.hoisted(() => ({ handle: null as unknown }));
+const directoryMock = vi.hoisted(() => ({ handle: null as unknown, location: 'localStorage' }));
 vi.mock('../services/storageLocation', () => ({
   getActiveDirectoryHandle: vi.fn(async () => directoryMock.handle),
+  getStorageLocation: vi.fn(async () => ({ type: directoryMock.location })),
 }));
 
 const SESSION_FILE = 'hh-jianpu-practice-sessions.json';
@@ -23,6 +24,7 @@ beforeEach(() => {
   storage = new TestStorage();
   vi.stubGlobal('localStorage', storage);
   directoryMock.handle = null;
+  directoryMock.location = 'localStorage';
 });
 
 describe('共享练习会话', () => {
@@ -67,6 +69,67 @@ describe('共享练习会话', () => {
     expect(sessions.loadPracticeSessions().sessions).toEqual([]);
     expect(oldDirectory.files.get(SESSION_FILE)).toBe(original);
     expect(newDirectory.files.has(SESSION_FILE)).toBe(false);
+  });
+
+  it('撤销目录授权后保留本机会话，授权恢复后重试备份', async () => {
+    const sessions = await import('../services/practiceSessions');
+    const directory = new TestDirectory();
+    directoryMock.location = 'fileSystem';
+    directoryMock.handle = directory;
+    const readFile = directory.getFileHandle.bind(directory);
+    vi.spyOn(directory, 'getFileHandle').mockImplementationOnce(async (name, options) => {
+      directoryMock.handle = null;
+      return readFile(name, options);
+    });
+
+    const { sessionId } = sessions.recordPracticeSessionWithId('score-1', 1000);
+    await sessions.syncPracticeSessionsToFileSystem();
+    expect(sessions.getPracticeDirectoryError()?.permissionDenied).toBe(true);
+    expect(sessions.loadPracticeSessions().sessions[0]?.id).toBe(sessionId);
+    expect(directory.files.has(SESSION_FILE)).toBe(false);
+
+    directoryMock.handle = directory;
+    await sessions.syncPracticeSessionsToFileSystem();
+    expect(sessions.getPracticeDirectoryError()).toBeNull();
+    expect(JSON.parse(directory.files.get(SESSION_FILE)!).sessions[0].id).toBe(sessionId);
+  });
+
+  it('写盘时清除评分和删除曲谱，完成后目录保留删除结果', async () => {
+    const sessions = await import('../services/practiceSessions');
+    const directory = new TestDirectory();
+    directoryMock.handle = directory;
+    const readFile = directory.getFileHandle.bind(directory);
+    sessions.recordPracticeSessionWithId('score-deleted', 1000);
+    const scored = sessions.recordPracticeSessionWithId('score-kept', 2000);
+    sessions.attachPracticeScore('score-kept', 92, 2000, 'clip');
+    let changedDuringWrite = false;
+    vi.spyOn(directory, 'getFileHandle').mockImplementation(async (name, options) => {
+      const handle = await readFile(name, options);
+      return {
+        ...handle,
+        createWritable: async () => {
+          const writer = await handle.createWritable();
+          return {
+            ...writer,
+            write: async (content: string | Blob) => {
+              await writer.write(content);
+              if (changedDuringWrite) return;
+              changedDuringWrite = true;
+              sessions.clearPracticeScoreForRecording('score-kept', 2000, 'clip');
+              sessions.deletePracticeForScore('score-deleted');
+            },
+          };
+        },
+      };
+    });
+    const snapshot = await sessions.scanPracticeSessionsFromFileSystem();
+    const disk = JSON.parse(directory.files.get(SESSION_FILE)!);
+    expect(changedDuringWrite).toBe(true);
+    expect(disk.sessions).toEqual(snapshot.sessions);
+    expect(snapshot.sessions.map(item => item.id)).toEqual([scored.sessionId]);
+    expect(disk.sessions[0]).not.toHaveProperty('total');
+    expect(disk.sessions[0]).toHaveProperty('scoreClearedAt');
+    expect(disk.deleted).toHaveProperty('score-deleted');
   });
 
   it('基线取升级前次数，新会话精确累加，并按本地日期汇总热力图', async () => {

@@ -216,17 +216,16 @@ describe('社区账号：练习数据分享选择框', () => {
   it('参与社区统计说明写明本机历史、所有曲谱、公开按日与按曲谱汇总与退出清理', () => {
     expect(copy.sharePracticeNotice).toContain('本机历史');
     expect(copy.sharePracticeNotice).toContain('所有曲谱');
-    expect(copy.sharePracticeNotice).toContain('公开给所有人查看');
-    expect(copy.sharePracticeNotice).toContain('不包含曲谱源码、歌词或录音内容');
-    expect(copy.sharePracticeNotice).toContain('练习过的社区曲谱');
+    expect(copy.sharePracticeNotice).toContain('公开汇总');
+    expect(copy.sharePracticeNotice).toContain('不含曲谱源码、歌词或录音');
+    expect(copy.sharePracticeNotice).toContain('匹配到社区曲谱');
     expect(copy.sharePracticeNotice).toContain('最近一次练习时间');
-    expect(copy.sharePracticeNotice).toContain('至少 1 个账号');
-    expect(copy.sharePracticeNotice).toContain('最多展示 5 个参与者头像与昵称');
-    expect(copy.sharePracticeNotice).toContain('曲谱卡片最多 3 个头像');
-    expect(copy.sharePracticeNotice).toContain('+N');
-    expect(copy.sharePracticeNotice).toContain('同一账号多台设备会合并统计');
-    expect(copy.sharePracticeNotice).toContain('清除本站数据后会视为新设备');
-    expect(copy.sharePracticeNotice).toContain('关闭后会删除已统计的全部数据，重新参与可重置');
+    expect(copy.sharePracticeNotice).toContain('至少有 1 个账号');
+    expect(copy.sharePracticeNotice).toContain('最多显示 5 个头像和昵称');
+    expect(copy.sharePracticeNotice).toContain('曲谱卡片最多显示 3 个');
+    expect(copy.sharePracticeNotice).toContain('同一条会话跨设备只计一次');
+    expect(copy.sharePracticeNotice).toContain('已归属的练习随原账号保留');
+    expect(copy.sharePracticeNotice).toContain('关闭后会删除已公开的统计，重新参与会同步该账号的本机练习历史');
   });
 
   it('默认开启并展示本设备统计预览', () => {

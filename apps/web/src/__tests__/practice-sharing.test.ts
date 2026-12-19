@@ -3,9 +3,9 @@ import { TestStorage } from './test-storage';
 
 const api = vi.hoisted(() => ({
   getSharing: vi.fn(),
-  setSharing: vi.fn(),
-  sync: vi.fn(),
-  syncScores: vi.fn(),
+  sync: vi.fn<typeof import('../services/communityScores').syncCommunityPracticeEvents>(),
+  getSession: vi.fn(),
+  subscribe: vi.fn(),
 }));
 
 vi.mock('../services/storageLocation', () => ({
@@ -18,12 +18,8 @@ vi.mock('../services/storageLocation', () => ({
 vi.mock('../services/communityScores', () => ({
   communityConfigured: true,
   getCommunityPracticeSharing: (...args: unknown[]) => api.getSharing(...args),
-  setCommunityPracticeSharing: (...args: unknown[]) => api.setSharing(...args),
-  syncCommunityPracticeStats: (...args: unknown[]) => api.sync(...args),
-}));
-
-vi.mock('../services/communityScorePractice', () => ({
-  syncCommunityScorePractices: (...args: unknown[]) => api.syncScores(...args),
+  getCommunityClient: async () => ({ auth: { getSession: api.getSession, onAuthStateChange: api.subscribe } }),
+  syncCommunityPracticeEvents: api.sync,
 }));
 
 const SESSIONS_KEY = 'hh-jianpu-practice-sessions';
@@ -55,10 +51,10 @@ beforeEach(() => {
   storage = new TestStorage();
   vi.stubGlobal('localStorage', storage);
   api.getSharing.mockReset();
-  api.setSharing.mockReset();
   api.sync.mockReset();
-  api.syncScores.mockReset();
-  api.syncScores.mockResolvedValue(undefined);
+  api.getSession.mockReset();
+  api.subscribe.mockReset();
+  loginAs('account-a');
 });
 
 describe('练习分享本地汇总', () => {
@@ -130,89 +126,102 @@ describe('练习分享本地汇总', () => {
   });
 });
 
+const shared = { enabled: true, practice_count: 6, practice_duration_seconds: 90, active_days: 2, last_practiced_at: null };
+const disabled = { enabled: false, practice_count: 0, practice_duration_seconds: 0, active_days: 0, last_practiced_at: null };
+
+function loginAs(id: string | null) {
+  api.getSession.mockResolvedValue({ data: { session: id ? { user: { id } } : null }, error: null });
+}
+
 describe('练习分享同步', () => {
-  it('读取状态：关闭时只缓存关闭；开启时同步本设备每日汇总并返回账号聚合', async () => {
+  it('合并登录前的会话和旧日报，重试时使用相同会话 ID', async () => {
+    seedPracticeData();
     const sharing = await import('../services/practiceSharing');
-    api.getSharing.mockResolvedValueOnce({
-      enabled: false, practice_count: 0, practice_duration_seconds: 0, active_days: 0, last_practiced_at: null,
+    api.getSharing.mockResolvedValue(shared);
+    api.sync.mockResolvedValue(shared);
+    await sharing.loadCommunityPracticeSharing();
+    await sharing.loadCommunityPracticeSharing();
+    expect(api.sync).toHaveBeenCalledTimes(2);
+    const [account, device, events, legacyDays, enabled] = api.sync.mock.calls[0];
+    expect(account).toBe('account-a');
+    expect(device).toBe(sharing.getPracticeDeviceId());
+    expect(events.map(event => event.id)).toEqual(['s1', 's2', 's3', 's4']);
+    expect(events[1]).toEqual({
+      id: 's2', date: '2026-12-10', practiced_at: expect.any(String), duration_seconds: 15, score_id: COMMUNITY_SCORE_A,
     });
-    const disabled = await sharing.loadCommunityPracticeSharing();
-    expect(disabled.enabled).toBe(false);
+    expect(legacyDays).toEqual([{ date: '2026-12-10', practice_count: 2, duration_seconds: 0 }]);
+    expect(enabled).toBeNull();
+    expect(api.sync.mock.calls[1].slice(0, 5)).toEqual(api.sync.mock.calls[0].slice(0, 5));
+  });
+
+  it('离线失败后切号，已归属的会话和旧日报仍留在原账号', async () => {
+    seedPracticeData();
+    const sharing = await import('../services/practiceSharing');
+    const accounts = await import('../services/practiceAccount');
+    const sessions = await import('../services/practiceSessions');
+    api.getSharing.mockResolvedValue(shared);
+    api.sync.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(shared);
+    await expect(sharing.loadCommunityPracticeSharing()).rejects.toThrow('offline');
+
+    const loggedInEvent = sessions.recordPracticeSessionWithId('local-1', Date.now()).sessionId;
+    accounts.rememberPracticeAccount(loggedInEvent);
+    accounts.setPracticeAccount(null);
+    const visitorEvent = sessions.recordPracticeSessionWithId('local-1', Date.now()).sessionId;
+    loginAs('account-b');
+    await sharing.loadCommunityPracticeSharing();
+    expect(api.sync.mock.calls[1][2].map(event => event.id)).toEqual([visitorEvent]);
+    expect(api.sync.mock.calls[1][3]).toEqual([]);
+    expect(api.sync.mock.calls[0][5].aborted).toBe(true);
+
+    loginAs('account-a');
+    await sharing.loadCommunityPracticeSharing();
+    expect(api.sync.mock.calls[2][2].map(event => event.id)).toEqual(['s1', 's2', 's3', 's4', loggedInEvent]);
+  });
+
+  it('关闭统计无需发送练习，重新开启时合并原账号本机历史', async () => {
+    seedPracticeData();
+    const sharing = await import('../services/practiceSharing');
+    api.getSharing.mockResolvedValue(disabled);
+    expect(await sharing.loadCommunityPracticeSharing()).toEqual(disabled);
     expect(api.sync).not.toHaveBeenCalled();
     expect(sharing.isPracticeSharingCachedEnabled()).toBe(false);
 
-    seedPracticeData();
-    api.getSharing.mockResolvedValueOnce({
-      enabled: true, practice_count: 5, practice_duration_seconds: 90, active_days: 2, last_practiced_at: null,
-    });
-    api.sync.mockResolvedValueOnce({
-      enabled: true, practice_count: 9, practice_duration_seconds: 200, active_days: 3, last_practiced_at: '2026-12-19T10:00:00.000Z',
-    });
-    const enabled = await sharing.loadCommunityPracticeSharing();
-    expect(api.sync).toHaveBeenCalledWith(
-      sharing.getPracticeDeviceId(),
-      [
-        { date: '2026-12-10', practice_count: 4, duration_seconds: 45 },
-        { date: '2026-12-11', practice_count: 2, duration_seconds: 45 },
-      ],
-      expect.any(String),
-    );
-    expect(api.syncScores).toHaveBeenCalledWith(sharing.getPracticeDeviceId(), [
-      { score_id: COMMUNITY_SCORE_B, last_practiced_at: new Date(new Date(2026, 11, 11, 11, 0, 0).getTime()).toISOString() },
-      { score_id: COMMUNITY_SCORE_A, last_practiced_at: new Date(new Date(2026, 11, 10, 10, 0, 5).getTime()).toISOString() },
-    ]);
-    expect(enabled.practice_count).toBe(9);
+    api.sync.mockResolvedValueOnce(disabled).mockResolvedValueOnce(shared);
+    await sharing.updateCommunityPracticeSharing(false);
+    expect(api.sync).toHaveBeenLastCalledWith('account-a', sharing.getPracticeDeviceId(), [], [], false, expect.any(AbortSignal));
+    await sharing.updateCommunityPracticeSharing(true);
+    expect(api.sync.mock.calls[1][2]).toHaveLength(4);
+    expect(api.sync.mock.calls[1][4]).toBe(true);
     expect(sharing.isPracticeSharingCachedEnabled()).toBe(true);
   });
 
-  it('开启上传本设备统计，关闭上传空列表并清除缓存', async () => {
-    seedPracticeData();
+  it('没有登录时后台重试不请求社区接口', async () => {
     const sharing = await import('../services/practiceSharing');
-    api.setSharing.mockResolvedValueOnce({
-      enabled: true, practice_count: 5, practice_duration_seconds: 90, active_days: 2, last_practiced_at: null,
-    });
-    const enabled = await sharing.updateCommunityPracticeSharing(true);
-    expect(enabled.enabled).toBe(true);
-    expect(api.setSharing).toHaveBeenCalledWith(
-      true,
-      sharing.getPracticeDeviceId(),
-      expect.arrayContaining([{ date: '2026-12-10', practice_count: 4, duration_seconds: 45 }]),
-      expect.any(String),
-    );
-    expect(sharing.isPracticeSharingCachedEnabled()).toBe(true);
-
-    api.setSharing.mockResolvedValueOnce({
-      enabled: false, practice_count: 0, practice_duration_seconds: 0, active_days: 0, last_practiced_at: null,
-    });
-    const disabled = await sharing.updateCommunityPracticeSharing(false);
-    expect(disabled.enabled).toBe(false);
-    expect(api.setSharing).toHaveBeenLastCalledWith(false, sharing.getPracticeDeviceId(), [], null);
-    expect(sharing.isPracticeSharingCachedEnabled()).toBe(false);
+    await sharing.syncSharedPracticeIfEnabled();
+    expect(api.getSharing).not.toHaveBeenCalled();
+    expect(api.sync).not.toHaveBeenCalled();
   });
 
-  it('练习结束同步只在缓存开启时调用；服务端返回关闭时清除缓存', async () => {
+  it('登录事件自动同步，切号时中止尚未上传的任务', async () => {
     seedPracticeData();
     const sharing = await import('../services/practiceSharing');
-    api.sync.mockResolvedValueOnce({
-      enabled: true, practice_count: 5, practice_duration_seconds: 90, active_days: 2, last_practiced_at: null,
-    });
-    await sharing.syncSharedPracticeIfEnabled();
-    expect(api.sync).toHaveBeenCalledTimes(1);
-    expect(api.syncScores).toHaveBeenCalledTimes(1);
-    expect(sharing.isPracticeSharingCachedEnabled()).toBe(true);
+    const controller = new AbortController();
+    const unsubscribe = vi.fn();
+    api.subscribe.mockReturnValue({ data: { subscription: { unsubscribe } } });
+    await sharing.observeCommunityPracticeAccount(controller.signal);
+    const onAuthChange = api.subscribe.mock.calls[0][0];
+    let finishRead!: (value: typeof shared) => void;
+    api.getSharing.mockImplementationOnce(() => new Promise(resolve => { finishRead = resolve; }));
+    api.getSharing.mockResolvedValue(shared);
+    api.sync.mockResolvedValue(shared);
 
-    sharing.cachePracticeSharingEnabled(false);
-    await sharing.syncSharedPracticeIfEnabled();
-    expect(api.sync).toHaveBeenCalledTimes(1);
-    expect(api.syncScores).toHaveBeenCalledTimes(1);
-
-    sharing.cachePracticeSharingEnabled(true);
-    api.sync.mockResolvedValueOnce({
-      enabled: false, practice_count: 0, practice_duration_seconds: 0, active_days: 0, last_practiced_at: null,
-    });
-    await sharing.syncSharedPracticeIfEnabled();
-    expect(api.sync).toHaveBeenCalledTimes(2);
-    expect(api.syncScores).toHaveBeenCalledTimes(1);
-    expect(sharing.isPracticeSharingCachedEnabled()).toBe(false);
+    onAuthChange('SIGNED_IN', { user: { id: 'account-a' } });
+    await vi.waitFor(() => expect(api.getSharing).toHaveBeenCalledTimes(1));
+    onAuthChange('SIGNED_IN', { user: { id: 'account-b' } });
+    finishRead(shared);
+    await vi.waitFor(() => expect(api.sync).toHaveBeenCalledTimes(1));
+    expect(api.sync.mock.calls[0][0]).toBe('account-b');
+    controller.abort();
+    expect(unsubscribe).toHaveBeenCalledOnce();
   });
 });

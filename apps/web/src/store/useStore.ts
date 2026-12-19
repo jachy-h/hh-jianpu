@@ -36,7 +36,9 @@ import {
 } from '../services/myScores';
 import { deleteRecordingsForScore } from '../services/recordings';
 import { sanitizeCommunityScoreId, updatePracticeSessionDuration } from '../services/practiceSessions';
+import { rememberPracticeAccount } from '../services/practiceAccount';
 import { scoreSourceHash } from '../services/scoreHash';
+import { appendRecognizedScore } from '../services/scoreSource';
 import { recordSiteUsageUse } from '../services/communityUsageStats';
 
 /** 视图模式 */
@@ -361,6 +363,7 @@ export const useStore = create<AppState>((set, get) => {
         activePracticeSession = null;
         return;
       }
+      rememberPracticeAccount(recorded.sessionId);
       activePracticeSession = { id: recorded.sessionId, activeSince: startedAt, accumulatedMs: 0 };
       set({ myScores: loadMyScores() });
     } catch {
@@ -395,7 +398,9 @@ export const useStore = create<AppState>((set, get) => {
       let saved = edit.targetId ? updateMyScore(edit.targetId, { source: edit.source, title }) : null;
       if (!saved) saved = createMyScore(edit.source, title);
       // 主库成功后立即绑定 ID，恢复状态单独写入失败时重试不会重复建谱。
-      if (pendingEdit === edit) pendingEdit.targetId = saved.id;
+      if (pendingEdit?.source === edit.source && pendingEdit.targetId === edit.targetId) {
+        pendingEdit.targetId = saved.id;
+      }
       set({ currentScoreId: saved.id, myScores: loadMyScores() });
 
       const scoreTempo = score?.metadata?.tempo;
@@ -979,8 +984,8 @@ export const useStore = create<AppState>((set, get) => {
       const { ocrResult, source } = get();
       if (!ocrResult) return;
 
-      const importedSource = mode === 'replace' ? ocrResult.source : source + '\n\n' + ocrResult.source;
-      queueSourceEdit(importedSource, true);
+      const importedSource = mode === 'replace' ? ocrResult.source : appendRecognizedScore(source, ocrResult.source);
+      if (importedSource !== source) queueSourceEdit(importedSource, true);
 
       // 应用后清除 OCR 状态
       get().clearOCRState();

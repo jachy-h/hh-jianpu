@@ -7,5 +7,6 @@ export const scoreRouteText = {
   communityLoadError: communityText.loadError,
   saveError: '曲谱未加载：本地草稿保存失败，请重试。',
   retry: communityText.retry,
+  downloadDraft: '下载谱文',
   backHome: '返回我的谱子',
 } as const;

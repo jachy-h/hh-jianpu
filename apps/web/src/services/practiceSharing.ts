@@ -1,25 +1,27 @@
 /**
  * 练习数据分享：本地每日汇总、匿名设备 ID 与跨设备同步。
  *
- * 只上传按本地日期汇总的练习次数/时长，不读取录音，也不上传曲谱内容。
- * 同一账号下每台设备只替换自己的每日行，账号聚合由 Supabase RPC 完成。
+ * 上传练习会话的统计字段，旧版只有每日次数的记录随原设备迁移。
  */
 
 import {
   communityConfigured,
   getCommunityPracticeSharing,
-  setCommunityPracticeSharing,
-  syncCommunityPracticeStats,
+  getCommunityClient,
+  syncCommunityPracticeEvents,
+  type CommunityPracticeEvent,
   type CommunityPracticeDay,
   type CommunityPracticeSharing,
 } from './communityScores';
+import type { CommunityScorePracticeEntry } from './communityScorePractice';
+import { withBrowserLock } from './browserLock';
 import {
-  syncCommunityScorePractices,
-  type CommunityScorePracticeEntry,
-} from './communityScorePractice';
+  cancelPracticeAccountRequests, claimLegacyPracticeForAccount, claimPracticeForAccount,
+  getPracticeAccount, setPracticeAccount,
+} from './practiceAccount';
 import { COMMUNITY_SCORE_PRACTICE_SYNC_LIMIT } from '../communityScorePracticeConfig';
 import { toPracticeDateKey } from './practiceDate';
-import { loadPracticeLog } from './practiceLog';
+import { loadLegacyPracticeLog, loadPracticeLog } from './practiceLog';
 import { loadPracticeSessions } from './practiceSessions';
 
 export const PRACTICE_DEVICE_ID_KEY = 'hh-jianpu-practice-device-id';
@@ -156,57 +158,115 @@ export function summarizeLocalPracticeSharing(): LocalPracticeSharingSummary {
   };
 }
 
-/** 读取账号分享状态；若已开启，顺便把本设备的每日汇总与按曲谱记录同步进账号聚合。 */
-export async function loadCommunityPracticeSharing(): Promise<CommunityPracticeSharing> {
-  const sharing = await getCommunityPracticeSharing();
-  if (!sharing.enabled) {
-    cachePracticeSharingEnabled(false);
-    return sharing;
-  }
-  const summary = summarizeLocalPracticeSharing();
-  const synced = await syncCommunityPracticeStats(
-    getPracticeDeviceId(), summary.days, summary.last_practiced_at,
-  );
-  cachePracticeSharingEnabled(synced.enabled);
-  if (synced.enabled) {
-    await syncCommunityScorePractices(getPracticeDeviceId(), summary.scores).catch(() => undefined);
-  }
-  return synced;
+function updatePracticeAccount(id: string | null): boolean {
+  if (!setPracticeAccount(id)) return false;
+  clearPracticeSharingCache();
+  return true;
 }
 
-/** 开启或关闭账号级练习数据分享；关闭时服务端会删除该账号所有设备数据。 */
-export async function updateCommunityPracticeSharing(enabled: boolean): Promise<CommunityPracticeSharing> {
-  const summary = summarizeLocalPracticeSharing();
-  const result = enabled
-    ? await setCommunityPracticeSharing(true, getPracticeDeviceId(), summary.days, summary.last_practiced_at)
-    : await setCommunityPracticeSharing(false, getPracticeDeviceId(), [], null);
-  cachePracticeSharingEnabled(result.enabled);
-  if (result.enabled) {
-    await syncCommunityScorePractices(getPracticeDeviceId(), summary.scores).catch(() => undefined);
-  }
-  return result;
+/** 监听恢复登录、切号和退出。离开认证回调后再请求社区接口。 */
+export async function observeCommunityPracticeAccount(signal: AbortSignal): Promise<void> {
+  if (!communityConfigured || signal.aborted) return;
+  const client = await getCommunityClient();
+  if (signal.aborted) return;
+  const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+    if (signal.aborted || !updatePracticeAccount(session?.user.id ?? null) || !session) return;
+    setTimeout(() => {
+      if (!signal.aborted) void syncSharedPracticeIfEnabled();
+    }, 0);
+  });
+  signal.addEventListener('abort', () => subscription.unsubscribe(), { once: true });
 }
 
-let syncChain: Promise<void> = Promise.resolve();
-
-/**
- * 练习结束后尝试同步本设备每日汇总与按曲谱记录。
- *
- * 只有本地缓存为已开启且社区服务已配置时才发请求；服务端在分享已关闭时不会写入。
- */
-export function syncSharedPracticeIfEnabled(): Promise<void> {
-  if (!isPracticeSharingCachedEnabled() || !communityConfigured) return Promise.resolve();
-  const run = async () => {
-    if (!isPracticeSharingCachedEnabled() || !communityConfigured) return;
-    const summary = summarizeLocalPracticeSharing();
-    const result = await syncCommunityPracticeStats(
-      getPracticeDeviceId(), summary.days, summary.last_practiced_at,
-    );
-    cachePracticeSharingEnabled(result.enabled);
-    if (result.enabled) {
-      await syncCommunityScorePractices(getPracticeDeviceId(), summary.scores);
+async function syncPracticeAccount(
+  account: NonNullable<ReturnType<typeof getPracticeAccount>>,
+  enabled: boolean | null,
+): Promise<CommunityPracticeSharing> {
+  return withBrowserLock('community-practice-sync', async () => {
+    account.signal.throwIfAborted();
+    if (enabled === null) {
+      const current = await getCommunityPracticeSharing(account.signal);
+      account.signal.throwIfAborted();
+      cachePracticeSharingEnabled(current.enabled);
+      if (!current.enabled) return current;
     }
-  };
-  syncChain = syncChain.then(run, run).catch(() => undefined);
-  return syncChain;
+
+    const events: CommunityPracticeEvent[] = [];
+    let legacyDays: CommunityPracticeDay[] = [];
+    if (enabled !== false) {
+      const earliest = Date.UTC(2000, 0, 1);
+      const latest = Date.now() + 86_400_000;
+      for (const session of loadPracticeSessions().sessions.slice(-20_000)) {
+        if (session.at < earliest || session.at > latest || session.id.length > 128
+            || !claimPracticeForAccount(session.id, account.id)) continue;
+        const at = new Date(session.at);
+        events.push({
+          id: session.id,
+          date: toPracticeDateKey(at),
+          practiced_at: at.toISOString(),
+          duration_seconds: Math.round(session.durationSec ?? 0),
+          ...(session.communityScoreId ? { score_id: session.communityScoreId } : {}),
+        });
+      }
+      const legacy = Object.entries(loadLegacyPracticeLog()).sort(([left], [right]) => left.localeCompare(right));
+      if (legacy.length && claimLegacyPracticeForAccount(account.id)) {
+        legacyDays = legacy.slice(-MAX_SHARE_DAYS)
+          .filter(([date, count]) => {
+            const parsed = new Date(date);
+            return count >= 1 && parsed.getTime() >= earliest && parsed.getTime() <= latest
+              && parsed.toISOString().slice(0, 10) === date;
+          })
+          .map(([date, count]) => ({
+            date, practice_count: Math.min(MAX_DAILY_COUNT, count), duration_seconds: 0,
+          }));
+      }
+    }
+    account.signal.throwIfAborted();
+    const result = await syncCommunityPracticeEvents(account.id, getPracticeDeviceId(), events, legacyDays, enabled, account.signal);
+    account.signal.throwIfAborted();
+    cachePracticeSharingEnabled(result.enabled);
+    return result;
+  });
+}
+
+async function requirePracticeAccount(): Promise<NonNullable<ReturnType<typeof getPracticeAccount>>> {
+  const client = await getCommunityClient();
+  const previous = getPracticeAccount();
+  const { data, error } = await client.auth.getSession();
+  if (error) throw error;
+  const id = data.session?.user.id ?? null;
+  if (getPracticeAccount() !== previous && getPracticeAccount()?.id !== id) {
+    throw new DOMException('社区账号已切换', 'AbortError');
+  }
+  updatePracticeAccount(id);
+  const account = getPracticeAccount();
+  if (!account) throw new Error('请先登录社区账号。');
+  return account;
+}
+
+export async function loadCommunityPracticeSharing(): Promise<CommunityPracticeSharing> {
+  return syncPracticeAccount(await requirePracticeAccount(), null);
+}
+
+export async function updateCommunityPracticeSharing(enabled: boolean): Promise<CommunityPracticeSharing> {
+  const account = await requirePracticeAccount();
+  if (enabled) return syncPracticeAccount(account, true);
+  account.signal.throwIfAborted();
+  const disableRequest = cancelPracticeAccountRequests();
+  if (!disableRequest) throw new DOMException('社区账号已退出', 'AbortError');
+  const wasEnabled = isPracticeSharingCachedEnabled();
+  cachePracticeSharingEnabled(false);
+  try {
+    return await syncPracticeAccount(disableRequest, false);
+  } catch (error) {
+    if (!disableRequest.signal.aborted) cachePracticeSharingEnabled(wasEnabled);
+    throw error;
+  }
+}
+
+/** 当前登录账号在起播结束或联网恢复后尝试同步。 */
+export function syncSharedPracticeIfEnabled(): Promise<void> {
+  const account = getPracticeAccount();
+  if (!account || !communityConfigured || !isPracticeSharingCachedEnabled()) return Promise.resolve();
+  return syncPracticeAccount(account, null).then(() => undefined, () => undefined);
 }

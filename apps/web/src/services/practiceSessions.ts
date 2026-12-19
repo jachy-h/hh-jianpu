@@ -8,7 +8,7 @@
  * `hh-jianpu-practice-sessions.json`，读写一律“读—合并—写”。
  */
 
-import { getActiveDirectoryHandle } from './storageLocation';
+import { getActiveDirectoryHandle, getStorageLocation } from './storageLocation';
 import { PRACTICE_SESSIONS_FILE_NAME, isSafeStorageSegment } from './storageLayout';
 import { toPracticeDateKey } from './practiceDate';
 import { collectScoreIds, resolveScoreAlias } from './scoreAliases';
@@ -336,9 +336,18 @@ async function readSnapshotFromDirectory(handle: FileSystemDirectoryHandle): Pro
   return parsed;
 }
 
+async function checkMissingDirectoryPermission(): Promise<void> {
+  if ((await getStorageLocation()).type === 'fileSystem') {
+    throw new DOMException('练习记录备份需要重新授权', 'NotAllowedError');
+  }
+}
+
 async function isCurrentDirectory(handle: FileSystemDirectoryHandle): Promise<boolean> {
   const current = await getActiveDirectoryHandle();
-  if (!current) throw new DOMException('练习记录备份需要重新授权', 'NotAllowedError');
+  if (!current) {
+    await checkMissingDirectoryPermission();
+    return false;
+  }
   return handle === current || await handle.isSameEntry?.(current) === true;
 }
 
@@ -371,7 +380,12 @@ function queuePracticeDirectorySync(): Promise<void> {
     const result = await requested;
     if ('error' in result) throw result.error;
     const { handle } = result;
-    if (!handle || !await isCurrentDirectory(handle)) return;
+    if (!handle) {
+      await checkMissingDirectoryPermission();
+      setPracticeDirectoryError(null);
+      return;
+    }
+    if (!await isCurrentDirectory(handle)) return;
     for (;;) {
       const disk = await readSnapshotFromDirectory(handle);
       if (!await isCurrentDirectory(handle)) return;

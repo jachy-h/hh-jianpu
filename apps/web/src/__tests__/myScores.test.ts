@@ -365,6 +365,31 @@ describe('目录备份与恢复', () => {
     expect(service.getFilesystemSyncState().error).toBeNull();
     expect(scoresDir(directory).files.has(`${a.id}.jsonc`)).toBe(true);
   });
+
+  it('练习备份失败时显示目录错误，使用曲库的重试入口恢复', async () => {
+    location.type = 'fileSystem';
+    const directory = new TestDirectory();
+    location.handle = directory;
+    const service = await import('../services/myScores');
+    const practice = await import('../services/practiceSessions');
+    const read = directory.getFileHandle.bind(directory);
+    const fileName = 'hh-jianpu-practice-sessions.json';
+    const getFile = vi.spyOn(directory, 'getFileHandle').mockImplementation(async (name, options) => {
+      const handle = await read(name, options);
+      if (name !== fileName) return handle;
+      return { ...handle, createWritable: async () => { throw new Error('练习备份写入失败'); } };
+    });
+
+    practice.recordPracticeSession('score-1', 1000);
+    await practice.syncPracticeSessionsToFileSystem();
+    expect(service.getFilesystemSyncState()).toMatchObject({ status: 'error', error: '练习备份写入失败' });
+    expect(practice.loadPracticeSessions().sessions).toHaveLength(1);
+
+    getFile.mockRestore();
+    await service.retryFilesystemSync();
+    expect(service.getFilesystemSyncState()).toMatchObject({ status: 'saved', error: null });
+    expect(JSON.parse(directory.files.get(fileName)!).sessions).toHaveLength(1);
+  });
 });
 
 describe('完全相同的曲谱检测', () => {
