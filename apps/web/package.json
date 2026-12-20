@@ -1,6 +1,6 @@
 {
   "name": "@hh-jianpu/web",
-  "version": "0.28.3",
+  "version": "0.28.6",
   "private": true,
   "type": "module",
   "scripts": {

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.6] - 2026-12-20
+
 ### Changed
 - 发布流程与项目规则改为跟随 `docs/` 中最高 `vX.Y.Z-*.md` 文档版本，允许跳过中间版本发布；显式指定低于最高文档版本的发布号会中止。
 
