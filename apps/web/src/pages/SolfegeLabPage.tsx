@@ -1,13 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { durationInBeats, getScoreVoices, LAYOUT_TUNING, parse, type PlaybackPosition, type PlaybackStatus, type ScoreLayout } from '@hh-jianpu/core';
+import { durationInBeats, getScoreVoices, parse, type PlaybackPosition, type PlaybackStatus } from '@hh-jianpu/core';
 import { Pause, Play, Square } from 'lucide-react';
 import { Player } from '../adapters/audio/synth';
 import { LabHeader } from '../components/Labs/LabHeader';
-import ScoreView from '../components/ScoreView/ScoreView';
 import Select from '../components/ui/Select';
 import { Button, Textarea } from '../components/ui/shadcn';
-import { spaceAnnotations } from '../features/solfege-lab/annotations';
-import { ScoreAnnotations } from '../features/solfege-lab/ScoreAnnotations';
+import { TimeScoreView } from '../features/time-score/TimeScoreView';
 import { SOLFEGE_LAB_COPY as COPY, SOLFEGE_LAB_DESCRIPTION, SOLFEGE_LAB_TITLE, SOLFEGE_SAMPLES } from '../features/solfege-lab/config';
 import './labs.css';
 import './solfege-lab.css';
@@ -16,14 +14,6 @@ const SAMPLE_OPTIONS = [
   ...SOLFEGE_SAMPLES.map(sample => ({ value: sample.id, label: sample.name })),
   { value: 'custom', label: COPY.custom },
 ];
-const SOLFEGE_LAYOUT = {
-  marginLeft: 12,
-  tuning: {
-    ...LAYOUT_TUNING,
-    time: { ...LAYOUT_TUNING.time, spacing: { ...LAYOUT_TUNING.time.spacing, minMargin: 0.6, noteGap: 0.4 } },
-  },
-};
-
 const SolfegeLabPage: React.FC = () => {
   const [sampleId, setSampleId] = useState<string>(SOLFEGE_SAMPLES[0].id);
   const [custom, setCustom] = useState('');
@@ -44,8 +34,6 @@ const SolfegeLabPage: React.FC = () => {
   const hasNotes = useMemo(() => score && getScoreVoices(score).some(voice => voice.measures.some(measure =>
     measure.notes.some(note => (note.type === 'note' || note.type === 'rest') && durationInBeats(note) > 0))), [score]);
   const readPosition = useCallback(() => pausedPosition.current ?? player.current?.getPlaybackPosition() ?? null, []);
-  const layoutTransform = useCallback((layout: ScoreLayout) =>
-    spaceAnnotations(layout, showSolfege, showRhythm), [showSolfege, showRhythm]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setParsedCustom(custom), 300);
@@ -146,14 +134,11 @@ const SolfegeLabPage: React.FC = () => {
           {showRhythm && hasNotes && <p className="solfege-guide">{COPY.rhythmGuide}</p>}
           {score && hasNotes ? (
             <div className="solfege-preview">
-              <ScoreView key={sampleId} score={score} currentNoteIndex={active[0] ?? -1} activeNoteIndices={active}
+              <TimeScoreView key={sampleId} score={score} currentNoteIndex={active[0] ?? -1} activeNoteIndices={active}
                 isPlaying={status === 'playing'} playbackStatus={status}
-                compactHeader layoutMode="time" respectSourceLineBreaks layoutConfig={showSolfege ? SOLFEGE_LAYOUT : undefined}
-                layoutTransform={layoutTransform}
-                systemOverlay={showSolfege || showRhythm ? context => (
-                  <ScoreAnnotations {...context} score={score} showSolfege={showSolfege}
-                    showRhythm={showRhythm} activeNotes={active} status={status} readPosition={readPosition} />
-                ) : undefined} />
+                compactHeader layoutMode="time" respectSourceLineBreaks showDefaultTimeCursor={false}
+                annotations={{ solfege: showSolfege, rhythm: showRhythm }}
+                readPlaybackPosition={showRhythm ? readPosition : undefined} />
             </div>
           ) : <p className="solfege-empty">{source.trim() ? COPY.noNotes : COPY.empty}</p>}
         </section>

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from '@hh-jianpu/core';
 import { RUNNING_CAT_BOTTOM_SPACE } from '@hh-jianpu/score-view';
 import ScoreView from '../components/ScoreView/ScoreView';
+import { TimeScoreView } from '../features/time-score/TimeScoreView';
 
 const svgHeight = (html: string): number => {
   const match = /<svg width="[\d.]+" height="([\d.]+)"/.exec(html);
@@ -27,5 +28,53 @@ describe('时值排版播放小猫画布', () => {
       />,
     );
     expect(svgHeight(withCursor) - svgHeight(withoutCursor)).toBe(RUNNING_CAT_BOTTOM_SPACE);
+  });
+
+  it('唱名和节奏线在时值模式独立显示，小球模式使用节奏线的留白', () => {
+    const score = parse('Q 1 2 3 4 |').score!;
+    const render = (solfege: boolean, rhythm: boolean, layoutMode: 'time' | 'natural' = 'time', showDefaultTimeCursor = true) => renderToStaticMarkup(
+      <TimeScoreView score={score} currentNoteIndex={-1} width={800} layoutMode={layoutMode}
+        readPlaybackPosition={() => null} showDefaultTimeCursor={showDefaultTimeCursor} annotations={{ solfege, rhythm }} />,
+    );
+    const plain = render(false, false);
+    const labels = render(true, false);
+    const rhythm = render(false, true);
+    expect(labels).toContain('class="solfege-syllable"');
+    expect(labels).not.toContain('class="solfege-rhythm"');
+    expect(rhythm).toContain('class="solfege-rhythm"');
+    expect(rhythm).not.toContain('class="solfege-syllable"');
+    expect(svgHeight(rhythm) - svgHeight(plain)).toBe(39);
+    expect(svgHeight(rhythm) - svgHeight(render(false, true, 'time', false))).toBe(RUNNING_CAT_BOTTOM_SPACE);
+    expect(render(true, true, 'natural')).not.toContain('class="solfege-annotations"');
+  });
+
+  it('唱名相对数字上移 20 px，变拍号与唱名仍然错开', () => {
+    const score = parse('Q (1 2 3 4) |\nQ @3/4@ 5 6 7 ||').score!;
+    const html = renderToStaticMarkup(
+      <TimeScoreView score={score} currentNoteIndex={-1} width={800} layoutMode="time" noteFontSize={24}
+        annotations={{ solfege: true, rhythm: false }} />,
+    );
+    const digitY = Number(/<text [^>]*y="([\d.]+)"[^>]*dominant-baseline="central"[^>]*>1<\/text>/.exec(html)?.[1]);
+    const syllableY = Number(/<text [^>]*y="([\d.]+)"[^>]*class="solfege-syllable"[^>]*>do<\/text>/.exec(html)?.[1]);
+    expect(digitY - syllableY).toBeCloseTo(24 * 0.36 + 3 + 20);
+    const meterY = Number(/data-time-signature="true"[^>]* y="([\d.]+)"/.exec(html)?.[1]);
+    const firstChangedSyllableY = Number(/<text [^>]*y="([\d.]+)"[^>]*class="solfege-syllable"[^>]*>sol<\/text>/.exec(html)?.[1]);
+    expect(firstChangedSyllableY - meterY).toBeGreaterThan(16);
+  });
+
+  it('节奏线的额外行间空间不改变录音音高曲线在谱行内的坐标', () => {
+    const score = parse('Q 1 2 3 4 ||').score!;
+    const pitchOverlay = {
+      subscribe: () => () => undefined,
+      getSnapshot: () => ({ active: true, samples: [], revealTime: null }),
+    };
+    const render = (rhythm: boolean) => renderToStaticMarkup(
+      <TimeScoreView score={score} currentNoteIndex={-1} width={800} layoutMode="time"
+        pitchOverlay={pitchOverlay} annotations={{ solfege: false, rhythm }} />,
+    );
+    const expectedPitchPath = /<path d="([^"]+)"[^>]*stroke="var\(--hh-success-text\)"/;
+    const baseline = render(false).match(expectedPitchPath)?.[1];
+    expect(baseline).toBeTruthy();
+    expect(render(true).match(expectedPitchPath)?.[1]).toBe(baseline);
   });
 });

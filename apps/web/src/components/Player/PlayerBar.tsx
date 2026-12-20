@@ -10,7 +10,8 @@ import { PLAYBACK_INSTRUMENTS, DEFAULT_INSTRUMENT_ID } from '../../services/timb
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { getPlaybackArea } from '../../services/playbackFocus';
-import type { SheetMode } from '../../services/playbackPreferences';
+import type { SheetMode, TimeScoreAnnotations } from '../../services/playbackPreferences';
+import { TimeAnnotationsControl } from './TimeAnnotationsControl';
 import { STAFF_SHEET_COPY } from '../../features/staff-view/formal';
 
 const DELAY_BEATS = [0, 4, 8, 16] as const;
@@ -50,6 +51,8 @@ interface PlayerBarProps {
   respectSourceLineBreaks: boolean;
   layoutMode: 'natural' | 'aligned' | 'time';
   onLayoutModeChange: (mode: 'natural' | 'aligned' | 'time') => void;
+  timeAnnotations: TimeScoreAnnotations;
+  onTimeAnnotationsChange: (value: TimeScoreAnnotations) => void;
   onRespectSourceLineBreaksChange: (value: boolean) => void;
   sheetMode: SheetMode;
   onSheetModeChange: (mode: SheetMode) => void;
@@ -109,6 +112,8 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   respectSourceLineBreaks,
   layoutMode,
   onLayoutModeChange,
+  timeAnnotations,
+  onTimeAnnotationsChange,
   onRespectSourceLineBreaksChange,
   sheetMode,
   onSheetModeChange,
@@ -174,6 +179,8 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         respectSourceLineBreaks={respectSourceLineBreaks}
         layoutMode={layoutMode}
         onLayoutModeChange={onLayoutModeChange}
+        timeAnnotations={timeAnnotations}
+        onTimeAnnotationsChange={onTimeAnnotationsChange}
         onRespectSourceLineBreaksChange={onRespectSourceLineBreaksChange}
         sheetMode={sheetMode}
         onSheetModeChange={onSheetModeChange}
@@ -523,6 +530,9 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                       </div>
                     </fieldset>
 
+                    {layoutMode === 'time' && sheetMode === 'jianpu' && (
+                      <TimeAnnotationsControl value={timeAnnotations} onChange={onTimeAnnotationsChange} />
+                    )}
                     <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-divider px-3 py-2">
                       <span><span className="block text-sm font-medium">按源码换行</span><span className="mt-0.5 block text-xs text-played">保留谱文中指定的换行位置</span></span>
                       <input type="checkbox" checked={respectSourceLineBreaks} onChange={event => onRespectSourceLineBreaksChange(event.target.checked)} className="h-4 w-4 accent-link" />

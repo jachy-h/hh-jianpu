@@ -1,9 +1,3 @@
-.solfege-lab {
-  --solfege-label: var(--hh-link);
-  --solfege-beat: #8ba7f9;
-  --solfege-active: var(--hh-warning-text);
-}
-
 .solfege-content {
   margin: 0 auto 48px;
 }
@@ -92,57 +86,6 @@
 
 .solfege-preview .score-view {
   max-height: min(65vh, 660px);
-}
-
-.solfege-annotations {
-  display: block;
-}
-
-.solfege-syllable {
-  fill: var(--solfege-label);
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.solfege-syllable[data-current='true'] {
-  fill: var(--solfege-active);
-  paint-order: stroke;
-  stroke: var(--hh-accent-soft);
-  stroke-width: 5px;
-  stroke-linejoin: round;
-}
-
-.solfege-rhythm {
-  color: var(--solfege-beat);
-}
-
-.solfege-rhythm path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.solfege-rhythm polygon {
-  fill: currentColor;
-}
-
-.solfege-rhythm .solfege-rest {
-  fill: var(--hh-surface);
-  stroke: currentColor;
-  stroke-width: 1.4px;
-  stroke-linejoin: round;
-}
-
-.solfege-rhythm [data-current='true'] path {
-  stroke-width: 3.2px;
-}
-
-.solfege-rhythm-ball {
-  fill: #ed79a5;
-  stroke: var(--hh-surface);
-  stroke-width: 1.5px;
 }
 
 @media (max-width: 620px) {

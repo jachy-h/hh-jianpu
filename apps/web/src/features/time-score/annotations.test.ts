@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout, parse } from '@hh-jianpu/core';
 import { activeRhythmBeat, createRhythmMeasures, rhythmBallPosition, rhythmBeatDrawing, RHYTHM_DEPTH, solfegeLabel, spaceAnnotations } from './annotations';
-import { SOLFEGE_SAMPLES } from './config';
+import { SOLFEGE_SAMPLES } from '../solfege-lab/config';
 
 describe('唱名与节奏 Lab', () => {
   it.each(SOLFEGE_SAMPLES)('示例「$name」可直接解析', ({ source }) => {

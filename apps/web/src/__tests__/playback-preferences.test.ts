@@ -1,12 +1,34 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestStorage } from './test-storage';
-import { loadFollowMode, saveFollowMode } from '../services/playbackPreferences';
+import {
+  loadFollowMode, saveFollowMode, loadScoreFontSize, saveScoreFontSize, loadTimeScoreAnnotations, saveTimeScoreAnnotations,
+} from '../services/playbackPreferences';
 
 let storage: TestStorage;
 
 beforeEach(() => {
   storage = new TestStorage();
   vi.stubGlobal('localStorage', storage);
+});
+
+describe('时值排版显示偏好', () => {
+  it('默认关闭标注，分别记住唱名与节奏线选择', () => {
+    expect(loadTimeScoreAnnotations()).toEqual({ solfege: false, rhythm: false });
+    saveTimeScoreAnnotations({ solfege: true, rhythm: false });
+    expect(loadTimeScoreAnnotations()).toEqual({ solfege: true, rhythm: false });
+    saveTimeScoreAnnotations({ solfege: false, rhythm: true });
+    expect(loadTimeScoreAnnotations()).toEqual({ solfege: false, rhythm: true });
+    saveTimeScoreAnnotations({ solfege: true, rhythm: true });
+    expect(loadTimeScoreAnnotations()).toEqual({ solfege: true, rhythm: true });
+  });
+
+  it('区分自动字号与用户选定的演奏字号', () => {
+    expect(loadScoreFontSize()).toBeNull();
+    saveScoreFontSize(36);
+    expect(loadScoreFontSize()).toBe(36);
+    storage.setItem('hh-jianpu:score-font-size', '旧值');
+    expect(loadScoreFontSize()).toBeNull();
+  });
 });
 
 afterEach(() => {

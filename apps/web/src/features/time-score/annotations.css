@@ -1,0 +1,56 @@
+.solfege-annotations,
+.solfege-rhythm,
+.solfege-rhythm-ball {
+  --solfege-label: var(--hh-link);
+  --solfege-beat: #8ba7f9;
+  --solfege-active: var(--hh-warning-text);
+}
+
+.solfege-syllable {
+  fill: var(--solfege-label);
+  font-size: 16px;
+  font-weight: 650;
+  paint-order: stroke;
+  stroke: var(--hh-surface);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+
+.solfege-syllable[data-current='true'] {
+  fill: var(--solfege-active);
+  stroke: var(--hh-accent-soft);
+  stroke-width: 5px;
+}
+
+.solfege-rhythm {
+  color: var(--solfege-beat);
+}
+
+.solfege-rhythm path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.solfege-rhythm polygon {
+  fill: currentColor;
+}
+
+.solfege-rhythm .solfege-rest {
+  fill: var(--hh-surface);
+  stroke: currentColor;
+  stroke-width: 1.4px;
+  stroke-linejoin: round;
+}
+
+.solfege-rhythm [data-rhythm-current] path {
+  stroke-width: 3.2px;
+}
+
+.solfege-rhythm-ball {
+  fill: #ed79a5;
+  stroke: var(--hh-surface);
+  stroke-width: 1.5px;
+}

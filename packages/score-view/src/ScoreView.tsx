@@ -45,6 +45,12 @@ export interface ScoreViewProps {
   countInRemaining?: number;
   playbackStatus?: 'idle' | 'playing' | 'paused';
   readPlaybackPosition?: () => PlaybackPosition | null;
+  /** 附加时值播放标记，复用内置游标读取的位置和跟谱滚动。 */
+  renderTimeCursor?: (position: PlaybackPosition, layout: ScoreLayout) => React.ReactNode;
+  /** 显示推线的跑动猫，可与附加播放标记同时显示。 */
+  showDefaultTimeCursor?: boolean;
+  /** 附加谱行位于谱面下方时，小猫和播放线向下延伸的距离。 */
+  timeCursorBottomOffset?: number;
   /** 手动浏览后闲置多久恢复跟随；省略或 0 表示不自动恢复。 */
   followResumeDelayMs?: number;
   /** 跟谱方式：平滑跟随、整行翻页或纯手动浏览。 */
@@ -56,17 +62,23 @@ export interface ScoreViewProps {
   /** 长按小节：用于直接开启循环并设置起点。 */
   onMeasureLongPress?: (measureNumber: number, voiceId?: 'upper' | 'lower') => void;
   noteFontSize?: number;
+  /** 将拍号和声部名称上移，给贴近数字的唱名让出位置。 */
+  noteLabelLift?: number;
   onNoteClick?: (index: number) => void;
   onMeasureClick?: (measureNumber: number, voiceId?: 'upper' | 'lower') => void;
   loopSelection?: { startMeasure: number; endMeasure: number | null } | null;
   /** 滚动到指定小节编号（从 1 开始） */
   scrollToMeasure?: number;
+  /** 谱面设置切换后重新定位，手动跟谱下播放中也能保留当前浏览小节。 */
+  layoutAnchor?: { readonly measure: number; readonly token: number } | null;
   /** 录音音高叠加层；双声部曲谱暂不渲染。 */
   pitchOverlay?: PitchOverlaySource | null;
-  /** 预览/实验室用的布局覆盖；生产调用保持省略。 */
+  /** 谱面宿主可覆盖当前排版的显示参数。 */
   layoutConfig?: Partial<LayoutConfig>;
   /** 可选的外部布局变换：在共享布局上增加附加谱行空间（如五线谱+简谱对齐）。 */
   layoutTransform?: (layout: ScoreLayout) => ScoreLayout;
+  /** 播放游标下方的 SVG 标注，共用简谱的坐标和居中偏移。 */
+  notationOverlay?: (layout: ScoreLayout) => React.ReactNode;
   /** 可选叠加层：与曲谱 SVG 共用滚动坐标，用于绘制对齐的附加谱行。 */
   systemOverlay?: (context: {
     readonly layout: ScoreLayout;
@@ -101,19 +113,25 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   countInRemaining = 0,
   playbackStatus = 'idle',
   readPlaybackPosition,
+  renderTimeCursor,
+  showDefaultTimeCursor = true,
+  timeCursorBottomOffset = 0,
   followResumeDelayMs,
   followMode = 'smooth',
   edgeFade = false,
   focusCurrentLine = false,
   onMeasureLongPress,
   noteFontSize = 18,
+  noteLabelLift,
   onNoteClick,
   onMeasureClick,
   loopSelection,
   scrollToMeasure,
+  layoutAnchor,
   pitchOverlay = null,
   layoutConfig,
   layoutTransform,
+  notationOverlay,
   systemOverlay,
   viewportProps,
 }) => {
@@ -213,7 +231,10 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   const countInActive = countInRemaining > 0 && countInTotal > 0 && Boolean(firstNote);
 
   // 时值模式在最后一行下方还有播放小猫，SVG 需要额外的底部画布，否则会被裁掉。
-  const canvasHeight = layout.height + (layoutMode === 'time' && readPlaybackPosition ? RUNNING_CAT_BOTTOM_SPACE : 0);
+  const lastLine = layout.lines[layout.lines.length - 1];
+  const canvasHeight = layoutMode === 'time' && readPlaybackPosition && showDefaultTimeCursor
+    ? Math.max(layout.height, (lastLine ? lastLine.y + lastLine.height : 0) + timeCursorBottomOffset) + RUNNING_CAT_BOTTOM_SPACE
+    : layout.height;
 
   // 以最长谱行为基准整体居中，保留各行共同的左起点。
   const scoreOffset = useMemo(() => {
@@ -390,19 +411,24 @@ const ScoreView: React.FC<ScoreViewProps> = ({
     else { container.scrollTop = top; container.scrollLeft = left; }
   }, [scrollToMeasure, layout, currentNoteIndex, playbackMeasure, autoFollow, followMode, viewportHeight, layoutMode, scoreOffset, noteFontSize, latestActive, readPlaybackPosition]);
 
-  // 暂停播放后仍允许源码驱动预览定位，不被保留的播放索引覆盖。
+  const appliedLayoutAnchor = useRef<ScoreViewProps['layoutAnchor']>();
+  // 暂停时允许源码定位，手动跟谱时优先应用明确请求的布局锚点。
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || isPlaying || scrollToMeasure === undefined) return;
-    const line = layout.lines.find(item => item.measures.some(measure => measure.measure.number === scrollToMeasure));
+    const anchor = layoutAnchor !== appliedLayoutAnchor.current ? layoutAnchor : null;
+    appliedLayoutAnchor.current = layoutAnchor;
+    const target = anchor?.measure ?? scrollToMeasure;
+    if (!container || target === undefined || (isPlaying && (!anchor || autoFollow))) return;
+    const line = layout.lines.find(item => item.measures.some(measure => measure.measure.number === target));
     if (!line) return;
-    const measure = line.measures.find(item => item.measure.number === scrollToMeasure);
+    const measure = line.measures.find(item => item.measure.number === target);
     userScroll.current = false;
     lastVisibleMeasure.current = undefined;
-    container.scrollTo({ top: Math.max(0, line.y - 20),
+    const top = layoutAnchor?.measure === target && line === layout.lines[0] ? 0 : Math.max(0, line.y - 20);
+    container.scrollTo({ top,
       ...(layoutMode === 'time' && measure ? { left: Math.max(0, measure.x + scoreOffset - 20) } : {}),
       behavior: 'auto' });
-  }, [scrollToMeasure, layout, isPlaying, layoutMode, scoreOffset]);
+  }, [scrollToMeasure, layout, isPlaying, layoutMode, scoreOffset, layoutAnchor, autoFollow]);
 
   return (
     <div className={`score-frame${edgeFade ? ' score-frame--fades' : ''}`}>
@@ -516,7 +542,12 @@ const ScoreView: React.FC<ScoreViewProps> = ({
               const mid = (top + bottom) / 2;
               return <g aria-label="双声部联谱">
                 <path d={`M ${x},${top} C ${x - 12},${top} ${x},${mid - 12} ${x - 12},${mid} C ${x},${mid + 12} ${x - 12},${bottom} ${x},${bottom}`} fill="none" stroke={SCORE_COLORS.ink} strokeWidth={1.5} />
-                {[line.measures, line.secondaryMeasures].map((row, index) => <text key={index} x={row[0]?.x} y={(row[0]?.y ?? top) + noteFontSize * 0.65} fontSize={noteFontSize * 0.55} fill={SCORE_COLORS.muted}>{voices[index].name}</text>)}
+                {[line.measures, line.secondaryMeasures].map((row, index) => (
+                  <text key={index} x={noteLabelLift !== undefined ? x + 10 : row[0]?.x}
+                    y={(row[0]?.y ?? top) + (noteLabelLift !== undefined ? -7 - noteLabelLift : noteFontSize * 0.65)}
+                    textAnchor={noteLabelLift !== undefined ? 'end' : undefined}
+                    fontSize={noteFontSize * 0.55} fill={SCORE_COLORS.muted}>{voices[index].name}</text>
+                ))}
                 {(layoutMode !== 'time' || !readPlaybackPosition) && latestActive && line.measures.some(item => item.measure.number === latestActive.measureNumber) && <rect x={latestActive.x - 3} y={top} width={6} height={bottom - top} fill={SCORE_COLORS.beat} opacity={0.28} pointerEvents="none" />}
               </g>;
             })()}
@@ -535,6 +566,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
                   isCurrentMeasure={currentNoteIndex >= 0 && measureLayout.measure.number === playbackMeasure}
                   timeSignature={signature}
                   showTimeSignature={showTimeSignature}
+                  timeSignatureYOffset={noteLabelLift !== undefined ? -14 - noteLabelLift : undefined}
                   joinedRepeatStart={Boolean([...line.measures, ...(line.secondaryMeasures ?? [])].some(previous =>
                     previous.voiceId === measureLayout.voiceId && previous.measure.number === measureLayout.measure.number - 1 && previous.measure.combinedRepeat))}
                   joinedRepeatEnd={Boolean(measureLayout.measure.combinedRepeat && [...line.measures, ...(line.secondaryMeasures ?? [])].some(next =>
@@ -563,8 +595,6 @@ const ScoreView: React.FC<ScoreViewProps> = ({
 
         </>
         )}
-        {layoutMode === 'time' && readPlaybackPosition && <PlaybackCursor layout={layout} status={playbackStatus}
-          readPosition={readPlaybackPosition} onPosition={handleCursorPosition} />}
         {/* 前奏小括号（源码方括号，按行成对渲染） */}
         {!hideNotation && (<>
         {intros.flatMap((segment) => {
@@ -589,6 +619,10 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           <PitchOverlay layout={layout} score={score} noteFontSize={noteFontSize} source={pitchOverlay} />
         )}
         </>)}
+        {notationOverlay?.(layout)}
+        {layoutMode === 'time' && readPlaybackPosition && <PlaybackCursor layout={layout} status={playbackStatus}
+          readPosition={readPlaybackPosition} onPosition={handleCursorPosition} renderCursor={renderTimeCursor}
+          showDefaultCursor={showDefaultTimeCursor} bottomOffset={timeCursorBottomOffset} />}
         {countInActive && firstNote && (() => {
           const placement = countInIndicatorPlacement(firstNote.x, firstNote.y, noteFontSize);
           return <CountInIndicator key={countInRemaining} x={placement.x} y={placement.y} radius={placement.radius}

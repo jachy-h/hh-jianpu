@@ -5,7 +5,8 @@ import { getScoreVoices } from '@hh-jianpu/core';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
-import ScoreView from '../components/ScoreView/ScoreView';
+import { TimeScoreView } from '../features/time-score/TimeScoreView';
+import { DEFAULT_TIME_SCORE_FONT_SIZE } from '../features/time-score/config';
 import PlayerBar from '../components/Player/PlayerBar';
 import type { RecordingControlHandle } from '../components/Player/RecordingControl';
 import Metronome from '../components/Player/Metronome';
@@ -22,7 +23,10 @@ import LoadingDialog from '../components/ui/LoadingDialog';
 import LoadingState from '../components/ui/LoadingState';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { loadFollowMode, loadSheetMode, saveFollowMode, saveSheetMode, type FollowMode, type SheetMode } from '../services/playbackPreferences';
+import {
+  loadFollowMode, loadSheetMode, loadTimeScoreAnnotations, saveFollowMode, saveSheetMode, saveTimeScoreAnnotations,
+  type FollowMode, type SheetMode, type TimeScoreAnnotations,
+} from '../services/playbackPreferences';
 import { readStaffModel, type StaffModel } from '../features/staff-view/model';
 import { STAFF_SHEET_COPY } from '../features/staff-view/formal';
 import { useEditorScoreRoute } from '../hooks/useEditorScoreRoute';
@@ -137,6 +141,7 @@ const EditorPage: React.FC = () => {
     lastSavedAt,
     saveAsNewScore,
     noteFontSize,
+    hasCustomNoteFontSize,
     setNoteFontSize,
     loopSelection,
     loopModeActive,
@@ -181,6 +186,7 @@ const EditorPage: React.FC = () => {
     lastSavedAt: state.lastSavedAt,
     saveAsNewScore: state.saveAsNewScore,
     noteFontSize: state.noteFontSize,
+    hasCustomNoteFontSize: state.hasCustomNoteFontSize,
     setNoteFontSize: state.setNoteFontSize,
     loopSelection: state.loopSelection,
     loopModeActive: state.loopModeActive,
@@ -206,6 +212,10 @@ const EditorPage: React.FC = () => {
   const [respectSourceLineBreaks, setRespectSourceLineBreaks] = useState(true);
   const [layoutMode, setLayoutMode] = useState<'natural' | 'aligned' | 'time'>('natural');
   const [sheetMode, setSheetMode] = useState<SheetMode>(loadSheetMode);
+  const [timeAnnotations, setTimeAnnotations] = useState(loadTimeScoreAnnotations);
+  const timeJianpu = layoutMode === 'time' && sheetMode === 'jianpu';
+  const jianpuNoteFontSize = timeJianpu && isMobile && !hasCustomNoteFontSize
+    ? DEFAULT_TIME_SCORE_FONT_SIZE : noteFontSize;
   const [staffCompare, setStaffCompare] = useState(false);
   const [staffReadyModel, setStaffReadyModel] = useState<StaffModel | null>(null);
   const [staffFailedModel, setStaffFailedModel] = useState<StaffModel | null>(null);
@@ -393,6 +403,19 @@ const EditorPage: React.FC = () => {
     setSheetLocate({ measure, token: locateTokenRef.current });
   };
 
+  const handleTimeAnnotationsChange = (value: TimeScoreAnnotations) => {
+    const measure = isMobile && followMode === 'manual' ? browseMeasure : currentAnchorMeasure();
+    locateAt(measure ?? currentAnchorMeasure());
+    setTimeAnnotations(value);
+    saveTimeScoreAnnotations(value);
+  };
+
+  const handleLayoutModeChange = (next: typeof layoutMode) => {
+    if (next === layoutMode) return;
+    locateAt(currentAnchorMeasure());
+    setLayoutMode(next);
+  };
+
   const handleSheetModeChange = (next: SheetMode) => {
     if (next === sheetMode) return;
     const anchor = currentAnchorMeasure();
@@ -511,10 +534,10 @@ const EditorPage: React.FC = () => {
             <div className="relative h-full min-h-0">
               {(!showStaff || !staffReady) && (
                 <div className="absolute inset-0 min-h-0 overflow-hidden">
-                  <PlaybackNotes>{notes => <ScoreView
+                  <PlaybackNotes>{notes => <TimeScoreView
                   score={score}
                   {...notes}
-                  noteFontSize={noteFontSize}
+                  noteFontSize={jianpuNoteFontSize}
                   scrollToMeasure={sheetLocate?.measure ?? sync.scrollToMeasure}
                   selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
                   onSourceRangeSelect={isMobile ? undefined : sync.handleSourceRangeSelect}
@@ -536,6 +559,8 @@ const EditorPage: React.FC = () => {
                   focusCurrentLine={isMobile}
                   respectSourceLineBreaks={respectSourceLineBreaks}
                   layoutMode={layoutMode}
+                  annotations={timeJianpu ? timeAnnotations : undefined}
+                  layoutAnchor={sheetLocate}
                   compactHeader={isMobile}
                   pitchOverlay={pitchOverlay}
                   viewportProps={{
@@ -871,10 +896,12 @@ const EditorPage: React.FC = () => {
             playDelay={playDelay}
             isMetronomeActive={isMetronomeActive}
             countdownValue={countdownValue}
-            noteFontSize={noteFontSize}
+            noteFontSize={jianpuNoteFontSize}
             respectSourceLineBreaks={respectSourceLineBreaks}
             layoutMode={layoutMode}
-            onLayoutModeChange={setLayoutMode}
+            onLayoutModeChange={handleLayoutModeChange}
+            timeAnnotations={timeAnnotations}
+            onTimeAnnotationsChange={handleTimeAnnotationsChange}
             onRespectSourceLineBreaksChange={setRespectSourceLineBreaks}
             sheetMode={sheetMode}
             onSheetModeChange={handleSheetModeChange}

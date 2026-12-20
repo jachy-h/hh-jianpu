@@ -7,6 +7,7 @@ import { DEFAULT_SCORE_SOURCE, getLibraryScore } from '../services/scoreLibrary'
 import type { ScoreTemplate } from '../services/scoreLibrary';
 import { AUTO_SAVE_DELAY_MS } from '../config';
 import { loadInstrumentPreference, saveInstrumentPreference } from '../services/playbackInstruments';
+import { loadScoreFontSize, saveScoreFontSize } from '../services/playbackPreferences';
 import { DEFAULT_INSTRUMENT_ID, PLAYBACK_INSTRUMENTS } from '../services/timbres';
 import { sweepTimbreCache } from '../services/timbreCache';
 import type { ImportMode } from '../services/ocr';
@@ -220,6 +221,7 @@ interface AppState extends RecognitionState {
 
   // 音符字体大小（演奏模式）
   noteFontSize: number;
+  hasCustomNoteFontSize: boolean;
   setNoteFontSize: (size: number) => void;
 
   // 页面宠物
@@ -292,6 +294,7 @@ export const useStore = create<AppState>((set, get) => {
   };
   const initialInstrumentId = loadInstrumentPreference();
   const initialMetronomeEnabled = loadMetronomeEnabled();
+  const savedNoteFontSize = loadScoreFontSize();
   const initialNoteFontSize = isMobileLayout()
     ? DEFAULT_NOTE_FONT_SIZE_MOBILE
     : DEFAULT_NOTE_FONT_SIZE_DESKTOP;
@@ -724,9 +727,11 @@ export const useStore = create<AppState>((set, get) => {
     },
     countdownValue: 0,
     isMetronomeActive: false,
-    noteFontSize: initialNoteFontSize,
+    noteFontSize: savedNoteFontSize ?? initialNoteFontSize,
+    hasCustomNoteFontSize: savedNoteFontSize !== null,
     setNoteFontSize: (size: number) => {
-      set({ noteFontSize: size });
+      saveScoreFontSize(size);
+      set({ noteFontSize: size, hasCustomNoteFontSize: true });
     },
     pagePetHidden: loadPagePetHidden(),
     setPagePetHidden: (hidden: boolean) => {

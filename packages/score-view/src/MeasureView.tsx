@@ -15,6 +15,7 @@ interface MeasureViewProps {
   /** 本小节实际生效的拍号；只在变拍处或换行后的行首显示。 */
   timeSignature?: TimeSignature;
   showTimeSignature?: boolean;
+  timeSignatureYOffset?: number;
   onNoteClick?: (index: number) => void;
   onMeasureClick?: (measureNumber: number, voiceId?: 'upper' | 'lower') => void;
   onMeasureLongPress?: (measureNumber: number, voiceId?: 'upper' | 'lower') => void;
@@ -24,7 +25,7 @@ interface MeasureViewProps {
   joinedRepeatEnd?: boolean;
 }
 
-const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, timeSignature, showTimeSignature = false, onNoteClick, onMeasureClick, onMeasureLongPress, isLoopSelected = false, isCurrentMeasure = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
+const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, timeSignature, showTimeSignature = false, timeSignatureYOffset, onNoteClick, onMeasureClick, onMeasureLongPress, isLoopSelected = false, isCurrentMeasure = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
   const { measure, x, y, width, notes } = layout;
   const metrics = createNoteMetrics(noteFontSize);
   const longPressRef = useRef<{ timer: number; startX: number; startY: number; fired: boolean } | null>(null);
@@ -164,7 +165,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
         <text
           data-time-signature="true"
           x={x + (measure.repeatStart && !joinedRepeatStart ? noteFontSize * 1.1 : noteFontSize * 0.2)}
-          y={y + noteFontSize * 0.62}
+          y={y + (timeSignatureYOffset ?? noteFontSize * 0.62)}
           fontSize={noteFontSize * 0.5}
           fill={SCORE_COLORS.muted}
           fontFamily="'JetBrains Mono', monospace"

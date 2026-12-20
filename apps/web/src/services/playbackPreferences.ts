@@ -41,3 +41,48 @@ export function saveSheetMode(mode: SheetMode): void {
     // 偏好不可写时只保留本次会话内的状态。
   }
 }
+
+const SCORE_FONT_SIZE_KEY = 'hh-jianpu:score-font-size';
+const SCORE_FONT_SIZES = [18, 24, 30, 36];
+
+export function loadScoreFontSize(): number | null {
+  try {
+    const size = Number(localStorage.getItem(SCORE_FONT_SIZE_KEY));
+    return SCORE_FONT_SIZES.includes(size) ? size : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveScoreFontSize(size: number): void {
+  try {
+    localStorage.setItem(SCORE_FONT_SIZE_KEY, String(size));
+  } catch {
+    // 不可持久化时仍保留当前页面选择。
+  }
+}
+
+export interface TimeScoreAnnotations {
+  readonly solfege: boolean;
+  readonly rhythm: boolean;
+}
+
+const TIME_SCORE_ANNOTATIONS_KEY = 'hh-jianpu:time-score-annotations';
+
+export function loadTimeScoreAnnotations(): TimeScoreAnnotations {
+  try {
+    const value = localStorage.getItem(TIME_SCORE_ANNOTATIONS_KEY);
+    return { solfege: value === 'solfege' || value === 'both', rhythm: value === 'rhythm' || value === 'both' };
+  } catch {
+    return { solfege: false, rhythm: false };
+  }
+}
+
+export function saveTimeScoreAnnotations({ solfege, rhythm }: TimeScoreAnnotations): void {
+  try {
+    const value = solfege && rhythm ? 'both' : solfege ? 'solfege' : rhythm ? 'rhythm' : 'none';
+    localStorage.setItem(TIME_SCORE_ANNOTATIONS_KEY, value);
+  } catch {
+    // 不可持久化时仍保留当前页面选择。
+  }
+}

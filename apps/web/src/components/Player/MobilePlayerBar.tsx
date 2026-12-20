@@ -5,10 +5,10 @@ import { PLAYBACK_INSTRUMENTS } from '../../services/timbres';
 import Modal from '../ui/Modal';
 import Tooltip from '../ui/Tooltip';
 import RecordingControl, { type RecordingControlHandle } from './RecordingControl';
-import type { FollowMode } from '../../services/playbackPreferences';
+import type { FollowMode, SheetMode, TimeScoreAnnotations } from '../../services/playbackPreferences';
 import { useOrientationLock } from '../../hooks/useOrientationLock';
 import { getPlaybackArea } from '../../services/playbackFocus';
-import type { SheetMode } from '../../services/playbackPreferences';
+import { TimeAnnotationsControl } from './TimeAnnotationsControl';
 import { STAFF_SHEET_COPY } from '../../features/staff-view/formal';
 
 const DELAY_BEATS = [0, 4, 8, 16] as const;
@@ -56,6 +56,8 @@ interface MobilePlayerBarProps {
   respectSourceLineBreaks: boolean;
   layoutMode: LayoutMode;
   onLayoutModeChange: (mode: LayoutMode) => void;
+  timeAnnotations: TimeScoreAnnotations;
+  onTimeAnnotationsChange: (value: TimeScoreAnnotations) => void;
   onRespectSourceLineBreaksChange: (value: boolean) => void;
   sheetMode: SheetMode;
   onSheetModeChange: (mode: SheetMode) => void;
@@ -146,6 +148,8 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
   respectSourceLineBreaks,
   layoutMode,
   onLayoutModeChange,
+  timeAnnotations,
+  onTimeAnnotationsChange,
   onRespectSourceLineBreaksChange,
   sheetMode,
   onSheetModeChange,
@@ -561,6 +565,9 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                 </div>
               </fieldset>
 
+              {layoutMode === 'time' && sheetMode === 'jianpu' && (
+                <TimeAnnotationsControl value={timeAnnotations} onChange={onTimeAnnotationsChange} />
+              )}
               <label className="flex cursor-pointer items-center justify-between gap-4 border-t border-divider pt-4">
                 <span>
                   <span className="block text-sm font-medium">按源码换行</span>
