@@ -7,7 +7,8 @@ import Modal from '../ui/Modal';
 import Tooltip from '../ui/Tooltip';
 import {
   PRACTICE_CARD_DESCRIPTION, PRACTICE_CARD_PDF_BUSY, PRACTICE_CARD_PDF_DONE, PRACTICE_CARD_PDF_ERROR,
-  PRACTICE_CARD_PDF_LABEL, PRACTICE_CARD_TITLE,
+  PRACTICE_CARD_PDF_LABEL, PRACTICE_CARD_PRINT_BUSY, PRACTICE_CARD_PRINT_ERROR, PRACTICE_CARD_PRINT_LABEL,
+  PRACTICE_CARD_TITLE,
   SHARE_CARD_BRAND, SHARE_CARD_FORMATS, SHARE_CARD_SITE_URL, SHARE_CARD_TAGLINE,
   practiceCardPdfFileName, shareCardFileName,
 } from './share-card-utils';
@@ -15,6 +16,8 @@ import { PracticeArtworkPicker } from './PracticeArtworkPicker';
 import { createPracticePostcardBlobs } from './exportPracticePostcard';
 import { createPracticePostcardPdfBlob } from './exportPracticePostcardPdf';
 import { DEFAULT_PRACTICE_CARD_ARTWORK_ID } from './practicePostcard';
+import { PRACTICE_ANNOTATION_OPTIONS, type PracticeAnnotationOptions } from './practicePostcardAnnotations';
+import { printShareCardPages } from './printShareCard';
 
 type ShareCardStatus = 'generating' | 'ready' | 'error';
 
@@ -40,15 +43,18 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 }) => {
   const generationRef = useRef(0);
   const pdfJobRef = useRef(0);
+  const printJobRef = useRef(0);
   const isOpenRef = useRef(isOpen);
   const [status, setStatus] = useState<ShareCardStatus>('generating');
   const [format, setFormat] = useState<ShareCardFormat>('portrait');
   const [artworkId, setArtworkId] = useState(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
+  const [annotations, setAnnotations] = useState<PracticeAnnotationOptions>({});
   const [pages, setPages] = useState<readonly ShareCardPage[]>([]);
   const [pageIndex, setPageIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [printBusy, setPrintBusy] = useState(false);
   const isPostcard = variant === 'postcard';
   const displayTitle = score.metadata.title?.trim() || fallbackTitle?.trim() || '未命名曲谱';
   const currentPage = pages[pageIndex] ?? pages[0];
@@ -61,12 +67,14 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   const generate = useCallback(async (generation: number) => {
     pdfJobRef.current += 1;
     setPdfBusy(false);
+    printJobRef.current += 1;
+    setPrintBusy(false);
     setStatus('generating');
     setError(null);
     setNotice('');
     try {
       if (isPostcard) {
-        const blobs = await createPracticePostcardBlobs(score, { title: fallbackTitle, artworkId });
+        const blobs = await createPracticePostcardBlobs(score, { title: fallbackTitle, artworkId, ...annotations });
         if (generation !== generationRef.current || !isOpenRef.current) return;
         setPages(blobs.map(page => ({
           blob: page.blob,
@@ -95,7 +103,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       setStatus('error');
       setError(cause instanceof Error ? cause.message : '生成失败，请重试');
     }
-  }, [artworkId, fallbackTitle, format, isPostcard, score]);
+  }, [annotations, artworkId, fallbackTitle, format, isPostcard, score]);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -114,9 +122,12 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     if (!isOpen) {
       pdfJobRef.current += 1;
       setPdfBusy(false);
+      printJobRef.current += 1;
+      setPrintBusy(false);
       setPages([]);
       setPageIndex(0);
       setArtworkId(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
+      setAnnotations({});
     }
   }, [isOpen]);
 
@@ -165,8 +176,23 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     }
   };
 
+  const handlePrint = async () => {
+    if (!isPostcard || !pages.length || printBusy) return;
+    const job = ++printJobRef.current;
+    setPrintBusy(true);
+    setNotice('');
+    try {
+      await printShareCardPages(pages.map(page => page.preview), displayTitle);
+    } catch {
+      if (job !== printJobRef.current || !isOpenRef.current) return;
+      setNotice(PRACTICE_CARD_PRINT_ERROR);
+    } finally {
+      if (job === printJobRef.current && isOpenRef.current) setPrintBusy(false);
+    }
+  };
+
   const handleDownloadAll = () => {
-    if (!pages.length) return;
+    if (status !== 'ready' || !pages.length) return;
     if (pages.length === 1) {
       downloadPage(pages[0]);
       setNotice('已下载 PNG');
@@ -189,6 +215,12 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   const handleRetry = () => {
     const generation = ++generationRef.current;
     void generate(generation);
+  };
+
+  const handleAnnotationChange = (key: keyof PracticeAnnotationOptions, checked: boolean) => {
+    generationRef.current += 1;
+    setStatus('generating');
+    setAnnotations(previous => ({ ...previous, [key]: checked }));
   };
 
   const secondaryButtonClass = 'rounded-lg border border-divider bg-paper px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-select-border hover:text-link disabled:cursor-not-allowed disabled:opacity-40';
@@ -224,7 +256,19 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
       <div className="min-h-[240px] flex-1 overflow-y-auto px-5 py-5 sm:px-6">
         {isPostcard && (
-          <PracticeArtworkPicker selectedId={artworkId} onSelect={setArtworkId} />
+          <>
+            <PracticeArtworkPicker selectedId={artworkId} onSelect={setArtworkId} />
+            <fieldset className="mb-4 flex flex-wrap gap-2">
+              <legend className="mb-2 text-sm font-medium">谱面标注</legend>
+              {PRACTICE_ANNOTATION_OPTIONS.map(({ key, label }) => (
+                <label key={key} className="flex min-h-[var(--ui-height-control)] cursor-pointer items-center gap-2 rounded-md border border-divider px-3 text-sm">
+                  <input type="checkbox" className="h-4 w-4 accent-link" checked={annotations[key] ?? false}
+                    disabled={pdfBusy || printBusy} onChange={event => handleAnnotationChange(key, event.currentTarget.checked)} />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          </>
         )}
         {!isPostcard && (
           <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="分享卡尺寸">
@@ -341,6 +385,17 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
               className={secondaryButtonClass}
             >
               {pdfBusy ? PRACTICE_CARD_PDF_BUSY : PRACTICE_CARD_PDF_LABEL}
+            </Button>
+          )}
+          {isPostcard && (
+            <Button variant="unstyled" size={null}
+              type="button"
+              onClick={() => { void handlePrint(); }}
+              disabled={status !== 'ready' || printBusy}
+              aria-busy={printBusy}
+              className={secondaryButtonClass}
+            >
+              {printBusy ? PRACTICE_CARD_PRINT_BUSY : PRACTICE_CARD_PRINT_LABEL}
             </Button>
           )}
           <Button variant="default" size={null}

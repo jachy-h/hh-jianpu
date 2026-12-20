@@ -8,6 +8,10 @@ import {
 import { XIAO_ARTWORKS, getXiaoArtworkById, type XiaoArtwork } from '../Player/result-templates/xiaoArtworks';
 import type { PostcardLyricSpacing } from '../Player/result-templates/postcardLyrics';
 import { PRACTICE_CARD_BRAND, PRACTICE_CARD_NO_ARTWORK, SHARE_CARD_SITE_URL } from './share-card-utils';
+import {
+  PRACTICE_RHYTHM_SPACE, PRACTICE_SOLFEGE_SPACE, practiceRhythmContinuation,
+  type PracticeAnnotationOptions, type PracticeRhythmContinuation,
+} from './practicePostcardAnnotations';
 
 /** 未选择插画时沿用原来的月下箫声，保持旧练习卡默认效果一致。 */
 export const DEFAULT_PRACTICE_CARD_ARTWORK_ID = 'xiao-08-moonlit-roof';
@@ -19,7 +23,7 @@ const PRACTICE_CARD_COMPACT_SPACING: PostcardLyricSpacing = {
   slurHeadroom: 10,
 };
 
-export interface PracticePostcardOptions {
+export interface PracticePostcardOptions extends PracticeAnnotationOptions {
   /** 曲名缺失时的回退标题（例如列表中的曲谱名）。 */
   readonly title?: string;
   readonly createdAt?: number;
@@ -33,6 +37,8 @@ export interface PracticePostcardPageData {
   readonly createdAt: number;
   readonly caption: string;
   readonly footerLeft: string;
+  readonly annotations: PracticeAnnotationOptions;
+  readonly rhythmContinuation?: PracticeRhythmContinuation;
 }
 
 export function resolvePracticeCardArtwork(artworkId?: string): XiaoArtwork {
@@ -67,10 +73,15 @@ export function createPracticePostcardPages(
   score: Score,
   options: PracticePostcardOptions = {},
 ): PracticePostcardPageData[] {
+  const { showSolfege = false, showRhythm = false } = options;
   const pages = layoutPracticePostcardPages(score, {
     ...DEFAULT_POSTCARD_SCORE_OPTIONS,
     noteSize: PRACTICE_CARD_COMPACT_NOTE_SIZE,
-    spacing: PRACTICE_CARD_COMPACT_SPACING,
+    spacing: {
+      ...PRACTICE_CARD_COMPACT_SPACING,
+      solfegeSpace: showSolfege ? PRACTICE_SOLFEGE_SPACE : 0,
+      rhythmSpace: showRhythm ? PRACTICE_RHYTHM_SPACE : 0,
+    },
     paper: PRACTICE_POSTCARD_PAPER,
     fullScoreTop: POSTCARD_SCORE_TOP,
     continuationScoreTop: POSTCARD_COMPACT_SCORE_TOP,
@@ -85,5 +96,7 @@ export function createPracticePostcardPages(
     createdAt,
     caption: formatPracticePostcardCaption(page.total, page.index, page.pageCount),
     footerLeft,
+    annotations: { showSolfege, showRhythm },
+    rhythmContinuation: showRhythm ? practiceRhythmContinuation(score, page.start + page.count) : undefined,
   }));
 }

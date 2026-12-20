@@ -124,7 +124,7 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
     setActiveTab(next);
   };
 
-  // 点击「分享练习卡」直接进入生成，不再展示中间的二次确认面板。
+  // 点击「分享/打印-练习卡」直接进入生成，不再展示中间的二次确认面板。
   const handlePracticeCard = useCallback(() => {
     if (busy || authBusy) return;
     setMessage('');

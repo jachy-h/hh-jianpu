@@ -15,9 +15,9 @@ export function shouldShowCommunityPracticeCalendar(libraryTab: string, isSearch
 export const communityText = {
   tab: '社区分享',
   share: '分享曲谱',
-  shareTip: '分享到社区',
+  shareTip: '分享或打印',
   shareToCommunity: '分享到社区',
-  practiceCard: '分享练习卡',
+  practiceCard: '分享/打印-练习卡',
   shareToCommunityHint: '发布到社区分享，登录社区账号后可管理。',
   shareStepCommunity: '分享到社区',
   shareStepAuth: '登录社区账号',

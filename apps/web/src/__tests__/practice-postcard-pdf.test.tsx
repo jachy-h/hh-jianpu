@@ -120,7 +120,7 @@ describe('练习卡 PDF 导出', () => {
     }
   });
 
-  it('弹窗不显示系统分享和打印，下载 PDF 仅练习卡显示', () => {
+  it('弹窗不显示系统分享，练习卡显示下载 PDF 与打印', () => {
     vi.stubGlobal('document', { body: {} });
     vi.stubGlobal('navigator', { share: vi.fn(), canShare: () => true });
     vi.stubGlobal('File', class {});
@@ -128,8 +128,14 @@ describe('练习卡 PDF 导出', () => {
       const postcard = renderToStaticMarkup(
         <ShareCardModal isOpen onClose={() => undefined} score={parseScore()} variant="postcard" fallbackTitle="小星星" />,
       );
+      expect(postcard).toContain('分享/打印-练习卡');
       expect(postcard).toContain(PRACTICE_CARD_PDF_LABEL);
-      expect(postcard).not.toContain(PRACTICE_CARD_PRINT_LABEL);
+      expect(postcard).toContain(PRACTICE_CARD_PRINT_LABEL);
+      expect(postcard).toContain('谱面标注');
+      expect(postcard).toContain('唱名');
+      expect(postcard).toContain('节奏线');
+      expect(postcard.match(/type="checkbox"/g)).toHaveLength(2);
+      expect(postcard).not.toContain('checked=""');
       expect(postcard).not.toContain('系统分享');
       expect(postcard).toContain('下载原图');
       const practice = renderToStaticMarkup(
@@ -137,6 +143,7 @@ describe('练习卡 PDF 导出', () => {
       );
       expect(practice).not.toContain(PRACTICE_CARD_PDF_LABEL);
       expect(practice).not.toContain(PRACTICE_CARD_PRINT_LABEL);
+      expect(practice).not.toContain('谱面标注');
       expect(practice).not.toContain('系统分享');
     } finally {
       vi.unstubAllGlobals();

@@ -5,7 +5,7 @@ export const SHARE_CARD_TAGLINE = '粘贴简谱，跟着音符一起练。';
 export const SHARE_CARD_SITE_URL = 'hh-jianpu.jinyu.cool';
 export const PRACTICE_CARD_BRAND = '哈哈简谱';
 export const PRACTICE_CARD_STAMP_LABEL = '月下练谱';
-export const PRACTICE_CARD_TITLE = '分享练习卡';
+export const PRACTICE_CARD_TITLE = '分享/打印-练习卡';
 export const PRACTICE_CARD_DESCRIPTION = '本地生成，包含完整曲谱，不会上传曲谱。';
 export const PRACTICE_CARD_UNAVAILABLE = '这首曲谱无法排入练习卡，请检查是否有过宽的小节。';
 export const PRACTICE_CARD_NO_ARTWORK = '当前没有可用插画，请稍后再试。';
@@ -20,8 +20,6 @@ export const PRACTICE_CARD_PRINT_LABEL = '打印';
 export const PRACTICE_CARD_PRINT_BUSY = '正在准备打印…';
 export const PRACTICE_CARD_PRINT_ERROR = '打印失败，请重试';
 export const PRACTICE_CARD_PRINT_UNAVAILABLE = '当前没有可打印的页面。';
-export const PRACTICE_CARD_PRINT_TIP = '打印练习卡（自动适配 A4 纸）';
-export const PRACTICE_CARD_PRINT_PARSE_ERROR = '这首曲谱还有解析错误，修正后再打印';
 
 export const SHARE_CARD_FORMATS: readonly { id: ShareCardFormat; label: string; hint: string }[] = [
   { id: 'portrait', label: '3:4', hint: '小红书 / 朋友圈' },

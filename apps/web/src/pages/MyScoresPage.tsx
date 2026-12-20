@@ -26,10 +26,6 @@ import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
 import { searchScoreCatalog } from '../services/scoreCatalogSearch';
 import type { MyScore } from '../services/myScores';
 import { COMMUNITY_TAB_ID, communityText, shouldShowCommunityPracticeCalendar } from '../communityScoresConfig';
-import {
-  PRACTICE_CARD_PRINT_BUSY, PRACTICE_CARD_PRINT_ERROR, PRACTICE_CARD_PRINT_LABEL,
-  PRACTICE_CARD_PRINT_PARSE_ERROR, PRACTICE_CARD_PRINT_TIP,
-} from '../components/ShareCard/share-card-utils';
 import { communityConfigured, countCommunityScores } from '../services/communityScores';
 import { communityScorePath, libraryScorePath, myScorePath, scoreNewPath } from '../services/scoreRoutes';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
@@ -111,7 +107,6 @@ const MyScoresPage: React.FC = () => {
   const [pagePetReady, setPagePetReady] = useState(false);
   const [shareTarget, setShareTarget] = useState<MyScore | null>(null);
   const [shareCard, setShareCard] = useState<{ readonly score: Score; readonly title: string } | null>(null);
-  const [printingScoreIds, setPrintingScoreIds] = useState<ReadonlySet<string>>(() => new Set());
   const [libraryCategories, setLibraryCategories] = useState<readonly LibraryCategorySummary[] | null>(null);
   const [librarySaveTarget, setLibrarySaveTarget] = useState<{ readonly title: string; readonly source: string } | null>(null);
   const [isQuickStartVisible, setIsQuickStartVisible] = useState(() => {
@@ -346,28 +341,6 @@ const MyScoresPage: React.FC = () => {
     }
     setShareCard({ score: parsed.score, title: shareTarget.title });
   }, [shareTarget]);
-
-  const handlePrintPracticeCard = useCallback(async (score: MyScore) => {
-    const parsed = parse(score.source);
-    if (!parsed.score || parsed.errors.length > 0) {
-      setBackupMessage(PRACTICE_CARD_PRINT_PARSE_ERROR);
-      return;
-    }
-    setPrintingScoreIds(previous => new Set(previous).add(score.id));
-    setBackupMessage(null);
-    try {
-      const { printPracticeCard } = await import('../components/ShareCard/printPracticeCard');
-      await printPracticeCard(parsed.score, score.title);
-    } catch (cause) {
-      setBackupMessage(cause instanceof Error && cause.message ? cause.message : PRACTICE_CARD_PRINT_ERROR);
-    } finally {
-      setPrintingScoreIds((previous) => {
-        const next = new Set(previous);
-        next.delete(score.id);
-        return next;
-      });
-    }
-  }, []);
 
   // ---- 新建 ----
   const handleNew = useCallback(() => {
@@ -949,16 +922,7 @@ const MyScoresPage: React.FC = () => {
 
                         {/* 操作按钮：移动端单独占一行，避免挤压标题。 */}
                         <div className="relative z-10 flex flex-wrap items-center justify-end gap-1 pl-5 sm:shrink-0 sm:pl-0">
-                          <ButtonTip tipContent={communityText.shareTip} onClick={() => setShareTarget(score)} variant="ghost" size="sm">分享</ButtonTip>
-                          <ButtonTip
-                            tipContent={PRACTICE_CARD_PRINT_TIP}
-                            onClick={() => { void handlePrintPracticeCard(score); }}
-                            disabled={printingScoreIds.has(score.id)}
-                            variant="ghost"
-                            size="sm"
-                          >
-                            {printingScoreIds.has(score.id) ? PRACTICE_CARD_PRINT_BUSY : PRACTICE_CARD_PRINT_LABEL}
-                          </ButtonTip>
+                          <ButtonTip tipContent={communityText.shareTip} onClick={() => setShareTarget(score)} variant="ghost" size="sm">分享/打印</ButtonTip>
                           {libraryCategories && (
                             <ButtonTip
                               tipContent="复制一份到公共曲谱库（仅本机开发环境可用）"

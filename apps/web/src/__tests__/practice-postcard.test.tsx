@@ -5,6 +5,7 @@ import { parse } from '@hh-jianpu/core';
 import { wrapPostcardTitle } from '../components/Postcard/postcardText';
 import { PracticeArtworkPicker } from '../components/ShareCard/PracticeArtworkPicker';
 import { PracticePostcard } from '../components/ShareCard/PracticePostcardView';
+import { createPracticeRhythm } from '../components/ShareCard/practicePostcardAnnotations';
 import {
   DEFAULT_PRACTICE_CARD_ARTWORK_ID, createPracticePostcardPages, formatPracticePostcardCaption,
   getPracticePostcardFooterLeft, resolvePracticeCardArtwork, resolvePracticePostcardTitle,
@@ -57,9 +58,9 @@ function longSong(blocks: number) {
 }
 
 describe('分享练习卡', () => {
-  it('列表分享入口文案统一为分享练习卡', () => {
-    expect(communityText.practiceCard).toBe('分享练习卡');
-    expect(PRACTICE_CARD_TITLE).toBe('分享练习卡');
+  it('列表分享打印入口文案统一为分享/打印-练习卡', () => {
+    expect(communityText.practiceCard).toBe('分享/打印-练习卡');
+    expect(PRACTICE_CARD_TITLE).toBe('分享/打印-练习卡');
   });
 
   it('曲名优先使用谱面元数据，缺失时回退列表曲名和未命名曲谱', () => {
@@ -100,6 +101,53 @@ describe('分享练习卡', () => {
     expect(page.layout.lines.map(line => line.measures.length)).toEqual([3, 3, 3, 3, 3, 3, 2]);
     expect(page.layout.height * page.scale).toBeLessThanOrEqual(864 - 184 - 72 + 0.001);
     expect(pages[0].caption).toBe('全谱 · 20 小节');
+  });
+
+  it.each([
+    { showSolfege: true, showRhythm: false },
+    { showSolfege: false, showRhythm: true },
+    { showSolfege: true, showRhythm: true },
+  ])('按选项 $showSolfege / $showRhythm 标注，保持《送别》的自然分行与音符横坐标', options => {
+    const score = parseScore(SONG_BIE);
+    const plain = createPracticePostcardPages(score);
+    const annotated = createPracticePostcardPages(score, options);
+    const geometry = (pages: typeof plain) => pages.flatMap(({ page }) => page.layout.lines.map(line =>
+      line.measures.map(measure => [measure.measure.number, ...measure.notes.map(note => note.x)])));
+    expect(geometry(annotated)).toEqual(geometry(plain));
+    expect(annotated.reduce((sum, { page }) => sum + page.count, 0)).toBe(20);
+
+    for (const data of annotated) {
+      const { page } = data;
+      expect(page.layout.height * page.scale).toBeLessThanOrEqual(864 - (page.compact ? 128 : 184) - 72 + 0.001);
+      const html = renderToStaticMarkup(<PracticePostcard data={data} artwork="data:image/jpeg;base64,test" />);
+      expect(html.includes('data-practice-solfege')).toBe(options.showSolfege);
+      expect(html.includes('data-practice-rhythm')).toBe(options.showRhythm);
+    }
+  });
+
+  it('双声部在变拍小节共享自然排版坐标，休止和延音仍按记谱时值落箭头', () => {
+    const score = parseScore(`Q[upper] 1/2/ 3 - 0 | @6/8@ 1/2/3/ 4/.5// 6/ ||
+Q[lower] 1 0 0 1 | @6/8@ 1. 0/ 0/ 1/ ||`);
+    const [{ page }] = createPracticePostcardPages(score, { showSolfege: true, showRhythm: true });
+    const [first, changed] = createPracticeRhythm(page.score, page.layout);
+    expect(first.beats).toHaveLength(4);
+    expect(changed.beats).toHaveLength(6);
+    const measure = page.layout.lines[0].measures[0];
+    const firstTip = first.beats[0].arrows[0].points.split(',')[0];
+    expect(Number(firstTip)).toBeCloseTo(measure.notes[1].x);
+    expect(first.beats[1].arrows).toMatchObject([{ rest: true }]);
+    expect(first.beats[2].arrows).toMatchObject([{ rest: false }]);
+  });
+
+  it('跨页延音在前页小节末保留折线，箭头落在续页延音结束处', () => {
+    const score = parseScore(`Q 1 2 3 4 | ${'- 2 3 4 | '.repeat(63)}`);
+    const [first, second] = createPracticePostcardPages(score, { showRhythm: true });
+    expect(second).toBeDefined();
+    expect(first.rhythmContinuation?.upper).toBe(true);
+    const front = createPracticeRhythm(first.page.score, first.page.layout, first.rhythmContinuation);
+    const back = createPracticeRhythm(second.page.score, second.page.layout, second.rhythmContinuation);
+    expect(front[front.length - 1].beats[3].arrows).toEqual([]);
+    expect(back[0].beats[0].arrows).toMatchObject([{ phase: 1, rest: false }]);
   });
 
   it('长曲按整行分页，所有小节完整保留且页高不溢出', () => {

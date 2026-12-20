@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type Ref } from 'react';
+import { useId, type CSSProperties, type ReactNode, type Ref } from 'react';
 import type { Score, ScoreLayout } from '@hh-jianpu/core';
 import { ScoreExcerpt } from '@hh-jianpu/score-view';
 import { formatResultDate } from '../Player/result-templates/resultChart';
@@ -50,6 +50,8 @@ export interface PostcardPaperProps {
   readonly page?: PostcardPageInfo;
   readonly svgRef?: Ref<SVGSVGElement>;
   readonly className?: string;
+  /** 静态标注与谱面使用相同的坐标和缩放。 */
+  readonly notationOverlay?: ReactNode;
 }
 
 function compactPostcardTitle(title: string, limit = 18): string {
@@ -58,7 +60,7 @@ function compactPostcardTitle(title: string, limit = 18): string {
 }
 
 export function PostcardPaper({
-  title, createdAt, artwork, artworkFit = 'cover', stampLabel, excerpt, caption, footerLeft, page, svgRef, className,
+  title, createdAt, artwork, artworkFit = 'cover', stampLabel, excerpt, caption, footerLeft, page, svgRef, className, notationOverlay,
 }: PostcardPaperProps) {
   const id = useId();
   const { metadata } = excerpt.score;
@@ -148,6 +150,7 @@ export function PostcardPaper({
       <path d={`M${excerpt.settings.margin} ${(compact ? 114 : 171) * headerScale}H${right}M${excerpt.settings.margin} ${ruleY}H${right}`} stroke="#bcb3a0" fill="none" />
       <g transform={`translate(${excerpt.settings.margin}, ${scoreY}) scale(${scale})`}>
         <ScoreExcerpt score={excerpt.score} layout={excerpt.layout} noteFontSize={excerpt.settings.noteSize} />
+        {notationOverlay}
       </g>
       {footer}
     </svg>
