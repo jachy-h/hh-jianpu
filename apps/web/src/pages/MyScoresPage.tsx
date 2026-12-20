@@ -1139,7 +1139,7 @@ const MyScoresPage: React.FC = () => {
       {shareCard && (
         <Suspense fallback={<LoadingDialog onClose={() => setShareCard(null)} />}>
           <ShareCardModal isOpen onClose={() => setShareCard(null)} score={shareCard.score}
-            variant="postcard" fallbackTitle={shareCard.title} />
+            fallbackTitle={shareCard.title} />
         </Suspense>
       )}
     </div>

@@ -18,5 +18,6 @@ export const PracticeArtworkPicker: React.FC<PracticeArtworkPickerProps> = ({ se
     hint={PRACTICE_CARD_ARTWORK_HINT}
     ariaLabelPrefix="选择插画"
     tone="light"
+    layout="grid"
   />
 );

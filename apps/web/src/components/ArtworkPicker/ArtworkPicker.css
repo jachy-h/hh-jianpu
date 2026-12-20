@@ -132,3 +132,26 @@
 .practice-result-settings .artwork-picker {
   margin-bottom: 0;
 }
+
+@media (min-width: 768px) {
+  .artwork-picker--grid .artwork-picker__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-inline: 0;
+    padding: 0;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+
+  .artwork-picker--grid .artwork-picker__item {
+    width: auto;
+    min-width: 0;
+    scroll-snap-align: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .artwork-picker--grid .artwork-picker__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

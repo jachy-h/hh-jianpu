@@ -22,6 +22,8 @@ interface ArtworkPickerProps {
   readonly ariaLabelPrefix: string;
   /** 适配浅色分享卡或深色结算面板 */
   readonly tone?: 'light' | 'dark';
+  /** row：横向滚动一行；grid：按容器宽度自动排成 2–3 列网格 */
+  readonly layout?: 'row' | 'grid';
   readonly disabled?: boolean;
   readonly className?: string;
 }
@@ -33,7 +35,7 @@ interface ArtworkPickerProps {
  * 支持键盘操作；浅色 / 深色两套样式共用同一结构和交互。
  */
 export const ArtworkPicker: React.FC<ArtworkPickerProps> = ({
-  artworks, selectedId, onSelect, title, hint, ariaLabelPrefix, tone = 'light', disabled = false, className,
+  artworks, selectedId, onSelect, title, hint, ariaLabelPrefix, tone = 'light', layout = 'row', disabled = false, className,
 }) => {
   const titleId = useId();
   if (!artworks.length) return null;
@@ -41,6 +43,7 @@ export const ArtworkPicker: React.FC<ArtworkPickerProps> = ({
   const rootClassName = [
     'artwork-picker',
     `artwork-picker--${tone}`,
+    layout === 'grid' ? 'artwork-picker--grid' : '',
     className,
   ].filter(Boolean).join(' ');
 

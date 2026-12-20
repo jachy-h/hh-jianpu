@@ -126,7 +126,7 @@ describe('练习卡 PDF 导出', () => {
     vi.stubGlobal('File', class {});
     try {
       const postcard = renderToStaticMarkup(
-        <ShareCardModal isOpen onClose={() => undefined} score={parseScore()} variant="postcard" fallbackTitle="小星星" />,
+        <ShareCardModal isOpen onClose={() => undefined} score={parseScore()} fallbackTitle="小星星" />,
       );
       expect(postcard).toContain('分享/打印-练习卡');
       expect(postcard).toContain(PRACTICE_CARD_PDF_LABEL);
@@ -138,13 +138,7 @@ describe('练习卡 PDF 导出', () => {
       expect(postcard).not.toContain('checked=""');
       expect(postcard).not.toContain('系统分享');
       expect(postcard).toContain('下载原图');
-      const practice = renderToStaticMarkup(
-        <ShareCardModal isOpen onClose={() => undefined} score={parseScore()} />,
-      );
-      expect(practice).not.toContain(PRACTICE_CARD_PDF_LABEL);
-      expect(practice).not.toContain(PRACTICE_CARD_PRINT_LABEL);
-      expect(practice).not.toContain('谱面标注');
-      expect(practice).not.toContain('系统分享');
+      expect(postcard).not.toContain('分享卡尺寸');
     } finally {
       vi.unstubAllGlobals();
     }

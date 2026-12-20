@@ -20,7 +20,7 @@ export const ShareCardButton: React.FC<ShareCardButtonProps> = ({ onClick, disab
       </svg>
     )}
     label="分享"
-    tip={disabled ? disabledReason ?? '当前曲谱无法分享' : '生成一张可分享的练习卡'}
+    tip={disabled ? disabledReason ?? '当前曲谱无法分享' : '分享或打印练习卡'}
     onClick={onClick}
     disabled={disabled}
     ariaLabel="分享曲谱"

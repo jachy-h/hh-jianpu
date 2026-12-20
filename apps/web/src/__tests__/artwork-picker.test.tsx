@@ -9,6 +9,7 @@ const renderPicker = (options: {
   readonly selectedId?: string;
   readonly disabled?: boolean;
   readonly tone?: 'light' | 'dark';
+  readonly layout?: 'row' | 'grid';
   readonly artworks?: readonly { readonly id: string; readonly label: string; readonly source: string }[];
 } = {}) => renderToStaticMarkup(
   <ArtworkPicker
@@ -19,6 +20,7 @@ const renderPicker = (options: {
     hint={RESULT_CONFIG_COPY.artworkHint}
     ariaLabelPrefix={RESULT_CONFIG_COPY.artworkAriaLabelPrefix}
     tone={options.tone ?? 'dark'}
+    layout={options.layout}
     disabled={options.disabled}
   />,
 );
@@ -39,6 +41,11 @@ describe('通用插画选择器', () => {
     }
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
     expect(html).toMatch(new RegExp(`aria-pressed="true"[^>]*aria-label="${RESULT_CONFIG_COPY.artworkAriaLabelPrefix}：${chosen.label}"`));
+  });
+
+  it('网格布局额外添加网格样式类，默认横向排列不变', () => {
+    expect(renderPicker()).not.toContain('artwork-picker--grid');
+    expect(renderPicker({ layout: 'grid' })).toContain('artwork-picker artwork-picker--dark artwork-picker--grid');
   });
 
   it('支持浅色样式、禁用全部选项与空清单不渲染', () => {

@@ -5,7 +5,9 @@ import { parse } from '@hh-jianpu/core';
 import { wrapPostcardTitle } from '../components/Postcard/postcardText';
 import { PracticeArtworkPicker } from '../components/ShareCard/PracticeArtworkPicker';
 import { PracticePostcard } from '../components/ShareCard/PracticePostcardView';
-import { createPracticeRhythm } from '../components/ShareCard/practicePostcardAnnotations';
+import {
+  createPracticeRhythm, PRACTICE_RHYTHM_BEAT_WIDTH, PRACTICE_RHYTHM_SPACE,
+} from '../components/ShareCard/practicePostcardAnnotations';
 import {
   DEFAULT_PRACTICE_CARD_ARTWORK_ID, createPracticePostcardPages, formatPracticePostcardCaption,
   getPracticePostcardFooterLeft, resolvePracticeCardArtwork, resolvePracticePostcardTitle,
@@ -134,9 +136,40 @@ Q[lower] 1 0 0 1 | @6/8@ 1. 0/ 0/ 1/ ||`);
     expect(changed.beats).toHaveLength(6);
     const measure = page.layout.lines[0].measures[0];
     const firstTip = first.beats[0].arrows[0].points.split(',')[0];
-    expect(Number(firstTip)).toBeCloseTo(measure.notes[1].x);
+    expect(Number(firstTip)).toBeCloseTo(measure.notes[0].x + PRACTICE_RHYTHM_BEAT_WIDTH / 2);
     expect(first.beats[1].arrows).toMatchObject([{ rest: true }]);
     expect(first.beats[2].arrows).toMatchObject([{ rest: false }]);
+  });
+
+  it('节奏线按固定拍宽独立绘制，每拍拍首对齐拍点音符且不随自然排版伸缩', () => {
+    const score = parseScore('Q 1 1 1 1 | 1/2/3/4/5/6/7/1\'/ | 1 2 3 4 |');
+    const [{ page }] = createPracticePostcardPages(score, { showRhythm: true });
+    const rhythm = createPracticeRhythm(page.score, page.layout);
+    const measures = page.layout.lines[0].measures;
+    expect(rhythm).toHaveLength(3);
+    for (const [measureIndex, measure] of rhythm.entries()) {
+      expect(measure.beats).toHaveLength(4);
+      const anchors = measures[measureIndex].notes.filter((_, index) => index % (measureIndex === 1 ? 2 : 1) === 0);
+      const spans = measure.beats.map(({ path }) => {
+        const points = (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+        const xs = points.filter((_, index) => index % 2 === 0);
+        return { first: xs[0], last: xs[xs.length - 1] };
+      });
+      for (const [index, span] of spans.entries()) {
+        expect(span.first).toBeCloseTo(anchors[index].x);
+        expect(span.last - span.first).toBeCloseTo(PRACTICE_RHYTHM_BEAT_WIDTH);
+      }
+    }
+  });
+
+  it('节奏线加粗并上移贴近对应音符与歌词', () => {
+    const score = parseScore(SONG_BIE);
+    const [data] = createPracticePostcardPages(score, { showRhythm: true });
+    const html = renderToStaticMarkup(<PracticePostcard data={data} artwork="data:image/jpeg;base64,test" />);
+    expect(html).toContain('stroke-width="2.4"');
+    const line = data.page.layout.lines[0];
+    const [first] = createPracticeRhythm(data.page.score, data.page.layout);
+    expect(first.y).toBeLessThan(line.y + line.height - PRACTICE_RHYTHM_SPACE - 1);
   });
 
   it('跨页延音在前页小节末保留折线，箭头落在续页延音结束处', () => {

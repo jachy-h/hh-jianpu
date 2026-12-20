@@ -970,7 +970,8 @@ const EditorPage: React.FC = () => {
       {/* 分享卡 */}
       {score && isShareCardOpen !== null && (
         <Suspense fallback={isShareCardOpen && <LoadingDialog onClose={() => setIsShareCardOpen(false)} />}>
-          <ShareCardModal isOpen={isShareCardOpen} onClose={() => setIsShareCardOpen(false)} score={score} />
+          <ShareCardModal isOpen={isShareCardOpen} onClose={() => setIsShareCardOpen(false)} score={score}
+            fallbackTitle={communityTitle ?? undefined} />
         </Suspense>
       )}
 
