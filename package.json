@@ -1,6 +1,6 @@
 {
   "name": "hh-jianpu",
-  "version": "0.28.7",
+  "version": "0.29.0",
   "private": true,
   "description": "A web-based dynamic numbered musical notation (jianpu) editor with AI-powered image recognition",
   "scripts": {
