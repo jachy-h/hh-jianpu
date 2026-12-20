@@ -77,7 +77,7 @@ export default function FolkLabPage() {
         <Button variant="ghost" onClick={() => { stop(); select(0); setSource(example); report(''); }}><RotateCcw size={15} />重置示例</Button>
       </div>
       <div className="folk-paper">
-        <div className="folk-key">1 = C　4/4</div>
+        <div className="folk-key">{'1 = C\u30004/4'}</div>
         <div className="folk-notes">
         {notes.map((note, i) => <Button key={i} variant="unstyled" size={null} aria-label={'第 ' + (i + 1) + ' 个音符'}
           aria-pressed={index === i} className="min-w-0 rounded-lg hover:bg-selection aria-pressed:bg-selection"
