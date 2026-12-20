@@ -1,6 +1,7 @@
+import { createTimbrePlayer } from '../services/timbrePlayer';
 import { create } from 'zustand';
 import { parse } from '@hh-jianpu/core';
-import { Player } from '../adapters/audio/synth';
+import type { Player } from '../adapters/audio/synth';
 import { TRIANGLE_INSTRUMENT } from '../adapters/audio/triangle-instrument';
 import type { Score, ParseError, PlaybackStatus } from '@hh-jianpu/core';
 import { DEFAULT_SCORE_SOURCE, getLibraryScore } from '../services/scoreLibrary';
@@ -8,7 +9,7 @@ import type { ScoreTemplate } from '../services/scoreLibrary';
 import { AUTO_SAVE_DELAY_MS } from '../config';
 import { loadInstrumentPreference, saveInstrumentPreference } from '../services/playbackInstruments';
 import { loadScoreFontSize, saveScoreFontSize } from '../services/playbackPreferences';
-import { DEFAULT_INSTRUMENT_ID, PLAYBACK_INSTRUMENTS } from '../services/timbres';
+import { HOME_PRESETS, AVAILABLE_INSTRUMENTS } from '../services/timbres';
 import { sweepTimbreCache } from '../services/timbreCache';
 import type { ImportMode } from '../services/ocr';
 import { createRecognitionState, type RecognitionState } from '../services/ocr/recognitionState';
@@ -298,19 +299,12 @@ export const useStore = create<AppState>((set, get) => {
   const initialNoteFontSize = isMobileLayout()
     ? DEFAULT_NOTE_FONT_SIZE_MOBILE
     : DEFAULT_NOTE_FONT_SIZE_DESKTOP;
-  const player = new Player({
-    instruments: [...PLAYBACK_INSTRUMENTS, TRIANGLE_INSTRUMENT],
+  const player = createTimbrePlayer({
     instrumentId: initialInstrumentId,
-    instrumentFallback: {
-      id: TRIANGLE_INSTRUMENT.id,
-      timeoutMs: id => id === DEFAULT_INSTRUMENT_ID ? undefined : 2000,
-    },
-    // 同时保留当前音色和最近使用音色；切换第三款时释放最旧的解码 PCM。
-    maxResidentInstrumentBanks: 2,
     onInstrumentProgress: (progress) => {
       set({ instrumentProgress: progress === null ? null : Math.round(100 * progress) });
     },
-  });
+  }, HOME_PRESETS);
   player.setMetronomeEnabled(initialMetronomeEnabled);
   let playbackRequest = 0;
   const recognitionState = createRecognitionState(set);
@@ -648,7 +642,7 @@ export const useStore = create<AppState>((set, get) => {
       void sweepTimbreCache(get().instrumentId);
     },
     setInstrument: (id) => {
-      if (!PLAYBACK_INSTRUMENTS.some(instrument => instrument.id === id) || id === get().instrumentId) return;
+      if (!AVAILABLE_INSTRUMENTS.some(instrument => instrument.id === id) || id === get().instrumentId) return;
       get().stop();
       player.setInstrument(id);
       set({ instrumentId: id, instrumentProgress: null });

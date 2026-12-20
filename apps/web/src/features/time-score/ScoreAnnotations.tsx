@@ -19,13 +19,14 @@ const RhythmBeatShape: React.FC<{ readonly beat: RhythmBeat }> = ({ beat }) => {
 };
 
 interface RhythmCursorProps {
+  readonly noteFontSize: number;
   readonly score: Score;
   readonly layout: ScoreLayout;
   readonly position: PlaybackPosition;
 }
 
-export const RhythmCursor: React.FC<RhythmCursorProps> = ({ score, layout, position }) => {
-  const measures = useMemo(() => new Map(createRhythmMeasures(score, layout).map(measure => [measure.number, measure])), [score, layout]);
+export const RhythmCursor: React.FC<RhythmCursorProps> = ({ score, layout, position, noteFontSize }) => {
+  const measures = useMemo(() => new Map(createRhythmMeasures(score, layout, noteFontSize).map(measure => [measure.number, measure])), [score, layout, noteFontSize]);
   const measure = measures.get(position.measureNumber);
   const beat = measure?.beats[activeRhythmBeat(measure, position)];
   if (!measure || !beat) return null;
@@ -53,29 +54,40 @@ interface ScoreAnnotationsProps {
 export const ScoreAnnotations: React.FC<ScoreAnnotationsProps> = ({
   layout, noteFontSize, score, showSolfege, showRhythm, activeNotes,
 }) => {
-  const measures = useMemo(() => showRhythm ? createRhythmMeasures(score, layout) : [], [showRhythm, score, layout]);
-  const noteMetrics = useMemo(() => createNoteMetrics(noteFontSize), [noteFontSize]);
-  const graceMetrics = useMemo(() => createNoteMetrics(Math.max(10, noteFontSize - 6)), [noteFontSize]);
+  const measures = useMemo(() => showRhythm ? createRhythmMeasures(score, layout, noteFontSize) : [], [showRhythm, score, layout, noteFontSize]);
+  const labels = useMemo(() => {
+    if (!showSolfege) return [];
+    const normal = createNoteMetrics(noteFontSize);
+    const grace = createNoteMetrics(Math.max(10, noteFontSize - 6));
+    // 同一谱行内跨小节对齐，联谱的上下声部分别计算基线。
+    return layout.lines.flatMap(line => [line.measures, line.secondaryMeasures ?? []].flatMap(row => {
+      const notes = row.flatMap(measure => measure.notes.flatMap(({ note, index, x, y }) => {
+        if (note.type !== 'note') return [];
+        const metrics = note.isGrace ? grace : normal;
+        const octave = metrics.octaveDot;
+        const top = Math.max(metrics.glyphTop,
+          note.octave > 0 ? octave.upOffset + (note.octave - 1) * octave.step + octave.radius : 0,
+          note.trillType ? metrics.trill.topOffset : 0,
+          note.articulation === 'staccatissimo' ? metrics.articulation.topOffset : 0);
+        return [{
+          index, label: solfegeLabel(note),
+          x: x + (note.isGrace ? normal.grace.offsetX : 0),
+          top: y + (note.isGrace ? normal.grace.offsetY : 0) - top,
+        }];
+      }));
+      if (!notes.length) return [];
+      const baseline = Math.min(...notes.map(item => item.top)) - 3 - SOLFEGE_LIFT;
+      return notes.map(item => ({ ...item, baseline }));
+    }));
+  }, [layout, noteFontSize, showSolfege]);
   return (
     <g className="solfege-annotations" pointerEvents="none">
-      {showSolfege && layout.lines.flatMap(line => [...line.measures, ...(line.secondaryMeasures ?? [])]
-        .flatMap(measure => measure.notes.map(position => {
-          const { note, x, y } = position;
-          if (note.type !== 'note') return null;
-          const metrics = note.isGrace ? graceMetrics : noteMetrics;
-          const octave = metrics.octaveDot;
-          // 唱名贴近数字，避开八度点与奏法，圆滑线可穿过唱名所在区域。
-          const top = Math.max(metrics.glyphTop,
-            note.octave > 0 ? octave.upOffset + (note.octave - 1) * octave.step + octave.radius : 0,
-            note.trillType ? metrics.trill.topOffset : 0,
-            note.articulation === 'staccatissimo' ? metrics.articulation.topOffset : 0);
-          return <text key={position.index}
-            x={x + (note.isGrace ? noteMetrics.grace.offsetX : 0)}
-            y={y + (note.isGrace ? noteMetrics.grace.offsetY : 0) - top - 3 - SOLFEGE_LIFT}
-            textAnchor="middle" className="solfege-syllable" data-current={activeNotes.includes(position.index)}>
-            {solfegeLabel(note)}
-          </text>;
-        })))}
+      {labels.map(({ index, x, baseline, label }) => (
+        <text key={index} x={x} y={baseline} textAnchor="middle"
+          className="solfege-syllable" data-current={activeNotes.includes(index)}>
+          {label}
+        </text>
+      ))}
       <g aria-hidden="true">
         {measures.map(measure => (
           <g key={measure.number} transform={`translate(0, ${measure.y})`} className="solfege-rhythm">

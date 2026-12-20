@@ -171,7 +171,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
         <text
           data-time-signature="true"
           x={x + (measure.repeatStart && !joinedRepeatStart ? noteFontSize * 1.1 : noteFontSize * 0.2)}
-          y={y + (timeSignatureYOffset ?? noteFontSize * 0.62)}
+          y={y + (timeSignatureYOffset ?? noteFontSize * 0.24)}
           fontSize={noteFontSize * 0.5}
           fill={SCORE_COLORS.muted}
           fontFamily="'JetBrains Mono', monospace"

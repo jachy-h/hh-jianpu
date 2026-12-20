@@ -74,6 +74,10 @@ describe('Player lifecycle and musical timing', () => {
     player.setLoopGapBeats(2);
     await player.play();
     expect(audio.transport.setLoopPoints).toHaveBeenCalledWith('0i', '1152i');
+    for (const [beat, remaining] of [[3, 0], [4, 2], [5, 1], [0, 0]]) {
+      audio.transport.ticks = 192 * beat;
+      expect(player.getLoopCountdown()).toBe(remaining);
+    }
     player.dispose();
   });
 

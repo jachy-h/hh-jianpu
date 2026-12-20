@@ -16,7 +16,7 @@ export function solfegeLabel(note: NoteElement): string | undefined {
 }
 
 /** 在每个声部上方预留唱名空间，并在整行下方预留节奏线空间。 */
-export function spaceAnnotations(base: ScoreLayout, solfege: boolean, rhythm: boolean, rhythmCursorSpace = 0): ScoreLayout {
+export function spaceAnnotations(base: ScoreLayout, solfege: boolean, rhythm: boolean, rhythmCursorSpace = 0, score?: Score, fontSize = 24): ScoreLayout {
   if (!solfege && !rhythm) return base;
 
   const noteMap = new Map<number, NotePosition>();
@@ -33,8 +33,17 @@ export function spaceAnnotations(base: ScoreLayout, solfege: boolean, rhythm: bo
 
   let offset = 0;
   const labelSpace = solfege ? SOLFEGE_SPACE : 0;
+  const initial = score?.metadata.timeSignature;
+  const signatures = score && initial ? getMeasureTimeSignatures(score.measures, initial) : [];
+  const byNumber = new Map(score?.measures.map((m, i) => [m.number, signatures[i]]));
   const lines = base.lines.map((line, index) => {
-    const upperOffset = offset + labelSpace;
+    const first = line.measures[0];
+    const meter = first && byNumber.get(first.measure.number);
+    const changed = line.measures.some(m => m.measure.timeSignatureChange)
+      || (meter && initial && (meter.beats !== initial.beats || meter.beatValue !== initial.beatValue));
+    // 唱名上方另留一行拍号，不能占用上一行的数字或节奏线区域。
+    const meterSpace = solfege && changed ? 24 + Math.ceil(fontSize * 0.5) : 0;
+    const upperOffset = offset + labelSpace + meterSpace;
     const extraVoiceSpace = line.secondaryMeasures ? labelSpace : 0;
     offset = upperOffset + extraVoiceSpace + (rhythm ? RHYTHM_SPACE : 0);
     if (rhythm && index < base.lines.length - 1) offset += rhythmCursorSpace;
@@ -130,7 +139,7 @@ export function createRhythmBeats(voices: readonly RhythmVoice[], { startBeat, e
   return beats;
 }
 
-export function createRhythmMeasures(score: Score, layout: ScoreLayout): RhythmMeasure[] {
+export function createRhythmMeasures(score: Score, layout: ScoreLayout, fontSize = 18): RhythmMeasure[] {
   const signatures = getMeasureTimeSignatures(score.measures, score.metadata.timeSignature);
   const signaturesByNumber = new Map(score.measures.map((measure, index) => [measure.number, signatures[index]]));
 
@@ -143,11 +152,31 @@ export function createRhythmMeasures(score: Score, layout: ScoreLayout): RhythmM
     const unit = 4 / signature.beatValue;
     const beatWidth = time.pixelsPerBeat * unit;
     if (!Number.isFinite(beatWidth) || beatWidth < 1) return [];
-    const xAt = (beat: number) => time.originX + (beat - time.startBeat) * time.pixelsPerBeat;
     const lower = line.secondaryMeasures?.[index]?.notes ?? [];
+    const notes = [...measure.notes, ...lower].filter(note => note.startBeat !== undefined && (note.durationBeats ?? 0) > 0);
     const beats = createRhythmBeats([{ notes: measure.notes }, { notes: lower }], {
-      startBeat: time.startBeat, endBeat: time.endBeat, unit, xAt,
+      startBeat: time.startBeat, endBeat: time.endBeat, unit, xAt: beat => beat,
     });
+    // 独立拍之间留空。附点、切分或延音跨过拍界时，整组共用一条连续折线。
+    let first = 0;
+    for (let i = 0; i < beats.length; i++) {
+      const end = beats[i].end;
+      if (i + 1 < beats.length && notes.some(({ startBeat = 0, durationBeats = 0, note }) =>
+        (startBeat < end - BEAT_EPSILON && startBeat + durationBeats > end + BEAT_EPSILON)
+        || (note.type === 'tie' && Math.abs(startBeat - end) < BEAT_EPSILON))) continue;
+      const start = beats[first].start;
+      const xs = notes.filter(({ startBeat = 0 }) => startBeat >= start - BEAT_EPSILON && startBeat < end - BEAT_EPSILON)
+        .map(note => note.x);
+      if (!xs.length) xs.push(time.originX + (start - time.startBeat) * time.pixelsPerBeat);
+      const padding = Math.min(fontSize * 0.3, beatWidth * 0.4);
+      const left = Math.max(measure.x, Math.min(...xs) - padding);
+      const right = Math.min(measure.x + measure.width, Math.max(...xs) + padding);
+      const xAt = (beat: number) => left + (right - left) * (beat - start) / (end - start);
+      for (let j = first; j <= i; j++) {
+        beats[j] = { ...beats[j], x1: xAt(beats[j].start), x2: xAt(beats[j].end) };
+      }
+      first = i + 1;
+    }
     return [{ number, y: line.y + line.height + RHYTHM_TOP_GAP, beats }];
   }));
 }
