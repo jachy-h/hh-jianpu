@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-20
+
 ### Fixed
 - 移除 Web 构建配置中指向共享包源码的 Vite 别名，恢复通过 workspace 包入口解析，修复 CI 边界检查失败。
 
