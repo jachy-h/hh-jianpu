@@ -17,3 +17,15 @@ export function clipboardImageFile(data: DataTransfer | null): File | null {
 
   return null;
 }
+
+/** 点击导入时读取第一张图片，浏览器权限由调用方处理。 */
+export async function readClipboardImage(): Promise<File | null> {
+  const items = await navigator.clipboard.read();
+  for (const item of items) {
+    const type = item.types.find(value => value.startsWith('image/'));
+    if (!type) continue;
+    const blob = await item.getType(type);
+    return new File([blob], '剪贴板图片.' + type.slice(6), { type });
+  }
+  return null;
+}

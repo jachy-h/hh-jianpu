@@ -1,3 +1,4 @@
+import Select from '../ui/Select';
 import { Button } from '../ui/shadcn';
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -655,14 +656,13 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
             </div>
             <div className="rounded-xl border border-barline px-3 py-2">
               <label htmlFor="recording-instrument-key" className="text-xs text-played">乐器的调</label>
-              <select
+              <Select<KeyName>
                 id="recording-instrument-key"
                 value={draftInstrumentKey}
-                onChange={event => setDraftInstrumentKey(event.target.value as KeyName)}
-                className="mt-0.5 w-full cursor-pointer bg-transparent text-xl font-semibold outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-              >
-                {KEY_OPTIONS.map(key => <option key={key} value={key}>{key}</option>)}
-              </select>
+                onChange={setDraftInstrumentKey}
+                options={KEY_OPTIONS.map(key => ({ value: key, label: key }))}
+                className="mt-0.5 font-semibold"
+              />
             </div>
           </div>
 

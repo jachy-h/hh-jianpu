@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { clipboardImageFile } from '../components/ImageImport/clipboardImage';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clipboardImageFile, readClipboardImage } from '../components/ImageImport/clipboardImage';
 
 const image = (name: string, type = 'image/png') => ({ name, type }) as unknown as File;
 
@@ -28,5 +28,24 @@ describe('clipboardImageFile', () => {
   it('没有图片或没有剪贴板数据时返回 null', () => {
     expect(clipboardImageFile(clipboard([]))).toBeNull();
     expect(clipboardImageFile(null)).toBeNull();
+  });
+});
+
+describe('识谱按钮读取剪贴板', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('跳过文本并保留图片数据和类型', async () => {
+    const blob = new Blob(['image'], { type: 'image/png' });
+    vi.stubGlobal('navigator', { clipboard: { read: async () => [
+      { types: ['text/plain'] }, { types: ['image/png'], getType: async () => blob },
+    ] } });
+    const file = await readClipboardImage();
+    expect(file?.type).toBe('image/png');
+    expect(file?.size).toBe(blob.size);
+  });
+
+  it('只有文字时返回空值', async () => {
+    vi.stubGlobal('navigator', { clipboard: { read: async () => [{ types: ['text/plain'] }] } });
+    expect(await readClipboardImage()).toBeNull();
   });
 });

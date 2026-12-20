@@ -79,6 +79,12 @@ body {
   overflow-x: clip;
 }
 
+/* 在下拉框打开前就留出滚动条宽度，锁定滚动时无需 Radix 再加右边距。 */
+@supports (scrollbar-gutter: stable) {
+  html:has([data-hh-select]) { scrollbar-gutter: stable; }
+  body[data-scroll-locked]:has([data-hh-select]) { margin-right: 0 !important; }
+}
+
 @supports not (overflow: clip) {
   html,
   body {

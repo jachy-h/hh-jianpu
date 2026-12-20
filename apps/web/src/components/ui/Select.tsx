@@ -65,6 +65,7 @@ export function Select<T extends string>({
       }}
     >
       <SelectPrimitive.Trigger
+        data-hh-select=""
         ref={setTrigger}
         id={id}
         aria-label={ariaLabel}

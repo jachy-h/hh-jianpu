@@ -100,8 +100,7 @@
   width: 10rem; max-width: 100%; padding: 4px 6px; border: 1px solid var(--lab-rule);
   background: var(--hh-surface); border-radius: 4px;
 }
-.recognition-calibration select { margin-left: 0; }
-.recognition-row-review select { margin-left: 6px; padding: 4px 6px; border: 1px solid var(--lab-rule); background: var(--hh-surface); border-radius: 4px; max-width: 100%; }
+.recognition-select { display: grid; gap: 4px; min-width: 9rem; max-width: 100%; }
 .recognition-proposal { margin-top: 10px; border-top: 1px solid var(--lab-rule); padding: 8px 0 0; }
 .recognition-diff { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
 .recognition-diff > div { display: grid; gap: 3px; min-width: 0; padding: 8px; border: 1px solid var(--lab-rule); background: var(--hh-surface); }

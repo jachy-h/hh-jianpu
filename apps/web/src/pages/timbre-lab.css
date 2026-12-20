@@ -1,57 +1,62 @@
-.timbre-content { margin-top: clamp(40px, 8vh, 90px); }
-.timbre-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 24px;
-  margin: 32px 0 0;
-  padding: 0;
-  list-style: none;
+.labs-content.timbre-browser {
+  --panel-padding: clamp(16px, 2.2vw, 28px);
+  box-sizing: border-box;
+  margin: 28px auto 64px;
+  padding: 0 var(--panel-padding) var(--panel-padding);
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 5%);
 }
-.timbre-card {
-  overflow: hidden;
-  border: 1px solid var(--hh-border);
-  border-radius: 12px;
-  background: var(--hh-surface);
-}
-.timbre-picture {
-  position: relative;
-  display: grid;
-  place-items: center;
-  background: var(--hh-accent-soft);
-}
-.timbre-picture-plain { aspect-ratio: 1; }
-.timbre-picture img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.timbre-card-caption {
+.timbre-toolbar {
   display: flex;
+  gap: 16px;
+  align-items: end;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 10px;
-  padding: 14px 18px;
+  padding: var(--panel-padding) 0 18px;
+  background: inherit;
+  border-bottom: 1px solid var(--hh-border);
 }
-.timbre-card h2 { margin: 0; font-size: 19px; font-weight: 400; }
-.timbre-preview {
-  position: absolute;
-  padding: 9px 18px;
-  min-height: 44px;
-  border: 1px solid var(--hh-border);
-  border-radius: 6px;
-  background: var(--hh-primary);
-  color: var(--hh-primary-foreground);
-  font: 600 14px sans-serif;
+.timbre-score { display: grid; gap: 6px; flex: 1 1 200px; min-width: 0; font-size: 14px; }
+.timbre-score:nth-child(2) { flex-grow: 2; }
+.timbre-score > button { width: 100%; min-width: 0; }
+.tone-families {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 162px), 1fr));
+  gap: 24px 16px;
+  margin-top: 24px;
+}
+.tone-families h2 {
+  color: var(--hh-primary);
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  border-bottom: 1px solid var(--hh-border);
+  padding: 0 6px 7px;
+}
+.tone-families label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 6px;
   cursor: pointer;
-  transition: opacity .15s;
+  border-radius: 6px;
+  font-size: 13px;
 }
-.timbre-preview:focus-visible { outline: 3px solid var(--hh-outline); outline-offset: 3px; }
-@media (hover: hover) and (pointer: fine) {
-  .timbre-picture:not(.timbre-picture-plain):not(:hover) .timbre-preview:not(:focus-visible):not([aria-pressed="true"]) {
-    opacity: 0;
-  }
+.tone-families input { accent-color: var(--hh-primary); margin: 0; }
+.tone-families span { font: 12px ui-monospace, monospace; color: var(--hh-primary); }
+.tone-families label:hover, .tone-families label:has(:checked) { background: var(--hh-accent-soft); }
+.tone-families label:has(:checked) { font-weight: 650; }
+.tone-families label:focus-within { outline: 2px solid var(--hh-outline); }
+@media (min-height: 550px) {
+  .timbre-toolbar { position: sticky; top: 0; z-index: 2; }
 }
-
-.timbre-score { display: grid; gap: 7px; margin-top: 24px; font-size: 14px; }
-.timbre-score > button { max-width: 28rem; }
+@media (max-width: 520px) {
+  .labs-content.timbre-browser { --panel-padding: 12px; border-radius: 14px; }
+  .tone-families { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 6px; }
+  .tone-families label { min-height: 40px; gap: 3px; padding-inline: 2px; font-size: 12px; }
+  .tone-families span { font-size: 10px; }
+  .timbre-toolbar { gap: 8px; padding-bottom: 12px; }
+  .timbre-score { flex-basis: 45%; }
+  .timbre-toolbar > button { width: 100%; }
+}

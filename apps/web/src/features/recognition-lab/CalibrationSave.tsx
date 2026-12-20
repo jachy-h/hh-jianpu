@@ -1,3 +1,4 @@
+import Select from '../../components/ui/Select';
 import { Button } from '../../components/ui/shadcn';
 import React, { useRef, useState } from 'react';
 import { parse } from '@hh-jianpu/core';
@@ -22,6 +23,7 @@ interface CalibrationSaveProps {
 }
 
 export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source, title, draft, available, busy }) => {
+  const [kind, setKind] = useState('other');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
   const options = useRef<HTMLDetailsElement>(null);
@@ -75,7 +77,7 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
         song: String(fields.get('song') ?? '').trim() || score?.metadata.title?.trim() || suggestedTitle,
         // 来源留空时用原图哈希各自成组，避免所有样本混进同一个来源。
         origin: String(fields.get('origin') ?? '').trim() || `image:${hash}`,
-        kind: fields.get('kind'),
+        kind,
         draft,
         reference: {
           source, scope, lyrics: scope !== 'draft' && fields.has('lyrics'), unsupported,
@@ -111,12 +113,13 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
           <div className="recognition-row-review">
             <label>曲目或编配 <input name="song" maxLength={120} placeholder={suggestedTitle || '自动命名'} /></label>
             <label>来源组 <input name="origin" maxLength={120} placeholder="例如同一本谱集" /></label>
-            <label>图片类型 <select name="kind" defaultValue="other">
-              <option value="other">未分类</option>
-              <option value="screenshot">截图</option>
-              <option value="scan">扫描</option>
-              <option value="photo">拍照</option>
-            </select></label>
+            <div className="recognition-select">
+              <label htmlFor="calibration-kind">图片类型</label>
+              <Select id="calibration-kind" size="sm" value={kind} onChange={setKind} options={[
+                { value: 'other', label: '未分类' }, { value: 'screenshot', label: '截图' },
+                { value: 'scan', label: '扫描' }, { value: 'photo', label: '拍照' },
+              ]} />
+            </div>
           </div>
           <p className="recognition-hint">同一曲目或谱集有多张图时，填写相同的名称，方便评测时分到同一组。</p>
           <div className="recognition-row-review">

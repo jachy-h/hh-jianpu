@@ -1,3 +1,4 @@
+import Select from '../components/ui/Select';
 import { LabHeader } from '../components/Labs/LabHeader';
 import { Button } from '../components/ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,7 +12,7 @@ import { createMyScore } from '../services/myScores';
 import { applyImageRepair, changedRows, lyricAlignmentMayChange, measureHasDiagnostic, measureScope, repairKnownErrors, selectedTargets,
   type SelectionRange } from '../features/recognition-lab/repairs';
 import { FloatingScoreImage } from '../components/FloatingScoreImage/FloatingScoreImage';
-import { clipboardImageFile } from '../components/ImageImport/clipboardImage';
+import { clipboardImageFile, readClipboardImage } from '../components/ImageImport/clipboardImage';
 import { CalibrationSave } from '../features/recognition-lab/CalibrationSave';
 import {
   melodyLines, slashWhitespaceFix,
@@ -37,6 +38,8 @@ const RecognitionLabPage: React.FC = () => {
   const [busy, setBusy] = useState<'loading' | 'recognize' | null>(null);
   const [progress, setProgress] = useState<OmrProgress | null>(null);
   const [notice, setNotice] = useState('');
+  const clipboardRequest = useRef(0);
+  const [clipboardError, setClipboardError] = useState('');
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -69,7 +72,7 @@ const RecognitionLabPage: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [source]);
 
-  useEffect(() => () => { job.current?.abort(); }, []);
+  useEffect(() => () => { clipboardRequest.current++; job.current?.abort(); }, []);
 
   useEffect(() => {
     if (!image) return;
@@ -140,6 +143,8 @@ const RecognitionLabPage: React.FC = () => {
   }, [handleUseDraft]);
 
   const handleFile = useCallback(async (file: File) => {
+    clipboardRequest.current++;
+    setClipboardError('');
     job.current?.abort();
     const request = new AbortController();
     job.current = request;
@@ -164,6 +169,21 @@ const RecognitionLabPage: React.FC = () => {
       if (!request.signal.aborted) setBusy(null);
     }
   }, [recognizeImage]);
+
+  const importClipboard = async () => {
+    const token = ++clipboardRequest.current;
+    setClipboardError('');
+    try {
+      const file = await readClipboardImage();
+      if (token !== clipboardRequest.current) return;
+      if (file) void handleFile(file);
+      else setClipboardError('剪贴板里没有图片，请先复制简谱图片。');
+    } catch {
+      if (token === clipboardRequest.current) {
+        setClipboardError('无法直接读取剪贴板，请按 Ctrl+V 或 ⌘V 粘贴图片，或点击「选择图片」。');
+      }
+    }
+  };
 
   useEffect(() => {
     const handlePaste = (event: ClipboardEvent) => {
@@ -237,11 +257,13 @@ const RecognitionLabPage: React.FC = () => {
             if (file) void handleFile(file);
             event.target.value = '';
           }} />
+          <Button variant="outline" type="button" onClick={importClipboard}>从剪贴板获取图片</Button>
           <Button variant="default" onClick={() => input.current?.click()}>
             {image ? '更换图片' : '选择图片'}
           </Button>
           <Button variant="outline" disabled={!source.trim()} onClick={handleSave}>存为新谱</Button>
         </>} />
+      {clipboardError && <p role="alert" className="recognition-error">{clipboardError}</p>}
 
       <section className="recognition-workspace" aria-label="简谱编辑和预览">
         <ResizablePanels defaultExpanded defaultLeftWidth={42} minLeftWidth={285} minRightWidth={285}
@@ -322,16 +344,17 @@ const RecognitionLabPage: React.FC = () => {
           })}
         </ul>}
         {draft && <div className="recognition-row-review">
-          <label>原图谱行 <select value={rowIndex} onChange={event => {
-            const index = Number(event.target.value);
-            setRowIndex(index);
-            setCollapsed(false);
-            if (rowMappingValid && lines.length === draft.rows.length) setLocation(lines[index]);
-          }}>
-            {draft.rows.map((item, index) => <option key={index} value={index}>
-              第 {index + 1} 行{item.issues.length ? ' · 待核对' : ''}
-            </option>)}
-          </select></label>
+          <div className="recognition-select">
+            <label htmlFor="review-score-row">原图谱行</label>
+            <Select id="review-score-row" size="sm" value={String(rowIndex)} onChange={value => {
+              const index = Number(value);
+              setRowIndex(index);
+              setCollapsed(false);
+              if (rowMappingValid && lines.length === draft.rows.length) setLocation(lines[index]);
+            }} options={draft.rows.map((item, index) => ({
+              value: String(index), label: '第 ' + (index + 1) + ' 行' + (item.issues.length ? ' · 待核对' : ''),
+            }))} />
+          </div>
         </div>}
         {row?.issues.map(issue => <p className="recognition-hint" key={issue}>{issue}</p>)}
         {image && <CalibrationSave key={imageUrl} image={image} source={source}
