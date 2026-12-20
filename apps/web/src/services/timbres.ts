@@ -1,3 +1,4 @@
+import { LAB_INSTRUMENTS } from './labTimbres';
 import { FOLK_TIMBRES } from './folkTimbres';
 import { createSampleInstrument, createSynthInstrument } from '../adapters/audio/instruments';
 import type { SampleDefinition, SampleInstrumentOptions } from '../adapters/audio/instruments';
@@ -74,3 +75,10 @@ export const SELECTABLE_TIMBRES = TIMBRE_CATALOG.filter(({ voice }) =>
 );
 export const PLAYBACK_INSTRUMENTS = SELECTABLE_TIMBRES.map(({ voice }) => voice);
 export const DEFAULT_INSTRUMENT_ID = PIANO.id;
+
+// 保留已保存的首页 ID，三个快捷项直接复用实验室的 GM 钢琴、尼龙吉他和小提琴。
+const programs: Record<string, number> = { 'natural-piano': 0, guitar: 24, violin: 40 };
+export const HOME_PRESETS = PLAYBACK_INSTRUMENTS.map(({ id, label }) => ({
+  ...LAB_INSTRUMENTS[programs[id]], id, label,
+}));
+export const AVAILABLE_INSTRUMENTS = [...HOME_PRESETS, ...LAB_INSTRUMENTS];

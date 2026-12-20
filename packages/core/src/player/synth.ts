@@ -71,6 +71,15 @@ export class Player {
   private _status: PlaybackStatus = 'idle';
   private _metronomeEnabled: boolean = true; // 默认启用节拍器
   private loopGapBeats = 0;
+  private gapStart: number | null = null;
+
+  /** 跟随实际播放时钟，暂停或循环回绕时隐藏间歇提示。 */
+  getLoopCountdown(): number {
+    if (this._status !== 'playing' || !this.runtime || this.gapStart === null) return 0;
+    const transport = this.runtime.transport;
+    const elapsed = (transport.presentationBeat ?? transport.beat) - this.gapStart;
+    return elapsed < 0 ? 0 : Math.max(0, Math.ceil(this.loopGapBeats - elapsed));
+  }
   private _loopRange: MeasureLoopRange | null = null;
   private warmupTimeoutId: (() => void) | null = null;
   private warmupGeneration = 0;
@@ -477,6 +486,7 @@ export class Player {
       if (event.frequency !== null) this.getInstrumentForEvent(event);
     }
     this.playbackDelayBeats = delayBeats;
+    this.gapStart = range && segment ? delayBeats + loopDurationBeats : null;
     transport.loop = false;
     if (range && segment) {
       transport.setLoopPoints(

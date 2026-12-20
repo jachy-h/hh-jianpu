@@ -1,4 +1,4 @@
-import { DEFAULT_INSTRUMENT_ID, PLAYBACK_INSTRUMENTS } from './timbres';
+import { DEFAULT_INSTRUMENT_ID, AVAILABLE_INSTRUMENTS } from './timbres';
 
 const PREFERENCE_KEY = 'hh-jianpu-instrument';
 
@@ -6,7 +6,7 @@ const PREFERENCE_KEY = 'hh-jianpu-instrument';
 export function loadInstrumentPreference(): string {
   try {
     const saved = localStorage.getItem(PREFERENCE_KEY);
-    return PLAYBACK_INSTRUMENTS.find(instrument => instrument.id === saved)?.id ?? DEFAULT_INSTRUMENT_ID;
+    return AVAILABLE_INSTRUMENTS.find(instrument => instrument.id === saved)?.id ?? DEFAULT_INSTRUMENT_ID;
   } catch {
     return DEFAULT_INSTRUMENT_ID;
   }

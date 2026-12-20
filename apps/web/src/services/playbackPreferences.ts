@@ -43,12 +43,12 @@ export function saveSheetMode(mode: SheetMode): void {
 }
 
 const SCORE_FONT_SIZE_KEY = 'hh-jianpu:score-font-size';
-const SCORE_FONT_SIZES = [18, 24, 30, 36];
+export const SCORE_FONT_RANGE = { min: 16, max: 40 };
 
 export function loadScoreFontSize(): number | null {
   try {
     const size = Number(localStorage.getItem(SCORE_FONT_SIZE_KEY));
-    return SCORE_FONT_SIZES.includes(size) ? size : null;
+    return Number.isInteger(size) && size >= SCORE_FONT_RANGE.min && size <= SCORE_FONT_RANGE.max ? size : null;
   } catch {
     return null;
   }

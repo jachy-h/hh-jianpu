@@ -388,6 +388,8 @@ export function createLayout(score: Score, config?: Partial<LayoutConfig>): Scor
 
 ## 提交规范
 
+AI 创建的 Git 提交必须使用中文撰写标题描述和正文，保留 Conventional Commits 类型、作用域及必要的技术标识符。
+
 遵循 Conventional Commits:
 
 - `feat:` 新功能

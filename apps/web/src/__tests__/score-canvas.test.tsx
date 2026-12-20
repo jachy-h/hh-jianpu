@@ -48,10 +48,21 @@ describe('时值排版播放小猫画布', () => {
     expect(render(true, true, 'natural')).not.toContain('class="solfege-annotations"');
   });
 
+  it('圆滑线内的高低音和同一行其他小节共用唱名基线', () => {
+    const score = parse("Q (5 6 1' 2') | 3 2 1 6, ||").score!;
+    const html = renderToStaticMarkup(
+      <TimeScoreView score={score} currentNoteIndex={-1} width={1000} layoutMode="time" noteFontSize={18}
+        annotations={{ solfege: true, rhythm: false }} />,
+    );
+    const ys = Array.from(html.matchAll(/<text [^>]* y="([^"]+)"[^>]*class="solfege-syllable"/g), match => match[1]);
+    expect(ys).toHaveLength(8);
+    expect(new Set(ys).size).toBe(1);
+  });
+
   it('唱名相对数字上移 20 px，变拍号与唱名仍然错开', () => {
     const score = parse('Q (1 2 3 4) |\nQ @3/4@ 5 6 7 ||').score!;
     const html = renderToStaticMarkup(
-      <TimeScoreView score={score} currentNoteIndex={-1} width={800} layoutMode="time" noteFontSize={24}
+      <TimeScoreView score={score} currentNoteIndex={-1} width={260} respectSourceLineBreaks layoutMode="time" noteFontSize={24}
         annotations={{ solfege: true, rhythm: false }} />,
     );
     const digitY = Number(/<text [^>]*y="([\d.]+)"[^>]*dominant-baseline="central"[^>]*>1<\/text>/.exec(html)?.[1]);
@@ -59,6 +70,7 @@ describe('时值排版播放小猫画布', () => {
     expect(digitY - syllableY).toBeCloseTo(24 * 0.36 + 3 + 20);
     const meterY = Number(/data-time-signature="true"[^>]* y="([\d.]+)"/.exec(html)?.[1]);
     const firstChangedSyllableY = Number(/<text [^>]*y="([\d.]+)"[^>]*class="solfege-syllable"[^>]*>sol<\/text>/.exec(html)?.[1]);
+    expect(meterY - digitY).toBeGreaterThan(24);
     expect(firstChangedSyllableY - meterY).toBeGreaterThan(16);
   });
 

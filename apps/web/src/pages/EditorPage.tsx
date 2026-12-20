@@ -209,6 +209,16 @@ const EditorPage: React.FC = () => {
   const pendingEntryFocusRef = useRef(true);
   const sync = useScoreSourceSync(score, source);
   const [respectSourceLineBreaks, setRespectSourceLineBreaks] = useState(true);
+  const [gapRemaining, setGapRemaining] = useState(0);
+  useEffect(() => {
+    const player = useStore.getState().player;
+    setGapRemaining(0);
+    if (playbackStatus !== 'playing' || !loopSelection?.endMeasure || !player.getLoopGapBeats()) return;
+    const timer = window.setInterval(() => setGapRemaining(player.getLoopCountdown()), 40);
+    return () => window.clearInterval(timer);
+  }, [playbackStatus, loopSelection]);
+  const countInTotal = isMetronomeActive ? Math.max(playDelay, countdownValue)
+    : gapRemaining ? useStore.getState().player.getLoopGapBeats() : 0;
   const [timeAnnotations, setTimeAnnotations] = useState(loadTimeScoreAnnotations);
   const [layoutMode, setLayoutMode] = useState<'natural' | 'aligned' | 'time'>(() =>
     timeAnnotations.solfege || timeAnnotations.rhythm ? 'time' : 'natural');
@@ -555,8 +565,8 @@ const EditorPage: React.FC = () => {
                   onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined}
                   onMeasureLongPress={isMobile ? handleMeasureLongPress : undefined}
                   isPlaying={playbackStatus === 'playing'}
-                  countInTotal={isMetronomeActive ? Math.max(playDelay, countdownValue) : 0}
-                  countInRemaining={isMetronomeActive ? countdownValue : 0}
+                  countInTotal={countInTotal}
+                  countInRemaining={isMetronomeActive ? countdownValue : gapRemaining}
                   playbackStatus={playbackStatus}
                   readPlaybackPosition={readPlaybackPosition}
                   followResumeDelayMs={2000}
@@ -610,8 +620,8 @@ const EditorPage: React.FC = () => {
                         onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined}
                         onMeasureLongPress={isMobile ? handleMeasureLongPress : undefined}
                         isPlaying={playbackStatus === 'playing'}
-                        countInTotal={isMetronomeActive ? Math.max(playDelay, countdownValue) : 0}
-                        countInRemaining={isMetronomeActive ? countdownValue : 0}
+                        countInTotal={countInTotal}
+                        countInRemaining={isMetronomeActive ? countdownValue : gapRemaining}
                         playbackStatus={playbackStatus}
                         readPlaybackPosition={readPlaybackPosition}
                         followResumeDelayMs={2000}
