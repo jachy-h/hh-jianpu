@@ -6,11 +6,14 @@ import type { ShareCardFormat } from '@hh-jianpu/score-view';
 import Modal from '../ui/Modal';
 import Tooltip from '../ui/Tooltip';
 import {
-  PRACTICE_CARD_DESCRIPTION, PRACTICE_CARD_TITLE,
-  SHARE_CARD_BRAND, SHARE_CARD_FORMATS, SHARE_CARD_SITE_URL, SHARE_CARD_TAGLINE, shareCardFileName,
+  PRACTICE_CARD_DESCRIPTION, PRACTICE_CARD_PDF_BUSY, PRACTICE_CARD_PDF_DONE, PRACTICE_CARD_PDF_ERROR,
+  PRACTICE_CARD_PDF_LABEL, PRACTICE_CARD_TITLE,
+  SHARE_CARD_BRAND, SHARE_CARD_FORMATS, SHARE_CARD_SITE_URL, SHARE_CARD_TAGLINE,
+  practiceCardPdfFileName, shareCardFileName,
 } from './share-card-utils';
 import { PracticeArtworkPicker } from './PracticeArtworkPicker';
 import { createPracticePostcardBlobs } from './exportPracticePostcard';
+import { createPracticePostcardPdfBlob } from './exportPracticePostcardPdf';
 import { DEFAULT_PRACTICE_CARD_ARTWORK_ID } from './practicePostcard';
 
 type ShareCardStatus = 'generating' | 'ready' | 'error';
@@ -36,6 +39,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   isOpen, onClose, score, variant = 'practice', fallbackTitle,
 }) => {
   const generationRef = useRef(0);
+  const pdfJobRef = useRef(0);
   const isOpenRef = useRef(isOpen);
   const [status, setStatus] = useState<ShareCardStatus>('generating');
   const [format, setFormat] = useState<ShareCardFormat>('portrait');
@@ -44,6 +48,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   const [pageIndex, setPageIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  const [pdfBusy, setPdfBusy] = useState(false);
   const isPostcard = variant === 'postcard';
   const displayTitle = score.metadata.title?.trim() || fallbackTitle?.trim() || '未命名曲谱';
   const currentPage = pages[pageIndex] ?? pages[0];
@@ -54,6 +59,8 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   }, [pages]);
 
   const generate = useCallback(async (generation: number) => {
+    pdfJobRef.current += 1;
+    setPdfBusy(false);
     setStatus('generating');
     setError(null);
     setNotice('');
@@ -105,6 +112,8 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) {
+      pdfJobRef.current += 1;
+      setPdfBusy(false);
       setPages([]);
       setPageIndex(0);
       setArtworkId(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
@@ -115,10 +124,6 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     && typeof navigator.clipboard !== 'undefined'
     && typeof navigator.clipboard.write === 'function'
     && typeof ClipboardItem !== 'undefined';
-  const canNativeShare = typeof navigator !== 'undefined'
-    && typeof File !== 'undefined'
-    && typeof navigator.share === 'function'
-    && typeof navigator.canShare === 'function';
 
   const downloadPage = (page: ShareCardPage) => {
     const anchor = document.createElement('a');
@@ -133,6 +138,31 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     if (!currentPage) return;
     downloadPage(currentPage);
     setNotice(pageCount > 1 ? `已下载第 ${pageIndex + 1} 页 PNG` : '已下载 PNG');
+  };
+
+  const handleDownloadPdf = async () => {
+    if (!isPostcard || !pages.length || pdfBusy) return;
+    const job = ++pdfJobRef.current;
+    setPdfBusy(true);
+    setNotice('');
+    try {
+      const pdf = await createPracticePostcardPdfBlob(pages.map(page => page.blob));
+      if (job !== pdfJobRef.current || !isOpenRef.current) return;
+      const url = URL.createObjectURL(pdf);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = practiceCardPdfFileName(displayTitle);
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNotice(PRACTICE_CARD_PDF_DONE);
+    } catch {
+      if (job !== pdfJobRef.current || !isOpenRef.current) return;
+      setNotice(PRACTICE_CARD_PDF_ERROR);
+    } finally {
+      if (job === pdfJobRef.current && isOpenRef.current) setPdfBusy(false);
+    }
   };
 
   const handleDownloadAll = () => {
@@ -153,38 +183,6 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       setNotice(pageCount > 1 ? `第 ${pageIndex + 1} 页图片已复制，可以粘贴到聊天窗口` : '图片已复制，可以粘贴到聊天窗口');
     } catch {
       setNotice('当前浏览器不支持复制图片，请下载后发送');
-    }
-  };
-
-  const handleNativeShare = async () => {
-    if (!currentPage) return;
-    const toFile = (page: ShareCardPage) => new File([page.blob], page.fileName, { type: 'image/png' });
-    const supports = (files: File[]) => {
-      try {
-        return navigator.canShare({ files });
-      } catch {
-        return false;
-      }
-    };
-    const allFiles = pages.map(toFile);
-    let files = allFiles;
-    if (isPostcard && pageCount > 1 && !supports(allFiles)) {
-      const single = [toFile(currentPage)];
-      if (supports(single)) {
-        files = single;
-        setNotice(`当前浏览器只能一次分享一张，将分享第 ${pageIndex + 1} 页`);
-      } else {
-        setNotice('当前浏览器不支持直接分享，请下载图片');
-        return;
-      }
-    } else if (!supports(files)) {
-      setNotice('当前浏览器不支持直接分享，请下载图片');
-      return;
-    }
-    try {
-      await navigator.share({ files, title: `哈哈简谱｜${displayTitle}` });
-    } catch (cause) {
-      if ((cause as Error).name !== 'AbortError') setNotice('分享未完成，请重试或下载图片');
     }
   };
 
@@ -324,16 +322,6 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
               复制图片
             </Button>
           )}
-          {canNativeShare && (
-            <Button variant="unstyled" size={null}
-              type="button"
-              onClick={() => { void handleNativeShare(); }}
-              disabled={status !== 'ready'}
-              className={secondaryButtonClass}
-            >
-              系统分享
-            </Button>
-          )}
           {isPostcard && pageCount > 1 && (
             <Button variant="unstyled" size={null}
               type="button"
@@ -342,6 +330,17 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
               className={secondaryButtonClass}
             >
               下载本页
+            </Button>
+          )}
+          {isPostcard && (
+            <Button variant="unstyled" size={null}
+              type="button"
+              onClick={() => { void handleDownloadPdf(); }}
+              disabled={status !== 'ready' || pdfBusy}
+              aria-busy={pdfBusy}
+              className={secondaryButtonClass}
+            >
+              {pdfBusy ? PRACTICE_CARD_PDF_BUSY : PRACTICE_CARD_PDF_LABEL}
             </Button>
           )}
           <Button variant="default" size={null}

@@ -382,7 +382,7 @@ measureStr += (needSpace ? ' ' : '') + token;
 社区练习记录上线依赖前置迁移；本地开发服务连接生产 Supabase 时会在迁移应用前显示加载失败，这是预期的非回退状态。
 
 ### 详情
-**背景**：实现 v0.30.0 时，本地 `http://127.0.0.1:4000` 已连接线上项目 `aplmbczsugxfgjtczltv`，而 v0.29.0 记录的 `20261220000001_community_feedback_revision.sql` 与本次新增的 `20261223000000_community_practice_calendar.sql` 尚未应用到线上。
+**背景**：实现社区练习记录（原规划 v0.30.0）时，本地 `http://127.0.0.1:4000` 已连接线上项目 `aplmbczsugxfgjtczltv`，而原规划 v0.29.0 记录的 `20261220000001_community_feedback_revision.sql` 与本次新增的 `20261223000000_community_practice_calendar.sql` 尚未应用到线上。
 
 **正确做法**：
 - 部署顺序必须先确认 `community_practice_shares.enabled` 的前置迁移，再应用 `get_community_practice_calendar()` 迁移。
@@ -391,7 +391,7 @@ measureStr += (needSpace ? ' ' : '') + token;
 
 ### 元数据
 - 来源: development
-- 关联文件: supabase/migrations/20261223000000_community_practice_calendar.sql, apps/web/src/communityPracticeCalendarConfig.ts, docs/v0.30.0-progress.md
+- 关联文件: supabase/migrations/20261223000000_community_practice_calendar.sql, apps/web/src/communityPracticeCalendarConfig.ts, docs/v0.27.0-progress.md
 - 标签: community, practice-calendar, migration, eslint
 
 ---

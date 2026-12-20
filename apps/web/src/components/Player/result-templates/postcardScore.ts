@@ -4,7 +4,7 @@ import {
 } from '@hh-jianpu/core';
 import { centerPostcardLines } from './postcardHorizontalLayout';
 import { DEFAULT_RECORDING_RESULT } from '../recordingResultDefaults';
-import { spacePostcardLyrics } from './postcardLyrics';
+import { spacePostcardLyrics, type PostcardLyricSpacing } from './postcardLyrics';
 
 import {
   DEFAULT_POSTCARD_GEOMETRY, POSTCARD_COMPACT_SCORE_TOP, POSTCARD_FOOTER_HEIGHT, POSTCARD_SCORE_TOP,
@@ -34,6 +34,8 @@ interface PostcardScoreOptions {
   readonly noteSize: number;
   readonly columns: number;
   readonly showLyrics: boolean;
+  /** 可选紧凑行距覆盖；缺省沿用明信片默认间距。 */
+  readonly spacing?: PostcardLyricSpacing;
 }
 
 const DEFAULT_FORMAT = { ...DEFAULT_POSTCARD_SCORE_OPTIONS, paper: DEFAULT_POSTCARD_GEOMETRY.paper };
@@ -102,7 +104,7 @@ function layoutExcerpt(score: Score, start: number, count: number, format: Postc
     measuresPerLine: columns,
     respectSourceLineBreaks: false,
   });
-  const layout = spacePostcardLyrics(baseLayout, format.noteSize);
+  const layout = spacePostcardLyrics(baseLayout, format.noteSize, format.spacing);
   const scale = (format.paper.width - 2 * format.margin) / format.layoutWidth;
   const maxScoreHeight = format.paper.height - (POSTCARD_SCORE_TOP + POSTCARD_FOOTER_HEIGHT) * getPostcardPaperScale(format.paper);
   const lines = [];
@@ -193,26 +195,25 @@ export interface PracticePostcardPageOptions extends PostcardScoreOptions {
   readonly continuationScoreTop?: number;
 }
 
-function layoutFullScore(score: Score, format: PostcardFormat, columns: number): ScoreLayout | null {
+function layoutNaturalFullScore(score: Score, format: PostcardFormat): ScoreLayout | null {
   const excerpt = cropExcerpt(score, 0, score.measures.length, format.showLyrics);
   const baseLayout = createLayout(excerpt, {
     width: format.layoutWidth,
-    layoutMode: 'aligned',
+    layoutMode: 'natural',
     marginLeft: 8,
     marginTop: 1,
     noteFontSize: format.noteSize,
     lyricsOffset: 8,
     tuning: POSTCARD_TUNING,
-    measuresPerLine: columns,
+    measuresPerLine: format.columns,
     respectSourceLineBreaks: false,
   });
-  const spaced = spacePostcardLyrics(baseLayout, format.noteSize);
+  const spaced = spacePostcardLyrics(baseLayout, format.noteSize, format.spacing);
   const scale = (format.paper.width - 2 * format.margin) / format.layoutWidth;
   const centered = centerPostcardLines(spaced.lines, format.layoutWidth, scale);
   const fitsWidth = centered.every(line => [...line.measures, ...(line.secondaryMeasures ?? [])]
     .every(measure => measure.x + measure.width <= format.layoutWidth - 7.99));
-  const fitsColumns = centered.slice(0, -1).every(line => line.measures.length === columns);
-  if (!fitsWidth || !fitsColumns) return null;
+  if (!fitsWidth) return null;
   const allNotes = centered.flatMap(line => [...line.measures, ...(line.secondaryMeasures ?? [])])
     .flatMap(measure => measure.notes).sort((a, b) => a.index - b.index);
   return { ...spaced, lines: centered, allNotes };
@@ -245,17 +246,13 @@ export function createPracticePostcardPages(
   if (!total || !score.measures.some(measure => measure.notes.length)) return [];
   const format: PostcardFormat = {
     ...options,
-    aligned: true,
+    aligned: false,
     layoutWidth: options.paper.width,
   };
   const headerScale = getPostcardPaperScale(options.paper);
   const fullScoreTop = options.fullScoreTop ?? POSTCARD_SCORE_TOP;
   const continuationScoreTop = options.continuationScoreTop ?? POSTCARD_COMPACT_SCORE_TOP;
-  let layout: ScoreLayout | null = null;
-  for (let columns = options.columns; columns >= 1; columns--) {
-    layout = layoutFullScore(score, format, columns);
-    if (layout) break;
-  }
+  const layout = layoutNaturalFullScore(score, format);
   if (!layout?.lines.length) return [];
   const scale = (options.paper.width - 2 * options.margin) / format.layoutWidth;
   const pages: Array<Omit<PracticePostcardPage, 'pageCount'>> = [];

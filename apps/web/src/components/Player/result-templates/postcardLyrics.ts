@@ -6,23 +6,36 @@ const LYRIC_GAP = 4;
 const STAFF_GAP = 9;
 const SLUR_HEADROOM = 12;
 
-/** 行内歌词共用基线，行间距离按每行真正占用的空间计算。 */
-export function spacePostcardLyrics(layout: ScoreLayout, noteFontSize: number): ScoreLayout {
+export interface PostcardLyricSpacing {
+  readonly lyricGap?: number;
+  readonly staffGap?: number;
+  readonly slurHeadroom?: number;
+}
+
+/** 行内歌词共用基线，行间距离按每行真正占用的空间计算；可传入紧凑间距覆盖默认值。 */
+export function spacePostcardLyrics(
+  layout: ScoreLayout,
+  noteFontSize: number,
+  spacing: PostcardLyricSpacing = {},
+): ScoreLayout {
   const lyricFontSize = noteFontSize * 0.85;
+  const lyricGap = spacing.lyricGap ?? LYRIC_GAP;
+  const staffGap = spacing.staffGap ?? STAFF_GAP;
+  const slurHeadroom = spacing.slurHeadroom ?? SLUR_HEADROOM;
   let cursor = 0;
   const spaceStaff = (measures: MeasureLayout[]) => {
     const staffTop = measures[0].y;
     const notes = measures.flatMap(measure => measure.notes);
     const boxes = notes.map(({ note, x, y }) => calculateNoteBoundingBox(note, noteFontSize, x, y).vertical);
-    const slurRoom = notes.some(note => note.slurGroup !== undefined || note.introGroup !== undefined) ? SLUR_HEADROOM : 0;
+    const slurRoom = notes.some(note => note.slurGroup !== undefined || note.introGroup !== undefined) ? slurHeadroom : 0;
     const top = Math.min(staffTop, ...boxes.map(box => box.top - slurRoom));
     const bottom = Math.max(staffTop, ...boxes.map(box => box.bottom));
     const lyrics = measures.flatMap(measure => measure.lyrics ?? []).filter(lyric => !lyric.isPlaceholder);
-    const baseline = lyrics.length ? Math.max(...lyrics.map(lyric => lyric.y), bottom + LYRIC_GAP + lyricFontSize * LYRIC_ASCENT_RATIO) : bottom;
+    const baseline = lyrics.length ? Math.max(...lyrics.map(lyric => lyric.y), bottom + lyricGap + lyricFontSize * LYRIC_ASCENT_RATIO) : bottom;
     const end = Math.max(bottom, lyrics.length ? baseline + lyricFontSize * LYRIC_DESCENT_RATIO : bottom);
     const dy = cursor - top;
     const height = end - staffTop + 8;
-    cursor += end - top + STAFF_GAP;
+    cursor += end - top + staffGap;
     return measures.map(measure => ({
       ...measure,
       y: measure.y + dy,

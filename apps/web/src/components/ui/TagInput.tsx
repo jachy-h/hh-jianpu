@@ -30,6 +30,8 @@ export interface TagInputProps {
   readonly addLabel?: (tag: string) => string;
   readonly placeholder?: string;
   readonly hint?: string;
+  /** 挂载后自动聚焦标签输入框。 */
+  readonly autoFocus?: boolean;
   readonly disabled?: boolean;
   readonly id?: string;
   readonly className?: string;
@@ -59,6 +61,7 @@ export const TagInput: React.FC<TagInputProps> = ({
   addLabel,
   placeholder,
   hint,
+  autoFocus = false,
   disabled = false,
   id,
   className = '',
@@ -169,6 +172,7 @@ export const TagInput: React.FC<TagInputProps> = ({
           id={inputId}
           type="text"
           value={draft}
+          autoFocus={autoFocus}
           disabled={disabled}
           placeholder={value.length >= maxTags ? undefined : placeholder}
           autoComplete="off"

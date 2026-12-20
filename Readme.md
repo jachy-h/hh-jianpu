@@ -191,7 +191,7 @@ pnpm build:web
 
 ## 开发与验证
 
-当前功能和使用方法见[入门指南](docs/user-guide/getting-started.md)。将版本和功能记录写入 [CHANGELOG](CHANGELOG.md)，持续更新[改进进度](docs/v0.46.0-progress.md)与 [TODO](TODO.md)。
+当前功能和使用方法见[入门指南](docs/user-guide/getting-started.md)。将版本和功能记录写入 [CHANGELOG](CHANGELOG.md)，持续更新[改进进度](docs/v0.27.0-progress.md)与 [TODO](TODO.md)。
 
 本地质量检查使用 `pnpm lint`、`pnpm build`、`pnpm check:boundaries`、`pnpm test` 和 `pnpm audit:minitool`。浏览器和数据库测试可在隔离环境运行。[质量验证说明](docs/testing/quality-checks.md)
 

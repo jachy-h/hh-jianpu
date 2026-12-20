@@ -124,6 +124,13 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
     setActiveTab(next);
   };
 
+  // 点击「分享练习卡」直接进入生成，不再展示中间的二次确认面板。
+  const handlePracticeCard = useCallback(() => {
+    if (busy || authBusy) return;
+    setMessage('');
+    onPracticeCard();
+  }, [authBusy, busy, onPracticeCard]);
+
   const handlePublish = () => {
     if (tagsInvalid) {
       setMessage(copy.invalidTags);
@@ -181,15 +188,15 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
       addLabel={formatAddTagLabel}
       placeholder={copy.tagPlaceholder}
       hint={copy.tagHint}
+      autoFocus
       disabled={busy}
     />
   );
-  const primary = (label: string, onClick: () => void, disabled = false, autoFocus = false) => (
+  const primary = (label: string, onClick: () => void, disabled = false) => (
     <ButtonTip
       tipContent={label}
       variant="primary"
       disabled={busy || disabled}
-      data-modal-autofocus={autoFocus ? '' : undefined}
       onClick={onClick}
     >
       {label}
@@ -253,7 +260,7 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
             tabIndex={activeTab === 'card' ? 0 : -1}
             disabled={busy || authBusy}
             className={tabClass('card')}
-            onClick={() => handleTabChange('card')}
+            onClick={handlePracticeCard}
           >
             {copy.practiceCard}
           </Button>
@@ -308,7 +315,7 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
                     <p className="text-xs leading-5 text-secondary">{copy.immutableNotice}</p>
                   </section>
                   <div className="flex flex-wrap justify-end gap-2">
-                    {primary(copy.publish, () => handlePublish(), tagsInvalid, true)}
+                    {primary(copy.publish, () => handlePublish(), tagsInvalid)}
                   </div>
                 </>
               )}
@@ -360,23 +367,6 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
             </div>
           )}
 
-          {activeTab === 'card' && (
-            <div
-              role="tabpanel"
-              id="community-share-panel-card"
-              aria-labelledby="community-share-tab-card"
-              className="space-y-4"
-            >
-              <p className="text-xs font-medium tracking-wide text-secondary">{copy.shareStepCard}</p>
-              <div className="space-y-2 rounded-lg border border-divider bg-canvas px-3 py-3">
-                <p className="text-sm font-medium">{copy.practiceCard}</p>
-                <p className="text-xs leading-5 text-secondary">{copy.practiceCardNotice}</p>
-              </div>
-              <div className="flex flex-wrap justify-end gap-2">
-                {primary(copy.openPracticeCard, onPracticeCard, false, true)}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </Modal>

@@ -18,6 +18,32 @@ import { communityText } from '../communityScoresConfig';
 
 const FOUR_MEASURES = '1 1 5 5 | 6 6 5 - | 4 4 3 3 | 2 2 1 - |';
 const LYRICS = 'C 一 闪 一 闪 亮 晶 晶 满 天 都 是 小 星 星';
+const SONG_BIE = `---
+标题：送别
+调号：C
+拍号：4/4
+速度： 68
+---
+
+Q 5 3/5/ 1'. 7/ | 6 1' 5 - | 5 2/3/ 4. 7,/ | 1 - - - |
+C _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C2 _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+Q 5 (3/5/) 1' - | 6 (1'/6/) 5 - | 5 (1/2/) 3 (2/1/) | 2 - - - |
+C 长亭_外， 古道_边 芳草_碧连_天
+C2 长亭_外， 古道_边 芳草_碧连_天
+
+Q 5 (3/5/) 1'. 7/ | 6 1' 5 - | 5 (2/3/) 4. 7,/ | 1 - - - |
+C 晚风_拂柳笛声残 夕阳_山外山
+C2 问君_此去几时来 来时_莫徘徊
+
+Q 6 1' 1' - | 7 (6/7/) 1' - | (6/7/) (1'/6/) (6/5/) (3/1/) | 2 - - - |
+C 天之涯 地之_角 知_交_半_零_落
+C2 天之涯 地之_角 知_交_半_零_落
+
+Q 5 (3/5/) 1'. 7/ | 6 1' 5 - | 5 (2/3/) 4. 7,/ | 1 - - - |
+C 一壶_浊酒尽余欢 今宵_别梦寒
+C2 人生_难得是聚欢 唯有_别离多`;
 
 function parseScore(source: string) {
   const { score, errors } = parse(source);
@@ -61,6 +87,19 @@ describe('分享练习卡', () => {
     expect(pages[0].title).toBe('列表标题');
     expect(pages[0].caption).toBe('全谱 · 4 小节');
     expect(pages[0].footerLeft).toBe('哈哈简谱 · hh-jianpu.jinyu.cool');
+  });
+
+  it('《送别》使用自然排版与紧凑间距完整排入单页', () => {
+    const score = parseScore(SONG_BIE);
+    const pages = createPracticePostcardPages(score, { createdAt: new Date(2026, 11, 19).getTime() });
+    expect(score.measures).toHaveLength(20);
+    expect(pages).toHaveLength(1);
+    const page = pages[0].page;
+    expect(page).toMatchObject({ index: 0, pageCount: 1, start: 0, count: 20, total: 20, compact: false });
+    expect(page.settings.noteSize).toBe(19);
+    expect(page.layout.lines.map(line => line.measures.length)).toEqual([3, 3, 3, 3, 3, 3, 2]);
+    expect(page.layout.height * page.scale).toBeLessThanOrEqual(864 - 184 - 72 + 0.001);
+    expect(pages[0].caption).toBe('全谱 · 20 小节');
   });
 
   it('长曲按整行分页，所有小节完整保留且页高不溢出', () => {

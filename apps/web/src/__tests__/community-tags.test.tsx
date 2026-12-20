@@ -97,6 +97,21 @@ describe('统一标签输入组件', () => {
     expect(html).toContain(copy.tagPlaceholder);
     expect(html).toContain(copy.tagHint);
     expect(html).toContain('type="text"');
+    expect(html).not.toContain('autofocus');
+
+    const focused = renderToStaticMarkup(
+      <TagInput
+        label={copy.tagLabel}
+        value={[]}
+        onChange={() => undefined}
+        maxTags={COMMUNITY_TAG_LIMIT}
+        maxTagLength={20}
+        invalidMessage={copy.invalidTags}
+        removeLabel={formatRemoveTagLabel}
+        autoFocus
+      />,
+    );
+    expect(focused).toContain('autofocus=""');
   });
 
   it('展示匹配已有标签，并避免与推荐标签重复', () => {

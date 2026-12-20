@@ -53,6 +53,11 @@ describe('分享曲谱弹窗', () => {
       expect(html).toContain(copy.shareToCommunityHint);
       expect(html).toContain(copy.shareStepCommunity);
       expect(html).toContain(`aria-label="${copy.close}"`);
+      expect(html).not.toContain('生成分享卡');
+      expect(html).not.toContain('生成图片卡片');
+      expect('openPracticeCard' in copy).toBe(false);
+      expect('practiceCardNotice' in copy).toBe(false);
+      expect('shareStepCard' in copy).toBe(false);
       expect(html).not.toContain(copy.switchAccount);
       expect(html).not.toContain('退出社区账号');
       expect(copy.immutableNotice).toContain('不可修改');
