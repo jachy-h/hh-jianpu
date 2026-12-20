@@ -139,7 +139,7 @@ export function createRhythmBeats(voices: readonly RhythmVoice[], { startBeat, e
   return beats;
 }
 
-export function createRhythmMeasures(score: Score, layout: ScoreLayout, fontSize = 18): RhythmMeasure[] {
+export function createRhythmMeasures(score: Score, layout: ScoreLayout): RhythmMeasure[] {
   const signatures = getMeasureTimeSignatures(score.measures, score.metadata.timeSignature);
   const signaturesByNumber = new Map(score.measures.map((measure, index) => [measure.number, signatures[index]]));
 
@@ -153,30 +153,11 @@ export function createRhythmMeasures(score: Score, layout: ScoreLayout, fontSize
     const beatWidth = time.pixelsPerBeat * unit;
     if (!Number.isFinite(beatWidth) || beatWidth < 1) return [];
     const lower = line.secondaryMeasures?.[index]?.notes ?? [];
-    const notes = [...measure.notes, ...lower].filter(note => note.startBeat !== undefined && (note.durationBeats ?? 0) > 0);
+    // 时值排版：每拍宽度等于实际时值对应的时值坐标宽度，相邻拍首尾相接。
+    const xAt = (beat: number) => time.originX + (beat - time.startBeat) * time.pixelsPerBeat;
     const beats = createRhythmBeats([{ notes: measure.notes }, { notes: lower }], {
-      startBeat: time.startBeat, endBeat: time.endBeat, unit, xAt: beat => beat,
+      startBeat: time.startBeat, endBeat: time.endBeat, unit, xAt,
     });
-    // 独立拍之间留空。附点、切分或延音跨过拍界时，整组共用一条连续折线。
-    let first = 0;
-    for (let i = 0; i < beats.length; i++) {
-      const end = beats[i].end;
-      if (i + 1 < beats.length && notes.some(({ startBeat = 0, durationBeats = 0, note }) =>
-        (startBeat < end - BEAT_EPSILON && startBeat + durationBeats > end + BEAT_EPSILON)
-        || (note.type === 'tie' && Math.abs(startBeat - end) < BEAT_EPSILON))) continue;
-      const start = beats[first].start;
-      const xs = notes.filter(({ startBeat = 0 }) => startBeat >= start - BEAT_EPSILON && startBeat < end - BEAT_EPSILON)
-        .map(note => note.x);
-      if (!xs.length) xs.push(time.originX + (start - time.startBeat) * time.pixelsPerBeat);
-      const padding = Math.min(fontSize * 0.3, beatWidth * 0.4);
-      const left = Math.max(measure.x, Math.min(...xs) - padding);
-      const right = Math.min(measure.x + measure.width, Math.max(...xs) + padding);
-      const xAt = (beat: number) => left + (right - left) * (beat - start) / (end - start);
-      for (let j = first; j <= i; j++) {
-        beats[j] = { ...beats[j], x1: xAt(beats[j].start), x2: xAt(beats[j].end) };
-      }
-      first = i + 1;
-    }
     return [{ number, y: line.y + line.height + RHYTHM_TOP_GAP, beats }];
   }));
 }

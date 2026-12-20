@@ -26,8 +26,8 @@ export const TimeScoreView: React.FC<TimeScoreViewProps> = ({ annotations, ...pr
     [showSolfege, showRhythm, catBelowRhythm, score, noteFontSize],
   );
   const renderTimeCursor = useCallback<NonNullable<ScoreViewProps['renderTimeCursor']>>(
-    (position, layout) => <RhythmCursor noteFontSize={noteFontSize} score={score} layout={layout} position={position} />,
-    [score, noteFontSize],
+    (position, layout) => <RhythmCursor score={score} layout={layout} position={position} />,
+    [score],
   );
   const renderOverlay = useCallback<NonNullable<ScoreViewProps['notationOverlay']>>(
     layout => <ScoreAnnotations layout={layout} noteFontSize={noteFontSize} score={score} showSolfege={showSolfege} showRhythm={showRhythm}

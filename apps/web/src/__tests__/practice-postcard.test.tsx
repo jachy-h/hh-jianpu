@@ -146,6 +146,7 @@ Q[lower] 1 0 0 1 | @6/8@ 1. 0/ 0/ 1/ ||`);
     const [{ page }] = createPracticePostcardPages(score, { showRhythm: true });
     const rhythm = createPracticeRhythm(page.score, page.layout);
     const measures = page.layout.lines[0].measures;
+    expect(measures.every(measure => measure.timeGeometry === undefined)).toBe(true);
     expect(rhythm).toHaveLength(3);
     for (const [measureIndex, measure] of rhythm.entries()) {
       expect(measure.beats).toHaveLength(4);

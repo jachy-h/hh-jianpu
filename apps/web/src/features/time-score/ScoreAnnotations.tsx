@@ -19,14 +19,13 @@ const RhythmBeatShape: React.FC<{ readonly beat: RhythmBeat }> = ({ beat }) => {
 };
 
 interface RhythmCursorProps {
-  readonly noteFontSize: number;
   readonly score: Score;
   readonly layout: ScoreLayout;
   readonly position: PlaybackPosition;
 }
 
-export const RhythmCursor: React.FC<RhythmCursorProps> = ({ score, layout, position, noteFontSize }) => {
-  const measures = useMemo(() => new Map(createRhythmMeasures(score, layout, noteFontSize).map(measure => [measure.number, measure])), [score, layout, noteFontSize]);
+export const RhythmCursor: React.FC<RhythmCursorProps> = ({ score, layout, position }) => {
+  const measures = useMemo(() => new Map(createRhythmMeasures(score, layout).map(measure => [measure.number, measure])), [score, layout]);
   const measure = measures.get(position.measureNumber);
   const beat = measure?.beats[activeRhythmBeat(measure, position)];
   if (!measure || !beat) return null;
@@ -54,7 +53,7 @@ interface ScoreAnnotationsProps {
 export const ScoreAnnotations: React.FC<ScoreAnnotationsProps> = ({
   layout, noteFontSize, score, showSolfege, showRhythm, activeNotes,
 }) => {
-  const measures = useMemo(() => showRhythm ? createRhythmMeasures(score, layout, noteFontSize) : [], [showRhythm, score, layout, noteFontSize]);
+  const measures = useMemo(() => showRhythm ? createRhythmMeasures(score, layout) : [], [showRhythm, score, layout]);
   const labels = useMemo(() => {
     if (!showSolfege) return [];
     const normal = createNoteMetrics(noteFontSize);

@@ -50,21 +50,43 @@ describe('唱名与节奏 Lab', () => {
     expect(up.tipY).toBeLessThan(up.baseY);
   });
 
-  it('节奏线按数字分组，单拍居中，延音连接到最后的横线', () => {
-    const { score } = parse('Q 3/5/ 4 2 - | 1/ ||');
+  it('节奏线按实际时值铺满时值坐标，相邻拍首尾相接', () => {
+    const { score } = parse('Q 3/5/ #4 2 - | 1/ ||');
     if (!score) throw new Error('示例必须可解析');
     const layout = createLayout(score, { layoutMode: 'time' });
-    const [first, second] = createRhythmMeasures(score, layout, 24);
-    const [pair, single, held, tail] = first.beats;
-    const [a, b, c, d, dash, last] = layout.allNotes;
-    expect(pair.x1).toBeCloseTo(a.x - 7.2);
-    expect(pair.x2).toBeCloseTo(b.x + 7.2);
-    expect(pair.x2).toBeLessThan(single.x1);
-    expect((single.x1 + single.x2) / 2).toBeCloseTo(c.x);
-    expect(held.x1).toBeCloseTo(d.x - 7.2);
-    expect(held.x2).toBeCloseTo(tail.x1);
-    expect(tail.x2).toBeCloseTo(dash.x + 7.2);
-    expect(second.beats[0].x2).toBeCloseTo(last.x + 7.2);
+    expect(layout.lines).toHaveLength(1);
+    const [first, second] = createRhythmMeasures(score, layout);
+    const beats = [...first.beats, ...second.beats];
+    const beatWidth = layout.lines[0].measures[0].timeGeometry?.pixelsPerBeat;
+    if (!beatWidth) throw new Error('示例必须有时值坐标');
+
+    expect(beats).toHaveLength(5);
+    [1, 1, 1, 1, 0.5].forEach((duration, index) => {
+      expect(beats[index].x2 - beats[index].x1).toBeCloseTo(duration * beatWidth);
+      if (index > 0) expect(beats[index].x1).toBeCloseTo(beats[index - 1].x2);
+    });
+    expect(beats[0].x1).toBeCloseTo(layout.allNotes[0].x);
+    const [eighthArrow] = rhythmBeatDrawing(first.beats[0]).arrows;
+    expect(Number(eighthArrow.points.split(',')[0])).toBeCloseTo(layout.allNotes[1].x);
+  });
+
+  it('不同音符密度和变拍的时值排版中，每拍宽度都等于时值乘每拍像素', () => {
+    const { score } = parse(`Q 1 2 - - | 1/2/3/4/5/6/7/1'/ | @6/8@ 1/2/3/4/5/6/ ||`);
+    if (!score) throw new Error('示例必须可解析');
+    const layout = createLayout(score, { layoutMode: 'time', measuresPerLine: 2 });
+    const measures = layout.lines.flatMap(line => line.measures);
+    const rhythms = createRhythmMeasures(score, layout);
+    expect(rhythms).toHaveLength(3);
+    for (const rhythm of rhythms) {
+      const time = measures.find(measure => measure.measure.number === rhythm.number)?.timeGeometry;
+      if (!time) throw new Error('每小节都必须有时值坐标');
+      expect(rhythm.beats).not.toHaveLength(0);
+      expect(rhythm.beats[0].x1).toBeCloseTo(time.originX);
+      for (const [index, beat] of rhythm.beats.entries()) {
+        expect(beat.x2 - beat.x1).toBeCloseTo((beat.end - beat.start) * time.pixelsPerBeat);
+        if (index > 0) expect(beat.x1).toBeCloseTo(rhythm.beats[index - 1].x2);
+      }
+    }
   });
 
   it('小球在相同时间内沿两段斜线走过相同距离，半拍结束于折点', () => {

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- 修复 `/score` 播放区域时值排版下节奏线未按实际时值宽度绘制的问题：每拍宽度恢复与时值坐标一致，相邻拍首尾相接。
+
+### Changed
+- 「分享/打印-练习卡」节奏线保持每拍固定宽度（26）独立绘制，拍首对齐自然排版音符，不读取时值坐标，不随音符疏密伸缩。
+
 ## [0.28.2] - 2026-12-20
 
 ### Changed
