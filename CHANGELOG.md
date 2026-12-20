@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.2] - 2026-12-20
+
 ### Changed
 - GitHub Actions 部署改为仅由 `vx.y.z` 格式的版本分支触发，发布脚本改为创建并推送对应版本分支，不再依赖标签触发部署。
 
