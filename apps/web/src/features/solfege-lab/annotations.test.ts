@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { createLayout, parse } from '@hh-jianpu/core';
+import { activeRhythmBeat, createRhythmMeasures, rhythmBallPosition, rhythmBeatDrawing, RHYTHM_DEPTH, solfegeLabel, spaceAnnotations } from './annotations';
+import { SOLFEGE_SAMPLES } from './config';
+
+describe('唱名与节奏 Lab', () => {
+  it.each(SOLFEGE_SAMPLES)('示例「$name」可直接解析', ({ source }) => {
+    const result = parse(source);
+    expect(result.errors).toEqual([]);
+    expect(result.score?.measures.length).toBeGreaterThan(0);
+  });
+
+  it('唱名按音级显示，保留变音记号并略过休止和延音', () => {
+    const { score } = parse('Q #4 b7 0 1 - |');
+    expect(score?.measures[0].notes.map(solfegeLabel)).toEqual(['fa♯', 'si♭', undefined, 'do', undefined]);
+  });
+
+  it('按小节拍号分拍，在附点、休止和延音的时值结束处标箭头', () => {
+    const { score } = parse('Q 1. 0/ 2 - | @6/8@ 1/ 2/ 3/ 4/ 5/ 6/ ||');
+    if (!score) throw new Error('示例必须可解析');
+    const layout = createLayout(score, { layoutMode: 'time' });
+    const [first, second] = createRhythmMeasures(score, layout);
+    expect(first.beats.map(beat => beat.arrows.map(arrow => [arrow.phase, arrow.rest]))).toEqual([
+      [], [[0.5, false], [1, true]], [], [[1, false]],
+    ]);
+    expect(second.beats.map(beat => beat.start)).toEqual([4, 4.5, 5, 5.5, 6, 6.5]);
+    expect(activeRhythmBeat(second, {
+      measureNumber: 2, writtenBeat: 4.5, playbackBeat: 12.5, occurrence: 3, session: 1,
+    })).toBe(1);
+  });
+
+  it('绘制右下与右上箭头，跨拍长音只在持续时值的结束处落箭头', () => {
+    const { score } = parse('拍号: 2/4\nQ 3/5/ 6/6//5// | 6/.3// 2 | 6/3. | 2//1//6. ||');
+    if (!score) throw new Error('示例必须可解析');
+    const [eighths, dotted, held, sixteenths] = createRhythmMeasures(score, createLayout(score, { layoutMode: 'time' }));
+    expect(eighths.beats.map(beat => beat.arrows.map(arrow => arrow.phase))).toEqual([[0.5, 1], [0.5, 0.75, 1]]);
+    expect(dotted.beats.map(beat => beat.arrows.map(arrow => arrow.phase))).toEqual([[0.75, 1], [1]]);
+    expect(held.beats.map(beat => beat.arrows.map(arrow => arrow.phase))).toEqual([[0.5], [1]]);
+    expect(sixteenths.beats.map(beat => beat.arrows.map(arrow => arrow.phase))).toEqual([[0.25, 0.5], [1]]);
+
+    const { arrows } = rhythmBeatDrawing(eighths.beats[0]);
+    const [down, up] = arrows.map(arrow => {
+      const [[tipX, tipY], [leftX, leftY], [rightX, rightY]] = arrow.points.split(' ').map(point => point.split(',').map(Number));
+      expect(tipX).toBeGreaterThan((leftX + rightX) / 2);
+      return { tipY, baseY: (leftY + rightY) / 2 };
+    });
+    expect(down.tipY).toBe(RHYTHM_DEPTH);
+    expect(down.tipY).toBeGreaterThan(down.baseY);
+    expect(up.tipY).toBe(0);
+    expect(up.tipY).toBeLessThan(up.baseY);
+  });
+
+  it('箭头填满时值坐标，拍间和同一谱行的小节间首尾相接', () => {
+    const { score } = parse('Q 3/5/ #4 2 - | 1/ ||');
+    if (!score) throw new Error('示例必须可解析');
+    const layout = createLayout(score, { layoutMode: 'time' });
+    expect(layout.lines).toHaveLength(1);
+    const [first, second] = createRhythmMeasures(score, layout);
+    const beats = [...first.beats, ...second.beats];
+    const beatWidth = layout.lines[0].measures[0].timeGeometry?.pixelsPerBeat;
+    if (!beatWidth) throw new Error('示例必须有时值坐标');
+
+    expect(beats).toHaveLength(5);
+    [1, 1, 1, 1, 0.5].forEach((duration, index) => {
+      expect(beats[index].x2 - beats[index].x1).toBeCloseTo(duration * beatWidth);
+      if (index > 0) expect(beats[index].x1).toBeCloseTo(beats[index - 1].x2);
+    });
+    expect(beats[0].x1).toBeCloseTo(layout.allNotes[0].x);
+    const [eighthArrow] = rhythmBeatDrawing(first.beats[0]).arrows;
+    expect(Number(eighthArrow.points.split(',')[0])).toBeCloseTo(layout.allNotes[1].x);
+  });
+
+  it('小球在相同时间内沿两段斜线走过相同距离，半拍结束于折点', () => {
+    const { score } = parse('Q 1 2 3 4 | 5/ ||');
+    if (!score) throw new Error('示例必须可解析');
+    const [first, second] = createRhythmMeasures(score, createLayout(score, { layoutMode: 'time' }));
+    const beat = first.beats[0];
+    const points = [0, 0.25, 0.5, 0.75, 1].map(position => rhythmBallPosition(beat, position));
+    const quarterDistance = Math.hypot((beat.x2 - beat.x1) / 4, RHYTHM_DEPTH / 2);
+    expect(points.map(point => point.y)).toEqual([0, RHYTHM_DEPTH / 2, RHYTHM_DEPTH, RHYTHM_DEPTH / 2, 0]);
+    points.slice(1).forEach((point, index) => {
+      expect(Math.hypot(point.x - points[index].x, point.y - points[index].y)).toBeCloseTo(quarterDistance);
+    });
+    const halfBeat = second.beats[0];
+    expect(rhythmBallPosition(halfBeat, halfBeat.end)).toEqual({ x: halfBeat.x2, y: RHYTHM_DEPTH });
+  });
+
+  it('联谱唱名与歌词各自保留空间，两声部共享拍线', () => {
+    const { score } = parse(SOLFEGE_SAMPLES[2].source);
+    if (!score) throw new Error('示例必须可解析');
+    const base = createLayout(score, { layoutMode: 'time', measuresPerLine: 1 });
+    const annotated = spaceAnnotations(base, true, true);
+    expect(spaceAnnotations(base, false, false)).toBe(base);
+    expect(annotated.allNotes.map(note => note.x)).toEqual(base.allNotes.map(note => note.x));
+    const line = annotated.lines[0];
+    expect(line.secondaryMeasures?.[0].y).toBeGreaterThan(line.measures[0].lyrics?.[0].y ?? 0);
+    const [first, second] = createRhythmMeasures(score, annotated);
+    expect(first.y).toBeGreaterThan(line.y + line.height);
+    expect(second.y).toBeGreaterThan(annotated.lines[1].y + annotated.lines[1].height);
+    expect(first.beats[0].arrows.map(arrow => arrow.rest)).toEqual([false, false]);
+  });
+});

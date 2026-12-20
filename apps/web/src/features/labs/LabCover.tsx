@@ -2,6 +2,7 @@ import React from 'react';
 
 export type LabCoverKind =
   | 'components'
+  | 'solfege'
   | 'staff'
   | 'artwork'
   | 'result'
@@ -31,6 +32,8 @@ export const LabCover: React.FC<LabCoverProps> = ({ kind }) => (
 
 function renderArtwork(kind: LabCoverKind): React.ReactNode {
   switch (kind) {
+    case 'solfege':
+      return <SolfegeCover />;
     case 'components':
       return <ComponentsCover />;
     case 'staff':
@@ -55,6 +58,26 @@ function renderArtwork(kind: LabCoverKind): React.ReactNode {
       return <SymbolCover />;
   }
 }
+
+const SolfegeCover: React.FC = () => (
+  <>
+    <rect x="44" y="42" width="312" height="166" rx="10" fill="var(--hh-surface)" stroke="var(--hh-border)" />
+    <g textAnchor="middle" fontFamily="sans-serif" fontWeight="600">
+      <g fill="var(--hh-link)" fontSize="16">
+        <text x="96" y="88">do</text><text x="162" y="88">re</text><text x="218" y="88">mi</text><text x="298" y="88">sol</text>
+      </g>
+      <g fill="var(--hh-text-primary)" fontSize="34">
+        <text x="96" y="132">1</text><text x="162" y="132">2</text><text x="218" y="132">3</text><text x="298" y="132">5</text>
+      </g>
+    </g>
+    <path d="M96 158 L129 180 L162 158 L218 180 L274 158 L298 169 L322 158"
+      fill="none" stroke="var(--hh-warning-text)" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round" />
+    <g fill="var(--hh-warning-text)">
+      <circle cx="96" cy="158" r="4" /><circle cx="162" cy="158" r="4" />
+      <circle cx="218" cy="180" r="4" /><circle cx="298" cy="169" r="4" />
+    </g>
+  </>
+);
 
 const StaffCover: React.FC = () => (
   <>

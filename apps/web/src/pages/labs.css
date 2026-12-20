@@ -24,6 +24,7 @@
 .labs-cover svg { display:block; width:100%; height:100%; transition:transform .5s cubic-bezier(.23,1,.32,1); }
 .labs-cover--difficulty { background:var(--hh-primary-soft); }
 .labs-cover--staff { background:var(--hh-surface); }
+.labs-cover--solfege { background:var(--hh-accent-soft); }
 .labs-cover--artwork { background:var(--hh-text-primary); }
 .labs-cover--result { background:var(--hh-accent-soft); }
 .labs-cover--instruments { background:var(--hh-background); }
