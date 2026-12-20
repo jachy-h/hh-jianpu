@@ -90,6 +90,10 @@ export function useEditorScoreRoute() {
           return () => { cancelled = true; controller.abort(); };
         }
       }
+      if (target.id !== currentRoute.id) {
+        navigate(myScorePath(target.id), { replace: true, state: location.state });
+        return () => { cancelled = true; controller.abort(); };
+      }
       setRouteStatus({ phase: 'ready' });
 
       const applyCommunityMatch = (match: CommunityPracticeMatch) => {

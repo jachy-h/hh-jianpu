@@ -62,6 +62,61 @@ describe('本地曲谱 ID', () => {
     expect(service.findMyScore('score-legacy')?.title).toBe('旧谱');
   });
 
+  it('旧版十进制时间戳 ID 迁移为 36 进制短 ID，并保留别名、草稿与兼容引用', async () => {
+    const service = await import('../services/myScores');
+    const legacyId = 'score-1796654260119-v3wjvx';
+    const migratedId = 'm_mxddk3h3v3wj';
+    storage.setItem('hh-jianpu-my-scores', JSON.stringify([{
+      id: legacyId, title: '旧谱', source: '1 2 3 4', createdAt: 1796654260119, updatedAt: 1796654260119,
+    }]));
+    storage.setItem('hh-jianpu-state', JSON.stringify({
+      source: '1 2 3 4', tempo: 120, playDelay: 4, currentScoreId: legacyId, sourceUpdatedAt: 1,
+    }));
+    storage.setItem('hh-jianpu-known-score-ids', JSON.stringify([legacyId]));
+    storage.setItem('hh-jianpu-score-deletions', JSON.stringify({
+      [legacyId]: { id: legacyId, at: 1, recordings: 'kept' },
+    }));
+
+    const scores = service.loadMyScores();
+    expect(scores.map(item => item.id)).toEqual([migratedId]);
+    expect(JSON.parse(storage.getItem('hh-jianpu-my-scores') ?? '[]')[0].id).toBe(migratedId);
+    expect(JSON.parse(storage.getItem('hh-jianpu-state') ?? '{}').currentScoreId).toBe(migratedId);
+    expect(JSON.parse(storage.getItem('hh-jianpu-known-score-ids') ?? '[]')).toEqual([migratedId]);
+    expect(JSON.parse(storage.getItem('hh-jianpu-score-deletions') ?? '{}')[migratedId]).toMatchObject({
+      id: migratedId, at: 1, recordings: 'kept',
+    });
+    expect(service.findMyScore(legacyId)?.title).toBe('旧谱');
+    expect(service.resolveScoreId(legacyId)).toBe(migratedId);
+  });
+
+  it('旧 ID 迁移到已占用短 ID 时随机后缀顺延，非旧自动格式保持不变', async () => {
+    const service = await import('../services/myScores');
+    const legacyId = 'score-1796654260119-v3wjvx';
+    storage.setItem('hh-jianpu-my-scores', JSON.stringify([
+      { id: 'm_mxddk3h3v3wj', title: '已占用', source: '5 6 7 1', createdAt: 1, updatedAt: 1 },
+      { id: legacyId, title: '旧谱', source: '1 2 3 4', createdAt: 2, updatedAt: 2 },
+      { id: 'score-legacy', title: '手工旧 ID', source: '1 1 5 5', createdAt: 3, updatedAt: 3 },
+    ]));
+    const ids = service.loadMyScores().map(item => item.id);
+    expect(ids).toContain('m_mxddk3h3v3wj');
+    expect(ids).toContain('m_mxddk3h3v3wk');
+    expect(ids).toContain('score-legacy');
+    expect(service.findMyScore(legacyId)?.title).toBe('旧谱');
+  });
+
+  it('导入含旧本地 ID 的备份时迁移为新短 ID 并保留旧 ID 链接', async () => {
+    const service = await import('../services/myScores');
+    const legacyId = 'score-1796654260119-v3wjvx';
+    const backup = JSON.stringify({
+      format: 'hh-jianpu-backup',
+      version: 1,
+      scores: [{ id: legacyId, title: '导入旧谱', source: '1 2 3 4', createdAt: 1, updatedAt: 1 }],
+    });
+    expect(service.importScoreFile(backup)).toEqual({ imported: 1, skipped: 0 });
+    expect(service.findMyScore(legacyId)).toMatchObject({ id: 'm_mxddk3h3v3wj', title: '导入旧谱' });
+    expect(JSON.parse(storage.getItem('hh-jianpu-my-scores') ?? '[]')[0].id).toBe('m_mxddk3h3v3wj');
+  });
+
   it('同一毫秒随机数碰撞时重新生成', async () => {
     const service = await import('../services/myScores');
     vi.spyOn(Date, 'now').mockReturnValue(1765000000000);

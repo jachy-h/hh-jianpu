@@ -461,7 +461,8 @@ export const useStore = create<AppState>((set, get) => {
     window.addEventListener('pagehide', () => { flushPendingEdit(); });
   }
 
-  // 初始加载：优先读取 localStorage，没有则用示例
+  // 初始加载：先读取曲谱库（同时迁移旧本地 ID），再读取草稿，确保草稿绑定新 ID。
+  const initialScores = loadMyScores();
   const persisted = loadPersistedState();
   const initialCurrentScoreId = persisted.currentScoreId ?? null;
   const initialSavedScore = initialCurrentScoreId ? findMyScore(initialCurrentScoreId) : null;
@@ -606,7 +607,7 @@ export const useStore = create<AppState>((set, get) => {
     parseErrors: initialParse.parseErrors,
 
     // 我的谱子初始化
-    myScores: loadMyScores(),
+    myScores: initialScores,
     currentScoreId: initialCurrentScoreId,
     communityPracticeScoreId: null,
     communityPracticeSourceHash: null,

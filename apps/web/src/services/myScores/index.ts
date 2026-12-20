@@ -13,6 +13,7 @@ import {
   type MyScore,
 } from './scoreFiles';
 import { createTimedScoreId } from '@hh-jianpu/score-library';
+import { isLegacyLocalScoreId, legacyLocalScoreIdCandidate } from './legacyScoreId';
 import { scoreSourceHash } from '../scoreHash';
 import {
   getActiveDirectoryHandle,
@@ -63,6 +64,8 @@ export { normalizeScoreSource } from '../scoreIdentity';
 export { scoreActivityAt, serializeScoreFile, type MyScore } from './scoreFiles';
 
 const STORAGE_KEY = 'hh-jianpu-my-scores';
+/** 编辑器草稿持久化键，与 store/useStore.ts 保持一致；迁移旧 ID 时同步草稿指针。 */
+const DRAFT_STATE_KEY = 'hh-jianpu-state';
 /** 本环境见过/同步过的曲谱 ID；没有扫描过的目录文件不会被误删。 */
 const KNOWN_IDS_KEY = 'hh-jianpu-known-score-ids';
 /** 等待写入共享清单的删除墓碑。 */
@@ -99,6 +102,87 @@ export function loadKnownScoreIds(): Set<string> {
 
 function saveKnownScoreIds(ids: ReadonlySet<string>): void {
   saveStoredIdList(KNOWN_IDS_KEY, ids);
+}
+
+/** 迁移草稿中绑定的旧曲谱 ID，避免刷新后又按旧 ID 写回。 */
+function migrateDraftScoreId(mapping: ReadonlyMap<string, string>): void {
+  try {
+    const raw = localStorage.getItem(DRAFT_STATE_KEY);
+    if (!raw) return;
+    const value: unknown = JSON.parse(raw);
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return;
+    const record = value as Record<string, unknown>;
+    if (typeof record.currentScoreId !== 'string') return;
+    const nextId = mapping.get(record.currentScoreId);
+    if (!nextId) return;
+    localStorage.setItem(DRAFT_STATE_KEY, JSON.stringify({ ...record, currentScoreId: nextId }));
+  } catch {
+    // 草稿不可写时保留原值，后续保存会重新写入新 ID。
+  }
+}
+
+/**
+ * 把仍使用旧版 `score-<十进制毫秒>-<随机串>` 的本地曲谱 ID 一次性迁移为 `m_` 短 ID。
+ *
+ * 旧 ID 写入共享别名后，旧链接、旧录音和旧练习记录仍可归组到同一首曲谱。
+ */
+function migrateLegacyScoreLibrary(scores: readonly MyScore[]): MyScore[] {
+  if (!scores.some(score => isLegacyLocalScoreId(score.id))) return [...scores];
+  const aliases = loadScoreAliases();
+  const known = loadKnownScoreIds();
+  const usedIds = new Set<string>([
+    ...scores.map(score => score.id),
+    ...Object.keys(aliases),
+    ...Object.values(aliases),
+    ...known,
+  ]);
+  const migration = new Map<string, string>();
+  const next = scores.map(score => {
+    if (!isLegacyLocalScoreId(score.id) || migration.has(score.id)) return score;
+    const nextId = legacyLocalScoreIdCandidate(score.id, usedIds);
+    if (!nextId) return score;
+    usedIds.add(nextId);
+    migration.set(score.id, nextId);
+    return { ...score, id: nextId };
+  });
+  if (migration.size === 0) return [...scores];
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    return [...scores];
+  }
+
+  const nextAliases: Record<string, string> = { ...aliases };
+  const migrationAliases: Record<string, string> = {};
+  for (const [oldId, newId] of migration) {
+    nextAliases[oldId] = newId;
+    migrationAliases[oldId] = newId;
+  }
+  mergeScoreAliases(nextAliases);
+  consolidatePracticeBaselines(migrationAliases);
+
+  if ([...migration.keys()].some(id => known.has(id))) {
+    const nextKnown = new Set(known);
+    for (const [oldId, newId] of migration) {
+      nextKnown.delete(oldId);
+      nextKnown.add(newId);
+    }
+    saveKnownScoreIds(nextKnown);
+  }
+
+  const pending = loadPendingDeletions();
+  let pendingChanged = false;
+  for (const [oldId, newId] of migration) {
+    const deletion = pending[oldId];
+    if (!deletion) continue;
+    delete pending[oldId];
+    pending[newId] = { ...deletion, id: newId };
+    pendingChanged = true;
+  }
+  if (pendingChanged) savePendingDeletions(pending);
+  migrateDraftScoreId(migration);
+  void syncToFileSystem();
+  return next;
 }
 
 function loadPendingDeletions(): Record<string, ManifestDeletion> {
@@ -294,12 +378,35 @@ export function importScoreFile(text: string): { imported: number; skipped: numb
   const existing = readWritableScoreLibrary();
   const byId = new Map(existing.map((score) => [score.id, score]));
   const importedIds: string[] = [];
+  const aliases = { ...loadScoreAliases() };
+  const pendingMigrationAliases: Record<string, string> = {};
+  const usedIds = new Set([
+    ...byId.keys(),
+    ...Object.keys(aliases),
+    ...Object.values(aliases),
+    ...loadKnownScoreIds(),
+  ]);
   let imported = 0;
   let skipped = 0;
-  for (const item of incoming) {
-    if (!isBackupScore(item)) {
+  for (const rawItem of incoming) {
+    if (!isBackupScore(rawItem)) {
       skipped++;
       continue;
+    }
+    let item: MyScore = rawItem;
+    if (isLegacyLocalScoreId(item.id)) {
+      const resolved = resolveScoreAlias(item.id, aliases);
+      if (resolved !== item.id) {
+        item = { ...item, id: resolved };
+      } else {
+        const nextId = legacyLocalScoreIdCandidate(item.id, usedIds);
+        if (nextId) {
+          usedIds.add(nextId);
+          aliases[item.id] = nextId;
+          pendingMigrationAliases[item.id] = nextId;
+          item = { ...item, id: nextId };
+        }
+      }
     }
     const current = byId.get(item.id);
     if (!current) {
@@ -340,6 +447,12 @@ export function importScoreFile(text: string): { imported: number; skipped: numb
     const restored = byId.get(id);
     if (restored) ensurePracticeBaseline(restored);
   }
+  if (Object.keys(pendingMigrationAliases).length > 0) {
+    const retained = Object.fromEntries(
+      Object.entries(pendingMigrationAliases).filter(([, newId]) => byId.has(newId)),
+    );
+    mergeScoreAliases({ ...loadScoreAliases(), ...retained });
+  }
   return { imported, skipped };
 }
 
@@ -355,7 +468,9 @@ function readWritableScoreLibrary(): MyScore[] {
     if (raw === null) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed) || !parsed.every(isBackupScore)) throw new Error();
-    return parsed.map(normalizeStoredScore).sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a));
+    return migrateLegacyScoreLibrary(
+      parsed.map(normalizeStoredScore).sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a)),
+    );
   } catch {
     throw new Error('无法完整读取浏览器中的曲谱库，原始数据已保留，请先恢复谱库再重试。');
   }
@@ -367,7 +482,9 @@ export function loadMyScores(): MyScore[] {
     const raw = localStorage.getItem(STORAGE_KEY);
     const parsed: unknown = raw === null ? [] : JSON.parse(raw);
     return Array.isArray(parsed)
-      ? parsed.filter(isBackupScore).map(normalizeStoredScore).sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a))
+      ? migrateLegacyScoreLibrary(
+        parsed.filter(isBackupScore).map(normalizeStoredScore).sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a)),
+      )
       : [];
   } catch {
     return [];
@@ -935,9 +1052,10 @@ export async function scanScoresFromFileSystem(): Promise<FilesystemScanResult> 
     const cluster = clusterScores(mergedResult.scores, aliases);
     mergeScoreAliases(cluster.aliases);
     if (cluster.removedIds.length > 0) consolidatePracticeBaselines(cluster.aliases);
+    const migratedKept = migrateLegacyScoreLibrary(cluster.kept);
 
     const seeds = collectPracticeSeeds(mergedResult.scores);
-    const merged = applyPracticeCounts(cluster.kept, seeds)
+    const merged = applyPracticeCounts(migratedKept, seeds)
       .sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a));
 
     saveKnownScoreIds(new Set([
