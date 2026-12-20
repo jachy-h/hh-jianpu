@@ -14,9 +14,10 @@ metadata:
 ## 什么时候使用
 
 - 用户说「发布新版本 / 发版 / release」时，统一执行本流程，不要手工改版本号或单独创建版本分支
-- `skill: release patch` — 补丁版本（如 1.0.0 → 1.0.1）
-- `skill: release minor` — 小版本（如 1.0.0 → 1.1.0）
-- `skill: release major` — 大版本（如 1.0.0 → 2.0.0）
+- **发布版本跟随文档版本，可以跳版本**：脚本会读取 `docs/` 中最高版本号的 `docs/vX.Y.Z-*.md` 文档版本作为基准，不能发布低于该版本的版本号。例如文档已到 `v0.28.6`、当前包版本为 `0.28.3` 时执行 `patch` 发布，目标应为 `0.28.6` 而不是 `0.28.3`；只有文档版本不高于当前版本时才正常按语义化递增
+- `skill: release patch` — 补丁版本（如 1.0.0 → 1.0.1；若文档版本更高则跟随文档版本）
+- `skill: release minor` — 小版本（如 1.0.0 → 1.1.0；若文档版本更高则跟随文档版本）
+- `skill: release major` — 大版本（如 1.0.0 → 2.0.0；若文档版本更高则跟随文档版本）
 
 ---
 
@@ -45,7 +46,7 @@ metadata:
 ```
 
 脚本自动执行：
-1. 计算并确认新版本号
+1. 计算并确认新版本号：`patch` / `minor` / `major` 先按语义化递增，若低于 `docs/vX.Y.Z-*.md` 中的最高文档版本则直接采用该文档版本（允许跳版本）；显式指定 `X.Y.Z` 时低于最高文档版本会中止
 2. 工作区有改动时询问是否先提交；`--yes` 模式要求工作区干净
 3. 更新版本文件：`package.json`、`packages/core/package.json`、`apps/web/package.json`
 4. 更新 `apps/web/src/config.ts`（版本号 + 发布日期）
@@ -70,6 +71,7 @@ git push origin refs/heads/v{x.y.z}
 ## 发布前检查清单
 
 - [ ] `CHANGELOG.md` 的 `[Unreleased]` 部分已填写
+- [ ] 目标版本已与 `docs/` 中最高 `docs/vX.Y.Z-*.md` 文档版本对齐，不高于当前版本的旧号不会被误发布
 - [ ] 本地测试可通过：`pnpm test`
 
 ---

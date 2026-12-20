@@ -69,7 +69,7 @@ pnpm lint         # Lint 检查
 | `bug:` | 验证→修复→回归 | `.agents/skills/bug-fix/SKILL.md` |
 | `feedback:` | 理解→评估→实施→验证 | `.agents/skills/user-feedback/SKILL.md` |
 | `清空todo`/`clear todo` | 分类→逐个完成 | `.agents/skills/clear-todo/SKILL.md` |
-| `发布新版本`/`release` | 统一执行 `pnpm release` | `scripts/release.sh`（见 `.agents/skills/release/SKILL.md`） |
+| `发布新版本`/`release` | 统一执行 `pnpm release`；版本跟随 `docs/` 最高 `vX.Y.Z-*.md` 文档版本，可跳版本 | `scripts/release.sh`（见 `.agents/skills/release/SKILL.md`） |
 
 ---
 

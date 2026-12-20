@@ -60,45 +60,73 @@ fi
 echo -e "${GREEN}📦 开始版本发布流程...${NC}"
 echo ""
 
-# 1. 获取当前版本
-CURRENT_VERSION=$(node -p "require('./package.json').version")
-echo -e "${GREEN}📌 当前版本: ${CURRENT_VERSION}${NC}"
+version_gt() {
+  node -e 'const a=process.argv[1].split(".").map(Number), b=process.argv[2].split(".").map(Number); const i=a.findIndex((n,i)=>n!==b[i]); process.exit(i>=0 && a[i]>b[i] ? 0 : 1)' "$1" "$2"
+}
 
-# 2. 计算新版本号
+# 1. 获取当前版本与 docs/ 最高文档版本
+CURRENT_VERSION=$(node -p "require('./package.json').version")
+DOC_VERSION=$(node -e '
+const fs = require("fs");
+const versions = fs.readdirSync("docs")
+  .map(name => /^v(\d+\.\d+\.\d+)-.*\.md$/.exec(name))
+  .filter(Boolean)
+  .map(match => match[1]);
+const compare = (a, b) => {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i];
+  return 0;
+};
+versions.sort(compare);
+process.stdout.write(versions.length ? versions[versions.length - 1] : "");
+')
+echo -e "${GREEN}📌 当前版本: ${CURRENT_VERSION}${NC}"
+if [[ -n "$DOC_VERSION" ]]; then
+  echo -e "${GREEN}📄 文档最高版本: v${DOC_VERSION}${NC}"
+fi
+
+# 2. 计算新版本号：跟随 docs/ 最高版本，可跳过中间版本
 IFS='.' read -r -a VERSION_PARTS <<< "$CURRENT_VERSION"
 MAJOR=${VERSION_PARTS[0]}
 MINOR=${VERSION_PARTS[1]}
 PATCH=${VERSION_PARTS[2]}
 
 if [[ "$VERSION_TYPE" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-  IFS='.' read -r -a TARGET_PARTS <<< "$VERSION_TYPE"
-  MAJOR=${TARGET_PARTS[0]}
-  MINOR=${TARGET_PARTS[1]}
-  PATCH=${TARGET_PARTS[2]}
-else
-case $VERSION_TYPE in
-  major)
-    MAJOR=$((MAJOR + 1))
-    MINOR=0
-    PATCH=0
-    ;;
-  minor)
-    MINOR=$((MINOR + 1))
-    PATCH=0
-    ;;
-  patch)
-    PATCH=$((PATCH + 1))
-    ;;
-  *)
-    echo -e "${RED}❌ 无效的版本类型: $VERSION_TYPE${NC}"
-    echo "   支持的类型: patch, minor, major"
+  NEW_VERSION="$VERSION_TYPE"
+  if [[ -n "$DOC_VERSION" ]] && version_gt "$DOC_VERSION" "$NEW_VERSION"; then
+    echo -e "${RED}❌ 目标版本 ${NEW_VERSION} 低于 docs/ 最高文档版本 v${DOC_VERSION}${NC}"
+    echo "   发布版本需跟随文档版本，可显式指定 v${DOC_VERSION} 或更高版本"
     exit 1
-    ;;
-esac
+  fi
+else
+  case $VERSION_TYPE in
+    major)
+      MAJOR=$((MAJOR + 1))
+      MINOR=0
+      PATCH=0
+      ;;
+    minor)
+      MINOR=$((MINOR + 1))
+      PATCH=0
+      ;;
+    patch)
+      PATCH=$((PATCH + 1))
+      ;;
+    *)
+      echo -e "${RED}❌ 无效的版本类型: $VERSION_TYPE${NC}"
+      echo "   支持的类型: patch, minor, major"
+      exit 1
+      ;;
+  esac
+  NEW_VERSION="$MAJOR.$MINOR.$PATCH"
+  if [[ -n "$DOC_VERSION" ]] && version_gt "$DOC_VERSION" "$NEW_VERSION"; then
+    echo "📄 文档已到 v${DOC_VERSION}，跳过 v${NEW_VERSION}，发布会使用 v${DOC_VERSION}"
+    NEW_VERSION="$DOC_VERSION"
+  fi
 fi
 
-NEW_VERSION="$MAJOR.$MINOR.$PATCH"
-if ! node -e 'const a=process.argv[1].split(".").map(Number), b=process.argv[2].split(".").map(Number); const i=a.findIndex((n,i)=>n!==b[i]); process.exit(i>=0 && a[i]>b[i] ? 0 : 1)' "$NEW_VERSION" "$CURRENT_VERSION"; then
+if ! version_gt "$NEW_VERSION" "$CURRENT_VERSION"; then
   echo "目标版本必须高于当前版本"; exit 1
 fi
 if git rev-parse -q --verify "refs/heads/v$NEW_VERSION" >/dev/null || git rev-parse -q --verify "refs/tags/v$NEW_VERSION" >/dev/null; then
