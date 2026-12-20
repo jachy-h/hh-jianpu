@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.3] - 2026-12-20
+
 ### Fixed
 - 修复 `/score` 播放区域时值排版下节奏线未按实际时值宽度绘制的问题：每拍宽度恢复与时值坐标一致，相邻拍首尾相接。
 
