@@ -11,6 +11,7 @@ import Tooltip from '../ui/Tooltip';
 import { formatRecordingDuration, formatRecordingTime } from '../../services/recording';
 import { scoreRecording } from '../../services/recordingScore';
 import { RECORDING_DELETE_COPY } from '../../services/recordingDeleteConfig';
+import { RECORDING_PITCH_LEGEND } from './recordingPitchLegendConfig';
 import { RECORDING_TOO_SHORT_COPY, recordingScoreSummary } from '../../services/recordingScoreConfig';
 import {
   KEY_OPTIONS,
@@ -110,7 +111,7 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
   }, [deleteMenu]);
 
   // MediaRecorder 的 webm 在部分浏览器里 duration 为 Infinity，
-  // 不能等 timeupdate 里的 duration 校验通过才上报进度，否则蓝线不会前进。
+  // 不能等 timeupdate 里的 duration 校验通过才上报进度，否则偏差竖线不会前进。
   useEffect(() => {
     if (!playing) return;
     let frame = 0;
@@ -551,9 +552,19 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
           </Button>
         )}
         {(isRecording || activeClipId) && (
-          <div className="flex flex-wrap gap-x-3 rounded-md border border-divider bg-paper px-2 py-1 text-xs text-secondary">
-            <span className="inline-flex items-center gap-1"><span aria-hidden="true" className="w-3 border-t-2 border-dashed border-success" />目标音高</span>
-            <span className="inline-flex items-center gap-1"><span aria-hidden="true" className="w-3 border-t-2 border-link" />实测音高</span>
+          <div className="flex flex-wrap gap-x-3 gap-y-0.5 rounded-md border border-divider bg-paper px-2 py-1 text-xs text-secondary">
+            <span className="inline-flex items-center gap-1">
+              <span aria-hidden="true" className="w-3 border-t-[3px] border-dashed border-success" />
+              {RECORDING_PITCH_LEGEND.target}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <svg aria-hidden="true" width="16" height="12" viewBox="0 0 16 12" className="shrink-0" fill="none">
+                <path d="M1 7 L4 3 L9 4.5 L15 7 Z" className="fill-warning" fillOpacity="0.35" />
+                <path d="M1 7 L4 3 L9 4.5 L15 7" className="stroke-warning" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M0 7 H16" className="stroke-success" strokeWidth="1.8" strokeDasharray="3 2.5" strokeLinecap="round" />
+              </svg>
+              {RECORDING_PITCH_LEGEND.actual}
+            </span>
           </div>
         )}
         {!hideSavedClips && visibleClips.map(clip => (
@@ -766,7 +777,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
         <div className="overflow-y-auto p-5">
           <h2 id="recording-layout-title" className="text-base font-semibold">建议使用「时值排版」录音</h2>
           <p className="mt-2 text-sm leading-relaxed text-played">
-            时值排版的横向间距与实际时值成比例，录制结束后的音高线会更容易和节奏对齐。
+            时值排版的横向间距与实际时值成比例，录制结束后的音高色带会更容易和节奏对齐。
             是否立即切换？
           </p>
           <div className="mt-5 flex justify-end gap-2">

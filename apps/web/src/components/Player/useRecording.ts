@@ -85,7 +85,7 @@ export interface RecordingResultState {
 export interface RecordingController {
   readonly phase: RecordingPhase;
   readonly clips: RecordingClip[];
-  /** 当前在谱面显示蓝绿线、并在列表中高亮的录音。 */
+  /** 当前在谱面显示目标音高与偏差竖线、并在列表中高亮的录音。 */
   readonly activeClipId: string | null;
   readonly elapsedSec: number;
   /** 最近一次录音的评分结果，用于评分动效。 */
@@ -609,7 +609,7 @@ export function useRecording(): RecordingController {
     });
   }, [pitchOverlay, setActiveClip]);
 
-  /** 不试听，只切换谱面上的蓝绿线；没有音高轨迹的旧录音无法显示。 */
+  /** 不试听，只切换谱面上的音高叠加层；没有音高轨迹的旧录音无法显示。 */
   const selectClip = useCallback((clip: RecordingClip) => {
     if (phaseRef.current !== 'idle' || clip.pitchTrack.length === 0) return;
     setActiveClip(clip.id);
@@ -654,7 +654,7 @@ export function useRecording(): RecordingController {
   // 已选目录但权限缺失时，给按钮上方一个重新授权入口。
   useEffect(() => { void checkDirectoryPermission(); }, [checkDirectoryPermission, scoreId]);
 
-  // 底部常规播放一开始（含预备拍倒计时和音频准备）就退出录音选中：隐藏蓝绿线并取消高亮。
+  // 底部常规播放一开始（含预备拍倒计时和音频准备）就退出录音选中：隐藏音高叠加层并取消高亮。
   useEffect(() => {
     if (phaseRef.current !== 'idle') return;
     if (status !== 'playing' && countdownValue === 0 && !isLoading) return;
