@@ -1,13 +1,14 @@
+import { createTimbrePlayer } from '../services/timbrePlayer';
 import { LabHeader } from '../components/Labs/LabHeader';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Pause, Play } from 'lucide-react';
 import { parse, scheduleNotes } from '@hh-jianpu/core';
-import { Player } from '../adapters/audio/synth';
+import type { Player } from '../adapters/audio/synth';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { getStorageLocation } from '../services/storageLocation';
 import { getFilesystemSyncError, loadMyScores, scanScoresFromFileSystem } from '../services/myScores';
-import { families, LAB_INSTRUMENTS, presets } from '../services/labTimbres';
+import { families, presets } from '../services/labTimbres';
 import Select from '../components/ui/Select';
 import { Button, Input } from '../components/ui/shadcn';
 import './labs.css';
@@ -90,7 +91,7 @@ const TimbreLabPage: React.FC = () => {
     const token = isCurrent ? request.current : ++request.current;
     let player = playerRef.current;
     if (!player) {
-      player = new Player({ instruments: LAB_INSTRUMENTS });
+      player = createTimbrePlayer();
       player.setMetronomeEnabled(false);
       playerRef.current = player;
     }

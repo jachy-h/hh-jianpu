@@ -225,8 +225,8 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   );
 
   const firstNote = useMemo(
-    () => layout.allNotes.find(position => position.note.type === 'note' || position.note.type === 'rest') ?? layout.allNotes[0],
-    [layout]
+    () => layout.allNotes.find(position => (!loopSelection?.endMeasure || position.measureNumber === loopSelection.startMeasure) && (position.note.type === 'note' || position.note.type === 'rest')) ?? layout.allNotes[0],
+    [layout, loopSelection]
   );
   const countInActive = countInRemaining > 0 && countInTotal > 0 && Boolean(firstNote);
 

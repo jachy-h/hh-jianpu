@@ -1,3 +1,4 @@
+import { SCORE_FONT_RANGE } from '../../services/playbackPreferences';
 import { PlaybackSettings } from './PlaybackSettings';
 import { LoopPracticeControl } from './LoopPracticeControl';
 import { Button } from '../ui/shadcn';
@@ -352,10 +353,10 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                   </fieldset>
                 ) : null}
           >
-            <div className="grid gap-5 sm:grid-cols-2 [&>fieldset:first-child]:sm:col-span-2">
+            <div className="grid gap-5">
           <fieldset>
               <legend className="mb-2 text-sm font-semibold">{STAFF_SHEET_COPY.label}</legend>
-              <div className="grid grid-cols-3 gap-2 sm:max-w-md">
+              <div className="grid grid-cols-3 gap-2">
                 {(['jianpu', 'staff', 'both'] as const).map(mode => (
                   <Button variant="unstyled" size={null}
                     key={mode}
@@ -396,6 +397,12 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                         </Button>
                       ))}
                     </div>
+                  <label className="mt-3 flex items-center gap-3 text-sm">
+                    自定义
+                    <input type="range" {...SCORE_FONT_RANGE} value={noteFontSize}
+                      className="min-w-0 flex-1 accent-link" onChange={event => onNoteFontSizeChange(event.target.valueAsNumber)} />
+                    <span className="tabular-nums text-link">{noteFontSize} px</span>
+                  </label>
                   </fieldset>
                 )}
                 {!staffActive ? (

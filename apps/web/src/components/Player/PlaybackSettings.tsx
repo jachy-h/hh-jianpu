@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Music2, PanelsTopLeft, X } from 'lucide-react';
-import { PLAYBACK_INSTRUMENTS } from '../../services/timbres';
+import { InstrumentPicker } from './InstrumentPicker';
 import { Button } from '../ui/shadcn';
 
 interface Props {
@@ -66,10 +66,10 @@ export function PlaybackSettings(props: Props) {
         <Button variant="unstyled" size={null} type="button" aria-label="关闭设置" onClick={props.onClose}
           className="rounded-lg p-2 text-secondary hover:bg-canvas"><X size={18} /></Button>
       </div>
-      <div key={String(layout)} className="min-h-0 overflow-y-auto p-4 sm:p-6">
+      <div key={String(layout)} className="hh-panel-enter sm:h-[min(60dvh,26rem)] min-h-0 overflow-y-auto [scrollbar-gutter:stable] p-4 sm:p-6">
         {props.summary && <p className="mb-3 truncate text-xs text-played">{props.summary}</p>}
         {layout ? props.children : (
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-5">
+          <div className="grid min-w-0 items-start gap-4 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-4">
             <label className="flex flex-col justify-between gap-2 text-sm font-medium">
               <span className="flex justify-between">播放速度<strong className="tabular-nums text-link">{bpm} BPM</strong></span>
               <input className="h-11 w-full cursor-pointer accent-link" type="range" min={40} max={240}
@@ -77,11 +77,10 @@ export function PlaybackSettings(props: Props) {
             </label>
             <Choices label="练习倍速" values={[0.5, 0.75, 1, 1.25, 1.5]} selected={practiceSpeed}
               change={props.onPracticeSpeedChange} format={speed => speed + '×'} />
-            <Choices label="音色" values={PLAYBACK_INSTRUMENTS.map(item => item.id)} selected={props.instrumentId}
-              change={props.onInstrumentChange} format={id => PLAYBACK_INSTRUMENTS.find(item => item.id === id)?.label ?? id} />
+            <InstrumentPicker value={props.instrumentId} change={props.onInstrumentChange} />
             <Choices label="预备拍" values={[0, 4, 8, 16]} selected={props.playDelay}
               change={props.onPlayDelayChange} format={beats => beats ? beats + ' 拍' : '无'} />
-            <div className="grid grid-cols-2 items-center gap-3 border-t border-divider pt-4 text-sm sm:col-span-2 sm:gap-6">
+            <div className="grid grid-cols-2 items-center gap-3 border-t border-divider pt-3 text-sm sm:col-span-2 sm:gap-6">
               <label className="flex cursor-pointer items-center gap-2">
                 <input type="checkbox" className="h-4 w-4 accent-link" checked={!props.metronomeEnabled}
                   onChange={event => props.onMetronomeEnabledChange?.(!event.target.checked)} />

@@ -22,12 +22,12 @@ export const TimeScoreView: React.FC<TimeScoreViewProps> = ({ annotations, ...pr
   const showRhythm = compact && annotations.rhythm;
   const catBelowRhythm = showRhythm && showDefaultTimeCursor && Boolean(props.readPlaybackPosition);
   const layoutTransform = useCallback<NonNullable<ScoreViewProps['layoutTransform']>>(
-    layout => spaceAnnotations(layout, showSolfege, showRhythm, catBelowRhythm ? RHYTHM_CURSOR_SPACE : 0),
-    [showSolfege, showRhythm, catBelowRhythm],
+    layout => spaceAnnotations(layout, showSolfege, showRhythm, catBelowRhythm ? RHYTHM_CURSOR_SPACE : 0, score, noteFontSize),
+    [showSolfege, showRhythm, catBelowRhythm, score, noteFontSize],
   );
   const renderTimeCursor = useCallback<NonNullable<ScoreViewProps['renderTimeCursor']>>(
-    (position, layout) => <RhythmCursor score={score} layout={layout} position={position} />,
-    [score],
+    (position, layout) => <RhythmCursor noteFontSize={noteFontSize} score={score} layout={layout} position={position} />,
+    [score, noteFontSize],
   );
   const renderOverlay = useCallback<NonNullable<ScoreViewProps['notationOverlay']>>(
     layout => <ScoreAnnotations layout={layout} noteFontSize={noteFontSize} score={score} showSolfege={showSolfege} showRhythm={showRhythm}

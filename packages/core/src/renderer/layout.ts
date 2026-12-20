@@ -171,7 +171,7 @@ export function createLayout(score: Score, config: Partial<LayoutConfig> = {}): 
         allNotes.push(position);
         return position;
       });
-      measures.push({ measure, x: currentX, y: lineY, width, notes, lyrics: calculateLyricsPositions(measure, notes, lineY, cfg) });
+      measures.push({ measure, x: currentX, y: lineY, height: lineHeight, width, notes, lyrics: calculateLyricsPositions(measure, notes, lineY, cfg) });
       currentX += width;
     }
     layoutWidth = Math.max(layoutWidth, currentX + cfg.marginLeft);

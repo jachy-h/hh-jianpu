@@ -180,7 +180,9 @@ describe('播放音色偏好', () => {
   });
 
   it('正式播放的可选音色直接来自 Labs 音色目录', async () => {
-    const { PLAYBACK_INSTRUMENTS, SELECTABLE_TIMBRES } = await import('../services/timbres');
+    const { HOME_PRESETS, PLAYBACK_INSTRUMENTS, SELECTABLE_TIMBRES } = await import('../services/timbres');
+    const { LAB_INSTRUMENTS } = await import('../services/labTimbres');
+    [0, 24, 40].forEach((program, i) => expect(HOME_PRESETS[i].load).toBe(LAB_INSTRUMENTS[program].load));
     expect(PLAYBACK_INSTRUMENTS.map(instrument => instrument.label)).toEqual(['钢琴', '古典吉他', '小提琴']);
     SELECTABLE_TIMBRES.forEach(({ voice }, index) => expect(PLAYBACK_INSTRUMENTS[index]).toBe(voice));
   });

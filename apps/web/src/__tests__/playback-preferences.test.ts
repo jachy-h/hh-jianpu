@@ -24,6 +24,8 @@ describe('时值排版显示偏好', () => {
 
   it('区分自动字号与用户选定的演奏字号', () => {
     expect(loadScoreFontSize()).toBeNull();
+    saveScoreFontSize(27);
+    expect(loadScoreFontSize()).toBe(27);
     saveScoreFontSize(36);
     expect(loadScoreFontSize()).toBe(36);
     storage.setItem('hh-jianpu:score-font-size', '旧值');
