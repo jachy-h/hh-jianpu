@@ -1,0 +1,99 @@
+import { useState, type ReactNode } from 'react';
+import { Music2, PanelsTopLeft, X } from 'lucide-react';
+import { PLAYBACK_INSTRUMENTS } from '../../services/timbres';
+import { Button } from '../ui/shadcn';
+
+interface Props {
+  titleId: string;
+  summary?: string;
+  onClose: () => void;
+  tempo: number;
+  practiceSpeed: number;
+  onTempoChange?: (value: number) => void;
+  onPracticeSpeedChange?: (value: number) => void;
+  instrumentId: string;
+  onInstrumentChange?: (id: string) => void;
+  playDelay: number;
+  onPlayDelayChange: (beats: number) => void;
+  metronomeEnabled: boolean;
+  onMetronomeEnabledChange?: (enabled: boolean) => void;
+  setKeyContainer: (element: HTMLDivElement | null) => void;
+  annotations: ReactNode;
+  voices: ReactNode;
+  children: ReactNode;
+}
+
+function Choices<T extends number | string>({ label, values, selected, change, format }: {
+  label: string;
+  values: readonly T[];
+  selected: T;
+  change?: (value: T) => void;
+  format: (value: T) => string;
+}) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-sm font-medium">{label}</legend>
+      <div className="grid grid-flow-col auto-cols-fr gap-1 rounded-lg bg-canvas p-1">
+        {values.map(value => (
+          <Button key={value} variant="unstyled" size={null} type="button"
+            aria-pressed={selected === value} onClick={() => change?.(value)}
+            className="min-h-9 rounded-md text-sm tabular-nums text-secondary hover:text-link aria-pressed:bg-paper aria-pressed:font-semibold aria-pressed:text-link aria-pressed:shadow-sm">
+            {format(value)}
+          </Button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function PlaybackSettings(props: Props) {
+  const [layout, setLayout] = useState(false);
+  const { tempo, practiceSpeed } = props;
+  const bpm = Math.round(tempo * practiceSpeed);
+  return (
+    <>
+      <div className="flex shrink-0 items-center justify-between border-b border-divider px-4 sm:px-6">
+        <h2 id={props.titleId} className="sr-only">播放与排版设置</h2>
+        <div className="flex gap-6" role="group" aria-label="设置分类">
+          {[{ label: '播放设置', Icon: Music2 }, { label: '谱面排版', Icon: PanelsTopLeft }].map(({ label, Icon }, index) => (
+            <Button key={label} variant="unstyled" size={null} type="button" aria-pressed={layout === Boolean(index)}
+              onClick={() => setLayout(Boolean(index))}
+              className="flex items-center gap-2 border-b-2 border-transparent py-4 text-sm font-semibold text-secondary aria-pressed:border-link aria-pressed:text-link">
+              <Icon size={16} />{label}
+            </Button>
+          ))}
+        </div>
+        <Button variant="unstyled" size={null} type="button" aria-label="关闭设置" onClick={props.onClose}
+          className="rounded-lg p-2 text-secondary hover:bg-canvas"><X size={18} /></Button>
+      </div>
+      <div key={String(layout)} className="min-h-0 overflow-y-auto p-4 sm:p-6">
+        {props.summary && <p className="mb-3 truncate text-xs text-played">{props.summary}</p>}
+        {layout ? props.children : (
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-5">
+            <label className="flex flex-col justify-between gap-2 text-sm font-medium">
+              <span className="flex justify-between">播放速度<strong className="tabular-nums text-link">{bpm} BPM</strong></span>
+              <input className="h-11 w-full cursor-pointer accent-link" type="range" min={40} max={240}
+                value={bpm} onChange={event => props.onTempoChange?.(Number(event.target.value) / practiceSpeed)} />
+            </label>
+            <Choices label="练习倍速" values={[0.5, 0.75, 1, 1.25, 1.5]} selected={practiceSpeed}
+              change={props.onPracticeSpeedChange} format={speed => speed + '×'} />
+            <Choices label="音色" values={PLAYBACK_INSTRUMENTS.map(item => item.id)} selected={props.instrumentId}
+              change={props.onInstrumentChange} format={id => PLAYBACK_INSTRUMENTS.find(item => item.id === id)?.label ?? id} />
+            <Choices label="预备拍" values={[0, 4, 8, 16]} selected={props.playDelay}
+              change={props.onPlayDelayChange} format={beats => beats ? beats + ' 拍' : '无'} />
+            <div className="grid grid-cols-2 items-center gap-3 border-t border-divider pt-4 text-sm sm:col-span-2 sm:gap-6">
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" className="h-4 w-4 accent-link" checked={!props.metronomeEnabled}
+                  onChange={event => props.onMetronomeEnabledChange?.(!event.target.checked)} />
+                节拍器静音
+              </label>
+              <div className="flex items-center justify-between gap-1">录音调号<div ref={props.setKeyContainer} /></div>
+            </div>
+            {props.voices}
+            {props.annotations && <div className="sm:col-span-2">{props.annotations}</div>}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

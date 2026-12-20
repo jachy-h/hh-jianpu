@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import appVersion from './vite-plugin-app-version';
@@ -55,8 +56,10 @@ export default defineConfig({
   },
   resolve: {
     dedupe: ['react', 'react-dom'],
-    alias: {
-      '@': '/src',
-    },
+    alias: [
+      { find: /^@hh-jianpu\/core$/, replacement: fileURLToPath(new URL('../../packages/core/src/index.ts', import.meta.url)) },
+      { find: /^@hh-jianpu\/score-view$/, replacement: fileURLToPath(new URL('../../packages/score-view/src/index.ts', import.meta.url)) },
+      { find: '@', replacement: '/src' },
+    ],
   }
 });

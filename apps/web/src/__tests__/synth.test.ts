@@ -68,6 +68,15 @@ describe('Player lifecycle and musical timing', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); audio.events.length = 0; audio.draw.length = 0; });
   afterEach(() => { vi.useRealTimers(); });
 
+  it('adds the requested silent beats after a practice loop', async () => {
+    const player = makePlayer();
+    player.setLoopRange({ startMeasure: 1, endMeasure: 1 });
+    player.setLoopGapBeats(2);
+    await player.play();
+    expect(audio.transport.setLoopPoints).toHaveBeenCalledWith('0i', '1152i');
+    player.dispose();
+  });
+
   it('reports continuous written positions through pause, repeat and selection loops', async () => {
     const player = new Player();
     player.loadScore(parse('Q ||: 1 2 | 3 4 :|| 5 6 |').score!);

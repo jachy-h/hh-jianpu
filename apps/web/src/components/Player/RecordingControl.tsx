@@ -328,6 +328,7 @@ export interface RecordingControlHandle {
 }
 
 interface RecordingControlProps {
+  readonly keyContainer?: HTMLDivElement | null;
   readonly layoutMode: 'natural' | 'aligned' | 'time';
   readonly onLayoutModeChange: (mode: 'natural' | 'aligned' | 'time') => void;
   readonly controlRef?: React.Ref<RecordingControlHandle>;
@@ -341,7 +342,7 @@ interface KeyPromptState {
 }
 
 /** 播放栏里的录音按钮：静音播放曲谱动画，同时录制麦克风；完成的片段在按钮上方试听/删除。 */
-const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayoutModeChange, controlRef }) => {
+const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layoutMode, onLayoutModeChange, controlRef }) => {
   const {
     phase,
     clips,
@@ -575,6 +576,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        {keyContainer && createPortal(
         <Tooltip
           content={isRecording ? `本次按 ${displayedInstrumentKey} 调录音` : `当前乐器 ${displayedInstrumentKey} 调，点击切换`}
           placement="top"
@@ -588,7 +590,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ layoutMode, onLayou
           >
             {displayedInstrumentKey} 调
           </Button>
-        </Tooltip>
+        </Tooltip>, keyContainer)}
         <ButtonTip
           type="button"
           onClick={handleRecordClick}

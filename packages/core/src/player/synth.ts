@@ -70,6 +70,7 @@ export class Player {
   private _tempo: number = 120;
   private _status: PlaybackStatus = 'idle';
   private _metronomeEnabled: boolean = true; // 默认启用节拍器
+  private loopGapBeats = 0;
   private _loopRange: MeasureLoopRange | null = null;
   private warmupTimeoutId: (() => void) | null = null;
   private warmupGeneration = 0;
@@ -314,6 +315,14 @@ export class Player {
     this._metronomeEnabled = enabled;
   }
 
+  getLoopGapBeats(): number {
+    return this.loopGapBeats;
+  }
+
+  setLoopGapBeats(beats: number): void {
+    this.loopGapBeats = Number.isFinite(beats) ? Math.max(0, beats) : 0;
+  }
+
   setLoopRange(range: MeasureLoopRange | null): void {
     this._loopRange = range;
   }
@@ -355,7 +364,7 @@ export class Player {
         return;
       }
       if (this.runtime) {
-        this.runtime.click(523.25, runtime.now(), true);
+        if (this._metronomeEnabled) this.runtime.click(523.25, runtime.now(), true);
       }
       this.onBeat?.(currentBeat, 4);
       onBeat?.(currentBeat);
@@ -472,7 +481,7 @@ export class Player {
     if (range && segment) {
       transport.setLoopPoints(
         beatToTransportTime(delayBeats),
-        beatToTransportTime(delayBeats + loopDurationBeats)
+        beatToTransportTime(delayBeats + loopDurationBeats + this.loopGapBeats)
       );
       transport.loop = true;
     }
@@ -502,6 +511,13 @@ export class Player {
         for (const event of this.soundingNotes.keys()) this.endNote(event, time);
       };
       transport.onLoop(this.loopEndHandler);
+    }
+
+    if (range && segment && this.loopGapBeats > 0) {
+      transport.schedule(time => {
+        if (generation !== this.playbackGeneration) return;
+        for (const event of this.soundingNotes.keys()) this.endNote(event, time);
+      }, beatToTransportTime(delayBeats + loopDurationBeats));
     }
 
     // 同一拍点只产生一次 UI 更新；使用每个声部最近的记谱事件，包含延音线和休止。
@@ -534,10 +550,11 @@ export class Player {
 
     // === 节拍器调度（与音符共用同一 Transport，不互相干扰） ===
     // 每个小节按自己的拍号生成拍点，变拍后重音自动回到新小节第一拍。
-    if (this._metronomeEnabled && this._score && this.runtime) {
+    if (this._score && this.runtime) {
       for (const click of createMetronomeClicks(this._score, this.playbackMeasures)) {
         const callback = (time: number) => {
-          runtime.click(click.downbeat ? 1500 : 1000, time, click.downbeat);
+          if (generation !== this.playbackGeneration) return;
+          if (this._metronomeEnabled) runtime.click(click.downbeat ? 1500 : 1000, time, click.downbeat);
           // UI 回调：在主线程触发
           runtime.draw.schedule(() => {
             if (generation === this.playbackGeneration && this._status === 'playing') {

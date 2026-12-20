@@ -1,7 +1,9 @@
+import { DEFAULT_INSTRUMENT_ID } from '../../services/timbres';
+import { PlaybackSettings } from './PlaybackSettings';
+import { LoopPracticeControl } from './LoopPracticeControl';
 import { Button } from '../ui/shadcn';
 import React, { useState } from 'react';
 import type { PlaybackStatus } from '@hh-jianpu/core';
-import { PLAYBACK_INSTRUMENTS } from '../../services/timbres';
 import Modal from '../ui/Modal';
 import Tooltip from '../ui/Tooltip';
 import RecordingControl, { type RecordingControlHandle } from './RecordingControl';
@@ -11,8 +13,6 @@ import { getPlaybackArea } from '../../services/playbackFocus';
 import { TimeAnnotationsControl } from './TimeAnnotationsControl';
 import { STAFF_SHEET_COPY } from '../../features/staff-view/formal';
 
-const DELAY_BEATS = [0, 4, 8, 16] as const;
-const PRACTICE_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5] as const;
 const MOBILE_FONT_SIZES = [
   { label: '小', value: 18 },
   { label: '标准', value: 24 },
@@ -114,20 +114,7 @@ const StopIcon: React.FC = () => (
   </svg>
 );
 
-const ChevronUpIcon: React.FC = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-    <path d="m6 15 6-6 6 6" />
-  </svg>
-);
 
-const LoopIcon: React.FC = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M17 2l4 4-4 4" />
-    <path d="M3 11V9a4 4 0 0 1 4-4h14" />
-    <path d="M7 22l-4-4 4-4" />
-    <path d="M21 13v2a4 4 0 0 1-4 4H3" />
-  </svg>
-);
 
 const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
   playButtonRef,
@@ -139,7 +126,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
   isLoading = false,
   instrumentProgress = null,
   isUsingFallbackInstrument = false,
-  instrumentId,
+  instrumentId = DEFAULT_INSTRUMENT_ID,
   onInstrumentChange,
   playDelay,
   isMetronomeActive = false,
@@ -179,6 +166,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
   scoreTitle,
   scoreMeta,
 }) => {
+  const [keyContainer, setKeyContainer] = useState<HTMLDivElement | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const orientationLock = useOrientationLock();
 
@@ -197,7 +185,8 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
   const handlePlayClick = () => {
     if (isMetronomeActive) onPlay();
     else if (isPlaying) onPause();
-    else onPlay();
+    else if (status === 'paused') onPlay();
+    else setSettingsOpen(true);
   };
 
   const playLabel = isLoading
@@ -267,7 +256,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
           </div>
 
           <div className="flex items-center gap-1">
-            <RecordingControl layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} controlRef={recordingControlRef} />
+            <RecordingControl keyContainer={keyContainer} layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} controlRef={recordingControlRef} />
             <Tooltip
               content={instrumentProgress !== null ? `音色准备中 ${instrumentProgress}%` : playLabel}
               placement="top"
@@ -334,33 +323,8 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
           </div>
 
           <div className="flex shrink-0 items-center justify-self-end gap-1">
-            {onToggleLoopMode && (
-              <Tooltip content={loopModeActive ? '退出循环练习' : '开启循环练习'} placement="top">
-                <Button variant="unstyled" size={null}
-                  type="button"
-                  onClick={onToggleLoopMode}
-                  aria-pressed={loopModeActive}
-                  aria-label={loopModeActive ? '退出循环练习' : '开启循环练习'}
-                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition-colors ${
-                    loopModeActive
-                      ? 'selected-control'
-                      : 'secondary-control'
-                  }`}
-                >
-                  <LoopIcon />
-                </Button>
-              </Tooltip>
-            )}
-            <Tooltip content="展开演奏控制" placement="top">
-              <Button variant="outline" size={null}
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl secondary-control"
-                aria-label="展开演奏控制"
-              >
-                <ChevronUpIcon />
-              </Button>
-            </Tooltip>
+            {onToggleLoopMode && <LoopPracticeControl active={loopModeActive} onToggle={onToggleLoopMode} />}
+
           </div>
         </div>
       </div>
@@ -369,31 +333,50 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         labelledBy="mobile-transport-title"
-        className="max-w-none !m-0 !mt-auto !max-h-[88dvh] !w-full !rounded-b-none !rounded-t-2xl"
+        className="!top-auto !bottom-0 !translate-y-0 max-w-none !m-0 !mt-auto !max-h-[88dvh] !w-full !rounded-b-none !rounded-t-2xl"
         returnFocus={getPlaybackArea}
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-divider px-5 pb-3 pt-2">
-          <div className="min-w-0">
-            <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-divider" aria-hidden="true" />
-            <h2 id="mobile-transport-title" className="truncate text-lg font-semibold">
-              {scoreTitle || '演奏控制'}
-            </h2>
-            <p className="mt-1 truncate font-mono text-xs text-played">
-              {scoreMeta || sheetSummary}
-              {` · ${currentMeasure || 0}/${totalMeasures || 0} 小节`}
-            </p>
-          </div>
-          <Button variant="outline" size={null}
-            type="button"
-            aria-label="关闭演奏控制"
-            onClick={() => setSettingsOpen(false)}
-            className="secondary-control rounded px-2 py-1"
+        {settingsOpen && (
+          <PlaybackSettings
+            titleId="mobile-transport-title"
+            summary={[scoreTitle, scoreMeta || sheetSummary].filter(Boolean).join(' · ')}
+            onClose={() => setSettingsOpen(false)}
+            tempo={tempo} practiceSpeed={practiceSpeed}
+            onTempoChange={onTempoChange} onPracticeSpeedChange={onPracticeSpeedChange}
+            instrumentId={instrumentId} onInstrumentChange={onInstrumentChange}
+            playDelay={playDelay} onPlayDelayChange={onPlayDelayChange}
+            metronomeEnabled={metronomeEnabled} onMetronomeEnabledChange={onMetronomeEnabledChange}
+            setKeyContainer={setKeyContainer}
+            annotations={sheetMode === 'jianpu' && (
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">跟谱标注</legend>
+                <TimeAnnotationsControl value={timeAnnotations} onChange={onTimeAnnotationsChange} />
+                <p className="text-xs text-played">开启标注后自动使用时值排版。</p>
+              </fieldset>
+            )}
+            voices={voices?.length ? (
+            <fieldset className="border-t border-divider pt-4">
+              <legend className="mb-3 text-sm font-semibold">声部</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {voices.map(voice => {
+                  const muted = mutedVoices.includes(voice.id);
+                  return (
+                    <Button variant="unstyled" size={null}
+                      key={voice.id}
+                      type="button"
+                      aria-pressed={!muted}
+                      onClick={() => onVoiceMutedChange?.(voice.id, !muted)}
+                      className={optionButtonClass(!muted)}
+                    >
+                      {voice.name} · {muted ? '静音' : '发声'}
+                    </Button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : null}
           >
-            ✕
-          </Button>
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
+            <div className="grid gap-5 sm:grid-cols-2 [&>fieldset:first-child]:sm:col-span-2">
           <fieldset>
             <legend className="mb-3 text-sm font-semibold">{STAFF_SHEET_COPY.label}</legend>
             <div className="grid grid-cols-3 gap-2">
@@ -441,84 +424,6 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
               {FOLLOW_MODES.find(mode => mode.value === followMode)?.description}
             </p>
           </fieldset>
-
-          <fieldset>
-            <legend className="mb-3 text-sm font-semibold">节拍器</legend>
-            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-divider px-4 py-3">
-              <span>
-                <span className="block text-sm font-medium">播放时节拍器</span>
-                <span className="mt-1 block text-xs text-played">与音符同时发声，练习时保持速度</span>
-              </span>
-              <input
-                type="checkbox"
-                checked={metronomeEnabled}
-                onChange={event => onMetronomeEnabledChange(event.target.checked)}
-                className="h-4 w-4 accent-link"
-              />
-            </label>
-            <div className="mt-3 flex items-center gap-3 rounded-xl border border-divider px-4 py-3">
-              <span className="text-sm font-medium">速度</span>
-              <input
-                type="range"
-                min={40}
-                max={240}
-                value={tempo}
-                onChange={event => onTempoChange(parseInt(event.target.value, 10))}
-                className="min-w-0 flex-1 accent-link"
-                aria-label="曲谱速度"
-              />
-              <span className="w-10 text-right font-mono text-sm tabular-nums text-ink">{tempo}</span>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="text-xs text-played">练习倍速</span>
-              {PRACTICE_SPEEDS.map(speed => (
-                <Button variant="unstyled" size={null}
-                  key={speed}
-                  type="button"
-                  aria-pressed={practiceSpeed === speed}
-                  onClick={() => onPracticeSpeedChange(speed)}
-                  className={optionButtonClass(practiceSpeed === speed)}
-                >
-                  {speed}×
-                </Button>
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend className="mb-3 text-sm font-semibold">音色</legend>
-            <div className="grid grid-cols-2 gap-2">
-              {PLAYBACK_INSTRUMENTS.map(instrument => (
-                <Button variant="unstyled" size={null}
-                  key={instrument.id}
-                  type="button"
-                  aria-pressed={instrumentId === instrument.id}
-                  onClick={() => onInstrumentChange?.(instrument.id)}
-                  className={optionButtonClass(instrumentId === instrument.id)}
-                >
-                  {instrument.label}
-                </Button>
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend className="mb-3 text-sm font-semibold">预备拍</legend>
-            <div className="grid grid-cols-4 gap-2">
-              {DELAY_BEATS.map(beats => (
-                <Button variant="unstyled" size={null}
-                  key={beats}
-                  type="button"
-                  aria-pressed={playDelay === beats}
-                  onClick={() => onPlayDelayChange(beats)}
-                  className={optionButtonClass(playDelay === beats)}
-                >
-                  {beats ? `${beats}拍` : '无'}
-                </Button>
-              ))}
-            </div>
-          </fieldset>
-
           {!staffActive ? (
             <>
               <fieldset>
@@ -565,9 +470,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                 </div>
               </fieldset>
 
-              {layoutMode === 'time' && sheetMode === 'jianpu' && (
-                <TimeAnnotationsControl value={timeAnnotations} onChange={onTimeAnnotationsChange} />
-              )}
+
               <label className="flex cursor-pointer items-center justify-between gap-4 border-t border-divider pt-4">
                 <span>
                   <span className="block text-sm font-medium">按源码换行</span>
@@ -623,29 +526,6 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
               </label>
             </>
           )}
-
-          {voices?.length ? (
-            <fieldset className="border-t border-divider pt-4">
-              <legend className="mb-3 text-sm font-semibold">声部</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {voices.map(voice => {
-                  const muted = mutedVoices.includes(voice.id);
-                  return (
-                    <Button variant="unstyled" size={null}
-                      key={voice.id}
-                      type="button"
-                      aria-pressed={!muted}
-                      onClick={() => onVoiceMutedChange?.(voice.id, !muted)}
-                      className={optionButtonClass(!muted)}
-                    >
-                      {voice.name} · {muted ? '静音' : '发声'}
-                    </Button>
-                  );
-                })}
-              </div>
-            </fieldset>
-          ) : null}
-
           {orientationLock.supported && (
             <fieldset className="border-t border-divider pt-4">
               <legend className="mb-3 text-sm font-semibold">横屏</legend>
@@ -664,7 +544,12 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
               )}
             </fieldset>
           )}
-
+            </div>
+          </PlaybackSettings>
+        )}
+        <div className="flex shrink-0 justify-end border-t border-divider px-5 py-3">
+          <Button type="button" variant="outline" className="mr-2" onClick={() => setSettingsOpen(false)}>查看谱面</Button>
+          <Button type="button" onClick={() => { onPlay(); setSettingsOpen(false); }}>开始播放</Button>
         </div>
       </Modal>
     </div>

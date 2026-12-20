@@ -1,30 +1,24 @@
+import { PlaybackSettings } from './PlaybackSettings';
+import { LoopPracticeControl } from './LoopPracticeControl';
 import { Button } from '../ui/shadcn';
 import React, { useState } from "react";
-import { MagneticArcMenu } from '../MagneticArcMenu/MagneticArcMenu';
 import RecordingControl, { type RecordingControlHandle } from './RecordingControl';
 import MobilePlayerBar from './MobilePlayerBar';
 import Modal from '../ui/Modal';
 import Tooltip from '../ui/Tooltip';
 import type { PlaybackStatus } from "@hh-jianpu/core";
-import { PLAYBACK_INSTRUMENTS, DEFAULT_INSTRUMENT_ID } from '../../services/timbres';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { DEFAULT_INSTRUMENT_ID } from '../../services/timbres';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { getPlaybackArea } from '../../services/playbackFocus';
 import type { SheetMode, TimeScoreAnnotations } from '../../services/playbackPreferences';
 import { TimeAnnotationsControl } from './TimeAnnotationsControl';
 import { STAFF_SHEET_COPY } from '../../features/staff-view/formal';
 
-const DELAY_BEATS = [0, 4, 8, 16] as const;
 const LAYOUT_OPTIONS = [
   { value: 'natural', label: '自然排版', description: '根据内容和节奏灵活分配空间' },
   { value: 'aligned', label: '小节对齐', description: '各行对应小节和相同拍点对齐' },
   { value: 'time', label: '时值排版', description: '音符间距与时值成比例' },
 ] as const;
-const LAYOUT_LABELS = {
-  natural: '自然排版',
-  aligned: '小节对齐',
-  time: '时值排版',
-} as const;
 const FONT_SIZES = [
   { label: "中杯", value: 18 },
   { label: "大杯", value: 24 },
@@ -145,18 +139,12 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   scoreTitle,
   scoreMeta,
 }) => {
-  const [isPinned, setIsPinned] = useState(pinned);
+  const [keyContainer, setKeyContainer] = useState<HTMLDivElement | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const isDesktop = useMediaQuery('(min-width: 640px)');
   const isMobile = useIsMobile();
-  const isCollapsed = collapsed && !isPinned;
-  const instrumentLabel = isUsingFallbackInstrument
-    ? '临时合成音'
-    : PLAYBACK_INSTRUMENTS.find(instrument => instrument.id === instrumentId)?.label ?? '';
+  const isCollapsed = collapsed && !pinned;
+
   const staffActive = (sheetMode === 'staff' || sheetMode === 'both') && staffCompatible;
-  const settingsSummary = staffActive
-    ? `${sheetMode === 'both' ? STAFF_SHEET_COPY.both : STAFF_SHEET_COPY.staff}·${STAFF_SHEET_COPY.time}`
-    : LAYOUT_LABELS[layoutMode];
 
   if (isMobile) {
     return (
@@ -219,8 +207,10 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
       onPlay();
     } else if (status === "playing") {
       onPause();
-    } else {
+    } else if (status === "paused") {
       onPlay();
+    } else {
+      setSettingsOpen(true);
     }
   };
 
@@ -231,25 +221,10 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         isCollapsed ? "translate-y-full" : "translate-y-0"
       }`}
     >
-      {/* Pin 按钮 */}
-      <Tooltip content={isPinned ? "取消固定" : "固定控制条"} placement="top">
-        <Button variant="unstyled" size={null}
-          onClick={() => setIsPinned(!isPinned)}
-          aria-label={isPinned ? "取消固定控制条" : "固定控制条"}
-          aria-pressed={isPinned}
-          className={`absolute left-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg transition-all duration-300 sm:left-3 ${
-            isPinned ? "selected-control" : "secondary-control"
-          }`}
-        >
-          <svg className="rotate-[-30deg]" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z" />
-          </svg>
-        </Button>
-      </Tooltip>
 
-      {/* 按钮区域右移，留出 pin 按钮空间 */}
-      <div className="ml-8 flex min-w-0 flex-wrap items-center justify-center gap-1.5 sm:gap-4">
-        <RecordingControl layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} controlRef={recordingControlRef} />
+
+      <div className="flex min-w-0 items-center justify-center gap-3 sm:gap-5">
+        <RecordingControl keyContainer={keyContainer} layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} controlRef={recordingControlRef} />
 
         <Tooltip content="停止" placement="top">
           <Button variant="outline" size={null}
@@ -312,70 +287,9 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
           </Button>
         </Tooltip>
 
-        {/* 桌面端常用播放设置；移动端收进右侧设置面板，避免底栏换行过高。 */}
-        {isDesktop && <div className="flex flex-wrap items-center justify-center gap-4">
-          <MagneticArcMenu
-            className="player-arc"
-            triggerAriaLabel={`音色：${instrumentLabel}`}
-            trigger={<span>{`音色 · ${instrumentLabel}`}</span>}
-            items={PLAYBACK_INSTRUMENTS.map(i => ({ id: i.id, label: i.label, icon: i.id === instrumentId ? '✓' : '♫', onClick: () => onInstrumentChange?.(i.id) }))}
-          />
-          <span role="status" className="sr-only">{isUsingFallbackInstrument ? '本次播放使用临时合成音' : ''}</span>
-          <MagneticArcMenu
-            className="player-arc"
-            triggerAriaLabel={`预备拍：${playDelay ? `${playDelay} 拍` : '无'}`}
-            trigger={<><span className="sm:hidden">延迟</span><span className="hidden sm:inline">{`延迟 · ${playDelay ? `${playDelay}拍` : '无'}`}</span></>}
-            items={DELAY_BEATS.map(n => ({ id: String(n), label: n ? `${n}拍` : '无', icon: n === playDelay ? '✓' : '◷', onClick: () => onPlayDelayChange(n) }))}
-          />
-          <MagneticArcMenu
-            className="player-arc"
-            triggerAriaLabel={`字号：${FONT_SIZES.find(i => i.value === noteFontSize)?.label ?? ''}`}
-            trigger={<><span className="sm:hidden">字号</span><span className="hidden sm:inline">{`文字 · ${FONT_SIZES.find(i => i.value === noteFontSize)?.label ?? ''}`}</span></>}
-            items={FONT_SIZES.map(i => ({ id: String(i.value), label: i.label, icon: i.value === noteFontSize ? '✓' : '字', onClick: () => onNoteFontSizeChange(i.value) }))}
-          />
+        {onToggleLoopMode && <LoopPracticeControl active={loopModeActive} onToggle={onToggleLoopMode} />}
 
-          {voices?.map(voice => <Button variant="unstyled" size={null} key={voice.id} type="button"
-            aria-pressed={!mutedVoices.includes(voice.id)}
-            aria-label={`${voice.name}声部${mutedVoices.includes(voice.id) ? '已静音' : '发声中'}`}
-            onClick={() => onVoiceMutedChange?.(voice.id, !mutedVoices.includes(voice.id))}
-            className={`rounded border px-2 py-1 text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${mutedVoices.includes(voice.id) ? 'secondary-control' : 'selected-control'}`}>
-            {voice.name} {mutedVoices.includes(voice.id) ? '静音' : '发声'}
-          </Button>)}
 
-          <Tooltip content="播放与排版设置" placement="top">
-            <Button variant="outline" size={null} type="button" aria-label={`播放与排版设置：${settingsSummary}`} onClick={() => setSettingsOpen(true)}
-              className="rounded-lg secondary-control px-3 py-2 text-xs font-semibold">
-              {settingsSummary}
-            </Button>
-          </Tooltip>
-        </div>}
-
-        <Tooltip content={loopModeActive ? '退出循环练习' : '开启循环练习'} placement="top">
-          <Button variant="unstyled" size={null} type="button" aria-pressed={loopModeActive} onClick={onToggleLoopMode}
-            aria-label={loopModeActive ? '退出循环练习' : '开启循环练习'}
-            className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:h-auto sm:px-3 sm:py-2 ${loopModeActive ? 'selected-control' : 'secondary-control'}`}>
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M17 2l4 4-4 4" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><path d="M7 22l-4-4 4-4" /><path d="M21 13v2a4 4 0 0 1-4 4H3" />
-            </svg>
-            <span className="hidden sm:inline">循环</span>
-          </Button>
-        </Tooltip>
-
-        {/* 移动端设置入口 */}
-        {!isDesktop && <Tooltip content="播放与排版设置" placement="top">
-          <Button variant="outline" size={null}
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label={`播放与排版设置：${settingsSummary}`}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg secondary-control"
-          >
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
-              <circle cx="16" cy="7" r="2" />
-              <circle cx="8" cy="17" r="2" />
-            </svg>
-          </Button>
-        </Tooltip>}
       </div>
 
       {/* 循环段提示浮在底栏上方，不改变底栏高度。 */}
@@ -398,18 +312,48 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         </div>
       )}
 
-      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} labelledBy="layout-settings-title" className="h-[calc(100dvh-2rem)] max-w-md sm:h-fit sm:max-w-2xl" returnFocus={getPlaybackArea}>
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-divider px-5 py-4 sm:px-6">
-          <div>
-            <h2 id="layout-settings-title" className="text-lg font-semibold">播放与排版设置</h2>
-            <p className="mt-1 text-sm text-played">调整音色、准备拍和曲谱显示</p>
-          </div>
-          <Button variant="outline" size={null} type="button" aria-label="关闭设置" onClick={() => setSettingsOpen(false)} className="secondary-control rounded px-2 py-1">✕</Button>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
-          <div className="space-y-5">
-            <fieldset>
+      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} labelledBy="layout-settings-title" className="max-w-2xl" returnFocus={getPlaybackArea}>
+        {settingsOpen && (
+          <PlaybackSettings
+            titleId="layout-settings-title"
+            onClose={() => setSettingsOpen(false)}
+            tempo={tempo} practiceSpeed={practiceSpeed}
+            onTempoChange={onTempoChange} onPracticeSpeedChange={onPracticeSpeedChange}
+            instrumentId={instrumentId} onInstrumentChange={onInstrumentChange}
+            playDelay={playDelay} onPlayDelayChange={onPlayDelayChange}
+            metronomeEnabled={metronomeEnabled} onMetronomeEnabledChange={onMetronomeEnabledChange}
+            setKeyContainer={setKeyContainer}
+            annotations={sheetMode === 'jianpu' && (
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">跟谱标注</legend>
+                <TimeAnnotationsControl value={timeAnnotations} onChange={onTimeAnnotationsChange} />
+                <p className="text-xs text-played">开启标注后自动使用时值排版。</p>
+              </fieldset>
+            )}
+            voices={voices?.length ? (
+                  <fieldset>
+                    <legend className="mb-2 text-sm font-semibold">声部</legend>
+                    <div className="grid grid-cols-3 gap-2">
+                      {voices.map(voice => {
+                        const muted = mutedVoices.includes(voice.id);
+                        return (
+                          <Button variant="unstyled" size={null}
+                            key={voice.id}
+                            type="button"
+                            aria-pressed={!muted}
+                            onClick={() => onVoiceMutedChange?.(voice.id, !muted)}
+                            className={optionButtonClass(!muted)}
+                          >
+                            {voice.name} · {muted ? '静音' : '发声'}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ) : null}
+          >
+            <div className="grid gap-5 sm:grid-cols-2 [&>fieldset:first-child]:sm:col-span-2">
+          <fieldset>
               <legend className="mb-2 text-sm font-semibold">{STAFF_SHEET_COPY.label}</legend>
               <div className="grid grid-cols-3 gap-2 sm:max-w-md">
                 {(['jianpu', 'staff', 'both'] as const).map(mode => (
@@ -436,44 +380,6 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                 <p className="mt-2 text-xs leading-5 text-played">{STAFF_SHEET_COPY.verifyHint}</p>
               )}
             </fieldset>
-
-            <fieldset>
-              <legend className="mb-2 text-sm font-semibold">音色</legend>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                {PLAYBACK_INSTRUMENTS.map(instrument => (
-                  <Button variant="unstyled" size={null}
-                    key={instrument.id}
-                    type="button"
-                    aria-pressed={instrumentId === instrument.id}
-                    onClick={() => onInstrumentChange?.(instrument.id)}
-                    className={optionButtonClass(instrumentId === instrument.id)}
-                  >
-                    {instrument.label}
-                  </Button>
-                ))}
-              </div>
-            </fieldset>
-
-            {/* 桌面端双栏：左侧音色/节奏细项，右侧排版；把原本一长列压成两段。 */}
-            <div className="space-y-5 sm:grid sm:grid-cols-2 sm:gap-x-6 sm:gap-y-5 sm:space-y-0">
-              <div className="space-y-5">
-                <fieldset>
-                  <legend className="mb-2 text-sm font-semibold">预备拍</legend>
-                  <div className="grid grid-cols-4 gap-2">
-                    {DELAY_BEATS.map(beats => (
-                      <Button variant="unstyled" size={null}
-                        key={beats}
-                        type="button"
-                        aria-pressed={playDelay === beats}
-                        onClick={() => onPlayDelayChange(beats)}
-                        className={optionButtonClass(playDelay === beats)}
-                      >
-                        {beats ? `${beats}拍` : '无'}
-                      </Button>
-                    ))}
-                  </div>
-                </fieldset>
-
                 {!staffActive && (
                   <fieldset>
                     <legend className="mb-2 text-sm font-semibold">字号</legend>
@@ -492,31 +398,6 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                     </div>
                   </fieldset>
                 )}
-
-                {voices?.length ? (
-                  <fieldset>
-                    <legend className="mb-2 text-sm font-semibold">声部</legend>
-                    <div className="grid grid-cols-3 gap-2">
-                      {voices.map(voice => {
-                        const muted = mutedVoices.includes(voice.id);
-                        return (
-                          <Button variant="unstyled" size={null}
-                            key={voice.id}
-                            type="button"
-                            aria-pressed={!muted}
-                            onClick={() => onVoiceMutedChange?.(voice.id, !muted)}
-                            className={optionButtonClass(!muted)}
-                          >
-                            {voice.name} · {muted ? '静音' : '发声'}
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-                ) : null}
-              </div>
-
-              <div className="space-y-5">
                 {!staffActive ? (
                   <>
                     <fieldset>
@@ -530,9 +411,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                       </div>
                     </fieldset>
 
-                    {layoutMode === 'time' && sheetMode === 'jianpu' && (
-                      <TimeAnnotationsControl value={timeAnnotations} onChange={onTimeAnnotationsChange} />
-                    )}
+
                     <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-divider px-3 py-2">
                       <span><span className="block text-sm font-medium">按源码换行</span><span className="mt-0.5 block text-xs text-played">保留谱文中指定的换行位置</span></span>
                       <input type="checkbox" checked={respectSourceLineBreaks} onChange={event => onRespectSourceLineBreaksChange(event.target.checked)} className="h-4 w-4 accent-link" />
@@ -566,9 +445,12 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                     </label>
                   </>
                 )}
-              </div>
             </div>
-          </div>
+          </PlaybackSettings>
+        )}
+        <div className="flex shrink-0 justify-end border-t border-divider px-5 py-3">
+          <Button type="button" variant="outline" className="mr-2" onClick={() => setSettingsOpen(false)}>查看谱面</Button>
+          <Button type="button" onClick={() => { onPlay(); setSettingsOpen(false); }}>开始播放</Button>
         </div>
       </Modal>
     </div>

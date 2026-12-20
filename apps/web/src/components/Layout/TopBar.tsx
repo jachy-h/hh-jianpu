@@ -1,3 +1,4 @@
+import { ChevronLeft, Library } from 'lucide-react';
 import { Button } from '../ui/shadcn';
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -53,7 +54,13 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
     >
       {/* 左侧 */}
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        {backTo || onBack ? (
+        {backTo === '/' && !onBack ? (
+          <Link to="/" aria-label="返回我的谱子" className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-secondary hover:bg-selection hover:text-link">
+            <ChevronLeft size={16} aria-hidden />
+            <Library size={18} aria-hidden />
+            <span className="hidden sm:inline">我的谱子</span>
+          </Link>
+        ) : backTo || onBack ? (
           <Button variant="unstyled" size={null}
             onClick={onBack ?? (() => navigate(backTo ?? '/'))}
             className="mr-1 flex shrink-0 items-center gap-1 rounded text-sm text-link transition-colors hover:text-link-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -65,6 +72,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
           </Button>
         ) : null}
 
+        {!backTo && !onBack && <>
         <Tooltip content="右键唤回小黑猫" placement="bottom" disabled={!canWakePet}>
           <Link
             to="/"
@@ -86,6 +94,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
           </Link>
         </Tooltip>
 
+        </>}
         {subtitle && (
           <div className="hidden min-w-0 flex-1 overflow-hidden text-sm sm:block">
             {subtitle}
@@ -95,7 +104,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
 
       {/* 右侧 */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <TopBarActions actions={actions} />
+        <TopBarActions actions={actions} compact={Boolean(backTo || onBack)} />
       </div>
 
       {/* 移动端：副标题/保存状态另起一行，避免挤压 Logo 与操作按钮。 */}

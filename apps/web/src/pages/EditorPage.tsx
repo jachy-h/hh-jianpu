@@ -9,7 +9,6 @@ import { TimeScoreView } from '../features/time-score/TimeScoreView';
 import { DEFAULT_TIME_SCORE_FONT_SIZE } from '../features/time-score/config';
 import PlayerBar from '../components/Player/PlayerBar';
 import type { RecordingControlHandle } from '../components/Player/RecordingControl';
-import Metronome from '../components/Player/Metronome';
 import { getPitchOverlayStore } from '../services/pitchOverlay';
 import { ResizablePanels } from '../components/ResizablePanels';
 import { ImageImportButton } from '../components/ImageImport/ImageImportButton';
@@ -210,9 +209,10 @@ const EditorPage: React.FC = () => {
   const pendingEntryFocusRef = useRef(true);
   const sync = useScoreSourceSync(score, source);
   const [respectSourceLineBreaks, setRespectSourceLineBreaks] = useState(true);
-  const [layoutMode, setLayoutMode] = useState<'natural' | 'aligned' | 'time'>('natural');
-  const [sheetMode, setSheetMode] = useState<SheetMode>(loadSheetMode);
   const [timeAnnotations, setTimeAnnotations] = useState(loadTimeScoreAnnotations);
+  const [layoutMode, setLayoutMode] = useState<'natural' | 'aligned' | 'time'>(() =>
+    timeAnnotations.solfege || timeAnnotations.rhythm ? 'time' : 'natural');
+  const [sheetMode, setSheetMode] = useState<SheetMode>(loadSheetMode);
   const timeJianpu = layoutMode === 'time' && sheetMode === 'jianpu';
   const jianpuNoteFontSize = timeJianpu && isMobile && !hasCustomNoteFontSize
     ? DEFAULT_TIME_SCORE_FONT_SIZE : noteFontSize;
@@ -406,6 +406,7 @@ const EditorPage: React.FC = () => {
   const handleTimeAnnotationsChange = (value: TimeScoreAnnotations) => {
     const measure = isMobile && followMode === 'manual' ? browseMeasure : currentAnchorMeasure();
     locateAt(measure ?? currentAnchorMeasure());
+    if (value.solfege || value.rhythm) setLayoutMode('time');
     setTimeAnnotations(value);
     saveTimeScoreAnnotations(value);
   };
@@ -413,6 +414,11 @@ const EditorPage: React.FC = () => {
   const handleLayoutModeChange = (next: typeof layoutMode) => {
     if (next === layoutMode) return;
     locateAt(currentAnchorMeasure());
+    if (next !== 'time' && (timeAnnotations.solfege || timeAnnotations.rhythm)) {
+      const cleared = { solfege: false, rhythm: false };
+      setTimeAnnotations(cleared);
+      saveTimeScoreAnnotations(cleared);
+    }
     setLayoutMode(next);
   };
 
@@ -757,7 +763,7 @@ const EditorPage: React.FC = () => {
         ) : (
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {(communityTitle ?? score?.metadata.title) && (
-              <span className="min-w-0 max-w-full truncate text-sm text-played">— {communityTitle ?? score?.metadata.title}</span>
+              <span className="min-w-0 max-w-full truncate border-l border-divider pl-3 text-sm font-semibold text-ink">{communityTitle ?? score?.metadata.title}</span>
             )}
             {communityTags.length > 0 && <CommunityTagList tags={communityTags} />}
             {playbackError && (
@@ -776,7 +782,7 @@ const EditorPage: React.FC = () => {
               <span className="text-xs text-secondary animate-pulse">保存中…</span>
             )}
             {saveStatus === 'saved' && !isAutoSaving && (
-              <span className="text-xs text-success">浏览器已保存</span>
+              <span className="text-xs text-success">已保存</span>
             )}
             {saveErrorStatus}
             {filesystemSync.status === 'saving' && (
@@ -935,10 +941,6 @@ const EditorPage: React.FC = () => {
           />
         )}
 
-        {/* 桌面端悬浮节拍器；移动端收进演奏控制面板。 */}
-        {!isMobile && (
-          <Metronome tempo={Math.round(tempo * practiceSpeed)} status={playbackStatus} onTempoChange={(bpm) => setTempo(bpm / practiceSpeed)} practiceSpeed={practiceSpeed} onPracticeSpeedChange={setPracticeSpeed} />
-        )}
       </main>
 
 

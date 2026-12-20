@@ -121,13 +121,19 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
         : onMeasureClick ? `选择第 ${measure.number} 小节` : undefined}
       className={onMeasureClick || onMeasureLongPress ? 'cursor-pointer' : undefined}
     >
+      {isLoopSelected && (
+        <g pointerEvents="none">
+          <rect x={x} y={y} width={width} height={measureHeight} fill={SCORE_COLORS.outline} opacity={0.12} />
+          <line x1={x} x2={x + width} y1={y + measureHeight} y2={y + measureHeight} stroke={SCORE_COLORS.outline} strokeWidth={2} />
+        </g>
+      )}
       {isCurrentMeasure && (
         <rect data-current-measure={measure.number} x={x + 1} y={y} width={Math.max(0, width - 2)} height={highlightHeight}
           rx={4} fill={SCORE_COLORS.currentMeasure} pointerEvents="none" />
       )}
       {(onMeasureClick || isLoopSelected) && (
         <rect x={x} y={y} width={width} height={measureHeight} rx={4} fill="transparent" pointerEvents={onMeasureClick ? undefined : "none"}
-          stroke={isLoopSelected ? SCORE_COLORS.outline : undefined} strokeDasharray={isLoopSelected ? '5 3' : undefined} />
+        />
       )}
       {/* 小节线（右侧） */}
       <line
