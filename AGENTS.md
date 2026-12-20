@@ -83,7 +83,7 @@ pnpm lint         # Lint 检查
 ## Avoid
 
 - 不要主动提交commit, 只有在用户要求时才会提交
-- 不要绕过 `pnpm release` 手工改版本号、打标签或推送发布
+- 不要绕过 `pnpm release` 手工改版本号、创建版本分支或推送发布
 
 ## 本地开发服务与端口
 

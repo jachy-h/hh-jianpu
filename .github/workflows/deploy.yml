@@ -1,10 +1,10 @@
 name: Deploy to GitHub Pages
 
-# 只有版本标签会触发 Web 构建和部署；普通提交、PR 和手动操作都不触发。
+# 只有 vx.y.z 格式的版本分支会触发 Web 构建和部署；普通提交、PR、标签和手动操作都不触发。
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - 'v*.*.*'
 
 permissions:
   contents: read

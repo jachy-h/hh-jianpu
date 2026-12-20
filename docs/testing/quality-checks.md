@@ -2,7 +2,7 @@
 
 ## 常规检查
 
-在工作区根目录使用 `pnpm lint`、`pnpm build`、`pnpm check:boundaries`、`pnpm test` 和 `pnpm audit:minitool`。PR 和主分支执行同一组检查，版本标签触发部署。[质量工作流](../../.github/workflows/quality.yml)
+在工作区根目录使用 `pnpm lint`、`pnpm build`、`pnpm check:boundaries`、`pnpm test` 和 `pnpm audit:minitool`。PR 和主分支执行同一组检查，版本分支触发部署。[质量工作流](../../.github/workflows/quality.yml)
 
 ## 图片识谱
 

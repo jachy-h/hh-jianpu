@@ -408,8 +408,8 @@ export function createLayout(score: Score, config?: Partial<LayoutConfig>): Scor
 pnpm release [patch|minor|major|X.Y.Z] [--yes] [--issue=N]
 ```
 
-- 该命令对应 `scripts/release.sh`，会依次完成：确认版本号 → 工作区有改动时询问是否先提交 → 更新版本文件与 CHANGELOG → 质量门禁 → 构建 → 提交、打标签并推送 `origin`。
-- **禁止**手工修改版本号、手工打标签或手工推送来绕过该命令；需要调整发布流程时修改 `scripts/release.sh`，并同步更新本节与 `.agents/skills/release/SKILL.md`。
+- 该命令对应 `scripts/release.sh`，会依次完成：确认版本号 → 工作区有改动时询问是否先提交 → 更新版本文件与 CHANGELOG → 质量门禁 → 构建 → 提交、创建版本分支并推送 `origin`。
+- **禁止**手工修改版本号、手工创建版本分支或手工推送来绕过该命令；需要调整发布流程时修改 `scripts/release.sh`，并同步更新本节与 `.agents/skills/release/SKILL.md`。
 - `scripts/release.ts` 是已废弃的旧流程，不要再使用或扩展。
 - `--yes` 仅用于自动化 / CI；人工发布不要加，保留版本号和提交确认。
 

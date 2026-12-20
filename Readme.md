@@ -30,7 +30,7 @@
 
 ## 🚀 快速开始
 
-日常质量检查覆盖 PR 和主分支提交。标签部署使用独立工作流。[质量检查](.github/workflows/quality.yml)
+日常质量检查覆盖 PR 和主分支提交。版本分支部署使用独立工作流。[质量检查](.github/workflows/quality.yml)
 
 ### 安装依赖
 
@@ -67,7 +67,7 @@ pnpm build
 
 ### 自动部署
 
-只有推送 `v*` 版本标签才会触发 GitHub Actions：依次运行 lint、共享包构建、测试、模块边界检查、Web 构建，并部署到 GitHub Pages。普通提交、PR 和手动操作都不会触发。
+只有推送 `vx.y.z` 格式的版本分支（例如 `v0.28.2`）才会触发 GitHub Actions：依次运行 lint、共享包构建、测试、模块边界检查、Web 构建，并部署到 GitHub Pages。普通提交、PR、标签和手动操作都不会触发。
 
 ---
 

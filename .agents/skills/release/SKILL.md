@@ -1,6 +1,6 @@
 ---
 name: release
-description: "创建版本发布 - 确认版本号、处理工作区改动、更新版本与 CHANGELOG、测试、构建、打标签并推送"
+description: "创建版本发布 - 确认版本号、处理工作区改动、更新版本与 CHANGELOG、测试、构建、创建版本分支并推送"
 compatibility: copilot,opencode,qwen,claude
 metadata:
   audience: maintainers
@@ -9,11 +9,11 @@ metadata:
 
 # Release Skill - 版本发布
 
-自动化版本发布流程：确认版本号 → 处理工作区改动 → 更新版本与 CHANGELOG → 质量门禁 → 构建 → 提交、打标签并推送到 `origin`。
+自动化版本发布流程：确认版本号 → 处理工作区改动 → 更新版本与 CHANGELOG → 质量门禁 → 构建 → 提交、创建版本分支并推送到 `origin`。
 
 ## 什么时候使用
 
-- 用户说「发布新版本 / 发版 / release」时，统一执行本流程，不要手工改版本号或单独打标签
+- 用户说「发布新版本 / 发版 / release」时，统一执行本流程，不要手工改版本号或单独创建版本分支
 - `skill: release patch` — 补丁版本（如 1.0.0 → 1.0.1）
 - `skill: release minor` — 小版本（如 1.0.0 → 1.1.0）
 - `skill: release major` — 大版本（如 1.0.0 → 2.0.0）
@@ -40,7 +40,7 @@ metadata:
 # 指定目标版本并关联 issue
 ./scripts/release.sh 0.7.1 --yes --issue=3
 
-# 只本地提交和打标签，不推送（发布前验证）
+# 只本地提交和创建版本分支，不推送（发布前验证）
 ./scripts/release.sh [patch|minor|major] --no-push
 ```
 
@@ -53,8 +53,8 @@ metadata:
 6. 运行完整质量门禁（`pnpm lint`、`pnpm build:core`、`pnpm test`）
 7. 构建项目（`pnpm build`）
 8. 提交版本文件，生成 `chore: release vX.Y.Z`；`--issue=N` 将 `Refs #N` 写入提交正文
-9. 打标签 `vX.Y.Z`
-10. 推送当前分支与标签到 `origin`；传入 `--no-push` 时跳过推送，只保留本地 commit 与标签
+9. 创建版本分支 `vX.Y.Z`
+10. 推送当前分支与版本分支到 `origin`；传入 `--no-push` 时跳过推送，只保留本地 commit 与版本分支
 
 ### 步骤 3：确认推送结果
 
@@ -62,7 +62,7 @@ metadata:
 
 ```bash
 git push origin <branch>
-git push origin v{x.y.z}
+git push origin refs/heads/v{x.y.z}
 ```
 
 ---
@@ -79,13 +79,13 @@ git push origin v{x.y.z}
 1. 测试失败脚本会中止，修复后从步骤 2 重新运行
 2. `--yes` 标志供 AI Agent 或 CI 使用，人工发布建议不加，方便确认版本号；该模式不会自动提交工作区改动
 3. 大版本发布前与团队确认
-4. 推送失败时，提交和标签已在本地生成；处理远端冲突后重新执行推送命令即可
-5. `--no-push` 用于本地验证发布流程；确认 commit 和标签无误后，再手动执行 `git push --atomic origin <branch> vX.Y.Z`
+4. 推送失败时，提交和版本分支已在本地生成；处理远端冲突后重新执行推送命令即可
+5. `--no-push` 用于本地验证发布流程；确认 commit 和版本分支无误后，再手动执行 `git push --atomic origin <branch> refs/heads/vX.Y.Z`
 
 ## 撤销发布
 
 ```bash
-git tag -d v{x.y.z}
-git push origin :refs/tags/v{x.y.z}
+git branch -D v{x.y.z}
+git push origin :refs/heads/v{x.y.z}
 git reset --hard HEAD~1
 ```

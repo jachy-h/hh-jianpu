@@ -4,9 +4,9 @@
 # 用法: ./scripts/release.sh [patch|minor|major|X.Y.Z] [--yes] [--issue=N] [--no-push]
 #
 # 流程：确认版本号 → 处理未提交内容 → 更新版本/CHANGELOG → 质量门禁 → 构建
-#      → 提交并打标签 → 推送分支与标签到 origin。
+#      → 提交并创建版本分支 → 推送分支与版本分支到 origin。
 # 工作区有未提交内容时会询问是否先提交；--yes 模式不会自动提交，直接中止。
-# --no-push 只完成本地提交和打标签，不推送，适合发布前本地验证。
+# --no-push 只完成本地提交和版本分支，不推送，适合发布前本地验证。
 
 set -e
 
@@ -101,8 +101,8 @@ NEW_VERSION="$MAJOR.$MINOR.$PATCH"
 if ! node -e 'const a=process.argv[1].split(".").map(Number), b=process.argv[2].split(".").map(Number); const i=a.findIndex((n,i)=>n!==b[i]); process.exit(i>=0 && a[i]>b[i] ? 0 : 1)' "$NEW_VERSION" "$CURRENT_VERSION"; then
   echo "目标版本必须高于当前版本"; exit 1
 fi
-if git rev-parse -q --verify "refs/tags/v$NEW_VERSION" >/dev/null; then
-  echo "标签 v$NEW_VERSION 已存在"; exit 1
+if git rev-parse -q --verify "refs/heads/v$NEW_VERSION" >/dev/null || git rev-parse -q --verify "refs/tags/v$NEW_VERSION" >/dev/null; then
+  echo "版本分支 v$NEW_VERSION 已存在"; exit 1
 fi
 # 先确认发布说明完整，避免改完版本号才发现缺少说明。
 node <<'NODE'
@@ -221,23 +221,23 @@ if [[ -n "$ISSUE_REFERENCE" ]]; then
 else
   git commit -m "chore: release v${NEW_VERSION}"
 fi
-git tag "v${NEW_VERSION}"
+git branch "v${NEW_VERSION}"
 
-echo -e "${GREEN}✅ Git commit + tag 完成${NC}"
+echo -e "${GREEN}✅ Git commit + 版本分支完成${NC}"
 echo ""
 
-# 13. 推送分支与标签（原子推送，避免只推上去一半）
+# 13. 推送分支与版本分支（原子推送，避免只推上去一半）
 if [[ "$NO_PUSH" == true ]]; then
   echo -e "${YELLOW}⏭️  已跳过推送（--no-push）${NC}"
   echo ""
-  echo "📋 本地 commit 和标签 v${NEW_VERSION} 已就绪，确认无误后手动推送："
-  echo "   git push --atomic origin ${BRANCH} v${NEW_VERSION}"
+  echo "📋 本地 commit 和版本分支 v${NEW_VERSION} 已就绪，确认无误后手动推送："
+  echo "   git push --atomic origin ${BRANCH} refs/heads/v${NEW_VERSION}"
   echo ""
 else
   echo -e "${GREEN}🚀 推送到 origin/${BRANCH}...${NC}"
-  git push --atomic origin "$BRANCH" "v${NEW_VERSION}"
+  git push --atomic origin "$BRANCH" "refs/heads/v${NEW_VERSION}"
 
-  echo -e "${GREEN}✅ 代码与标签已推送到远程${NC}"
+  echo -e "${GREEN}✅ 代码与版本分支已推送到远程${NC}"
   echo ""
 fi
 
@@ -247,7 +247,7 @@ if [[ "$NO_PUSH" == true ]]; then
 else
   echo -e "${GREEN}🎉 版本 ${NEW_VERSION} 发布完成！${NC}"
   echo ""
-  echo "📋 已推送 origin/${BRANCH} 和标签 v${NEW_VERSION}"
-  echo "   （标签会触发 Web 构建和部署）"
+  echo "📋 已推送 origin/${BRANCH} 和版本分支 v${NEW_VERSION}"
+  echo "   （版本分支会触发 Web 构建和部署）"
 fi
 echo ""
