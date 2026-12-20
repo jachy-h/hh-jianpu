@@ -1,0 +1,101 @@
+.lab-shell .folk-studio {
+  flex: none;
+  padding: clamp(18px, 3vw, 40px);
+  background: white;
+  color: #20324b;
+  border: 1px solid #e2e7ef;
+  border-radius: 18px;
+  box-shadow: 0 6px 24px #22375806;
+  --ink: #2459db;
+  --line: #e3e9f2;
+}
+.folk-toolbar, .folk-source, .folk-toolbar label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.folk-toolbar select { background: #fff; border-radius: 8px; height: 38px; min-width: 176px; }
+.folk-toolbar > button:last-child { margin-left: auto; }
+.folk-paper {
+  position: relative;
+  margin: 22px 0 30px;
+  padding: 18px 12%;
+  border-block: 1px solid var(--line);
+  background: linear-gradient(180deg,#f9fbff,white);
+}
+.folk-key, .folk-beat {
+  position: absolute;
+  top: 18px;
+  font: 15px Georgia, serif;
+  color: #596c89;
+}
+.folk-key { left: 16px; }
+.folk-beat { right: 16px; }
+.folk-notes {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 8px;
+  max-width: 590px;
+  margin: auto;
+  align-items: end;
+}
+.folk-notes button { position: relative; border-radius: 0; }
+.folk-notes button::before {
+  content: '';
+  position: absolute;
+  inset: 42% 8% 0;
+  border-radius: 12px;
+  z-index: -1;
+}
+.folk-notes button { isolation: isolate; }
+.folk-notes button:hover, .folk-notes button[aria-pressed=true] { background: transparent; }
+.folk-notes button:hover::before { background: #f1f5fc; }
+.folk-notes button[aria-pressed=true]::before { background: #eaf1ff; box-shadow: inset 0 -3px var(--ink); }
+.folk-controls .folk-panel {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  grid-template-rows: auto 1fr auto;
+  gap: 18px 0;
+  border: none;
+  padding: 0;
+  max-height: none;
+  overflow: visible;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.folk-controls .folk-tabs, .folk-controls .folk-choices { padding-right: 24px; gap: 6px; }
+.folk-controls .folk-tabs strong { font-weight: 600; }
+.folk-controls .folk-tabs strong { width: 100%; font-size: 16px; margin-bottom: 10px; }
+.folk-controls .folk-panel button { padding: 7px 11px; border-radius: 7px; }
+.folk-controls button[aria-pressed=true] { background: #eaf1ff; color: var(--ink); }
+.folk-controls .folk-choices { grid-area: 2 / 1; margin: 0; align-content: start; gap: 10px; }
+.folk-controls .folk-choices button { padding: 11px 16px; border: 1px solid var(--line); font-size: 16px; }
+.folk-controls .folk-choices button[aria-pressed=true] { border-color: #9bbaff; }
+.folk-controls .folk-current, .folk-controls .folk-sliders {
+  border: none;
+  padding: 0 0 0 30px;
+  border-left: 1px solid var(--line);
+}
+.folk-controls .folk-current { grid-area: 1 / 2; align-content: start; }
+.folk-controls .folk-current::before { content: '调整符号'; width: 100%; font-weight: 600; font-size: 16px; margin-bottom: 10px; }
+.folk-controls .folk-sliders { grid-area: 2 / 2; gap: 18px 24px; }
+.folk-sliders input { accent-color: #285de0; }
+.folk-controls .folk-sliders label { display: grid; grid-template-columns: 1fr auto; color: #51627b; font-size: 13px; }
+.folk-controls .folk-sliders input { grid-area: 2 / 1 / 3 / 3; width: 100%; height: 12px; cursor: pointer; }
+.folk-controls .folk-sliders span { color: var(--ink); }
+.folk-controls p { grid-area: 3 / 1 / 4 / 3; color: #65758c; font-size: 13px; }
+.folk-source { margin-top: 24px; padding: 14px 18px; background: #f5f7fb; border-radius: 10px; font-size: 14px; }
+.folk-source code { flex: 1; min-width: 140px; color: #445572; }
+.folk-source button { color: var(--ink); }
+.folk-source [role=status]:empty { display: none; }
+@media (max-width: 850px) {
+  .folk-controls .folk-panel { display: flex; flex-direction: column; }
+  .folk-controls .folk-panel > div { padding: 0; border: none; }
+  .folk-controls .folk-current { border-top: 1px solid var(--line) !important; padding-top: 16px !important; }
+  .folk-paper { padding: 24px 0 10px; }
+  .folk-key, .folk-beat { top: 8px; font-size: 12px; }
+  .folk-toolbar label { width: 100%; }
+  .folk-toolbar select { flex: 1; min-width: 0; }
+  .folk-notes { gap: 0; }
+}

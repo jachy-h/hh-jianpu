@@ -1,3 +1,4 @@
+import { writeFolk } from '../folk.js';
 import type { Note, Score, KeyName, FluteFingering } from '../types/index.js';
 import type { LyricsSyllable } from '../types/index.js';
 import { FLUTE_FINGERING_LOWEST_NOTE, KEY_SEMITONE_OFFSET } from '../types/index.js';
@@ -109,7 +110,7 @@ function formatNote(note: Note): string {
   const dot = note.dot ? '.' : '';
   const ornament = note.isGrace ? '^' : note.trillType === 'single' ? '~' : note.trillType === 'double' ? '~~' : note.trillType === 'lower' ? '~.' : '';
   const articulation = note.articulation === 'staccatissimo' ? '!' : '';
-  return `${ornament}${accidental}${note.pitch}${octaveMark}${duration}${dot}${articulation}`;
+  return `${ornament}${accidental}${note.pitch}${octaveMark}${duration}${dot}${articulation}${note.folk?.map(writeFolk).join('') ?? ''}`;
 }
 
 function formatRest(element: { type: 'rest'; duration: { base: number; dots: number } }): string {

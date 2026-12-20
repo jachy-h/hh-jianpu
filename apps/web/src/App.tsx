@@ -23,6 +23,7 @@ const RecordingResultLabPage = lazy(() => import('./pages/RecordingResultLabPage
 const ArtworkStudioLabPage = lazy(() => import('./pages/ArtworkStudioLabPage'));
 const LayoutLabPage = lazy(() => import('./pages/LayoutLabPage'));
 const BeatVisualizerLabPage = lazy(() => import('./pages/BeatVisualizerLabPage'));
+const FolkLabPage = lazy(() => import('./pages/FolkLabPage'));
 const TimbreLabPage = lazy(() => import('./pages/TimbreLabPage'));
 const MusicSymbolLabPage = lazy(() => import('./pages/MusicSymbolLabPage'));
 const StaffLabPage = lazy(() => import('./pages/StaffLabPage'));
@@ -90,6 +91,7 @@ const App: React.FC = () => {
         <Route path="/labs" element={<Suspense fallback={<div role="status">加载中…</div>}><LabsPage /></Suspense>} />
         <Route path="/labs/staff" element={<Suspense fallback={<LoadingState label="正在打开五线谱…" />}><StaffLabPage /></Suspense>} />
         <Route path={SOLFEGE_LAB_PATH} element={<Suspense fallback={<LoadingState label={SOLFEGE_LAB_COPY.loading} />}><SolfegeLabPage /></Suspense>} />
+        <Route path="/labs/folk" element={<Suspense fallback={<LoadingState label="正在打开民乐符号…" />}><FolkLabPage /></Suspense>} />
         <Route path="/labs/timbres" element={<Suspense fallback={<div>加载中…</div>}><TimbreLabPage /></Suspense>} />
         <Route path="/labs/recognition" element={<Suspense fallback={<div>加载中…</div>}><RecognitionLabPage /></Suspense>} />
         <Route path="/labs/harmonica" element={<Navigate to="/labs/instruments" replace />} />

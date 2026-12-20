@@ -78,6 +78,7 @@ export interface Note extends SourceMappedElement, GroupedElement {
   /** 波音类型：single=单波音(~)，double=复波音(~~)，lower=下波音(~.) */
   trillType?: 'single' | 'double' | 'lower';
   /** 短顿音：保留记谱时值，只缩短实际发声时长 */
+  folk?: import('../folk.js').FolkMark[];
   articulation?: 'staccatissimo';
   /** 连音组ID（用于渲染连音线beam），相同ID的音符共享一条横线 */
   beamGroup?: number;

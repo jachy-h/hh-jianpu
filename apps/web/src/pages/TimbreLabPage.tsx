@@ -137,7 +137,7 @@ const TimbreLabPage: React.FC = () => {
   const jpwAction = previewAction(preset);
   return (
     <main className="lab-shell labs-page">
-      <LabHeader title="音色" description="增强版 SF2 · 16 类乐器与音效 · 128 种音色" />
+      <LabHeader actions={<Link className="text-sm text-link hover:underline" to="/labs/folk">民乐符号 ↗</Link>} title="音色" description="增强版 SF2 · 16 类乐器与音效 · 128 种音色" />
       <section className="labs-content lab-body timbre-browser">
         <div className="timbre-toolbar">
           <div className="timbre-score">

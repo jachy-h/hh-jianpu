@@ -32,6 +32,7 @@ const experiments: readonly Experiment[] = [
   { path: RESULT_LAB_PATH, title: RESULT_LAB_TITLE, description: RESULT_LAB_DESCRIPTION, tag: 'LAYOUT', cover: 'result' },
   { path: '/labs/instruments', title: '乐器跟谱', description: '跟着简谱试听、看指法，用麦克风练习口琴、洞箫和笛子的音准。', tag: 'MUSIC', cover: 'instruments' },
   { path: '/labs/transpose', title: '移调与调号转换', description: '比较升调、降调与保持音高的调号转换。', tag: 'NOTATION', cover: 'transpose' },
+  { path: '/labs/folk', title: '民乐符号', description: '点选音符，标注弓法、指法和演奏技法，试听轻奏与重音。', tag: 'MUSIC', cover: 'folk' },
   { path: '/labs/timbres', title: '音色', description: '选择本地曲谱，试听钢琴、口琴、古典吉他和小提琴。', tag: 'MUSIC', cover: 'timbres' },
   { path: '/labs/recognition', title: '图片识谱', description: '粘贴或拖入简谱图片，用 Docker 在本机运行识谱容器完成转写。', tag: 'NOTATION', cover: 'recognition' },
   { path: '/labs/layout', title: '曲谱排版', description: '调节自然、对齐与时值排版参数，实时预览并复制配置。', tag: 'NOTATION', cover: 'layout' },

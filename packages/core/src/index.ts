@@ -1,3 +1,4 @@
+export * from './folk.js';
 export { getScoreVoices, durationInBeats, isLyricNote, getMeasureTimeSignatures } from './music.js';
 export { parse } from './parser/index.js';
 export { createLayout } from './renderer/index.js';

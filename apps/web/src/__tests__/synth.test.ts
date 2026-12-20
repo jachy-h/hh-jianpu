@@ -197,6 +197,19 @@ describe('Player lifecycle and musical timing', () => {
     expect(audio.transport.stop).toHaveBeenCalledOnce();
   });
 
+  it.each([['轻奏', 0.58], ['重音', 1.18], ['推弓', undefined]] as const)('passes %s dynamics to the voice', async (name, velocity) => {
+    const voice = { noteOn: vi.fn(), noteOff: vi.fn(), releaseAll: vi.fn(), dispose: vi.fn() };
+    const player = new Player({ instruments: [{ id: 'folk', label: '民乐', load: async () => ({
+      createVoice: () => voice, dispose: vi.fn(),
+    }) }] });
+    player.loadScore(parse('1{' + name + '} 2 3 4 |').score!);
+    player.setMetronomeEnabled(false);
+    await player.play();
+    audio.events[0].callback(0);
+    expect(voice.noteOn.mock.calls[0][0].velocity).toBe(velocity);
+    player.dispose();
+  });
+
   it('sends noteOff at the full prolongation tick and follows a changed tempo instead of fixing seconds at onset', async () => {
     const voice = { noteOn: vi.fn(), noteOff: vi.fn(), releaseAll: vi.fn(), dispose: vi.fn() };
     const player = new Player({ instruments: [{ id: 'event-test', label: '事件测试', load: async () => ({

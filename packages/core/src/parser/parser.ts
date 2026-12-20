@@ -1,3 +1,4 @@
+import { readFolk, folkGroups } from '../folk.js';
 // ============================================================
 // Parser — 将 Token 流解析为 Score AST
 // ============================================================
@@ -567,6 +568,21 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
         break;
       }
 
+      case 'FOLK': {
+        const last = currentNotes[currentNotes.length - 1];
+        const mark = readFolk(token.value);
+        if (mark && last?.type === 'note' && last.sourceRange?.to === token.offset &&
+            (last.folk?.length ?? 0) < 4 && !last.folk?.some(item => item.name === mark.name ||
+              (folkGroups.力度.includes(item.name) && folkGroups.力度.includes(mark.name)))) {
+          (last.folk ??= []).push(mark);
+          last.sourceRange.to += token.value.length;
+        } else {
+          errors.push({ message: '请检查民乐符号和参数，须紧跟音符，最多四个且不可重复或叠加力度',
+            position: { line: token.line, column: token.column, offset: token.offset }, length: token.value.length });
+        }
+        i++;
+        break;
+      }
       case 'STACCATO': {
         errors.push({
           message: '短顿音标记 ! 必须紧随一个有效音符',

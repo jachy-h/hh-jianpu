@@ -257,6 +257,7 @@ const HelpPage: React.FC = () => {
                     <p><code>[5 6 7 1']</code> 用方括号标前奏、过门或尾奏，谱面显示为小括号，且不占歌词位；圆滑线仍用 <code>( )</code>，两者可嵌套如 <code>[(5 3) 2]</code>。</p>
                     <ul className="list-disc space-y-1 pl-5">
                       <li><code>v</code> 或 <code>V</code>：换气，不占拍，可写在小节线旁。</li>
+                      <li>在源码中点击音符，打开「民乐符号」添加指法、技法或力度。例 <code>{'5{推弓}{轻奏}'}</code>。每音最多四个，轻奏与重音互斥。拖动滑块可调整偏移、大小与角度。JPW 播放时仅力度标记改变音量。<Link to="/labs/folk" className="underline">试用民乐符号</Link></li>
                       <li><code>5!</code>：短顿音，占拍不变，发声更短（原时长的四分之一）。</li>
                       <li><code>^3/ 5</code>：在 5 前加倚音 3；倚音必须带 / 或 //，从主音借时。</li>
                       <li><code>~1</code> 单波音、<code>~~2</code> 复波音、<code>~.3</code> 下波音，占拍不变。</li>

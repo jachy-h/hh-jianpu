@@ -1,0 +1,14 @@
+@media (prefers-reduced-motion: no-preference) {
+  .folk-enter {
+    animation: folk-reveal 170ms ease-out;
+  }
+
+  .folk-panel button {
+    transition: background-color 150ms, color 150ms, border-color 150ms;
+  }
+}
+
+@keyframes folk-reveal {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}

@@ -1,3 +1,4 @@
+import { folkVelocity } from '../folk.js';
 // ============================================================
 // Player — 共享播放编排，平台副作用通过 Runtime 注入
 // ============================================================
@@ -247,6 +248,7 @@ export class Player {
     previous?.voice.noteOff(previous.id, time);
     const id = `${this.playbackGeneration}:${++this.noteSequence}`;
     voice.noteOn({ id, frequency: event.frequency, resumed: resumed || event.continuationFrequency !== undefined,
+      ...(event.note.type === 'note' && event.note.folk ? { velocity: folkVelocity(event.note) } : {}),
       staccato: event.note.type === 'note' && event.note.articulation === 'staccatissimo' }, time);
     this.soundingNotes.set(event, { id, voice });
   }

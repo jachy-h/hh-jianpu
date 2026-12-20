@@ -1,3 +1,4 @@
+import { folkLayout } from '@hh-jianpu/core';
 import React from 'react';
 import { createNoteMetrics, lineCountForBase, lineOffset, lowOctaveOffset } from '@hh-jianpu/core';
 import type { NoteElement } from '@hh-jianpu/core';
@@ -185,6 +186,12 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
       )}
 
       {/* 短顿音实心倒三角 */}
+      {note.type === 'note' && folkLayout(note, metrics.fontSize).map(mark => (
+        <text key={mark.name} fill={fillColor} textAnchor="middle" dominantBaseline="central"
+          fontSize={mark.size} transform={'translate(' + (x + mark.x) + ' ' + (y + mark.y) + ') rotate(' + mark.angle + ')'}>
+          {mark.name}
+        </text>
+      ))}
       {note.type === 'note' && note.articulation === 'staccatissimo' && (
         <path
           d={`M ${x - metrics.fontSize * 0.25},${y - metrics.articulation.topOffset} L ${x + metrics.fontSize * 0.25},${y - metrics.articulation.topOffset} L ${x},${y - metrics.articulation.topOffset + metrics.fontSize * 0.35} Z`}

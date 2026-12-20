@@ -18,6 +18,7 @@ export type TokenType =
   | 'OCTAVE_DOWN'    // , (低八度标记)
   | 'UNDERLINE'      // / (减时线)
   | 'DOT'            // . 后缀（附点）
+  | 'FOLK'
   | 'STACCATO'       // ! 短顿音后缀
   | 'SHARP'          // #
   | 'FLAT'           // b (在音符前)
@@ -254,6 +255,14 @@ export function tokenize(source: string): Token[] {
         continue;
       }
 
+      if (ch === '{') {
+        const value = lineContent.slice(i).match(/^[{][^{} |]*[}]?/)![0];
+        tokens.push({ type: 'FOLK', value, line, column, offset: baseOffset + i, hasSpaceBefore: hasSpaceBeforeNext });
+        i += value.length - 1;
+        column += value.length;
+        hasSpaceBeforeNext = false;
+        continue;
+      }
       // 反复记号必须优先于普通小节线按最长匹配识别。
       if (lineContent.startsWith(':||:', i)) {
         tokens.push({ type: 'REPEAT_BOTH', value: ':||:', line, column, offset: baseOffset + i, hasSpaceBefore: hasSpaceBeforeNext });

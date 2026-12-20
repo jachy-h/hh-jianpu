@@ -2,6 +2,8 @@
 // Editor.tsx — 基于 CodeMirror 6 的简谱编辑器
 // ============================================================
 
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { FolkPanel } from './FolkPanel';
 import { Button } from '../ui/shadcn';
 import React, { useEffect, useRef, useState } from 'react';
 import type { ParseError } from '@hh-jianpu/core';
@@ -225,6 +227,9 @@ function formatDelay(ms: number): string {
 const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, clearSelectionToken, focusRequest, scrollToLine, onSelectionChange }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const reduceMotion = useReducedMotion();
+  const [folkOpen, setFolkOpen] = useState(false);
+  const [cursor, setCursor] = useState(0);
   const [copied, setCopied] = useState(false);
   const [isTransposeOpen, setIsTransposeOpen] = useState(false);
   const [activeErrorIndex, setActiveErrorIndex] = useState(0);
@@ -265,7 +270,10 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
           if (internalValueRef.current === newVal) return;
           internalValueRef.current = newVal;
           callbacksRef.current.onChange(newVal);
-        }, range => callbacksRef.current.onSelectionChange?.(range)),
+        }, range => {
+          setCursor(range?.from ?? 0);
+          callbacksRef.current.onSelectionChange?.(range);
+        }),
       }),
       parent: containerRef.current,
     });
@@ -398,7 +406,9 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
             )}
           </TextTip>
         </div>
-        <span className="flex items-center gap-2">
+        <span className="mr-4 flex items-center gap-2">
+          <Button variant="ghost" size="sm" className="panel-toolbar-action text-secondary"
+            aria-expanded={folkOpen} onClick={() => setFolkOpen(open => !open)}>民乐符号</Button>
           {/* 移调按钮 */}
           <Button variant="ghost" size="sm"
             onClick={() => setIsTransposeOpen(true)}
@@ -474,6 +484,25 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
           )}
         </div>
       )}
+
+      <AnimatePresence initial={false}>
+        {folkOpen && (
+          <motion.div
+            key="folk-panel"
+            className="max-h-[45%] shrink-0 overflow-x-hidden overflow-y-auto"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <FolkPanel showLabLink value={value} cursor={cursor} apply={(from, to, insert, anchor) => {
+              const view = viewRef.current;
+              if (!view || view.state.doc.toString() !== value) return;
+              view.dispatch({ changes: { from, to, insert }, selection: { anchor } });
+            }} />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* CodeMirror 容器：fill 剩余空间 */}
       <div
