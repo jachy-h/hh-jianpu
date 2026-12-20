@@ -8,6 +8,7 @@ export type LabCoverKind =
   | 'result'
   | 'instruments'
   | 'transpose'
+  | 'folk'
   | 'timbres'
   | 'recognition'
   | 'layout'
@@ -46,6 +47,16 @@ function renderArtwork(kind: LabCoverKind): React.ReactNode {
       return <InstrumentsCover />;
     case 'transpose':
       return <TransposeCover />;
+    case 'folk':
+      return <g textAnchor="middle">
+        <rect width="400" height="250" fill="var(--hh-accent-soft)" />
+        <path d="M58 90v86 M342 90v86" stroke="var(--hh-link)" />
+        {['推弓', '拉弓', '揉弦', '轻奏'].map((name, i) =>
+          <g key={name} transform={'translate(' + (96 + i * 69) + ' 0)'}>
+            <text y="101" fontSize="16" fill="var(--hh-link)">{name}</text>
+            <text y="156" fontSize="44" fill="var(--hh-text-primary)">{[1, 2, 5, 3][i]}</text>
+          </g>)}
+      </g>;
     case 'timbres':
       return <TimbresCover />;
     case 'recognition':

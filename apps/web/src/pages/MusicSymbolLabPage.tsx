@@ -1,4 +1,5 @@
 import { Card } from '../components/ui/shadcn';
+import { Link } from 'react-router-dom';
 import { LabHeader } from '../components/Labs/LabHeader';
 import React from 'react';
 import {
@@ -40,7 +41,7 @@ const BEAMED_EXAMPLES: readonly BeamedExample[] = [
 
 const MusicSymbolLabPage: React.FC = () => (
   <main className="lab-shell music-symbol-lab">
-    <LabHeader title="音符符号" description="查看基于 SMuFL 和 Bravura 的独立音符与连音符组。" />
+    <LabHeader actions={<Link className="text-sm text-link hover:underline" to="/labs/folk">民乐符号 ↗</Link>} title="音符符号" description="查看基于 SMuFL 和 Bravura 的独立音符与连音符组。" />
 
     <section className="music-symbol-lab-section">
       <div className="music-symbol-lab-heading">

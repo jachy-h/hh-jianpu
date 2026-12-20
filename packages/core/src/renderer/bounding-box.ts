@@ -1,3 +1,4 @@
+import { folkLayout } from '../folk.js';
 import { NoteElement, BoundingBox, NoteBoundingBox } from '../types/index.js';
 import { calculateSymbolWidth } from './symbol-width.js';
 import {
@@ -89,6 +90,15 @@ export function calculateNoteBoundingBox(
     top = Math.min(top, y - metrics.articulation.topOffset);
   }
   
+  if (note.type === 'note') {
+    for (const mark of folkLayout(note, fontSize)) {
+      const radius = mark.size * Math.hypot(mark.name.length, 1) / 2;
+      top = Math.min(top, y + mark.y - radius);
+      bottom = Math.max(bottom, y + mark.y + radius);
+      left = Math.min(left, x + mark.x - radius);
+      right = Math.max(right, x + mark.x + radius);
+    }
+  }
   // 处理附点
   if ((note.type === 'note' && note.dot) || (note.type === 'rest' && note.duration.dots > 0)) {
     const dotExtent = Math.max(
