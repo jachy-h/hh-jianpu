@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-21
+
 ### Added
 - 更新日志页面每个版本新增复制按钮，可一键生成该版本的纯文本更新内容，方便粘贴到聊天窗口或社交平台。
 - 播放准备界面支持按空格键直接开始播放，「开始播放」按钮显示空格键提示；焦点位于滑块、复选框等控件时仍保留控件自身的空格操作。
