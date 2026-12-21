@@ -248,6 +248,7 @@ export class Player {
     previous?.voice.noteOff(previous.id, time);
     const id = `${this.playbackGeneration}:${++this.noteSequence}`;
     voice.noteOn({ id, frequency: event.frequency, resumed: resumed || event.continuationFrequency !== undefined,
+      scaleDegree: event.note.type === 'note' ? event.note.pitch : event.continuationScaleDegree,
       ...(event.note.type === 'note' && event.note.folk ? { velocity: folkVelocity(event.note) } : {}),
       staccato: event.note.type === 'note' && event.note.articulation === 'staccatissimo' }, time);
     this.soundingNotes.set(event, { id, voice });

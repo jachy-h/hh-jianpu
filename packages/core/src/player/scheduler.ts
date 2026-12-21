@@ -31,6 +31,8 @@ export interface ScheduledNote {
   frequency: number | null;
   /** 同音圆滑线延续的音高；区间裁剪时恢复入口发声。 */
   continuationFrequency?: number;
+  /** 选段从延长线开始时，保留被延长音的记谱音级。 */
+  continuationScaleDegree?: number;
   /** 原谱中的事件拍位置；选段时忽略谱面反复。 */
   writtenStartBeat?: number;
   /** 原谱小节的起始拍位置。 */
@@ -317,7 +319,11 @@ function scheduleWrittenNotes(score: Score, tempoOverride?: number, resets = new
           startTime: currentTime,
           duration: durationSec,
           frequency: null,
-          ...(continuationFrequency !== undefined ? { continuationFrequency } : {}),
+          ...(continuationFrequency !== undefined ? {
+            continuationFrequency,
+            continuationScaleDegree: lastScheduledWithFreq?.note.type === 'note'
+              ? lastScheduledWithFreq.note.pitch : undefined,
+          } : {}),
           note,
         });
 

@@ -3,6 +3,7 @@ import React from 'react';
 export type LabCoverKind =
   | 'components'
   | 'solfege'
+  | 'singing'
   | 'staff'
   | 'artwork'
   | 'result'
@@ -35,6 +36,14 @@ function renderArtwork(kind: LabCoverKind): React.ReactNode {
   switch (kind) {
     case 'solfege':
       return <SolfegeCover />;
+    case 'singing':
+      return <g textAnchor="middle">
+        <rect x="40" y="48" width="320" height="154" rx="14" fill="var(--hh-surface)" stroke="var(--hh-border)" />
+        <path d="M64 130h19l10-20 10 40 12-62 12 76 15-50 12 16h92l12-16 15 50 12-76 12 62 10-40 10 20h19"
+          fill="none" stroke="var(--hh-link)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="160" y="93" width="80" height="70" rx="12" fill="var(--hh-accent-soft)" />
+        <text x="200" y="138" fontSize="30" fontWeight="700" fill="var(--hh-text-primary)">do</text>
+      </g>;
     case 'components':
       return <ComponentsCover />;
     case 'staff':
