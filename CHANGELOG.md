@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 更新日志页面每个版本新增复制按钮，可一键生成该版本的纯文本更新内容，方便粘贴到聊天窗口或社交平台。
+- 播放准备界面支持按空格键直接开始播放，「开始播放」按钮显示空格键提示；焦点位于滑块、复选框等控件时仍保留控件自身的空格操作。
+
+### Fixed
+- 修复播放设置面板 Tab 选中态底部指示线随按钮圆角两端上翘的问题，改为平直下划线。
+
+### Changed
+- 项目许可证由 MIT 调整为 GNU Affero General Public License v3.0（AGPL-3.0-only）。
+
 ## [0.29.1] - 2026-12-21
 
 ### Changed
