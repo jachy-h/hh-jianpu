@@ -67,7 +67,7 @@ export const COMPONENTS_LAB_COPY = {
     modal: {
       title: 'Modal',
       caption: 'DIALOG / OVERLAY',
-      description: '统一弹窗封装焦点约束、Escape 关闭、遮罩点击与回车确认。dialog 变体使用原生 <dialog>，overlay 变体用于需要自定义层叠动效的场景。',
+      description: '统一弹窗封装焦点约束、Escape 关闭、遮罩点击与回车确认；dialog 变体可按需开启空格确认。dialog 变体使用原生 <dialog>，overlay 变体用于需要自定义层叠动效的场景。',
       dialog: {
         openLabel: '打开 dialog 弹窗',
         title: '保存修改',

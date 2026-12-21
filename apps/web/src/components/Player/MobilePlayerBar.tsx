@@ -1,6 +1,6 @@
 import { SCORE_FONT_RANGE } from '../../services/playbackPreferences';
 import { DEFAULT_INSTRUMENT_ID } from '../../services/timbres';
-import { PlaybackSettings } from './PlaybackSettings';
+import { PlaybackSettings, StartPlaybackButton } from './PlaybackSettings';
 import { LoopPracticeControl } from './LoopPracticeControl';
 import { Button } from '../ui/shadcn';
 import React, { useState } from 'react';
@@ -183,6 +183,11 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
     ? Math.min(100, (currentMeasure / totalMeasures) * 100)
     : 0;
 
+  const handleStartPlay = () => {
+    onPlay();
+    setSettingsOpen(false);
+  };
+
   const handlePlayClick = () => {
     if (isMetronomeActive) onPlay();
     else if (isPlaying) onPause();
@@ -333,6 +338,8 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
       <Modal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
+        onConfirm={handleStartPlay}
+        spaceConfirm
         labelledBy="mobile-transport-title"
         className="!top-auto !bottom-0 !translate-y-0 max-w-none !m-0 !mt-auto !max-h-[88dvh] !w-full !rounded-b-none !rounded-t-2xl"
         returnFocus={getPlaybackArea}
@@ -556,7 +563,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
         )}
         <div className="flex shrink-0 justify-end border-t border-divider px-5 py-3">
           <Button type="button" variant="outline" className="mr-2" onClick={() => setSettingsOpen(false)}>查看谱面</Button>
-          <Button type="button" onClick={() => { onPlay(); setSettingsOpen(false); }}>开始播放</Button>
+          <StartPlaybackButton onStart={handleStartPlay} />
         </div>
       </Modal>
     </div>

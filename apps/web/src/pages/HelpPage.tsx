@@ -302,7 +302,7 @@ const HelpPage: React.FC = () => {
                 <Fold title="播放区快捷键">
                   <p>点击谱面空白，或按 Tab 将焦点移到「播放区」。桌面双栏中，分割线右侧的小灯亮起表示播放区已聚焦。</p>
                   <ul className="list-disc space-y-1 pl-5">
-                    <li><kbd>空格</kbd> 开始播放、暂停或继续播放。预备拍期间取消倒计时。</li>
+                    <li><kbd>空格</kbd> 开始播放、暂停或继续播放；在播放准备界面中按空格可直接开始播放。预备拍期间取消倒计时。</li>
                     <li><kbd>回车</kbd> 从空闲状态进入录音流程，按页面提示完成确认。准备录音、录音中或录音暂停时，按回车不会结束录音。</li>
                   </ul>
                 </Fold>
@@ -380,6 +380,8 @@ const HelpPage: React.FC = () => {
               <span>使用帮助 {HELP_PAGE_VERSION} · 更新于 {HELP_PAGE_UPDATED_DATE}</span>
               <span aria-hidden="true">·</span>
               <Link to="/changelog" className="font-medium text-link hover:underline">查看更新日志 →</Link>
+              <span aria-hidden="true">·</span>
+              <a href="https://github.com/jachy-h/hh-jianpu" target="_blank" rel="noopener noreferrer" className="font-medium text-link hover:underline">源代码（AGPL-3.0-only） →</a>
             </footer>
           </div>
         </main>

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Music2, PanelsTopLeft, X } from 'lucide-react';
 import { InstrumentPicker } from './InstrumentPicker';
 import { Button } from '../ui/shadcn';
+import { PLAYBACK_START_COPY } from './playbackStartConfig';
 
 interface Props {
   titleId: string;
@@ -46,6 +47,17 @@ function Choices<T extends number | string>({ label, values, selected, change, f
   );
 }
 
+export function StartPlaybackButton({ onStart }: { onStart: () => void }) {
+  return (
+    <Button type="button" onClick={onStart} aria-keyshortcuts={PLAYBACK_START_COPY.shortcutAria}>
+      {PLAYBACK_START_COPY.label}
+      <kbd aria-hidden="true" className="rounded border border-white/35 bg-white/15 px-1.5 py-0.5 text-[10px] font-medium leading-none">
+        {PLAYBACK_START_COPY.shortcutLabel}
+      </kbd>
+    </Button>
+  );
+}
+
 export function PlaybackSettings(props: Props) {
   const [layout, setLayout] = useState(false);
   const { tempo, practiceSpeed } = props;
@@ -58,8 +70,11 @@ export function PlaybackSettings(props: Props) {
           {[{ label: '播放设置', Icon: Music2 }, { label: '谱面排版', Icon: PanelsTopLeft }].map(({ label, Icon }, index) => (
             <Button key={label} variant="unstyled" size={null} type="button" aria-pressed={layout === Boolean(index)}
               onClick={() => setLayout(Boolean(index))}
-              className="flex items-center gap-2 border-b-2 border-transparent py-4 text-sm font-semibold text-secondary aria-pressed:border-link aria-pressed:text-link">
+              className="relative flex items-center gap-2 py-4 text-sm font-semibold text-secondary aria-pressed:text-link">
               <Icon size={16} />{label}
+              {layout === Boolean(index) && (
+                <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-link" />
+              )}
             </Button>
           ))}
         </div>

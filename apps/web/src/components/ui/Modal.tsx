@@ -2,12 +2,15 @@ import React, { useCallback, useEffect, useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { cn } from './classNames';
 import { createPortal } from 'react-dom';
+import { shouldTriggerDialogConfirm } from './modalConfirmKey';
 
 interface ModalProps {
   readonly open: boolean;
   readonly onClose: () => void;
   /** 回车（overlay 变体也含空格）确认：焦点不在输入控件或按钮上时执行主操作。 */
   readonly onConfirm?: () => void;
+  /** dialog 变体是否也允许空格确认，默认关闭；开启后焦点不在交互控件上时按空格执行主操作。 */
+  readonly spaceConfirm?: boolean;
   readonly labelledBy?: string;
   readonly describedBy?: string;
   /** 追加到弹窗根节点的类名，用于控制宽度、层级等。 */
@@ -38,6 +41,7 @@ const isInteractiveTarget = (target: EventTarget | null): boolean => (
 /**
  * 统一弹窗：Radix 管理焦点约束与 Escape 关闭。
  * 确认型弹窗传入 onConfirm 后，回车等同于主操作；
+ * dialog 变体开启 spaceConfirm 后空格也可确认；
  * overlay 变体因焦点落在弹窗根节点上，空格也可确认。
  * 主按钮可加 data-modal-autofocus，打开时自动聚焦，回车即触发。
  */
@@ -45,6 +49,7 @@ const Modal: React.FC<ModalProps> = ({
   open,
   onClose,
   onConfirm,
+  spaceConfirm = false,
   labelledBy,
   describedBy,
   className = '',
@@ -132,13 +137,19 @@ const Modal: React.FC<ModalProps> = ({
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
-      if (event.key !== 'Enter' || !onConfirm || event.nativeEvent.isComposing || event.repeat) return;
-      // 输入控件和按钮保留原生回车行为，避免抢走输入或次级按钮的操作。
-      if (isInteractiveTarget(event.target)) return;
+      if (!shouldTriggerDialogConfirm({
+        key: event.key,
+        spaceConfirm,
+        hasConfirm: Boolean(onConfirm),
+        isComposing: event.nativeEvent.isComposing,
+        repeat: event.repeat,
+        interactiveTarget: isInteractiveTarget(event.target),
+      })) return;
       event.preventDefault();
-      onConfirm();
+      event.stopPropagation();
+      onConfirm?.();
     },
-    [onConfirm],
+    [onConfirm, spaceConfirm],
   );
 
   if (variant === 'overlay') {

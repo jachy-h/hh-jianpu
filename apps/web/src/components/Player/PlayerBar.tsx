@@ -1,5 +1,5 @@
 import { SCORE_FONT_RANGE } from '../../services/playbackPreferences';
-import { PlaybackSettings } from './PlaybackSettings';
+import { PlaybackSettings, StartPlaybackButton } from './PlaybackSettings';
 import { LoopPracticeControl } from './LoopPracticeControl';
 import { Button } from '../ui/shadcn';
 import React, { useState } from "react";
@@ -145,6 +145,24 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   const isMobile = useIsMobile();
   const isCollapsed = collapsed && !pinned;
 
+  const handleStartPlay = () => {
+    onPlay();
+    setSettingsOpen(false);
+  };
+
+  const handlePlayClick = () => {
+    if (isCollapsed) return;
+    if (isMetronomeActive) {
+      onPlay();
+    } else if (status === "playing") {
+      onPause();
+    } else if (status === "paused") {
+      onPlay();
+    } else {
+      setSettingsOpen(true);
+    }
+  };
+
   const staffActive = (sheetMode === 'staff' || sheetMode === 'both') && staffCompatible;
 
   if (isMobile) {
@@ -201,19 +219,6 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
       />
     );
   }
-
-  const handlePlayClick = () => {
-    if (isCollapsed) return;
-    if (isMetronomeActive) {
-      onPlay();
-    } else if (status === "playing") {
-      onPause();
-    } else if (status === "paused") {
-      onPlay();
-    } else {
-      setSettingsOpen(true);
-    }
-  };
 
   return (
     <div
@@ -313,7 +318,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         </div>
       )}
 
-      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} labelledBy="layout-settings-title" className="max-w-2xl" returnFocus={getPlaybackArea}>
+      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} onConfirm={handleStartPlay} spaceConfirm labelledBy="layout-settings-title" className="max-w-2xl" returnFocus={getPlaybackArea}>
         {settingsOpen && (
           <PlaybackSettings
             titleId="layout-settings-title"
@@ -457,7 +462,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         )}
         <div className="flex shrink-0 justify-end border-t border-divider px-5 py-3">
           <Button type="button" variant="outline" className="mr-2" onClick={() => setSettingsOpen(false)}>查看谱面</Button>
-          <Button type="button" onClick={() => { onPlay(); setSettingsOpen(false); }}>开始播放</Button>
+          <StartPlaybackButton onStart={handleStartPlay} />
         </div>
       </Modal>
     </div>
