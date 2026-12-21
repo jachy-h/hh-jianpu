@@ -18,6 +18,44 @@ const paths = {
   '.css': 'text/css', '.html': 'text/html', '.json': 'application/json',
 };
 const nativeRecognition = process.argv.includes('--native-omr');
+const editorMotionOnly = process.argv.includes('--editor-motion');
+
+async function verifyEditorViewMotion(page, isMobile) {
+  const open = page.getByRole('button', { name: isMobile ? '编辑谱文' : '展开编辑区', exact: true });
+  const close = page.getByRole('button', { name: isMobile ? '完成' : '折叠编辑区', exact: true });
+  const activePanel = page.locator('.hh-score-view-enter');
+  await expect(open).toBeVisible();
+  await expect(activePanel).toHaveCount(0);
+  await page.evaluate(() => {
+    document.body.dataset.scoreViewAnimationCount = '0';
+    document.addEventListener('animationstart', (event) => {
+      if (event.animationName === 'hh-score-view-enter') {
+        const count = Number(document.body.dataset.scoreViewAnimationCount);
+        document.body.dataset.scoreViewAnimationCount = String(count + 1);
+      }
+    });
+  });
+  const body = page.locator('body');
+  const editor = page.locator('.cm-content');
+  await open.click();
+  await expect(editor).toBeVisible();
+  await expect(activePanel).toHaveCSS('animation-duration', '0.18s');
+  await expect(body).toHaveAttribute('data-score-view-animation-count', '1');
+
+  await close.click();
+  await expect(editor).toBeHidden();
+  await expect(page.locator('.editor-score-paper')).toBeVisible();
+  await expect(body).toHaveAttribute('data-score-view-animation-count', '2');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open.click();
+  await expect(editor).toBeVisible();
+  await expect(activePanel).toHaveCSS('animation-name', 'none');
+  await close.click();
+  await expect(editor).toBeHidden();
+  await expect(activePanel).toHaveCSS('animation-name', 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+}
 
 const viewports = nativeRecognition ? [{ width: 375, height: 667 }]
   : [{ width: 375, height: 667 }, { width: 1280, height: 800 }];
@@ -90,6 +128,9 @@ for (const viewport of viewports) {
       }
       continue;
     }
+    await verifyEditorViewMotion(page, viewport.width < 768);
+    console.log(`PASS Chromium ${viewport.width}×${viewport.height}: editor/preview motion in both directions, reduced-motion fallback`);
+    if (editorMotionOnly) continue;
     await start(1);
     await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).click();
     await page.waitForFunction(() => window.__recognitionJobs[0].canceled === true);

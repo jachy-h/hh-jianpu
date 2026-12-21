@@ -419,6 +419,10 @@ video {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes hh-score-view-enter {
+  from { opacity: .55; }
+  to { opacity: 1; }
+}
 @media (prefers-reduced-motion: no-preference) {
   :where(button, a, summary, input, select, textarea, [role="button"], [role="tab"], [role="option"], label:has(input)) {
     transition: color var(--hh-action-duration), background-color var(--hh-action-duration),
@@ -432,6 +436,9 @@ video {
   .hh-panel-enter, [role="tabpanel"]:not([hidden]):not([data-state="inactive"]), [role="dialog"][data-state="open"],
   [role="listbox"][data-state="open"], [role="menu"][data-state="open"], details[open] > div {
     animation: hh-panel-enter var(--hh-panel-duration) var(--hh-motion-ease);
+  }
+  .hh-score-view-enter {
+    animation: hh-score-view-enter var(--hh-panel-duration) var(--hh-motion-ease);
   }
 }
 @media (prefers-reduced-motion: reduce) {
