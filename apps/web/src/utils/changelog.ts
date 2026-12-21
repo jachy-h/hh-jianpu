@@ -1,6 +1,7 @@
 // ============================================================
 // changelog.ts — 把 CHANGELOG.md 解析成更新日志页面使用的结构
 // ============================================================
+import { CHANGELOG_SHARE_SITE_URL, changelogShareCopy } from '../changelogShareConfig';
 
 export interface ChangelogEntry {
   readonly text: string;
@@ -154,4 +155,52 @@ export function parseInline(text: string): readonly ChangelogInline[] {
   }
 
   return segments;
+}
+
+/** 把行内标记转为纯文本：粗体与代码保留文字，链接保留文字并补上地址。 */
+function inlineToPlainText(text: string): string {
+  return parseInline(text)
+    .map((segment) => {
+      if (segment.type !== 'link') return segment.text;
+      return segment.text === segment.href ? segment.href : `${segment.text}（${segment.href}）`;
+    })
+    .join('');
+}
+
+/** 把单个版本格式化为适合粘贴传播的纯文本。 */
+export function formatReleaseShareText(release: ChangelogRelease): string {
+  const blocks: string[] = [changelogShareCopy.heading(release.version)];
+  if (release.date) blocks.push(release.date);
+
+  for (const group of release.groups) {
+    const lines: string[] = [group.title];
+    for (const entry of group.entries) {
+      lines.push(`- ${inlineToPlainText(entry.text)}`);
+      for (const child of entry.children) {
+        lines.push(`  - ${inlineToPlainText(child)}`);
+      }
+    }
+    blocks.push(lines.join('\n'));
+  }
+
+  blocks.push(CHANGELOG_SHARE_SITE_URL);
+  return blocks.join('\n\n');
+}
+
+export interface ClipboardWriter {
+  writeText(text: string): Promise<void>;
+}
+
+/** 写入剪贴板；浏览器不支持或写入失败时返回 false。 */
+export async function copyReleaseShareText(
+  release: ChangelogRelease,
+  clipboard: ClipboardWriter | null | undefined,
+): Promise<boolean> {
+  if (!clipboard || typeof clipboard.writeText !== 'function') return false;
+  try {
+    await clipboard.writeText(formatReleaseShareText(release));
+    return true;
+  } catch {
+    return false;
+  }
 }

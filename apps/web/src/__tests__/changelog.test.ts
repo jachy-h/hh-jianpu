@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { parseChangelog, parseInline } from '../utils/changelog';
+import { describe, expect, it, vi } from 'vitest';
+import { CHANGELOG_SHARE_SITE_URL } from '../changelogShareConfig';
+import {
+  copyReleaseShareText,
+  formatReleaseShareText,
+  parseChangelog,
+  parseInline,
+} from '../utils/changelog';
 
 const SAMPLE = `# 更新日志
 
@@ -66,6 +72,66 @@ describe('parseChangelog', () => {
   it('合并同一版本里重复的同名分组', () => {
     const [release] = parseChangelog('## [2.0.0] - 2026-12-13\n\n### Fixed\n- 第一条。\n\n### Fixed\n- 第二条。\n');
     expect(release.groups).toEqual([{ title: '修复', entries: [{ text: '第一条。', children: [] }, { text: '第二条。', children: [] }] }]);
+  });
+});
+
+describe('formatReleaseShareText', () => {
+  it('把单个版本格式化为可直接粘贴的纯文本', () => {
+    const [latest] = parseChangelog(SAMPLE);
+    expect(formatReleaseShareText(latest)).toBe([
+      '哈哈简谱 v1.2.0 更新',
+      '',
+      '2026-12-13',
+      '',
+      '新增',
+      '- 新增 三档评分，参考 recordingScore.ts。',
+      '  - 优秀、良好、偏差',
+      '- 支持 问题反馈（https://github.com/jachy-h/hh-jianpu/issues/3）。',
+      '',
+      '修复',
+      '- 修复播放条遮挡。',
+      '',
+      CHANGELOG_SHARE_SITE_URL,
+    ].join('\n'));
+  });
+
+  it('没有日期时省略日期行，并按版本内容生成不含其它版本的文本', () => {
+    const [release] = parseChangelog('## [2.0.0]\n\n### Fixed\n- 第一条。\n\n### Changed\n- 第二条。\n');
+    const text = formatReleaseShareText(release);
+    expect(text).toBe([
+      '哈哈简谱 v2.0.0 更新',
+      '',
+      '修复',
+      '- 第一条。',
+      '',
+      '变更',
+      '- 第二条。',
+      '',
+      CHANGELOG_SHARE_SITE_URL,
+    ].join('\n'));
+    expect(text).not.toContain('v1.2.0');
+  });
+
+  it('链接文字与地址相同时不重复输出地址', () => {
+    const [release] = parseChangelog('## [2.0.0] - 2026-12-13\n\n### Added\n- 地址 [https://example.com](https://example.com)。\n');
+    expect(formatReleaseShareText(release)).toContain('- 地址 https://example.com。');
+  });
+});
+
+describe('copyReleaseShareText', () => {
+  it('只把当前版本内容写入剪贴板并返回成功', async () => {
+    const [latest] = parseChangelog(SAMPLE);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    await expect(copyReleaseShareText(latest, { writeText })).resolves.toBe(true);
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith(formatReleaseShareText(latest));
+    expect(writeText.mock.calls[0][0]).not.toContain('v1.0.0');
+  });
+
+  it('剪贴板不可用或写入失败时返回失败', async () => {
+    const [latest] = parseChangelog(SAMPLE);
+    await expect(copyReleaseShareText(latest, null)).resolves.toBe(false);
+    await expect(copyReleaseShareText(latest, { writeText: vi.fn().mockRejectedValue(new Error('denied')) })).resolves.toBe(false);
   });
 });
 

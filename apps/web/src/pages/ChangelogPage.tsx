@@ -2,7 +2,20 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import TopBar from '../components/Layout/TopBar';
 import changelogSource from '../../../../CHANGELOG.md?raw';
-import { parseChangelog, parseInline, type ChangelogEntry, type ChangelogInline } from '../utils/changelog';
+import {
+  CHANGELOG_SHARE_COPY_RESET_MS,
+  changelogShareCopy,
+  type ChangelogCopyState,
+} from '../changelogShareConfig';
+import {
+  copyReleaseShareText,
+  parseChangelog,
+  parseInline,
+  type ChangelogEntry,
+  type ChangelogInline,
+  type ChangelogRelease,
+  type ClipboardWriter,
+} from '../utils/changelog';
 
 const RELEASES = parseChangelog(changelogSource);
 const OPEN_RELEASE_COUNT = 3;
@@ -56,6 +69,66 @@ const EntryList: React.FC<{ readonly entries: readonly ChangelogEntry[] }> = ({ 
   </ul>
 );
 
+function readClipboard(): ClipboardWriter | null {
+  try {
+    return typeof navigator === 'undefined' ? null : navigator.clipboard ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const ReleaseCopyButton: React.FC<{ readonly release: ChangelogRelease }> = ({ release }) => {
+  const [copyState, setCopyState] = React.useState<ChangelogCopyState>('idle');
+  const resetTimerRef = React.useRef<ReturnType<typeof setTimeout>>();
+  const copyJobRef = React.useRef(0);
+
+  React.useEffect(() => () => {
+    copyJobRef.current += 1;
+    clearTimeout(resetTimerRef.current);
+  }, []);
+
+  const handleCopyClick = React.useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    // 复制按钮位于 <summary> 内，阻止默认行为与冒泡，避免展开或收起版本卡片。
+    event.preventDefault();
+    event.stopPropagation();
+    const job = ++copyJobRef.current;
+    clearTimeout(resetTimerRef.current);
+    void copyReleaseShareText(release, readClipboard()).then((copied) => {
+      if (job !== copyJobRef.current) return;
+      setCopyState(copied ? 'copied' : 'error');
+      resetTimerRef.current = setTimeout(() => {
+        if (job === copyJobRef.current) setCopyState('idle');
+      }, CHANGELOG_SHARE_COPY_RESET_MS);
+    });
+  }, [release]);
+
+  const label = changelogShareCopy.labels[copyState];
+  const toneClass = copyState === 'copied'
+    ? 'border-success/40 text-success'
+    : copyState === 'error'
+      ? 'border-error/40 text-error'
+      : 'text-secondary hover:border-link/40 hover:text-link';
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopyClick}
+      aria-label={changelogShareCopy.ariaLabel(release.version, label)}
+      title={changelogShareCopy.tooltip(release.version)}
+      className={`grid h-7 w-7 shrink-0 place-items-center rounded-md border border-divider bg-paper transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${toneClass}`}
+    >
+      {copyState === 'copied' ? (
+        <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>
+      ) : copyState === 'error' ? (
+        <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></svg>
+      ) : (
+        <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+      )}
+      <span className="sr-only" aria-live="polite">{label}</span>
+    </button>
+  );
+};
+
 const ChangelogPage: React.FC = () => {
   const latestVersion = RELEASES[0]?.version;
 
@@ -88,7 +161,10 @@ const ChangelogPage: React.FC = () => {
                       {release.date && <time dateTime={release.date} className="font-mono text-[11px] text-secondary">{release.date}</time>}
                       {index === 0 && <span className="rounded-full bg-link-soft px-2 py-0.5 text-[11px] font-medium text-link">最新</span>}
                     </span>
-                    <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-secondary transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m5 7 5 5 5-5" /></svg>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <ReleaseCopyButton release={release} />
+                      <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-secondary transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m5 7 5 5 5-5" /></svg>
+                    </span>
                   </summary>
                   <div className="border-t border-divider px-4 pb-5 pt-4 sm:px-5">
                     {release.groups.map((group, groupIndex) => (
