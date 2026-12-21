@@ -78,6 +78,11 @@ try {
     await expect(page.getByRole('heading', { name: '唱谱', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: '唱谱预览' }).getByText('si', { exact: true }).first()).toBeAttached();
     await page.getByRole('combobox', { name: '练习曲谱' }).click();
+    for (const title of ['小星星', '练习(1)']) {
+      await page.getByRole('option', { name: title, exact: true }).click();
+      await expect(page.getByRole('combobox', { name: '练习曲谱' })).toContainText(title);
+      await page.getByRole('combobox', { name: '练习曲谱' }).click();
+    }
     await page.getByRole('option', { name: local.title }).click();
     await expect(page.getByRole('combobox', { name: '练习曲谱' })).toContainText(local.title);
     const chooseVoice = async (label) => {
@@ -90,6 +95,7 @@ try {
     const play = page.getByRole('button', { name: '播放', exact: true });
     const pause = page.getByRole('button', { name: '暂停', exact: true });
     const stop = page.getByRole('button', { name: '停止', exact: true });
+    await chooseVoice('清亮人声');
     await play.click();
     await expect(pause).toBeEnabled();
     await expect.poll(() => page.evaluate(() => window.singingCheck.notes.length)).toBeGreaterThan(0);
@@ -111,7 +117,7 @@ try {
     await stop.click();
     await expect(play).toBeEnabled();
     await page.waitForFunction(() => window.singingCheck.peak() < 0.002);
-    for (const label of ['柔和人声', '电子人声']) {
+    for (const label of ['柔和人声', '电子人声', 'Jennifer · 真人女声', 'Chengu · 真人男声']) {
       await chooseVoice(label);
       await play.click();
       await expect(pause).toBeEnabled();
@@ -129,7 +135,7 @@ try {
       return rows[0].source;
     }), local.source, '预览不应改写本机谱文');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    console.log(`PASS ${viewport.width}×${viewport.height}: 唱谱入口、本机谱、三音色切换、实际 G4/A4、延音/休止、暂停与停止`);
+    console.log(`PASS ${viewport.width}×${viewport.height}: 唱谱入口、本机谱、五音色切换、实际 G4/A4、延音/休止、暂停与停止`);
     await page.close();
   }
 } finally {
