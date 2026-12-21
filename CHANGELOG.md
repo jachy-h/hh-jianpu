@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-21
+
 ### Added
 - 实验室新增「唱谱」，可选择 Jennifer 真人女声、Chengu 真人男声或三种合成人声，按原谱音高和节奏跟谱练习。支持切换声部、暂停和继续播放。
 - 练习曲谱可从本地曲谱、内置示例和竹笛入门曲库中选择，试听不会改写原谱。
