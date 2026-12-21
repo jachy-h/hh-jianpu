@@ -37,6 +37,7 @@ interface ResizablePanelsProps {
   focusedPanel?: 'editor' | 'preview' | null;
   /** 编辑区折叠状态变化时通知父组件，供进入页面时决定默认焦点。 */
   onCollapsedChange?: (collapsed: boolean) => void;
+  animateSwitch?: boolean;
   /** 暖纸主题：主编辑页的双栏分隔使用暖灰。 */
   warm?: boolean;
 }
@@ -61,11 +62,13 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   defaultExpanded = false,
   focusedPanel,
   onCollapsedChange,
+  animateSwitch = false,
   warm = false,
 }) => {
   const [panelState, setPanelState] = useState<PanelState>(() => defaultExpanded ? 'expanded' : getInitialPanelState());
   const isCollapsed = panelState === 'collapsed';
   const [hasOpenedEditor, setHasOpenedEditor] = useState(!isCollapsed);
+  const [hasToggledEditor, setHasToggledEditor] = useState(false);
   const [leftWidth, setLeftWidth] = useState(defaultLeftWidth);
   const [isDragging, setIsDragging] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<'editor' | 'preview'>(() =>
@@ -73,6 +76,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   );
   const containerRef = useRef<HTMLDivElement>(null);
   const edgeBorder = warm ? 'border-divider' : 'border-barline';
+  const activePanelAnimation = animateSwitch && hasToggledEditor ? ' hh-score-view-enter' : '';
   const dragTone = warm ? 'bg-divider hover:bg-selection-hover' : 'bg-barline hover:bg-selection-hover';
 
   useEffect(() => {
@@ -81,6 +85,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
 
   const handleToggleEditor = useCallback(() => {
     setIsDragging(false);
+    setHasToggledEditor(true);
     const nextState = panelState === 'collapsed' ? 'expanded' : 'collapsed';
     if (nextState === 'expanded') setHasOpenedEditor(true);
     setPanelState(nextState);
@@ -188,7 +193,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
       <div
         id="panel-editor"
         aria-labelledby="panel-tab-editor"
-        className={`${mobilePanel === 'editor' ? 'block' : 'hidden'} w-full min-w-0 flex-1 md:flex-none ${isCollapsed ? 'md:hidden' : 'md:block'} md:w-[var(--panel-width)] border-r ${edgeBorder} min-h-0 md:pt-11`}
+        className={`${mobilePanel === 'editor' ? 'block' : 'hidden'} w-full min-w-0 flex-1 md:flex-none ${isCollapsed ? 'md:hidden' : 'md:block'} md:w-[var(--panel-width)] border-r ${edgeBorder} min-h-0 md:pt-11${isCollapsed ? '' : activePanelAnimation}`}
         style={{ '--panel-width': `${leftWidth}%` } as React.CSSProperties}
       >
         {hasOpenedEditor && left}
@@ -219,7 +224,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
       <div
         id="panel-preview"
         aria-labelledby="panel-tab-preview"
-        className={`${mobilePanel === 'preview' ? 'block' : 'hidden'} w-full min-w-0 flex-1 overflow-hidden p-2 sm:p-4 min-h-0 md:block md:w-auto ${isCollapsed ? 'md:pt-12' : ''}`}
+        className={`${mobilePanel === 'preview' ? 'block' : 'hidden'} w-full min-w-0 flex-1 overflow-hidden p-2 sm:p-4 min-h-0 md:block md:w-auto ${isCollapsed ? `md:pt-12${activePanelAnimation}` : ''}`}
 
       >
         {right}

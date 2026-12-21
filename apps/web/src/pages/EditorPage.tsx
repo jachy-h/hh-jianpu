@@ -97,7 +97,10 @@ const EditorPage: React.FC = () => {
   const navigate = useNavigate();
   const openEditor = (location.state as { openEditor?: boolean } | null)?.openEditor === true;
   const isMobile = useIsMobile();
-  const [mobileView, setMobileView] = useState<'read' | 'edit'>(openEditor ? 'edit' : 'read');
+  const [{ view: mobileView, animate: animateMobileView }, setMobileView] = useState<{
+    view: 'read' | 'edit';
+    animate: boolean;
+  }>({ view: openEditor ? 'edit' : 'read', animate: false });
   const { routeStatus, communityTags, communityTitle, handleRouteRetry } = useEditorScoreRoute();
   const [mobileChromeVisible, setMobileChromeVisible] = useState(true);
   const [currentMeasure, setCurrentMeasure] = useState(0);
@@ -324,7 +327,7 @@ const EditorPage: React.FC = () => {
 
   // 路由或断点变化时回到读谱态；用户手动切换编辑不会被打断。
   useEffect(() => {
-    if (isMobile) setMobileView(openEditor ? 'edit' : 'read');
+    if (isMobile) setMobileView({ view: openEditor ? 'edit' : 'read', animate: false });
   }, [location.pathname, isMobile, openEditor]);
 
   // 每次进入 /score（含切换到另一首曲谱）重新决定默认焦点。
@@ -719,6 +722,8 @@ const EditorPage: React.FC = () => {
       {draftDownload}
     </span>
   );
+  const handleReturnToReading = () => setMobileView({ view: 'read', animate: true });
+  const mobilePanelClassName = `min-h-0 flex-1 overflow-hidden${animateMobileView ? ' hh-score-view-enter' : ''}`;
 
   if (routeStatus.phase !== 'ready') {
     return (
@@ -762,7 +767,7 @@ const EditorPage: React.FC = () => {
       <TopBar
         warm
         backTo={isMobile && mobileView === 'edit' ? undefined : '/'}
-        onBack={isMobile && mobileView === 'edit' ? () => setMobileView('read') : undefined}
+        onBack={isMobile && mobileView === 'edit' ? handleReturnToReading : undefined}
         backLabel={isMobile && mobileView === 'edit' ? '返回读谱' : '我的谱子'}
         hidden={isMobile && mobileView === 'read' && playbackStatus === 'playing' && !mobileChromeVisible}
         subtitle={isMobile && mobileView === 'edit' ? (
@@ -829,7 +834,7 @@ const EditorPage: React.FC = () => {
                 tip="编辑简谱源码"
                 onClick={() => {
                   stop();
-                  setMobileView('edit');
+                  setMobileView({ view: 'edit', animate: true });
                 }}
               />
             )}
@@ -839,7 +844,7 @@ const EditorPage: React.FC = () => {
                 label="完成"
                 shortLabel="完成"
                 tip="完成编辑，返回读谱"
-                onClick={() => setMobileView('read')}
+                onClick={handleReturnToReading}
               />
             )}
             {(!isMobile || mobileView === 'read') && (
@@ -865,10 +870,11 @@ const EditorPage: React.FC = () => {
       }`}>
         {isMobile ? (
           mobileView === 'edit' ? (
-            <div className="min-h-0 flex-1 overflow-hidden">{editorContent}</div>
+            <div key="edit" className={mobilePanelClassName}>{editorContent}</div>
           ) : (
             <div
-              className="min-h-0 flex-1 overflow-hidden px-2 py-1"
+              key="read"
+              className={`${mobilePanelClassName} px-2 py-1`}
               onClick={(event) => {
                 const target = event.target;
                 // 小节/音符在循环模式下是按钮，点它们只设置循环，不切换顶栏。
@@ -887,6 +893,7 @@ const EditorPage: React.FC = () => {
               right={scoreContent}
               focusedPanel={focusedPanel}
               onCollapsedChange={setIsEditorPanelCollapsed}
+              animateSwitch
               warm
               minLeftWidth={300}
               minRightWidth={300}

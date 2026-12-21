@@ -1,7 +1,7 @@
 import { getMeasureTimeSignatures } from '@hh-jianpu/core';
 import type { MeasureLayout, NoteElement, NotePosition, PlaybackPosition, Score, ScoreLayout } from '@hh-jianpu/core';
 
-const SOLFEGE = ['do', 're', 'mi', 'fa', 'sol', 'la', 'si'];
+import { SOLFEGE_SYLLABLES } from './syllables';
 const ACCIDENTALS = { sharp: '♯', flat: '♭', natural: '♮' };
 const SOLFEGE_SPACE = 14;
 export const RHYTHM_SPACE = 39;
@@ -11,7 +11,7 @@ const BEAT_EPSILON = 1e-8;
 
 export function solfegeLabel(note: NoteElement): string | undefined {
   if (note.type !== 'note') return undefined;
-  const syllable = SOLFEGE[note.pitch - 1];
+  const syllable = SOLFEGE_SYLLABLES[note.pitch - 1];
   return syllable && (note.accidental ? syllable + ACCIDENTALS[note.accidental] : syllable);
 }
 

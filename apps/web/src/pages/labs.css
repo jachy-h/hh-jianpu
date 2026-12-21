@@ -25,6 +25,7 @@
 .labs-cover--difficulty { background:var(--hh-primary-soft); }
 .labs-cover--staff { background:var(--hh-surface); }
 .labs-cover--solfege { background:var(--hh-accent-soft); }
+.labs-cover--singing { background:var(--hh-accent-soft); }
 .labs-cover--artwork { background:var(--hh-text-primary); }
 .labs-cover--result { background:var(--hh-accent-soft); }
 .labs-cover--instruments { background:var(--hh-background); }
