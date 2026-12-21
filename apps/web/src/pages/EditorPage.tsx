@@ -894,6 +894,7 @@ const EditorPage: React.FC = () => {
               focusedPanel={focusedPanel}
               onCollapsedChange={setIsEditorPanelCollapsed}
               animateSwitch
+              collapseAt={225}
               warm
               minLeftWidth={300}
               minRightWidth={300}

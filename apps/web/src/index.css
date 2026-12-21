@@ -437,6 +437,19 @@ video {
   [role="listbox"][data-state="open"], [role="menu"][data-state="open"], details[open] > div {
     animation: hh-panel-enter var(--hh-panel-duration) var(--hh-motion-ease);
   }
+  @media (min-width: 768px) {
+    #panel-editor[data-slide="true"] {
+      display: block;
+      transition: width 240ms var(--hh-motion-ease), opacity 180ms ease, visibility 240ms;
+    }
+    #panel-editor[data-slide="true"][data-collapsed="true"] {
+      width: 0;
+      overflow: hidden;
+      opacity: 0;
+      visibility: hidden;
+      border: 0;
+    }
+  }
   .hh-score-view-enter {
     animation: hh-score-view-enter var(--hh-panel-duration) var(--hh-motion-ease);
   }

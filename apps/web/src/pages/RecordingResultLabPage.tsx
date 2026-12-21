@@ -14,6 +14,8 @@ import { createPostcardScore } from '../components/Player/result-templates/postc
 import { getPostcardGeometry, POSTCARD_EXPORT_SCALE, POSTCARD_PREVIEW_MAX_WIDTH } from '../components/Player/result-templates/postcardGeometry';
 import { ResultLabControls } from '../features/recording-result-lab/Controls';
 import { ARTWORK_LABELS, DEFAULT_RESULT_LAB_CONFIG, EXAMPLE_RESULT, LAB_COPY, RESULT_LAB_TITLE, serializeResultLabConfig, type ArtworkKey, type LocalArtwork, type ResultLabConfig } from '../features/recording-result-lab/config';
+import { Eye } from 'lucide-react';
+import { RecordingResult } from '../components/Player/RecordingResult';
 import './recording-result-lab.css';
 
 type Mode = 'draft' | 'baseline' | 'saved';
@@ -48,6 +50,7 @@ function selectArtwork(key: ArtworkKey, file: LocalArtwork | undefined, instrume
 }
 
 export default function RecordingResultLabPage() {
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [baseline, setBaseline] = useState(() => ({ ...DEFAULT_RESULT_LAB_CONFIG, ...loadRecordingResultDefaults() }));
   const [draft, setDraft] = useState(baseline);
   const [saved, setSaved] = useState<ResultLabConfig | null>(null);
@@ -167,14 +170,24 @@ export default function RecordingResultLabPage() {
 
   return (
     <main className="lab-shell result-lab">
+      {previewOpen && score && (
+        <RecordingResult clips={[]} onClose={() => setPreviewOpen(false)}
+          result={{ clipId: 'lab-preview', scoreId: 'lab-preview', scoreSnapshot: score,
+            createdAt: EXAMPLE_RESULT.createdAt, score: EXAMPLE_RESULT.score }} />
+      )}
       <LabHeader title={RESULT_LAB_TITLE} description="调整练习成绩与谱面的构图，预览并导出明信片。" />
       <div className="result-lab-workspace">
         <section className="result-lab-stage" aria-label={LAB_COPY.preview}>
           <div className="result-lab-stage-header">
             <h2>明信片预览</h2>
-            {current?.url && canRender
-              ? <Button asChild><a download={`${title}-结算实验.png`} href={current.url}>{LAB_COPY.download}</a></Button>
-              : <Button disabled>{LAB_COPY.download}</Button>}
+            <div className="result-lab-toolbar">
+              <Button variant="ghost" disabled={!score} onClick={() => setPreviewOpen(true)}>
+                <Eye size={16} aria-hidden />练习结束预览
+              </Button>
+              {current?.url && canRender
+                ? <Button asChild><a download={`${title}-结算实验.png`} href={current.url}>{LAB_COPY.download}</a></Button>
+                : <Button disabled>{LAB_COPY.download}</Button>}
+            </div>
           </div>
           <div className="result-lab-toolbar result-lab-modes" role="group" aria-label="对比配置">
             {(['draft', 'baseline', 'saved'] as const).map(value => (

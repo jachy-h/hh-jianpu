@@ -38,6 +38,7 @@ interface ResizablePanelsProps {
   /** 编辑区折叠状态变化时通知父组件，供进入页面时决定默认焦点。 */
   onCollapsedChange?: (collapsed: boolean) => void;
   animateSwitch?: boolean;
+  collapseAt?: number;
   /** 暖纸主题：主编辑页的双栏分隔使用暖灰。 */
   warm?: boolean;
 }
@@ -63,6 +64,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   focusedPanel,
   onCollapsedChange,
   animateSwitch = false,
+  collapseAt,
   warm = false,
 }) => {
   const [panelState, setPanelState] = useState<PanelState>(() => defaultExpanded ? 'expanded' : getInitialPanelState());
@@ -95,6 +97,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
 
   const handleMobilePanelChange = useCallback((panel: 'editor' | 'preview') => {
     setMobilePanel(panel);
+    setHasToggledEditor(true);
     const nextState = panel === 'preview' ? 'collapsed' : 'expanded';
     if (nextState === 'expanded') setHasOpenedEditor(true);
     setPanelState(nextState);
@@ -115,6 +118,10 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
 
       // 计算新的左侧面板百分比
       const newLeftPx = e.clientX - containerRect.left;
+      if (collapseAt !== undefined && newLeftPx <= collapseAt) {
+        handleToggleEditor();
+        return;
+      }
       const newLeftPercent = (newLeftPx / containerWidth) * 100;
 
       // 计算最小宽度对应的百分比
@@ -130,7 +137,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
 
       setLeftWidth(clampedPercent);
     },
-    [isDragging, minLeftWidth, minRightWidth]
+    [isDragging, minLeftWidth, minRightWidth, collapseAt, handleToggleEditor]
   );
 
   const handleMouseUp = useCallback(() => {
@@ -192,6 +199,8 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
       {/* 首次打开后保持编辑器挂载，折叠时保留编辑状态与滚动位置。 */}
       <div
         id="panel-editor"
+        data-slide={animateSwitch && !isDragging}
+        data-collapsed={isCollapsed}
         aria-labelledby="panel-tab-editor"
         className={`${mobilePanel === 'editor' ? 'block' : 'hidden'} w-full min-w-0 flex-1 md:flex-none ${isCollapsed ? 'md:hidden' : 'md:block'} md:w-[var(--panel-width)] border-r ${edgeBorder} min-h-0 md:pt-11${isCollapsed ? '' : activePanelAnimation}`}
         style={{ '--panel-width': `${leftWidth}%` } as React.CSSProperties}

@@ -1,3 +1,4 @@
+import { CircleX } from 'lucide-react';
 import { Button } from '../ui/shadcn';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
@@ -208,6 +209,10 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
       returnFocus={getPlaybackArea}
       className={`z-[70] bg-dark-base/95 ${postcard ? 'practice-result-postcard-overlay' : ''}`}
     >
+      <Button type="button" variant="unstyled" size="icon" className="practice-result-close"
+        aria-label="关闭练习结果" onClick={onClose}>
+        <CircleX size={26} strokeWidth={1.6} aria-hidden />
+      </Button>
       <div className={`practice-result${postcard ? ' practice-result-with-postcard' : ''}`}
         style={postcard ? {
           '--postcard-preview-width': `${POSTCARD_PREVIEW_MAX_WIDTH}px`,
@@ -223,7 +228,7 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
           </div>
         ) : <View {...templateProps} artwork={artwork} />}
 
-        <div className="practice-result-actions">
+        <div className="practice-result-actions" data-expanded={adjustOpen}>
           <div className="practice-result-config">
             <div className="practice-result-segment" role="group" aria-label={RESULT_CONFIG_COPY.instrumentLabel}>
               {RESULT_INSTRUMENT_OPTIONS.map(option => (

@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import appVersion from './vite-plugin-app-version';
@@ -14,6 +15,10 @@ export default defineConfig({
     {
       name: 'web-hosted-services',
       configureServer(server) {
+        // 工作区包的编译结果在 Web 根目录之外。
+        server.watcher.add(['core', 'score-view'].map(name =>
+          resolve(server.config.root, '../../packages', name, 'dist')
+        ));
         server.middlewares.use(createScoreLibraryMiddleware({
           // 资源文件在 Vite root 之外，写入后主动失效模块缓存，确保刷新能读到新数据。
           onLibraryUpdated: () => server.moduleGraph.invalidateAll(),

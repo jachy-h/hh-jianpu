@@ -73,7 +73,9 @@ export function createLayout(score: Score, config: Partial<LayoutConfig> = {}): 
   const tuning = config.tuning ?? LAYOUT_TUNING;
   cfg.tuning = tuning;
   cfg.marginLeft = config.marginLeft ?? tuning.shared.marginLeft;
-  cfg.marginTop = config.marginTop ?? tuning.shared.marginTop;
+  // 给谱头备注与首行高音点、连音线之间留出空隙。
+  const metadataGap = Object.keys(score.metadata.custom ?? {}).length ? 24 : 0;
+  cfg.marginTop = config.marginTop ?? (tuning.shared.marginTop + metadataGap);
   cfg.lyricsFontSizeRatio = config.lyricsFontSizeRatio ?? tuning.shared.lyricsFontSizeRatio;
   if (cfg.layoutMode === 'time') {
     cfg.lineGap = config.lineGap ?? tuning.time.lineGap;

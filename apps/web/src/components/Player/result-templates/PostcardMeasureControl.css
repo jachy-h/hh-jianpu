@@ -26,7 +26,9 @@
 
 .practice-result-measure-controls button {
   width: 2.75rem;
-  font-size: 1.35rem;
+  padding: 0;
+  background: var(--hh-dark-background);
+  color: white;
 }
 
 .practice-result-measure-controls button:enabled:hover {
@@ -38,8 +40,12 @@
 }
 
 .practice-result-measure-controls input {
-  width: 3.75rem;
-  background: var(--hh-dark-background);
+  width: 4.5rem;
+  padding: 0 0.25rem;
+  background: white;
+  color: #16243d;
+  font-size: 1.125rem;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 
