@@ -2,6 +2,8 @@
 export interface InstrumentNote {
   readonly id: string;
   readonly frequency: number;
+  /** 记谱音级 1–7，与调号、八度、临时升降后的实际频率独立。 */
+  readonly scaleDegree?: number;
   readonly velocity?: number;
   readonly staccato?: boolean;
   /** 暂停恢复或进入持续音中段时，从持续段而非起音开始。 */

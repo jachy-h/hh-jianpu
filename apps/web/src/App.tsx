@@ -10,6 +10,7 @@ import { legacyEditPathToScore } from './services/scoreRoutes';
 import { scheduleIdleAfterPaint } from './utils/scheduleAfterPaint';
 import { recordSiteUsageVisit, retryPendingSiteUsage } from './services/communityUsageStats';
 import { SOLFEGE_LAB_COPY, SOLFEGE_LAB_PATH } from './features/solfege-lab/config';
+import { SINGING_COPY, SINGING_LAB_PATH } from './features/singing-lab/config';
 
 const EditorPage = lazy(() => import('./pages/EditorPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
@@ -28,6 +29,7 @@ const TimbreLabPage = lazy(() => import('./pages/TimbreLabPage'));
 const MusicSymbolLabPage = lazy(() => import('./pages/MusicSymbolLabPage'));
 const StaffLabPage = lazy(() => import('./pages/StaffLabPage'));
 const SolfegeLabPage = lazy(() => import('./pages/SolfegeLabPage'));
+const SingingLabPage = lazy(() => import('./pages/SingingLabPage'));
 const editorRoute = (
   <Suspense fallback={<LoadingState label="正在打开曲谱…" overlay />}>
     <EditorPage />
@@ -91,6 +93,7 @@ const App: React.FC = () => {
         <Route path="/labs" element={<Suspense fallback={<div role="status">加载中…</div>}><LabsPage /></Suspense>} />
         <Route path="/labs/staff" element={<Suspense fallback={<LoadingState label="正在打开五线谱…" />}><StaffLabPage /></Suspense>} />
         <Route path={SOLFEGE_LAB_PATH} element={<Suspense fallback={<LoadingState label={SOLFEGE_LAB_COPY.loading} />}><SolfegeLabPage /></Suspense>} />
+        <Route path={SINGING_LAB_PATH} element={<Suspense fallback={<LoadingState label={SINGING_COPY.loading} />}><SingingLabPage /></Suspense>} />
         <Route path="/labs/folk" element={<Suspense fallback={<LoadingState label="正在打开民乐符号…" />}><FolkLabPage /></Suspense>} />
         <Route path="/labs/timbres" element={<Suspense fallback={<div>加载中…</div>}><TimbreLabPage /></Suspense>} />
         <Route path="/labs/recognition" element={<Suspense fallback={<div>加载中…</div>}><RecognitionLabPage /></Suspense>} />

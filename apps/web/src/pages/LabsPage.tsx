@@ -6,6 +6,7 @@ import { RESULT_LAB_DESCRIPTION, RESULT_LAB_PATH, RESULT_LAB_TITLE } from '../fe
 import { ARTWORK_STUDIO_DESCRIPTION, ARTWORK_STUDIO_PATH, ARTWORK_STUDIO_TITLE } from '../features/artwork-studio/config';
 import { STAFF_LAB_DESCRIPTION, STAFF_LAB_PATH, STAFF_LAB_TITLE } from '../features/staff-lab/config';
 import { SOLFEGE_LAB_DESCRIPTION, SOLFEGE_LAB_PATH, SOLFEGE_LAB_TITLE } from '../features/solfege-lab/config';
+import { SINGING_LAB_DESCRIPTION, SINGING_LAB_PATH, SINGING_LAB_TITLE } from '../features/singing-lab/config';
 import {
   COMPONENTS_LAB_DESCRIPTION,
   COMPONENTS_LAB_PATH,
@@ -25,6 +26,7 @@ interface Experiment {
 }
 
 const experiments: readonly Experiment[] = [
+  { path: SINGING_LAB_PATH, title: SINGING_LAB_TITLE, description: SINGING_LAB_DESCRIPTION, tag: 'MUSIC', cover: 'singing' },
   { path: SOLFEGE_LAB_PATH, title: SOLFEGE_LAB_TITLE, description: SOLFEGE_LAB_DESCRIPTION, tag: 'NOTATION', cover: 'solfege' },
   { path: COMPONENTS_LAB_PATH, title: COMPONENTS_LAB_TITLE, description: COMPONENTS_LAB_DESCRIPTION, tag: 'UI', cover: 'components' },
   { path: STAFF_LAB_PATH, title: STAFF_LAB_TITLE, description: STAFF_LAB_DESCRIPTION, tag: 'NOTATION', cover: 'staff' },
