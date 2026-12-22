@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- 开发者看板移除页头「截止：站点 … · 社区 …」以及站点使用标题中的「截至 … · 统计起点 …」前缀，仅保留最新区间净增量与社区日期范围/导出时间。
+
+### Removed
+- 移除开发者看板「累计使用占比趋势」折线图及对应数据序列与配置，保留「累计使用占比」概览数值卡。
+
 ## [0.32.0] - 2026-12-22
 
 ### Added

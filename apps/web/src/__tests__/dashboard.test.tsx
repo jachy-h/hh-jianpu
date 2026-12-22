@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import DashboardApp from '../dashboard/DashboardApp';
-import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart, ComicRatioChart } from '../dashboard/DashboardCharts';
-import { buildDailyUsageSeries, buildSiteChartPoints, buildUsageRatioSeries } from '../dashboard/dashboardSeries';
+import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart } from '../dashboard/DashboardCharts';
+import { buildDailyUsageSeries, buildSiteChartPoints } from '../dashboard/dashboardSeries';
 import type { DashboardState } from '../dashboard/dashboardModel';
 import type { CommunityPracticeExportFile } from '../practiceReport/communityExport';
 import type { SiteUsageSnapshot } from '../practiceReport/siteUsage';
@@ -98,10 +98,12 @@ describe('开发者看板界面', () => {
     expect(html).toContain('comic-panel');
     expect(html).toContain('comic-hero');
     expect(html).toContain('comic-hero-meta');
-    expect(html).toContain('截止：站点 2026-12-20 · 社区 2026-12-20');
+    expect(html).not.toContain('截止：站点');
     expect(html).not.toContain('developer-online-heading');
     expect(html).not.toContain('comic-panel--online');
-    expect(html).toMatch(/<div class="comic-panel-head comic-panel-head--meta"><h2[^>]*>站点使用<\/h2><p class="comic-panel-meta">截至 2026-12-20/);
+    expect(html).toMatch(/<div class="comic-panel-head comic-panel-head--meta"><h2[^>]*>站点使用<\/h2><p class="comic-panel-meta">区间 2026-12-19 至 2026-12-20/);
+    expect(html).not.toContain('截至 2026-12-20');
+    expect(html).not.toContain('统计起点 2026-12-01');
     expect(html).toMatch(/<div class="comic-panel-head comic-panel-head--meta"><h2[^>]*>社区练习<\/h2><p class="comic-panel-meta">2025-12-22 至 2026-12-20/);
     expect(html).toContain('累计访问人数');
     expect(html).toContain('累计使用人数');
@@ -111,8 +113,9 @@ describe('开发者看板界面', () => {
     expect(html).toContain('区间 2026-12-19 至 2026-12-20（1 天）访问 +20 人 · 使用 +5 人');
     expect(html).toContain('data-comic-line-chart');
     expect(html).toContain('data-comic-bar-chart');
-    expect(html).toContain('data-comic-ratio-chart');
     expect(html).toContain('data-comic-hbar-chart');
+    expect(html).not.toContain('data-comic-ratio-chart');
+    expect(html).not.toContain('累计使用占比趋势');
     expect(html).toContain('12/14-12/20');
     expect(html).toContain('12/19 周六');
     expect(html).toContain('12/20 周日');
@@ -146,20 +149,10 @@ describe('看板图表与开发者鼓励', () => {
       { key: '2026-12-19', label: '12/19 周六', visits: 100, uses: 25, ariaLabel: '12/19 周六：新增访问 100 人，新增使用 25 人' },
       { key: '2026-12-20', label: '12/20 周日', visits: 20, uses: 5, ariaLabel: '12/20 周日：新增访问 20 人，新增使用 5 人' },
     ]);
-    expect(buildUsageRatioSeries(SITE_SNAPSHOTS)).toEqual([
-      { key: '2026-12-19', label: '12/19 周六', ratio: 0.25, visited: 100, used: 25 },
-      { key: '2026-12-20', label: '12/20 周日', ratio: 0.25, visited: 120, used: 30 },
-    ]);
-    expect(buildUsageRatioSeries([{
-      ...SITE_SNAPSHOTS[0]!,
-      visitedBrowsers: 0,
-      usedBrowsers: 0,
-    }])).toEqual([]);
   });
 
   it('图表在空数据时显示占位，有数据时输出无障碍标签与悬停明细', () => {
     expect(renderToStaticMarkup(<ComicLineChart points={[]} hint="h" />)).toContain('暂无足够数据绘图');
-    expect(renderToStaticMarkup(<ComicRatioChart points={[]} hint="h" />)).toContain('暂无足够数据绘图');
     expect(renderToStaticMarkup(<ComicBarChart items={[]} ariaLabel="a" />)).toContain('暂无足够数据绘图');
 
     const line = renderToStaticMarkup(
@@ -172,24 +165,6 @@ describe('看板图表与开发者鼓励', () => {
     expect(line).toContain('累计访问 100 人');
     expect(line).toContain('累计使用 25 人');
     expect(line).toContain('累计使用占比 25.0%');
-
-    const ratio = renderToStaticMarkup(
-      <ComicRatioChart
-        points={[{
-          key: '2026-12-19',
-          label: '12/19',
-          ratio: 0.25,
-          visited: 100,
-          used: 25,
-        }]}
-        hint="1 天"
-        defaultHoveredIndex={0}
-      />,
-    );
-    expect(ratio).toContain('data-comic-ratio-chart');
-    expect(ratio).toContain('aria-label="累计使用占比趋势折线图：占比 25.0% 至 25.0%"');
-    expect(ratio).toContain('2026-12-19 周六');
-    expect(ratio).toContain('累计使用占比 25.0%');
 
     const bars = renderToStaticMarkup(
       <ComicBarChart

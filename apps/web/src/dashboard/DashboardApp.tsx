@@ -35,11 +35,10 @@ import {
   type OnlineStatsConfig,
 } from './onlineStats.js';
 import { dashboardText as copy } from './dashboardConfig.js';
-import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart, ComicRatioChart } from './DashboardCharts.js';
+import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart } from './DashboardCharts.js';
 import {
   buildDailyUsageSeries,
   buildSiteChartPoints,
-  buildUsageRatioSeries,
 } from './dashboardSeries.js';
 
 function formatBeijingDateTime(value: string): string {
@@ -98,7 +97,6 @@ const SiteUsageSection: React.FC<{ readonly snapshots: readonly SiteUsageSnapsho
   if (!latestEntry) return null;
   const { metrics } = latestEntry;
   const chartPoints = buildSiteChartPoints(snapshots);
-  const ratioPoints = buildUsageRatioSeries(snapshots);
   const dailySeries = buildDailyUsageSeries(snapshots).slice(-14);
   const dailyItems = dailySeries.map(point => ({
     key: point.key,
@@ -129,10 +127,11 @@ const SiteUsageSection: React.FC<{ readonly snapshots: readonly SiteUsageSnapsho
     <section aria-labelledby="developer-site-heading" className="comic-panel">
       <div className="comic-panel-head comic-panel-head--meta">
         <h2 id="developer-site-heading" className="comic-panel-title">{copy.siteHeading}</h2>
-        <p className="comic-panel-meta">
-          {copy.siteScope(metrics.asOfDate, metrics.enabledDate)}
-          {latestChangeText && <span className="comic-scope-change"> · {latestChangeText}</span>}
-        </p>
+        {latestChangeText && (
+          <p className="comic-panel-meta">
+            {latestChangeText}
+          </p>
+        )}
       </div>
 
       <dl className="comic-stats">
@@ -179,17 +178,6 @@ const SiteUsageSection: React.FC<{ readonly snapshots: readonly SiteUsageSnapsho
               <span><i className="comic-legend-mark comic-legend-mark--used" />{copy.dailyUsed}</span>
             </span>
           </div>
-        </div>
-
-        <div className="comic-chart-block">
-          <div className="comic-subhead">
-            <h3>{copy.trendRatioTitle}</h3>
-            <span>{copy.trendRatioHint(ratioPoints.length)}</span>
-          </div>
-          <ComicRatioChart
-            points={ratioPoints}
-            hint={copy.trendRatioHint(Math.min(ratioPoints.length, 60))}
-          />
         </div>
       </div>
     </section>
@@ -623,9 +611,6 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
     };
   }, [loadOnlineStats, onlineConfig]);
 
-  const latestSiteDate = state.siteSnapshots[state.siteSnapshots.length - 1]?.asOfDate ?? null;
-  const communityEndDate = state.community?.endDate ?? null;
-  const hasData = state.siteSnapshots.length > 0 || state.community !== null;
   const onlineMessage = onlineStatus === 'loading'
     ? copy.onlineLoading
     : onlineStatus === 'unavailable'
@@ -644,11 +629,6 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
             <p className="comic-hero-copy">{copy.subtitle}</p>
           </div>
           <div className="comic-hero-meta">
-            {hasData && (
-              <p className="comic-hero-cutoff">
-                {copy.cutoffInline(latestSiteDate, communityEndDate)}
-              </p>
-            )}
             <p
               role={onlineStatus === 'error' ? 'alert' : 'status'}
               data-dashboard-online-status={onlineStatus}

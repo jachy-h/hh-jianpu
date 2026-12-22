@@ -157,16 +157,6 @@ input {
   text-align: right;
 }
 
-.comic-hero-cutoff {
-  margin: 0;
-  max-width: 100%;
-  color: var(--comic-yellow-soft);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
 .comic-hero-status {
   margin: 0;
   max-width: 300px;
@@ -301,11 +291,6 @@ input {
   color: var(--comic-ink-soft);
   font-size: 12px;
   line-height: 1.6;
-}
-
-.comic-scope-change {
-  color: var(--comic-ink);
-  font-weight: 800;
 }
 
 .comic-hint {
@@ -674,10 +659,6 @@ input {
     var(--comic-ink) 3px,
     var(--comic-ink) 5px
   );
-}
-
-.comic-legend-mark--auto {
-  background: var(--comic-yellow);
 }
 
 .comic-chart-empty {

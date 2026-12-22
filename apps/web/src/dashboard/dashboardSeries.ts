@@ -16,14 +16,6 @@ export interface DailyUsagePoint {
   readonly ariaLabel: string;
 }
 
-export interface UsageRatioPoint {
-  readonly key: string;
-  readonly label: string;
-  readonly ratio: number;
-  readonly visited: number;
-  readonly used: number;
-}
-
 function shortDateLabel(dateKey: string): string {
   const date = parseDateKey(dateKey);
   if (!date) return dateKey;
@@ -70,17 +62,3 @@ export function buildDailyUsageSeries(
   });
 }
 
-/** 从每日站点快照生成累计使用占比趋势（访问数为 0 的日期不绘制）。 */
-export function buildUsageRatioSeries(
-  snapshots: readonly SiteUsageSnapshot[],
-): readonly UsageRatioPoint[] {
-  return sortedSnapshots(snapshots)
-    .filter(snapshot => snapshot.visitedBrowsers > 0)
-    .map(snapshot => ({
-      key: snapshot.asOfDate,
-      label: shortDateLabel(snapshot.asOfDate),
-      ratio: snapshot.usedBrowsers / snapshot.visitedBrowsers,
-      visited: snapshot.visitedBrowsers,
-      used: snapshot.usedBrowsers,
-    }));
-}
