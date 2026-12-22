@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-22
+
 ### Added
 - 新增独立单文件「开发者看板」：部署后访问 `/_` 自动跳转到 `/_/dashboard/`，打开后通过 Supabase 公开只读统计 RPC 读取站点使用每日历史与社区公开练习汇总，不嵌入 `service_role` key；支持刷新页面重载、在线状态与数据截止日期展示在页头右上角。
 - 新增公开只读统计 RPC `get_public_site_usage_history()`：按北京时间返回站点累计访问人数、累计使用人数、当日首次使用人数与每日历史，仅返回聚合计数，不暴露浏览器哈希或明细；`site_usage_browsers` 与 `site_usage_summary` 仍不开放客户端直接读取。
