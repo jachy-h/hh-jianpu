@@ -12,6 +12,7 @@ artifacts/
 /local-runs/
 /:memory:.ses
 apps/minitool/audio-probe-dist/
+apps/web/dashboard-dist/
 apps/minitool/build/
 packages/score-library/src/resources.generated.ts
 

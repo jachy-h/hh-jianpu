@@ -9,6 +9,8 @@
 export const COMMUNITY_SCORE_PRACTICE_AVATAR_LIMIT = 3;
 /** 单次批量读取摘要最多允许的曲谱数量（列表一页 24 首，留出余量）。 */
 export const COMMUNITY_SCORE_PRACTICE_BATCH_LIMIT = 60;
+/** 本机最多保存多少首曲谱的上次查看人数基准，超出时淘汰最早记录。 */
+export const COMMUNITY_SCORE_PRACTICE_BASELINE_LIMIT = 100;
 /** 单台设备最多同步的社区曲谱练习条目数量。 */
 export const COMMUNITY_SCORE_PRACTICE_SYNC_LIMIT = 2000;
 
@@ -24,6 +26,7 @@ export const communityScorePracticeText = {
   loadError: '暂时无法读取曲谱练习记录，请重试。',
   invalidData: '曲谱练习记录格式异常。',
   invalidPracticeEntry: '曲谱练习记录参数不合法。',
+  participantChange: (increase: number) => `比上次查看多 ${increase} 个账号练过`,
 } as const;
 
 /** 摘要气泡里的参与者昵称：缺失或空白时回退固定文案。 */

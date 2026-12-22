@@ -10,9 +10,11 @@ import {
   type PracticeHeatmapDay,
 } from '../../services/practiceLog';
 import { formatPracticeCalendarDayLabel } from '../../services/practiceCalendar';
+import type { PersonalGrowthFeedback } from '../../services/practiceGrowth';
 
 interface PracticeHeatmapProps {
   readonly data: PracticeHeatmapData;
+  readonly growth?: PersonalGrowthFeedback;
 }
 
 /** 练习次数由浅到深，使用猫眼绿（Lime Soap）的透明度阶梯。 */
@@ -29,7 +31,7 @@ const LEVEL_CLASSES = [
  * 按容器宽度展示最近若干周（桌面约一年、移动端几个月），年份与月份随周变化标记。
  * 宽度始终由容器决定，不会出现横向滚动条。
  */
-const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
+const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data, growth }) => {
   const now = useMemo(() => new Date(), []);
   const { containerRef, visibleWeekCount } = useVisiblePracticeCalendarWeeks(data.weeks.length);
 
@@ -104,6 +106,21 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data }) => {
         </div>
         <p className="text-xs text-secondary">{summary}</p>
       </div>
+
+      {(growth?.welcomeBackNotice || growth?.monthlyNotice) && (
+        <div className="mb-3 space-y-0.5">
+          {growth?.welcomeBackNotice && (
+            <p data-personal-welcome-back="" className="text-xs leading-5 text-link">
+              {growth.welcomeBackNotice}
+            </p>
+          )}
+          {growth?.monthlyNotice && (
+            <p data-personal-month-notice="" className="text-xs leading-5 text-secondary">
+              {growth.monthlyNotice}
+            </p>
+          )}
+        </div>
+      )}
 
       <div ref={containerRef} className="w-full min-w-0 overflow-hidden pb-1">
         <PracticeCalendarGrid

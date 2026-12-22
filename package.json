@@ -8,6 +8,7 @@
     "build": "node scripts/build-timbre-manifest.mjs --check && pnpm build:shared && pnpm --filter @hh-jianpu/web build && pnpm --filter @hh-jianpu/minitool build",
     "build:core": "pnpm --filter @hh-jianpu/core build",
     "build:web": "node scripts/build-timbre-manifest.mjs --check && pnpm build:shared && pnpm --filter @hh-jianpu/web build",
+    "build:dashboard": "pnpm --filter @hh-jianpu/web build:dashboard",
     "manifest:timbres": "node scripts/build-timbre-manifest.mjs",
     "manifest:check": "node scripts/build-timbre-manifest.mjs --check",
     "lint": "pnpm -r lint",

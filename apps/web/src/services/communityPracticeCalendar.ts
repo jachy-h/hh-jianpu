@@ -13,6 +13,8 @@ import {
   communityPracticeLevel,
 } from '../communityPracticeCalendarConfig';
 import { isCommunityAvatarUrl } from '../communityAvatars';
+import { ReportValidationError } from '../practiceReport/siteUsage';
+import { parseCommunityPracticeReportRows } from '../practiceReport/communityRows';
 import { communityConfigured, getCommunityClient } from './communityScores';
 import { toPracticeDateKey } from './practiceDate';
 import {
@@ -50,29 +52,6 @@ export interface CommunityPracticeCalendarData {
   readonly weeks: readonly CommunityPracticeCalendarWeek[];
   readonly byDateKey: ReadonlyMap<string, CommunityPracticeCalendarDay>;
   readonly todayKey: string;
-}
-
-const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-function isValidDateKey(value: string): boolean {
-  const match = DATE_KEY_PATTERN.exec(value);
-  if (!match) return false;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-}
-
-function parseNonNegativeInteger(value: unknown): number | null {
-  if (typeof value === 'number') {
-    return Number.isSafeInteger(value) && value >= 0 ? value : null;
-  }
-  if (typeof value === 'string' && /^\d+$/.test(value)) {
-    const parsed = Number(value);
-    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
-  }
-  return null;
 }
 
 /** 校验参与者头像列表；缺省列兼容旧版 RPC，异常值拒绝，最多保留 5 个。 */
@@ -117,33 +96,33 @@ function parseParticipantNicknames(value: unknown): readonly CommunityPracticePa
 
 /** 校验公开汇总返回值；不足公开门槛或格式异常的行不会进入展示数据。 */
 export function parseCommunityPracticeCalendar(data: unknown): readonly CommunityPracticeCalendarDayRow[] {
+  let parsedRows: readonly { date: string; participants: number; practiceCount: number; durationSeconds: number }[];
+  try {
+    parsedRows = parseCommunityPracticeReportRows(data, 0);
+  } catch (error) {
+    if (error instanceof ReportValidationError) throw new Error(copy.loadError);
+    throw error;
+  }
   if (!Array.isArray(data)) throw new Error(copy.loadError);
-  const seenDates = new Set<string>();
+  const byDate = new Map(parsedRows.map(row => [row.date, row]));
   const rows: CommunityPracticeCalendarDayRow[] = [];
 
   for (const item of data) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error(copy.loadError);
     const record = item as Record<string, unknown>;
     const date = record.practice_date;
-    if (typeof date !== 'string' || !isValidDateKey(date) || seenDates.has(date)) {
-      throw new Error(copy.loadError);
-    }
-    const participants = parseNonNegativeInteger(record.participant_count);
-    const practiceCount = parseNonNegativeInteger(record.practice_count);
-    const durationSeconds = parseNonNegativeInteger(record.duration_seconds);
-    if (participants === null || practiceCount === null || durationSeconds === null) {
-      throw new Error(copy.loadError);
-    }
-    if (practiceCount < 1) throw new Error(copy.loadError);
+    if (typeof date !== 'string') throw new Error(copy.loadError);
+    const parsed = byDate.get(date);
+    if (!parsed) throw new Error(copy.loadError);
+    // 头像/昵称列先校验全部行，保持旧版对异常资料的拒绝行为。
     const participantAvatars = parseParticipantAvatars(record.participant_avatars);
     const participantNicknames = parseParticipantNicknames(record.participant_nicknames);
-    seenDates.add(date);
-    if (participants < COMMUNITY_PRACTICE_MIN_PARTICIPANTS) continue;
+    if (parsed.participants < COMMUNITY_PRACTICE_MIN_PARTICIPANTS) continue;
     rows.push({
-      date,
-      participant_count: participants,
-      practice_count: practiceCount,
-      duration_seconds: durationSeconds,
+      date: parsed.date,
+      participant_count: parsed.participants,
+      practice_count: parsed.practiceCount,
+      duration_seconds: parsed.durationSeconds,
       participant_avatars: participantAvatars,
       participant_nicknames: participantNicknames,
     });

@@ -13,9 +13,12 @@ describe('反馈弹窗', () => {
     expect(html).toContain('填写反馈问卷');
   });
 
-  it('保留小红书二维码反馈方式', () => {
+  it('展示新的邀请文案，并保留原问卷与小红书反馈渠道', () => {
     const html = renderToStaticMarkup(<FeedbackDialogContent onClose={vi.fn()} />);
-    expect(html).toContain('src="/xhs.jpg"');
+    expect(html).toContain('今天，哈哈简谱帮你做成了哪件小事？');
+    expect(html).toContain('填写反馈问卷');
     expect(html).toContain('Jachy出发了');
+    expect(html).not.toContain('<iframe');
+    expect(html).not.toContain('<script');
   });
 });

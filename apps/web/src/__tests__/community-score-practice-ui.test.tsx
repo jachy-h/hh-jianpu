@@ -86,5 +86,17 @@ describe('社区曲谱卡片练习者头像栈', () => {
     expect(html).toContain('hh-receipt-names');
     expect(html).toContain('hh-receipt-label');
     expect(html.match(/class="hh-receipt-rule"/g)).toHaveLength(2);
+    expect(html).not.toContain('data-community-score-practice-change');
+  });
+
+  it('主动查看详情时可在小票内显示相对上次查看的增长提示', () => {
+    const html = renderToStaticMarkup(
+      <CommunityScorePracticeReceipt
+        summary={summary({ participantCount: 7 })}
+        changeNotice={copy.participantChange(2)}
+      />,
+    );
+    expect(html).toContain('data-community-score-practice-change');
+    expect(html).toContain('比上次查看多 2 个账号练过');
   });
 });

@@ -29,6 +29,7 @@ import {
 } from '../../services/communityPracticeCalendar';
 import { useCommunityPracticeCalendar } from '../../hooks/useCommunityPracticeCalendar';
 import { toPracticeDateKey } from '../../services/practiceDate';
+import CommunityPracticeReport from './CommunityPracticeReport';
 import './CommunityPracticeCalendar.css';
 
 const LEGEND_LEVELS = [0, 1, 2, 3, 4] as const;
@@ -463,6 +464,12 @@ const CommunityPracticeCalendar: React.FC<CommunityPracticeCalendarProps> = ({ r
 
   return (
     <>
+      <CommunityPracticeReport
+        status={status}
+        rows={rows}
+        today={today}
+        calendar={calendar}
+      />
       <CommunityPracticeCalendarView
         status={status}
         calendar={calendar}

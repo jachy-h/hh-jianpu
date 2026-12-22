@@ -21,6 +21,7 @@ import SiteViewCount from '../components/SiteViews/SiteViewCount';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 import { buildPracticeHeatmap, clearPracticeLog, loadPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
+import { buildPersonalGrowthFeedback, formatScoreMilestone } from '../services/practiceGrowth';
 import { loadPracticeSessions } from '../services/practiceSessions';
 import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
 import { searchScoreCatalog } from '../services/scoreCatalogSearch';
@@ -122,6 +123,11 @@ const MyScoresPage: React.FC = () => {
     useMemo(() => searchScoreCatalog(myScores, searchQuery), [myScores, searchQuery]);
   // 进入页面时读取一次每日练习记录；播放和录音发生在编辑页，返回本页会重新挂载。
   const [practiceHeatmap, setPracticeHeatmap] = useState(() => buildPracticeHeatmap(loadPracticeLog()));
+  const [personalGrowth, setPersonalGrowth] = useState(() => buildPersonalGrowthFeedback(loadPracticeLog()));
+  const refreshPracticeData = useCallback((log = loadPracticeLog()) => {
+    setPracticeHeatmap(buildPracticeHeatmap(log));
+    setPersonalGrowth(buildPersonalGrowthFeedback(log));
+  }, []);
   const [communityPracticeRefreshKey, setCommunityPracticeRefreshKey] = useState(0);
   const handleCommunityPracticeRefresh = useCallback(() => {
     setCommunityPracticeRefreshKey(previous => previous + 1);
@@ -213,7 +219,7 @@ const MyScoresPage: React.FC = () => {
         if (scan.conflictCopies > 0) {
           setBackupMessage(`发现 ${scan.conflictCopies} 首曲谱在浏览器与目录中的内容不同，已将较旧版本保留为“冲突副本”`);
         }
-        setPracticeHeatmap(buildPracticeHeatmap(practiceLog));
+        refreshPracticeData(practiceLog);
       }
       // 无论何种模式，均从 localStorage 刷新 store
       refreshMyScores();
@@ -413,7 +419,7 @@ const MyScoresPage: React.FC = () => {
 
   const handleImportScore = async (file: File) => {
     const result = importScoreFile(await file.text());
-    setPracticeHeatmap(buildPracticeHeatmap(loadPracticeLog()));
+    refreshPracticeData();
     refreshMyScores();
     setBackupMessage(`导入 ${result.imported} 首，跳过 ${result.skipped} 首`);
   };
@@ -446,7 +452,7 @@ const MyScoresPage: React.FC = () => {
       await prepareRecordingDirectory().catch(() => undefined);
       await migrateRecordingsToFileSystem().catch(() => undefined);
       await migratePracticeLogToFileSystem().catch(() => undefined);
-      setPracticeHeatmap(buildPracticeHeatmap(loadPracticeLog()));
+      refreshPracticeData();
       setStorageLocation(location);
       setDirectoryPermissionDenied(false);
       const backupError = getFilesystemSyncError();
@@ -463,7 +469,7 @@ const MyScoresPage: React.FC = () => {
     } finally {
       setIsChangingStorage(false);
     }
-  }, []);
+  }, [refreshPracticeData]);
 
   // ---- 放弃存储 ----
   const handleAbandonStorage = useCallback(async () => {
@@ -474,7 +480,7 @@ const MyScoresPage: React.FC = () => {
       await clearAllRecordings();
       clearAllScores();
       clearPracticeLog();
-      setPracticeHeatmap(buildPracticeHeatmap(loadPracticeLog()));
+      refreshPracticeData();
       setStorageLocation({ type: 'localStorage' });
       setIsAbandonDialogOpen(false);
       setAbandonInput('');
@@ -484,7 +490,7 @@ const MyScoresPage: React.FC = () => {
     } finally {
       setIsAbandoning(false);
     }
-  }, [abandonInput, refreshMyScores]);
+  }, [abandonInput, refreshMyScores, refreshPracticeData]);
 
   const handleLoadLibraryScore = useCallback((categoryId: string, scoreId: string) => {
     navigate(libraryScorePath(categoryId, scoreId));
@@ -879,6 +885,7 @@ const MyScoresPage: React.FC = () => {
                     const practicedAt = score.lastPracticedAt ?? 0;
                     const practiceIsLatest = practicedAt > score.updatedAt;
                     const latestAt = practiceIsLatest ? practicedAt : score.updatedAt;
+                    const milestone = formatScoreMilestone(score.practiceCount);
 
                     return (
                       <li
@@ -911,6 +918,14 @@ const MyScoresPage: React.FC = () => {
                               {activity && (
                                 <span className="shrink-0 rounded-full bg-link-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-link">
                                   {activity.label}
+                                </span>
+                              )}
+                              {milestone && (
+                                <span
+                                  data-score-milestone=""
+                                  className="shrink-0 rounded-full bg-link-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-link"
+                                >
+                                  {milestone}
                                 </span>
                               )}
                             </div>
@@ -1037,6 +1052,7 @@ const MyScoresPage: React.FC = () => {
               libraryTab={libraryTab}
               isSearching={isSearching}
               personalData={practiceHeatmap}
+              personalGrowth={personalGrowth}
               communityRefreshKey={communityPracticeRefreshKey}
             />
 

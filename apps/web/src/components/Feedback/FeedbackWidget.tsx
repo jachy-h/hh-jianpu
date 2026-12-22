@@ -28,6 +28,7 @@ export const FeedbackDialogContent: React.FC<FeedbackDialogContentProps> = ({ on
 
     {/* 内容区 */}
     <div className="px-4 py-6 sm:px-6 sm:py-8">
+      <p className="mb-4 text-sm font-medium leading-6 text-ink">{feedbackText.invitation}</p>
       {/* 问卷入口 */}
       <div className="mb-5 flex flex-col gap-3 rounded-lg border border-divider bg-canvas p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>

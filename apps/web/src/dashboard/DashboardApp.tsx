@@ -1,0 +1,683 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  buildPracticeMilestones,
+  buildPracticePeriodReport,
+  findLatestRecordedDate,
+  formatPracticeDateLabel,
+  formatRecordedPracticeDuration,
+  formatWeekdayLabel,
+  normalizePracticeReportDays,
+  type PracticeDatePeriod,
+  type PracticePeriodKind,
+  type PracticeReportDay,
+} from '../practiceReport/index.js';
+import {
+  addDaysToKey,
+  formatPeriodRange,
+  listCompletePeriods,
+  parseDateKey,
+  previousCompletePeriod,
+} from '../practiceReport/dates.js';
+import {
+  buildSiteUsageHistory,
+  formatUsageRatio,
+  type SiteUsageSnapshot,
+} from '../practiceReport/siteUsage.js';
+import type { CommunityPracticeExportFile } from '../practiceReport/communityExport.js';
+import {
+  applyOnlineDashboardData,
+  createEmptyDashboardState,
+  type DashboardState,
+} from './dashboardModel.js';
+import {
+  fetchOnlineDashboardData,
+  getOnlineStatsConfig,
+  type OnlineStatsConfig,
+} from './onlineStats.js';
+import { dashboardText as copy } from './dashboardConfig.js';
+import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart, ComicRatioChart } from './DashboardCharts.js';
+import {
+  buildDailyUsageSeries,
+  buildSiteChartPoints,
+  buildUsageRatioSeries,
+} from './dashboardSeries.js';
+
+function formatBeijingDateTime(value: string): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return value;
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Shanghai',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date);
+    const get = (type: Intl.DateTimeFormatPartTypes) => parts.find(part => part.type === type)?.value ?? '';
+    return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
+  } catch {
+    return value;
+  }
+}
+
+function formatPeriodChartLabel(
+  period: PracticeDatePeriod,
+  referenceYear: number,
+): string {
+  const start = parseDateKey(period.startKey);
+  const end = parseDateKey(period.endKey);
+  if (!start || !end) return period.startKey;
+  if (period.kind === 'month') {
+    const month = String(start.getMonth() + 1).padStart(2, '0');
+    return start.getFullYear() === referenceYear
+      ? `${month}月`
+      : `${start.getFullYear()}/${month}`;
+  }
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(start.getMonth() + 1)}/${pad(start.getDate())}-${pad(end.getMonth() + 1)}/${pad(end.getDate())}`;
+}
+
+const SiteUsageSection: React.FC<{ readonly snapshots: readonly SiteUsageSnapshot[] }> = ({
+  snapshots,
+}) => {
+  if (snapshots.length === 0) {
+    return (
+      <section aria-labelledby="developer-site-heading" className="comic-panel comic-panel--compact">
+        <div className="comic-panel-head">
+          <h2 id="developer-site-heading" className="comic-panel-title">{copy.siteHeading}</h2>
+          <span className="comic-tag">{copy.siteEmptyTitle}</span>
+        </div>
+        <p className="comic-copy">{copy.siteEmptyDescription}</p>
+      </section>
+    );
+  }
+  const history = buildSiteUsageHistory(snapshots);
+  const latestEntry = history[history.length - 1];
+  if (!latestEntry) return null;
+  const { metrics } = latestEntry;
+  const chartPoints = buildSiteChartPoints(snapshots);
+  const ratioPoints = buildUsageRatioSeries(snapshots);
+  const dailySeries = buildDailyUsageSeries(snapshots).slice(-14);
+  const dailyItems = dailySeries.map(point => ({
+    key: point.key,
+    label: point.label,
+    values: [
+      { value: point.visits, tone: 'ink' as const },
+      { value: point.uses, tone: 'gold' as const },
+    ],
+    ariaLabel: point.ariaLabel,
+    tooltip: {
+      title: `${point.key} ${formatWeekdayLabel(point.key)}`,
+      lines: [
+        copy.tooltipDailyVisits(point.visits),
+        copy.tooltipDailyUses(point.uses),
+      ],
+    },
+  }));
+  const dailySummary = dailySeries.length > 0
+    ? dailySeries.map(point => `${point.label} 新增访问 ${point.visits}、新增使用 ${point.uses}`).join('；')
+    : copy.chartNoData;
+  const latestChangeText = history.length >= 2
+    ? latestEntry.change
+      ? copy.changeLine(latestEntry.change)
+      : `${copy.breakdown}${latestEntry.breakReason ?? ''}`
+    : null;
+
+  return (
+    <section aria-labelledby="developer-site-heading" className="comic-panel">
+      <div className="comic-panel-head comic-panel-head--meta">
+        <h2 id="developer-site-heading" className="comic-panel-title">{copy.siteHeading}</h2>
+        <p className="comic-panel-meta">
+          {copy.siteScope(metrics.asOfDate, metrics.enabledDate)}
+          {latestChangeText && <span className="comic-scope-change"> · {latestChangeText}</span>}
+        </p>
+      </div>
+
+      <dl className="comic-stats">
+        {[
+          { label: copy.visitedBrowsers, value: String(metrics.visitedBrowsers) },
+          { label: copy.usedBrowsers, value: String(metrics.usedBrowsers) },
+          { label: copy.usedToday, value: String(metrics.usedToday) },
+          {
+            label: copy.usageRatio,
+            value: metrics.usageRatio === null ? '—' : formatUsageRatio(metrics.usageRatio),
+          },
+        ].map((item, index) => (
+          <div key={item.label} className={`comic-stat${index === 0 ? ' comic-stat--hot' : ''}`}>
+            <dt>{item.label}</dt>
+            <dd>{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {metrics.usageRatio === null && (
+        <p className="comic-hint">{copy.ratioHidden}</p>
+      )}
+
+      <div className="comic-charts-grid">
+        <div className="comic-chart-block">
+          <div className="comic-subhead">
+            <h3>{copy.trendCumulativeTitle}</h3>
+            <span>{copy.trendCumulativeHint(chartPoints.length)}</span>
+          </div>
+          <ComicLineChart points={chartPoints} hint={copy.trendCumulativeHint(Math.min(chartPoints.length, 60))} />
+        </div>
+
+        <div className="comic-chart-block">
+          <div className="comic-subhead">
+            <h3>{copy.trendDailyTitle}</h3>
+          </div>
+          <ComicBarChart
+            items={dailyItems}
+            ariaLabel={copy.trendDailyAriaLabel(dailySummary)}
+          />
+          <div className="comic-chart-caption">
+            <span>{copy.trendDailyHint}</span>
+            <span className="comic-chart-legend">
+              <span><i className="comic-legend-mark comic-legend-mark--visited" />{copy.dailyVisited}</span>
+              <span><i className="comic-legend-mark comic-legend-mark--used" />{copy.dailyUsed}</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="comic-chart-block">
+          <div className="comic-subhead">
+            <h3>{copy.trendRatioTitle}</h3>
+            <span>{copy.trendRatioHint(ratioPoints.length)}</span>
+          </div>
+          <ComicRatioChart
+            points={ratioPoints}
+            hint={copy.trendRatioHint(Math.min(ratioPoints.length, 60))}
+          />
+        </div>
+      </div>
+    </section>
+  );
+};
+
+interface DailyListProps {
+  readonly report: ReturnType<typeof buildPracticePeriodReport>;
+  readonly reference: Date;
+}
+
+const DailyList: React.FC<DailyListProps> = ({ report, reference }) => (
+  <ul className="comic-daily-list">
+    {report.days.map((day, index) => {
+      const dateLabel = formatPracticeDateLabel(day.date, reference.getFullYear());
+      const weekday = formatWeekdayLabel(day.date);
+      const detail = day.recorded
+        ? `${day.participants} 人 · ${day.practiceCount} 遍 · ${
+          day.durationSeconds > 0
+            ? formatRecordedPracticeDuration(day.durationSeconds)
+            : copy.durationMissing
+        }`
+        : copy.dailyNoRecord;
+      return (
+        <li
+          key={day.date}
+          className={`comic-daily-row${day.recorded ? '' : ' is-empty'}`}
+          style={{ '--comic-i': index } as React.CSSProperties}
+        >
+          <span className="comic-daily-date">{dateLabel} {weekday}</span>
+          <span className="comic-daily-detail">{detail}</span>
+        </li>
+      );
+    })}
+  </ul>
+);
+
+const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFile }> = ({ snapshot }) => {
+  const [kind, setKind] = useState<PracticePeriodKind>('week');
+  const [selectedStartKey, setSelectedStartKey] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const reference = useMemo(
+    () => parseDateKey(snapshot.endDate) ?? new Date(),
+    [snapshot.endDate],
+  );
+  const days = useMemo<readonly PracticeReportDay[]>(
+    () => normalizePracticeReportDays(snapshot.days),
+    [snapshot.days],
+  );
+  const completePeriods = useMemo(
+    () => listCompletePeriods(kind, snapshot.startDate, snapshot.endDate),
+    [kind, snapshot.endDate, snapshot.startDate],
+  );
+  const defaultPeriod = useMemo(
+    () => previousCompletePeriod(kind, reference),
+    [kind, reference],
+  );
+  const lastPeriod = completePeriods[completePeriods.length - 1] ?? null;
+  const selectedPeriod: PracticeDatePeriod | null = useMemo(() => {
+    if (completePeriods.length === 0) return null;
+    const matched = selectedStartKey
+      ? completePeriods.find(period => period.startKey === selectedStartKey)
+      : undefined;
+    return matched
+      ?? completePeriods.find(period => period.startKey === defaultPeriod.startKey)
+      ?? lastPeriod;
+  }, [completePeriods, defaultPeriod.startKey, lastPeriod, selectedStartKey]);
+  const isLatestPeriod = selectedPeriod !== null && lastPeriod !== null
+    && selectedPeriod.startKey === lastPeriod.startKey;
+  const report = useMemo(() => (
+    selectedPeriod
+      ? buildPracticePeriodReport(days, selectedPeriod, {
+        prefix: isLatestPeriod ? undefined : (kind === 'week' ? '这一周' : '这个月'),
+        referenceYear: reference.getFullYear(),
+      })
+      : null
+  ), [days, isLatestPeriod, kind, reference, selectedPeriod]);
+  const selectedIndex = selectedPeriod
+    ? completePeriods.findIndex(period => period.startKey === selectedPeriod.startKey)
+    : -1;
+  const latestRecordedDate = useMemo(() => {
+    if (!selectedPeriod || report?.recordedDays !== 0) return null;
+    return findLatestRecordedDate(days, addDaysToKey(selectedPeriod.startKey, -1));
+  }, [days, report?.recordedDays, selectedPeriod]);
+  const latestRecordedPeriod = useMemo(() => {
+    if (!latestRecordedDate) return null;
+    return completePeriods.find(period => (
+      period.startKey <= latestRecordedDate && latestRecordedDate <= period.endKey
+    )) ?? null;
+  }, [completePeriods, latestRecordedDate]);
+  const milestones = useMemo(
+    () => buildPracticeMilestones(days, snapshot.startDate, snapshot.endDate),
+    [days, snapshot.endDate, snapshot.startDate],
+  );
+  const trendPeriods = useMemo(
+    () => completePeriods.slice(Math.max(0, completePeriods.length - 12)).reverse(),
+    [completePeriods],
+  );
+  const trendSummaries = useMemo(() => trendPeriods.map((period) => {
+    const summary = buildPracticePeriodReport(days, period, {
+      prefix: '该周期',
+      referenceYear: reference.getFullYear(),
+    });
+    const range = formatPeriodRange(period, reference.getFullYear());
+    return { period, summary, range };
+  }), [days, reference, trendPeriods]);
+  const trendItems = useMemo(() => trendSummaries.map(({ period, summary, range }) => ({
+    key: period.startKey,
+    label: formatPeriodChartLabel(period, reference.getFullYear()),
+    valueLabel: copy.trendValue(summary.practiceCount),
+    values: [{ value: summary.practiceCount, tone: 'ink' as const }],
+    ariaLabel: copy.trendBarAriaLabel(range, summary.recordedDays, summary.practiceCount),
+    tooltip: {
+      title: range,
+      lines: [
+        copy.tooltipPractice(summary.practiceCount),
+        copy.tooltipRecordedDays(summary.recordedDays),
+        copy.tooltipMultiDays(summary.multiParticipantDays),
+      ],
+    },
+  })), [reference, trendSummaries]);
+  const trendDayItems = useMemo(() => trendSummaries.map(({ period, summary, range }) => ({
+    key: period.startKey,
+    label: formatPeriodChartLabel(period, reference.getFullYear()),
+    valueLabel: copy.trendDaysValue(summary.recordedDays),
+    values: [
+      { value: summary.recordedDays, tone: 'ink' as const },
+      { value: summary.multiParticipantDays, tone: 'gold' as const },
+    ],
+    ariaLabel: copy.trendDaysBarAriaLabel(range, summary.recordedDays, summary.multiParticipantDays),
+    tooltip: {
+      title: range,
+      lines: [
+        copy.tooltipRecordedDays(summary.recordedDays),
+        copy.tooltipMultiDays(summary.multiParticipantDays),
+      ],
+    },
+  })), [reference, trendSummaries]);
+  const reportDailyItems = useMemo(() => {
+    if (!report) return [];
+    return report.days.map((day) => {
+      const label = kind === 'week'
+        ? formatWeekdayLabel(day.date)
+        : String(Number(day.date.slice(-2)));
+      const dateLabel = formatPracticeDateLabel(day.date, reference.getFullYear());
+      return {
+        key: day.date,
+        label,
+        valueLabel: day.practiceCount > 0 ? String(day.practiceCount) : undefined,
+        values: [{
+          value: day.practiceCount,
+          tone: day.participants >= 2 ? 'ink' as const : 'gold' as const,
+        }],
+        ariaLabel: copy.reportDailyBarAriaLabel(dateLabel, day.practiceCount),
+        tooltip: {
+          title: `${dateLabel} ${formatWeekdayLabel(day.date)}`,
+          lines: day.recorded
+            ? [
+              copy.tooltipParticipants(day.participants),
+              copy.tooltipPractice(day.practiceCount),
+              day.durationSeconds > 0
+                ? copy.tooltipDuration(formatRecordedPracticeDuration(day.durationSeconds))
+                : copy.tooltipDurationMissing,
+            ]
+            : [copy.dailyNoRecord],
+        },
+      };
+    });
+  }, [kind, reference, report]);
+
+  const handleKindChange = useCallback((nextKind: PracticePeriodKind) => {
+    setKind(nextKind);
+    setSelectedStartKey(null);
+    setExpanded(false);
+  }, []);
+
+  const handleSelectPeriod = useCallback((key: string) => {
+    setSelectedStartKey(key);
+    setExpanded(false);
+  }, []);
+
+  return (
+    <section aria-labelledby="developer-community-heading" className="comic-panel">
+      <div className="comic-panel-head comic-panel-head--meta">
+        <h2 id="developer-community-heading" className="comic-panel-title">{copy.communityHeading}</h2>
+        <p className="comic-panel-meta">
+          {copy.communityScope(snapshot.startDate, snapshot.endDate, formatBeijingDateTime(snapshot.exportedAt))}
+        </p>
+      </div>
+
+      <div className="comic-toolbar">
+        <div className="comic-tabs" role="group" aria-label={copy.reportTabsAriaLabel}>
+          <button
+            type="button"
+            aria-pressed={kind === 'week'}
+            onClick={() => handleKindChange('week')}
+            className={`comic-tab${kind === 'week' ? ' is-active' : ''}`}
+          >
+            {copy.reportWeek}
+          </button>
+          <button
+            type="button"
+            aria-pressed={kind === 'month'}
+            onClick={() => handleKindChange('month')}
+            className={`comic-tab${kind === 'month' ? ' is-active' : ''}`}
+          >
+            {copy.reportMonth}
+          </button>
+        </div>
+        <div className="comic-nav">
+          <button
+            type="button"
+            aria-label={copy.reportPrevious}
+            disabled={selectedIndex <= 0}
+            onClick={() => {
+              const next = completePeriods[selectedIndex - 1];
+              if (next) handleSelectPeriod(next.startKey);
+            }}
+            className="comic-arrow"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            aria-label={copy.reportNext}
+            disabled={selectedIndex < 0 || selectedIndex >= completePeriods.length - 1}
+            onClick={() => {
+              const next = completePeriods[selectedIndex + 1];
+              if (next) handleSelectPeriod(next.startKey);
+            }}
+            className="comic-arrow"
+          >
+            ›
+          </button>
+        </div>
+      </div>
+
+      {report && selectedPeriod ? (
+        <div className="comic-report">
+          <p className="comic-report-summary">{report.summaryText}</p>
+          <div className="comic-report-subline">
+            <span>{report.subline}</span>
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(previous => !previous)}
+              className="comic-link-button"
+            >
+              {expanded ? copy.hideDaily : copy.viewDaily}
+            </button>
+          </div>
+          {latestRecordedDate && (
+            <p className="comic-hint">
+              {copy.latestRecorded}
+              {formatPracticeDateLabel(latestRecordedDate, reference.getFullYear())}
+              {latestRecordedPeriod && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectPeriod(latestRecordedPeriod.startKey)}
+                  className="comic-link-button"
+                >
+                  {copy.jumpLatest}
+                </button>
+              )}
+            </p>
+          )}
+          <div className="comic-chart-block comic-chart-block--inline">
+            <div className="comic-subhead">
+              <h3>{copy.reportDailyTitle}</h3>
+              <span>{report.rangeLabel}</span>
+            </div>
+            <ComicBarChart
+              items={reportDailyItems}
+              ariaLabel={copy.reportDailyAriaLabel(report.rangeLabel)}
+            />
+          </div>
+          {expanded && (
+            <div className="comic-daily-wrap">
+              <h3 className="comic-subhead-title">{copy.dailyHeading}</h3>
+              <DailyList report={report} reference={reference} />
+              <p className="comic-hint">{copy.stretchDaily}</p>
+              {report.milestone && (
+                <p className="comic-milestone">
+                  {report.milestone.text}
+                  <span>
+                    {copy.milestoneRange(
+                      report.milestone.rangeStart,
+                      report.milestone.rangeEnd,
+                      report.milestone.achievedDate,
+                    )}
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <p className="comic-copy">{copy.noCompletePeriod}</p>
+      )}
+
+      <div className="comic-charts-grid">
+        <div className="comic-chart-block">
+          <div className="comic-subhead">
+            <h3>{kind === 'week' ? copy.trendWeek : copy.trendMonth}</h3>
+            {trendItems.length > 0 && (
+              <span>{copy.trendPeak(Math.max(...trendItems.map(item => item.values[0]?.value ?? 0)))}</span>
+            )}
+          </div>
+          {trendItems.length === 0 ? (
+            <p className="comic-copy">{copy.trendEmpty}</p>
+          ) : (
+            <>
+              <ComicHorizontalBarChart
+                items={trendItems}
+                ariaLabel={copy.trendAriaLabel}
+                selectedKey={selectedPeriod?.startKey}
+                onSelect={handleSelectPeriod}
+              />
+              <div className="comic-chart-caption">
+                <span>{copy.trendCaption(trendItems.length)}</span>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="comic-chart-block">
+          <div className="comic-subhead">
+            <h3>{copy.trendDaysTitle}</h3>
+          </div>
+          {trendDayItems.length === 0 ? (
+            <p className="comic-copy">{copy.trendEmpty}</p>
+          ) : (
+            <>
+              <ComicHorizontalBarChart
+                items={trendDayItems}
+                ariaLabel={copy.trendDaysAriaLabel}
+                selectedKey={selectedPeriod?.startKey}
+                onSelect={handleSelectPeriod}
+              />
+              <div className="comic-chart-caption">
+                <span className="comic-chart-legend">
+                  <span><i className="comic-legend-mark comic-legend-mark--visited" />{copy.legendRecordedDays}</span>
+                  <span><i className="comic-legend-mark comic-legend-mark--used" />{copy.legendMultiDays}</span>
+                </span>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="comic-milestones">
+        <div className="comic-subhead">
+          <h3>{copy.milestoneHeading}</h3>
+        </div>
+        {milestones.length === 0 ? (
+          <p className="comic-copy">{copy.milestoneEmpty}</p>
+        ) : (
+          <ul className="comic-milestone-list">
+            {milestones.map(milestone => (
+              <li key={milestone.id} className="comic-milestone">
+                <p>{milestone.text}</p>
+                <span>
+                  {copy.milestoneRange(
+                    milestone.rangeStart,
+                    milestone.rangeEnd,
+                    milestone.achievedDate,
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+};
+
+export interface DashboardAppProps {
+  /** 仅测试用：指定初始内存状态，不影响正常运行。 */
+  readonly initialState?: DashboardState;
+  /** 测试或离线场景传入 null 关闭在线读取；缺省读取构建时注入的公开 Supabase 配置。 */
+  readonly onlineConfig?: OnlineStatsConfig | null;
+  readonly onlineFetcher?: typeof fetch;
+}
+
+const DashboardApp: React.FC<DashboardAppProps> = ({
+  initialState, onlineConfig: providedOnlineConfig, onlineFetcher,
+}) => {
+  const [state, setState] = useState<DashboardState>(() => initialState ?? createEmptyDashboardState());
+  const [onlineConfig] = useState<OnlineStatsConfig | null>(() => (
+    providedOnlineConfig === undefined ? getOnlineStatsConfig() : providedOnlineConfig
+  ));
+  const [onlineStatus, setOnlineStatus] = useState<
+    'loading' | 'ready' | 'error' | 'unavailable'
+  >(() => (onlineConfig ? 'loading' : 'unavailable'));
+  const [onlineError, setOnlineError] = useState<string | null>(null);
+  const [onlineUpdatedAt, setOnlineUpdatedAt] = useState<string | null>(null);
+  const onlineRequestRef = useRef(0);
+  const onlineAbortRef = useRef<AbortController | null>(null);
+
+  const loadOnlineStats = useCallback(async () => {
+    if (!onlineConfig) return;
+    const requestId = ++onlineRequestRef.current;
+    onlineAbortRef.current?.abort();
+    const controller = new AbortController();
+    onlineAbortRef.current = controller;
+    setOnlineStatus('loading');
+    setOnlineError(null);
+    try {
+      const data = await fetchOnlineDashboardData(onlineConfig, {
+        signal: controller.signal,
+        fetcher: onlineFetcher,
+      });
+      if (requestId !== onlineRequestRef.current || controller.signal.aborted) return;
+      setState(previous => applyOnlineDashboardData(previous, data));
+      setOnlineStatus('ready');
+      setOnlineUpdatedAt(data.fetchedAt);
+    } catch (error) {
+      if (requestId !== onlineRequestRef.current || controller.signal.aborted) return;
+      setOnlineStatus('error');
+      setOnlineError(error instanceof Error ? error.message : '无法读取公开统计');
+    }
+  }, [onlineConfig, onlineFetcher]);
+
+  useEffect(() => {
+    if (!onlineConfig) return;
+    void loadOnlineStats();
+    return () => {
+      onlineRequestRef.current += 1;
+      onlineAbortRef.current?.abort();
+    };
+  }, [loadOnlineStats, onlineConfig]);
+
+  const latestSiteDate = state.siteSnapshots[state.siteSnapshots.length - 1]?.asOfDate ?? null;
+  const communityEndDate = state.community?.endDate ?? null;
+  const hasData = state.siteSnapshots.length > 0 || state.community !== null;
+  const onlineMessage = onlineStatus === 'loading'
+    ? copy.onlineLoading
+    : onlineStatus === 'unavailable'
+      ? copy.onlineUnavailable
+      : onlineStatus === 'error'
+        ? copy.onlineError(onlineError ?? '未知错误')
+        : copy.onlineReady(formatBeijingDateTime(onlineUpdatedAt ?? new Date().toISOString()));
+
+  return (
+    <div className="comic-dashboard" data-dashboard-app="">
+      <main className="comic-shell">
+        <header className="comic-hero">
+          <div className="comic-hero-main">
+            <div className="comic-hero-kicker">{copy.kicker}</div>
+            <h1 className="comic-hero-title">{copy.title}</h1>
+            <p className="comic-hero-copy">{copy.subtitle}</p>
+          </div>
+          <div className="comic-hero-meta">
+            {hasData && (
+              <p className="comic-hero-cutoff">
+                {copy.cutoffInline(latestSiteDate, communityEndDate)}
+              </p>
+            )}
+            <p
+              role={onlineStatus === 'error' ? 'alert' : 'status'}
+              data-dashboard-online-status={onlineStatus}
+              className={`comic-hero-status${onlineStatus === 'error' ? ' is-error' : ''}`}
+            >
+              {onlineMessage}
+            </p>
+          </div>
+        </header>
+
+        <SiteUsageSection snapshots={state.siteSnapshots} />
+
+        {state.community ? (
+          <CommunitySection
+            key={`${state.community.exportedAt}-${state.community.startDate}-${state.community.endDate}-${state.community.days.length}`}
+            snapshot={state.community}
+          />
+        ) : (
+          <section aria-labelledby="developer-community-heading" className="comic-panel comic-panel--compact">
+            <div className="comic-panel-head">
+              <h2 id="developer-community-heading" className="comic-panel-title">{copy.communityHeading}</h2>
+              <span className="comic-tag">{copy.communityEmptyTitle}</span>
+            </div>
+            <p className="comic-copy">{copy.communityEmptyDescription}</p>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+};
+
+export default DashboardApp;

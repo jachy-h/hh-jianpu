@@ -35,6 +35,7 @@
 27. 运行[社区曲谱不可变迁移](../supabase/migrations/20270101020000_community_score_immutable.sql)。重建 `publish_community_score(...)`：保留原参数签名用于兼容旧客户端，但带 `expected_id` / `expected_version` 的覆盖请求一律抛出 `22023`，已发布曲谱不再允许更新源码、标题或版本；发布只按完整源码 SHA-256 摘要与原文去重，重复时返回已有条目，否则插入新曲谱（版本 1），同一 `request_id` 重试保持幂等。移除 `community_scores.title_key` 及其全局唯一约束，源码不同的本地修改版可使用相同标题发布为新曲谱；已有社区曲谱与历史数据不改写。`update_my_community_score_tags` 保持不变，仍只允许发布者更新 Tag，不修改源码、标题、版本号或更新时间。应用后运行 [社区曲谱发布与去重测试](../supabase/tests/community_scores.sql) 与 [账号测试](../supabase/tests/community_accounts.sql)（事务回滚）。
 
 28. 在测试环境应用社区练习会话迁移并运行回归。新版客户端按会话 ID 合并记录，替换已升级设备的旧汇总，其他设备的旧汇总保留。新版 Web 需要先部署该迁移。关闭统计清除会话的公开统计字段与汇总，保留归属用于账号隔离。旧日报缺少会话 ID，跨设备旧历史的重复计数无法逐笔分辨。 [迁移](../supabase/migrations/20270101030000_community_practice_events.sql) · [回归 SQL](../supabase/tests/community_practice_events.sql)
+29. 运行[公开只读站点统计迁移](../supabase/migrations/20270101040000_public_site_usage_history.sql)。新增 `get_public_site_usage_history()`：按北京时间返回从统计起点（无记录时允许为空）到今天的每日累计快照 `as_of_date, enabled_date, visited_browsers, used_browsers, used_today`，仅返回每日聚合计数，不返回浏览器哈希、行级日期、账号或设备信息。函数使用 `security definer` 与固定 `search_path`，撤销默认执行权限后仅授权 `anon` / `authenticated`；`site_usage_browsers` 与仅 `service_role` 可读的 `site_usage_summary` 仍不开放给客户端。开发者看板通过该 RPC 与现有 `get_community_practice_calendar()` 直接读取公开统计，不提供文件导入。可在测试数据库运行 [公开站点统计测试](../supabase/tests/public_site_usage_history.sql)（事务包裹并回滚）。该统计为公开聚合信息，`/_/dashboard` 只是入口，不是访问控制。
 
 ## 部署注册函数
 
@@ -87,7 +88,7 @@ join saved on saved.code_hash = encode(sha256(convert_to(new_codes.code, 'UTF8')
 - GitHub Pages 构建读取仓库 Actions Variables 中的 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_PUBLISHABLE_KEY`。Vite 会把这些值写入浏览器构建，只能使用公开密钥。
 - 同曲练法功能及 `VITE_COMMUNITY_RELAY_READ / WRITE` 配置已移除。
 - 站长只读汇总（在 Supabase SQL Editor 以服务端身份执行）：
-  - `select * from public.site_usage_summary;`：按北京时间查看启用日期、累计访问浏览器数、累计使用浏览器数与今日新增使用数（首页 GoatCounter「累计浏览」仍单独统计浏览量；停用统计可清空 `site_usage_browsers`，重启后启用日期重新开始）。
+  - `select * from public.site_usage_summary;`：按北京时间查看启用日期、累计访问人数、累计使用人数与今日新增使用人数（首页 GoatCounter「累计浏览」仍单独统计浏览量；停用统计可清空 `site_usage_browsers`，重启后启用日期重新开始）。[开发者看板](user-guide/dashboard.md)随站点部署在 `/_/dashboard/`（访问 `/_` 自动跳转），打开时会通过公开只读 RPC 读取站点每日历史与社区公开练习汇总。
   - `select public.admin_moderate_community_content('score', '<目标 UUID>', true | false, '原因');`：管理员隐藏/恢复曲谱。
 
 ## 联调

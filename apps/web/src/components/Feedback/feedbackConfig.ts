@@ -6,6 +6,7 @@ export const feedbackText = {
   title: '💬 建议和反馈',
   close: '关闭',
   confirm: '知道了',
+  invitation: '今天，哈哈简谱帮你做成了哪件小事？',
   surveyTitle: '📝 填写反馈问卷',
   surveyHint: '匿名超快填问卷。（当然如果能👇关注我那就太好了',
   surveyAction: '开始填写',

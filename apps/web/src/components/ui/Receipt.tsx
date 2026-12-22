@@ -32,6 +32,7 @@ export interface ReceiptPopoverProps {
   readonly trigger?: TooltipTrigger;
   readonly interactive?: boolean;
   readonly disabled?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -76,6 +77,7 @@ export const ReceiptPopover: React.FC<ReceiptPopoverProps> = ({
   trigger = 'click',
   interactive = true,
   disabled = false,
+  onOpenChange,
 }) => (
   <Tooltip
     content={content}
@@ -85,6 +87,7 @@ export const ReceiptPopover: React.FC<ReceiptPopoverProps> = ({
     interactive={interactive}
     disabled={disabled}
     className="hh-tooltip-receipt"
+    onOpenChange={onOpenChange}
   >
     {children}
   </Tooltip>

@@ -45,6 +45,8 @@ export interface TooltipProps {
   disabled?: boolean;
   /** 附加到气泡根节点的自定义类名，用于特殊主题（如小票样式） */
   className?: string;
+  /** 气泡打开/关闭时回调（仅交互式 Tooltip 生效） */
+  onOpenChange?: (open: boolean) => void;
 }
 
 interface TriggerProps {
@@ -175,12 +177,19 @@ const InteractiveTooltip: React.FC<TooltipProps> = ({
   interactive = false,
   disabled = false,
   className,
+  onOpenChange,
 }) => {
   const [open, setOpen] = useState(false);
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const tooltipId = useId();
   const closeTimerRef = useRef<number | null>(null);
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+
+  useEffect(() => {
+    onOpenChangeRef.current?.(open);
+  }, [open]);
 
   const clearCloseTimer = useCallback(() => {
     if (closeTimerRef.current !== null && typeof window !== 'undefined') {
