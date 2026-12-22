@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.3] - 2026-12-22
+
 ### Added
 - 开发者看板在线读取阶段新增贴合实际面板尺寸的骨架屏与局部「加载中…」状态，桌面与移动端骨架高度与实际内容误差约 1px 内。
 - 开发者看板概览数字加载完成后从 0 缓动递增到目标值，并遵循减少动态效果偏好。
