@@ -3,7 +3,6 @@ import {
   addDaysToKey,
   buildPracticeMilestones,
   buildPracticePeriodReport,
-  buildCommunityPracticeExport,
   buildSiteUsageHistory,
   findLatestRecordedDate,
   formatPeriodRange,
@@ -14,7 +13,6 @@ import {
   listCompletePeriods,
   normalizeSiteUsageSnapshot,
   previousCompletePeriod,
-  serializeCommunityPracticeExport,
   shiftPeriod,
   summarizePracticePeriod,
   summarizeSiteUsage,
@@ -309,50 +307,5 @@ describe('站点使用汇总', () => {
     expect(history[4]?.breakReason).toContain('累计值回退');
     expect(history[5]?.change).toBeNull();
     expect(history[5]?.breakReason).toContain('统计起点缺失');
-  });
-});
-
-describe('社区公开汇总导出', () => {
-  it('只导出日期范围内的白名单字段，剔除头像、昵称、账号与设备信息', () => {
-    const rows = [
-      {
-        date: '2026-12-14',
-        participants: 2,
-        practiceCount: 5,
-        durationSeconds: 120,
-        participantAvatars: ['https://images.xxapi.cn/images/head/a.jpg'],
-        participantNicknames: ['小甲'],
-        accountId: 'secret-account',
-        deviceId: 'secret-device',
-      },
-      {
-        date: '2026-12-20',
-        participants: 1,
-        practiceCount: 3,
-        durationSeconds: 0,
-        participantNicknames: ['小乙'],
-      },
-      { date: '2026-12-21', participants: 1, practiceCount: 1, durationSeconds: 10 },
-    ];
-    const exported = buildCommunityPracticeExport(
-      rows,
-      '2026-12-14',
-      '2026-12-20',
-      new Date('2026-12-21T00:00:00.000Z'),
-    );
-    expect(exported.format).toBe('hh-jianpu-community-practice');
-    expect(exported.version).toBe(1);
-    expect(exported.startDate).toBe('2026-12-14');
-    expect(exported.endDate).toBe('2026-12-20');
-    expect(exported.days).toEqual([
-      { date: '2026-12-14', participants: 2, practiceCount: 5, durationSeconds: 120 },
-      { date: '2026-12-20', participants: 1, practiceCount: 3, durationSeconds: 0 },
-    ]);
-    const text = serializeCommunityPracticeExport(exported);
-    expect(text).not.toContain('avatar');
-    expect(text).not.toContain('nickname');
-    expect(text).not.toContain('小甲');
-    expect(text).not.toContain('secret');
-    expect(JSON.parse(text)).toEqual(exported);
   });
 });

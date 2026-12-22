@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- 移除「社区分享 → 社区练习记录」中的社区练习周报、月报切换与「导出公开汇总」入口，清理对应组件、配置与测试；保留社区练习热力图与统计说明。
+
 ## [0.32.1] - 2026-12-22
 
 ### Changed
