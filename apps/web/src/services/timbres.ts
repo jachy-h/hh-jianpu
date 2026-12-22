@@ -81,4 +81,12 @@ const programs: Record<string, number> = { 'natural-piano': 0, guitar: 24, violi
 export const HOME_PRESETS = PLAYBACK_INSTRUMENTS.map(({ id, label }) => ({
   ...LAB_INSTRUMENTS[programs[id]], id, label,
 }));
-export const AVAILABLE_INSTRUMENTS = [...HOME_PRESETS, ...LAB_INSTRUMENTS];
+// 保留播放器时钟和光标事件，不创建发声节点。
+export const SILENT_INSTRUMENT = {
+  id: 'silent', label: '无声音',
+  load: async () => ({
+    createVoice: () => ({ noteOn() {}, noteOff() {}, releaseAll() {}, dispose() {} }),
+    dispose() {},
+  }),
+};
+export const AVAILABLE_INSTRUMENTS = [...HOME_PRESETS, SILENT_INSTRUMENT, ...LAB_INSTRUMENTS];

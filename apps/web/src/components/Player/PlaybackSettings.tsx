@@ -59,6 +59,7 @@ export function StartPlaybackButton({ onStart }: { onStart: () => void }) {
 }
 
 export function PlaybackSettings(props: Props) {
+  const [draftBpm, setDraftBpm] = useState<string | null>(null);
   const [layout, setLayout] = useState(false);
   const { tempo, practiceSpeed } = props;
   const bpm = Math.round(tempo * practiceSpeed);
@@ -85,11 +86,34 @@ export function PlaybackSettings(props: Props) {
         {props.summary && <p className="mb-3 truncate text-xs text-played">{props.summary}</p>}
         {layout ? props.children : (
           <div className="grid min-w-0 items-start gap-4 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-4">
-            <label className="flex flex-col justify-between gap-2 text-sm font-medium">
-              <span className="flex justify-between">播放速度<strong className="tabular-nums text-link">{bpm} BPM</strong></span>
-              <input className="h-11 w-full cursor-pointer accent-link" type="range" min={40} max={240}
+            <div className="flex flex-col justify-between gap-2 text-sm font-medium">
+              <label className="flex items-center justify-between">播放速度
+                <span className="flex items-center gap-2 text-link">
+                  <input type="number" inputMode="numeric" min={40} max={240}
+                    className="h-9 w-20 rounded-md border border-divider bg-paper px-2 text-center tabular-nums"
+                    value={draftBpm ?? bpm}
+                    onFocus={event => event.currentTarget.select()}
+                    onChange={event => setDraftBpm(event.target.value)}
+                    onBlur={() => {
+                      if (draftBpm) {
+                        const next = Math.max(40, Math.min(240, Math.round(Number(draftBpm))));
+                        props.onTempoChange?.(next / practiceSpeed);
+                      }
+                      setDraftBpm(null);
+                    }}
+                    onKeyDown={event => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        event.currentTarget.blur();
+                      }
+                    }} />
+                  BPM
+                </span>
+              </label>
+              <input className="h-11 w-full cursor-pointer accent-link" type="range" aria-label="播放速度滑杆" min={40} max={240}
                 value={bpm} onChange={event => props.onTempoChange?.(Number(event.target.value) / practiceSpeed)} />
-            </label>
+            </div>
             <Choices label="练习倍速" values={[0.5, 0.75, 1, 1.25, 1.5]} selected={practiceSpeed}
               change={props.onPracticeSpeedChange} format={speed => speed + '×'} />
             <InstrumentPicker value={props.instrumentId} change={props.onInstrumentChange} />

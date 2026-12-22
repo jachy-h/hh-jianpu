@@ -9,7 +9,7 @@ import type { ScoreTemplate } from '../services/scoreLibrary';
 import { AUTO_SAVE_DELAY_MS } from '../config';
 import { loadInstrumentPreference, saveInstrumentPreference } from '../services/playbackInstruments';
 import { loadScoreFontSize, saveScoreFontSize } from '../services/playbackPreferences';
-import { HOME_PRESETS, AVAILABLE_INSTRUMENTS } from '../services/timbres';
+import { HOME_PRESETS, SILENT_INSTRUMENT, AVAILABLE_INSTRUMENTS } from '../services/timbres';
 import { sweepTimbreCache } from '../services/timbreCache';
 import type { ImportMode } from '../services/ocr';
 import { createRecognitionState, type RecognitionState } from '../services/ocr/recognitionState';
@@ -217,6 +217,7 @@ interface AppState extends RecognitionState {
   toggleLoopMode: () => void;
   /** 长按小节时直接开启循环并以该小节为起点。 */
   startLoopAt: (measure: number) => void;
+  loopWholeScore: (gap: number) => void;
   selectLoopMeasure: (measure: number) => void;
   clearLoopSelection: () => void;
   cancelCountdown: () => void;
@@ -305,7 +306,7 @@ export const useStore = create<AppState>((set, get) => {
     onInstrumentProgress: (progress) => {
       set({ instrumentProgress: progress === null ? null : Math.round(100 * progress) });
     },
-  }, HOME_PRESETS);
+  }, [...HOME_PRESETS, SILENT_INSTRUMENT]);
   player.setMetronomeEnabled(initialMetronomeEnabled);
   let playbackRequest = 0;
   const recognitionState = createRecognitionState(set);
@@ -690,6 +691,20 @@ export const useStore = create<AppState>((set, get) => {
         get().player.setLoopRange(null);
       }
       set({ loopModeActive: !active, loopSelection: null });
+    },
+    loopWholeScore: (gap) => {
+      const score = get().score;
+      if (!score?.measures.length) return;
+      const { measures, secondaryVoice } = score;
+      const lower = secondaryVoice?.measures ?? [];
+      const range = {
+        startMeasure: measures[0].number,
+        endMeasure: Math.max(measures[measures.length - 1].number, lower[lower.length - 1]?.number ?? 0),
+      };
+      if (player.status !== 'idle') get().stop();
+      player.setLoopGapBeats(gap);
+      player.setLoopRange(range);
+      set({ loopModeActive: true, loopSelection: range });
     },
     startLoopAt: (measure: number) => {
       if (player.status !== 'idle') get().stop();

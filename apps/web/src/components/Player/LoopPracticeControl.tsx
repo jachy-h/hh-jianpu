@@ -11,6 +11,8 @@ interface Props {
 
 export function LoopPracticeControl({ active, onToggle }: Props) {
   const player = useStore(state => state.player);
+  const hasMeasures = useStore(state => Boolean(state.score?.measures.length));
+  const loopWholeScore = useStore(state => state.loopWholeScore);
   const stop = useStore(state => state.stop);
   const [open, setOpen] = useState(false);
   const [gap, setGap] = useState(0);
@@ -24,7 +26,7 @@ export function LoopPracticeControl({ active, onToggle }: Props) {
       className="max-w-md" returnFocus={getPlaybackArea}>
       <div className="space-y-4 p-5">
         <h2 id="loop-practice-title" className="text-lg font-semibold">循环练习</h2>
-        <p className="text-sm text-played">确认后，在谱面点起始小节，再点结束小节。同一小节点两次可单练该小节。选好后点播放。</p>
+        <p className="text-sm text-played">选择全曲循环，或在谱面依次点选起始和结束小节。点两次同一小节可单独练习。设置后点播放。</p>
         <fieldset className="space-y-2">
           <legend className="font-medium">每遍之间的间歇</legend>
           <div className="flex flex-wrap gap-2">
@@ -39,6 +41,10 @@ export function LoopPracticeControl({ active, onToggle }: Props) {
             onToggle();
             setOpen(false);
           }}>退出循环</Button>}
+          <Button type="button" variant="outline" disabled={!hasMeasures} onClick={() => {
+            loopWholeScore(gap);
+            setOpen(false);
+          }}>全曲循环</Button>
           <Button type="button" onClick={() => {
             if (player.getLoopGapBeats() !== gap) {
               stop();

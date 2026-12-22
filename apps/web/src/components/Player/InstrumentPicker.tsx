@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { families, presets } from '../../services/labTimbres';
-import { PLAYBACK_INSTRUMENTS } from '../../services/timbres';
+import { PLAYBACK_INSTRUMENTS, SILENT_INSTRUMENT } from '../../services/timbres';
 import Modal from '../ui/Modal';
 import Select from '../ui/Select';
 import { Button, Input } from '../ui/shadcn';
@@ -9,7 +9,7 @@ import { Button, Input } from '../ui/shadcn';
 const storageKey = 'hh-jianpu:visible-instruments';
 const defaults = PLAYBACK_INSTRUMENTS.map(item => item.id);
 const catalog = [
-  ...PLAYBACK_INSTRUMENTS.map(({ id, label }) => ({ id, label, family: '基础音色' })),
+  ...PLAYBACK_INSTRUMENTS.map(({ id, label }) => ({ id, label, family: '基础声音' })),
   ...presets.map(({ voice, label, family }) => ({ id: voice.id, label, family })),
 ];
 const byId = new Map(catalog.map(item => [item.id, item]));
@@ -25,7 +25,7 @@ function readVisible(current: string): string[] {
       const valid = parsed.filter(id => byId.has(id));
       ids = saved && valid.length ? valid : [...defaults, ...valid];
     }
-  } catch { /* 损坏或不可用的存储回退到基础音色。 */ }
+  } catch { /* 损坏或不可用的存储回退到基础声音。 */ }
   return [...new Set(byId.has(current) ? [...ids, current] : ids)];
 }
 
@@ -48,7 +48,7 @@ export function InstrumentPicker({ value, change }: { value: string; change?: (i
   };
   const save = () => {
     if (!draft.length) return;
-    if (!draft.includes(value)) change?.(draft[0]);
+    if (value !== SILENT_INSTRUMENT.id && !draft.includes(value)) change?.(draft[0]);
     setVisible(draft);
     try { localStorage.setItem(storageKey, JSON.stringify(draft)); } catch { /* 仍应用本次设置。 */ }
     close();
@@ -57,17 +57,20 @@ export function InstrumentPicker({ value, change }: { value: string; change?: (i
   return (
     <div className="min-w-0">
       <div className="mb-2 flex items-center justify-between text-sm font-medium">
-        音色
+        声音
         <Button type="button" variant="unstyled" size={null} className="text-link hover:underline"
-          aria-haspopup="dialog" onClick={() => { setQuery(''); setDraft(visible); setOpen(true); }}>更多音色</Button>
+          aria-haspopup="dialog" onClick={() => { setQuery(''); setDraft(visible); setOpen(true); }}>更多声音</Button>
       </div>
-      <Select ariaLabel="播放音色" className="h-11 w-full" value={value}
-        options={visible.map(id => ({ value: id, label: labelOf(id), hint: hintOf(id) }))}
+      <Select ariaLabel="播放声音" className="h-11 w-full" value={value}
+        options={[
+          { value: SILENT_INSTRUMENT.id, label: SILENT_INSTRUMENT.label },
+          ...visible.map(id => ({ value: id, label: labelOf(id), hint: hintOf(id) })),
+        ]}
         onChange={id => change?.(id)} />
       <Modal open={open} onClose={close} labelledBy="instrument-library" className="max-w-3xl">
         <div className="flex shrink-0 items-center justify-between border-b border-divider px-5 py-4">
-          <h3 id="instrument-library" className="font-semibold">更多音色</h3>
-          <Button type="button" variant="unstyled" size={null} aria-label="关闭音色管理" onClick={close}><X size={18} /></Button>
+          <h3 id="instrument-library" className="font-semibold">更多声音</h3>
+          <Button type="button" variant="unstyled" size={null} aria-label="关闭声音管理" onClick={close}><X size={18} /></Button>
         </div>
         <div className="grid h-[62dvh] min-h-0 grid-rows-[2fr_3fr] sm:grid-cols-[17rem_1fr] sm:grid-rows-1">
           <section className="flex min-h-0 flex-col gap-2 border-b border-divider bg-canvas p-3 sm:border-b-0 sm:border-r">
@@ -92,10 +95,10 @@ export function InstrumentPicker({ value, change }: { value: string; change?: (i
             </div>
           </section>
           <section className="flex min-h-0 flex-col gap-3 p-3">
-            <Input type="search" className="shrink-0" aria-label="搜索音色" placeholder="搜索名称或类别" value={query} onChange={e => setQuery(e.target.value)} />
+            <Input type="search" className="shrink-0" aria-label="搜索声音" placeholder="搜索名称或类别" value={query} onChange={e => setQuery(e.target.value)} />
             <div className="min-h-0 space-y-4 overflow-y-auto">
-              {!matches.length && <p role="status">没有匹配的音色</p>}
-              {['基础音色', ...families].map(family => {
+              {!matches.length && <p role="status">没有匹配的声音</p>}
+              {['基础声音', ...families].map(family => {
                 const items = matches.filter(item => item.family === family);
                 return items.length ? <fieldset key={family}>
                   <legend className="mb-1 text-sm font-semibold text-secondary">{family}</legend>
@@ -114,7 +117,7 @@ export function InstrumentPicker({ value, change }: { value: string; change?: (i
           </section>
         </div>
         <div className="flex shrink-0 items-center gap-2 border-t border-divider p-3">
-          <p className="mr-auto text-xs text-secondary">{draft.includes(value) ? '至少保留一个音色' : '保存后将使用' + labelOf(draft[0])}</p>
+          <p className="mr-auto text-xs text-secondary">{value === SILENT_INSTRUMENT.id || draft.includes(value) ? '至少保留一个声音' : '保存后将使用' + labelOf(draft[0])}</p>
           <Button type="button" variant="outline" onClick={close}>取消</Button>
           <Button type="button" onClick={save}>保存</Button>
         </div>

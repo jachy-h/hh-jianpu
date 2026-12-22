@@ -20,6 +20,7 @@ vi.mock('../adapters/audio/synth', () => {
       setNoteHighlightCallback = vi.fn();
       setStatusChangeCallback = vi.fn();
       setLoopRange = vi.fn();
+      setLoopGapBeats = vi.fn();
       setVoiceMuted = vi.fn();
       setMetronomeEnabled = vi.fn();
       loadScore = vi.fn();
@@ -148,6 +149,16 @@ afterEach(() => {
 });
 
 describe('播放音色偏好', () => {
+  it('保存无声音偏好，并可切回钢琴', async () => {
+    const { useStore } = await setup();
+    const { player, setInstrument } = useStore.getState();
+    setInstrument('silent');
+    expect(player.setInstrument).toHaveBeenCalledWith('silent');
+    expect(storage.getItem('hh-jianpu-instrument')).toBe('silent');
+    setInstrument('natural-piano');
+    expect(useStore.getState().instrumentId).toBe('natural-piano');
+  });
+
   it('默认使用钢琴，播放中切换到古典吉他会停止播放并保存偏好', async () => {
     const { useStore } = await setup();
     expect(useStore.getState().instrumentId).toBe('natural-piano');
@@ -890,6 +901,17 @@ describe('循环练习', () => {
     expect(useStore.getState().loopSelection).toBeNull();
     expect(useStore.getState().loopModeActive).toBe(false);
     expect(useStore.getState().player.setLoopRange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('全曲循环覆盖首尾小节并应用间歇', async () => {
+    const { useStore } = await setup();
+    const { player, loopWholeScore, score } = useStore.getState();
+    const measures = score!.measures;
+    loopWholeScore(4);
+    const range = { startMeasure: measures[0].number, endMeasure: measures[measures.length - 1].number };
+    expect(useStore.getState()).toMatchObject({ loopModeActive: true, loopSelection: range });
+    expect(player.setLoopRange).toHaveBeenLastCalledWith(range);
+    expect(player.setLoopGapBeats).toHaveBeenCalledWith(4);
   });
 
   it('长按小节直接开启循环并设置起点，再点终点完成范围', async () => {
