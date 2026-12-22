@@ -103,8 +103,8 @@ export function useEditorScoreRoute() {
             || scoreSourceHash(current.source) !== match.sourceHash) return;
         current.setCommunityPracticeScoreId(match.id, match.sourceHash);
         if (attachCommunityScoreToPracticeSessions(target.id, match.id)) {
-          void import('../services/practiceSharing')
-            .then(({ syncSharedPracticeIfEnabled }) => syncSharedPracticeIfEnabled())
+          void import('../services/practiceSync')
+            .then(({ syncPracticeCloud }) => syncPracticeCloud())
             .catch(() => undefined);
         }
       };

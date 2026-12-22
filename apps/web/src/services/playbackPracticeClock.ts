@@ -1,4 +1,4 @@
-import { updatePracticeSessionDuration } from './practiceSessions';
+import { refreshAfterSessionDurationUpdate } from './practicePersonal';
 
 /** 一次播放的计时，暂停间隔不计入练习时长。 */
 export function createPlaybackPracticeClock() {
@@ -10,7 +10,7 @@ export function createPlaybackPracticeClock() {
     const seconds = Math.floor(session.accumulatedMs / 1000);
     if (!seconds) return;
     try {
-      updatePracticeSessionDuration(session.id, seconds);
+      refreshAfterSessionDurationUpdate(session.id, seconds);
     } catch {
       // 时长存储失败不会打断播放或录音。
     }

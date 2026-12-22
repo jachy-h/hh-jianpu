@@ -610,3 +610,182 @@ export async function syncCommunityPracticeEvents(
   if (error) throw error;
   return parseCommunityPracticeSharing(data);
 }
+
+// ============================================================
+// 个人练习记录私有同步
+// ============================================================
+
+export interface CommunityPersonalPracticeEvent {
+  readonly id: string;
+  readonly date: string;
+  readonly practiced_at: string;
+  readonly duration_seconds: number | null;
+  readonly revision: number;
+}
+
+export interface CommunityPersonalPracticeLegacyDay {
+  readonly date: string;
+  readonly practice_count: number;
+  readonly duration_seconds: number | null;
+  readonly revision: number;
+}
+
+export interface CommunityPersonalPracticePage {
+  readonly events: readonly CommunityPersonalPracticeEvent[];
+  readonly legacyDays: readonly CommunityPersonalPracticeLegacyDay[];
+  readonly cursor: number;
+  readonly hasMore: boolean;
+}
+
+export interface CommunityPersonalPracticeSyncResult {
+  readonly acceptedIds: readonly string[];
+  readonly conflictedIds: readonly string[];
+  readonly conflictedCount: number;
+}
+
+const PERSONAL_PRACTICE_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+const PRACTICE_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function parsePersonalPracticeDate(value: unknown): string {
+  if (typeof value !== 'string' || !PRACTICE_DATE_PATTERN.test(value)) {
+    throw new Error(communityText.personalPracticeSyncError);
+  }
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) {
+    throw new Error(communityText.personalPracticeSyncError);
+  }
+  return value;
+}
+
+function parsePersonalPracticeDuration(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const parsed = typeof value === 'string' ? Number(value) : value;
+  if (typeof parsed !== 'number' || !Number.isFinite(parsed) || !Number.isInteger(parsed)
+      || parsed < 0 || parsed > 86_400) {
+    throw new Error(communityText.personalPracticeSyncError);
+  }
+  return parsed;
+}
+
+function parseRevision(value: unknown): number {
+  const parsed = typeof value === 'string' ? Number(value) : value;
+  if (typeof parsed !== 'number' || !Number.isSafeInteger(parsed) || parsed < 0) {
+    throw new Error(communityText.personalPracticeSyncError);
+  }
+  return parsed;
+}
+
+export function parseCommunityPersonalPracticeSyncResult(data: unknown): CommunityPersonalPracticeSyncResult {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error(communityText.personalPracticeSyncError);
+  }
+  const record = data as Record<string, unknown>;
+  if (!Array.isArray(record.accepted_ids) || !Array.isArray(record.conflicted_ids)) {
+    throw new Error(communityText.personalPracticeSyncError);
+  }
+  const acceptedIds: string[] = [];
+  for (const item of record.accepted_ids) {
+    if (typeof item !== 'string' || !PERSONAL_PRACTICE_ID_PATTERN.test(item)) {
+      throw new Error(communityText.personalPracticeSyncError);
+    }
+    if (!acceptedIds.includes(item)) acceptedIds.push(item);
+  }
+  const conflictedIds: string[] = [];
+  for (const item of record.conflicted_ids) {
+    if (typeof item !== 'string' || !PERSONAL_PRACTICE_ID_PATTERN.test(item)) {
+      throw new Error(communityText.personalPracticeSyncError);
+    }
+    if (!conflictedIds.includes(item)) conflictedIds.push(item);
+  }
+  const conflictedCount = typeof record.conflicted_count === 'number'
+    ? record.conflicted_count : conflictedIds.length;
+  if (!Number.isSafeInteger(conflictedCount) || conflictedCount < 0) {
+    throw new Error(communityText.personalPracticeSyncError);
+  }
+  return { acceptedIds, conflictedIds, conflictedCount: Math.max(conflictedCount, conflictedIds.length) };
+}
+
+export function parseCommunityPersonalPracticePage(data: unknown): CommunityPersonalPracticePage {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error(communityText.personalPracticeSyncError);
+  }
+  const record = data as Record<string, unknown>;
+  if (!Array.isArray(record.events) || !Array.isArray(record.legacy_days)
+      || typeof record.has_more !== 'boolean') {
+    throw new Error(communityText.personalPracticeSyncError);
+  }
+  const events: CommunityPersonalPracticeEvent[] = [];
+  for (const item of record.events) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new Error(communityText.personalPracticeSyncError);
+    }
+    const row = item as Record<string, unknown>;
+    if (typeof row.id !== 'string' || !PERSONAL_PRACTICE_ID_PATTERN.test(row.id)
+        || typeof row.practiced_at !== 'string' || !Number.isFinite(new Date(row.practiced_at).getTime())) {
+      throw new Error(communityText.personalPracticeSyncError);
+    }
+    events.push({
+      id: row.id,
+      date: parsePersonalPracticeDate(row.practice_date),
+      practiced_at: row.practiced_at,
+      duration_seconds: parsePersonalPracticeDuration(row.duration_seconds),
+      revision: parseRevision(row.revision),
+    });
+  }
+  const legacyDays: CommunityPersonalPracticeLegacyDay[] = [];
+  for (const item of record.legacy_days) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new Error(communityText.personalPracticeSyncError);
+    }
+    const row = item as Record<string, unknown>;
+    const count = typeof row.practice_count === 'string' ? Number(row.practice_count) : row.practice_count;
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1 || count > 1_000_000) {
+      throw new Error(communityText.personalPracticeSyncError);
+    }
+    legacyDays.push({
+      date: parsePersonalPracticeDate(row.practice_date),
+      practice_count: count,
+      duration_seconds: parsePersonalPracticeDuration(row.duration_seconds),
+      revision: parseRevision(row.revision),
+    });
+  }
+  return {
+    events,
+    legacyDays,
+    cursor: parseRevision(record.cursor),
+    hasMore: record.has_more,
+  };
+}
+
+export async function syncCommunityPersonalPractice(
+  accountId: string,
+  events: readonly Omit<CommunityPersonalPracticeEvent, 'revision'>[],
+  legacyDays: readonly Omit<CommunityPersonalPracticeLegacyDay, 'revision'>[],
+  signal: AbortSignal,
+): Promise<CommunityPersonalPracticeSyncResult> {
+  const client = await getCommunityClient();
+  const { data, error } = await client.rpc('sync_community_personal_practice', {
+    p_account_id: accountId,
+    p_events: events,
+    p_legacy_days: legacyDays,
+  }).abortSignal(practiceRequestSignal(signal));
+  if (error) throw error;
+  return parseCommunityPersonalPracticeSyncResult(data);
+}
+
+export async function getCommunityPersonalPracticePage(
+  accountId: string,
+  afterRevision: number,
+  limit: number,
+  signal: AbortSignal,
+): Promise<CommunityPersonalPracticePage> {
+  const client = await getCommunityClient();
+  const { data, error } = await client.rpc('get_community_personal_practice', {
+    p_account_id: accountId,
+    p_after_revision: afterRevision,
+    p_limit: limit,
+  }).abortSignal(practiceRequestSignal(signal));
+  if (error) throw error;
+  return parseCommunityPersonalPracticePage(data);
+}

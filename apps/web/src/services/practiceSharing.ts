@@ -16,13 +16,13 @@ import {
 import type { CommunityScorePracticeEntry } from './communityScorePractice';
 import { withBrowserLock } from './browserLock';
 import {
-  cancelPracticeAccountRequests, claimLegacyPracticeForAccount, claimPracticeForAccount,
-  getPracticeAccount, setPracticeAccount,
+  beginPracticeAuthRestore, cancelPracticeAccountRequests, finishPracticeAuthRestore,
+  getLegacyPracticeClaim, getLegacyPracticeDaysForAccount, getPracticeAccount,
+  getPracticeSessionOwner, setPracticeAccount,
 } from './practiceAccount';
 import { COMMUNITY_SCORE_PRACTICE_SYNC_LIMIT } from '../communityScorePracticeConfig';
-import { toPracticeDateKey } from './practiceDate';
-import { loadLegacyPracticeLog, loadPracticeLog } from './practiceLog';
-import { loadPracticeSessions } from './practiceSessions';
+import { loadLegacyPracticeLog } from './practiceLog';
+import { loadPracticeSessions, practiceSessionDateKey } from './practiceSessions';
 
 export const PRACTICE_DEVICE_ID_KEY = 'hh-jianpu-practice-device-id';
 export const PRACTICE_SHARE_ENABLED_CACHE_KEY = 'hh-jianpu-practice-share-enabled';
@@ -99,16 +99,35 @@ export function isPracticeSharingCachedEnabled(): boolean {
   }
 }
 
-/** 汇总当前浏览器保留的练习记录：每日次数沿用练习日志，每日时长与按曲谱时间来自会话。 */
-export function summarizeLocalPracticeSharing(): LocalPracticeSharingSummary {
-  const counts = loadPracticeLog();
+/** 汇总当前浏览器保留的练习记录：仅包含当前视图所属的会话与已确认归属的旧版记录。 */
+export function summarizeLocalPracticeSharing(
+  scopeAccountId: string | null = getPracticeAccount()?.id ?? null,
+): LocalPracticeSharingSummary {
   const snapshot = loadPracticeSessions();
+  const legacy: Record<string, number> = {};
+  if (scopeAccountId) {
+    const claimed = getLegacyPracticeDaysForAccount(scopeAccountId);
+    const source = claimed === undefined ? {} : claimed === null ? loadLegacyPracticeLog() : claimed;
+    for (const [date, count] of Object.entries(source)) {
+      if (!Number.isFinite(count) || count <= 0) continue;
+      legacy[date] = Math.floor(count);
+    }
+  } else if (getLegacyPracticeClaim() === null) {
+    for (const [date, count] of Object.entries(loadLegacyPracticeLog())) {
+      if (!Number.isFinite(count) || count <= 0) continue;
+      legacy[date] = Math.floor(count);
+    }
+  }
+  const counts: Record<string, number> = { ...legacy };
   const durations: Record<string, number> = {};
   const scorePracticeAt: Record<string, number> = {};
   let lastPracticedAt = 0;
 
   for (const session of snapshot.sessions) {
-    const dateKey = toPracticeDateKey(new Date(session.at));
+    const owner = getPracticeSessionOwner(session.id);
+    if (scopeAccountId ? owner !== scopeAccountId : owner !== null) continue;
+    const dateKey = practiceSessionDateKey(session);
+    counts[dateKey] = (counts[dateKey] ?? 0) + 1;
     const duration = typeof session.durationSec === 'number' && Number.isFinite(session.durationSec) && session.durationSec > 0
       ? session.durationSec : 0;
     durations[dateKey] = (durations[dateKey] ?? 0) + duration;
@@ -117,8 +136,10 @@ export function summarizeLocalPracticeSharing(): LocalPracticeSharingSummary {
       scorePracticeAt[session.communityScoreId] = session.at;
     }
   }
-  for (const baseline of Object.values(snapshot.baselines)) {
-    if (baseline.lastPracticedAt > lastPracticedAt) lastPracticedAt = baseline.lastPracticedAt;
+  if (!scopeAccountId) {
+    for (const baseline of Object.values(snapshot.baselines)) {
+      if (baseline.lastPracticedAt > lastPracticedAt) lastPracticedAt = baseline.lastPracticedAt;
+    }
   }
 
   const dateKeys = [...new Set([...Object.keys(counts), ...Object.keys(durations)])].sort();
@@ -168,12 +189,25 @@ function updatePracticeAccount(id: string | null): boolean {
 /** 监听恢复登录、切号和退出。离开认证回调后再请求社区接口。 */
 export async function observeCommunityPracticeAccount(signal: AbortSignal): Promise<void> {
   if (!communityConfigured || signal.aborted) return;
-  const client = await getCommunityClient();
-  if (signal.aborted) return;
+  beginPracticeAuthRestore();
+  let client;
+  try {
+    client = await getCommunityClient();
+  } catch (error) {
+    finishPracticeAuthRestore();
+    throw error;
+  }
+  if (signal.aborted) {
+    finishPracticeAuthRestore();
+    return;
+  }
   const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
     if (signal.aborted || !updatePracticeAccount(session?.user.id ?? null) || !session) return;
     setTimeout(() => {
-      if (!signal.aborted) void syncSharedPracticeIfEnabled();
+      if (signal.aborted) return;
+      void import('./practiceSync')
+        .then(module => module.syncPracticeCloud())
+        .catch(() => undefined);
     }, 0);
   });
   signal.addEventListener('abort', () => subscription.unsubscribe(), { once: true });
@@ -199,28 +233,30 @@ async function syncPracticeAccount(
       const latest = Date.now() + 86_400_000;
       for (const session of loadPracticeSessions().sessions) {
         if (session.at < earliest || session.at > latest || session.id.length > 128
-            || !claimPracticeForAccount(session.id, account.id)) continue;
+            || getPracticeSessionOwner(session.id) !== account.id) continue;
         const at = new Date(session.at);
         events.push({
           id: session.id,
-          date: toPracticeDateKey(at),
+          date: practiceSessionDateKey(session),
           practiced_at: at.toISOString(),
           duration_seconds: Math.round(session.durationSec ?? 0),
           ...(session.communityScoreId ? { score_id: session.communityScoreId } : {}),
         });
       }
-      const legacy = Object.entries(loadLegacyPracticeLog()).sort(([left], [right]) => left.localeCompare(right));
-      if (legacy.length && claimLegacyPracticeForAccount(account.id)) {
-        legacyDays = legacy.slice(-MAX_SHARE_DAYS)
-          .filter(([date, count]) => {
-            const parsed = new Date(date);
-            return count >= 1 && parsed.getTime() >= earliest && parsed.getTime() <= latest
-              && parsed.toISOString().slice(0, 10) === date;
-          })
-          .map(([date, count]) => ({
-            date, practice_count: Math.min(MAX_DAILY_COUNT, count), duration_seconds: 0,
-          }));
-      }
+      const claimedLegacy = getLegacyPracticeDaysForAccount(account.id);
+      const legacySource = claimedLegacy === undefined
+        ? {}
+        : claimedLegacy === null ? loadLegacyPracticeLog() : claimedLegacy;
+      const legacy = Object.entries(legacySource).sort(([left], [right]) => left.localeCompare(right));
+      legacyDays = legacy.slice(-MAX_SHARE_DAYS)
+        .filter(([date, count]) => {
+          const parsed = new Date(date);
+          return count >= 1 && parsed.getTime() >= earliest && parsed.getTime() <= latest
+            && parsed.toISOString().slice(0, 10) === date;
+        })
+        .map(([date, count]) => ({
+          date, practice_count: Math.min(MAX_DAILY_COUNT, count), duration_seconds: 0,
+        }));
     }
     account.signal.throwIfAborted();
     const device = getPracticeDeviceId();
@@ -271,6 +307,11 @@ export async function updateCommunityPracticeSharing(enabled: boolean): Promise<
   } catch (error) {
     if (!disableRequest.signal.aborted) cachePracticeSharingEnabled(wasEnabled);
     throw error;
+  } finally {
+    // 关闭公开统计会中止账号请求，但个人同步应立即重新开始，不受公开开关影响。
+    void import('./practicePersonal')
+      .then(module => module.queuePersonalPracticeSync(0))
+      .catch(() => undefined);
   }
 }
 

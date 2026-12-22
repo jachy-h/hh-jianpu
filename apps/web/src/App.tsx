@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import MyScoresPage from './pages/MyScoresPage';
 import WebUpdatePrompt from './components/WebUpdate/WebUpdatePrompt';
+import PracticeMergePrompt from './components/CommunityScores/PracticeMergePrompt';
 import LoadingState from './components/ui/LoadingState';
 import { useStore } from './store/useStore';
 import { sweepTimbreCache } from './services/timbreCache';
@@ -58,7 +59,9 @@ const App: React.FC = () => {
     const practice = import('./services/practiceSharing');
     void practice.then(module => module.observeCommunityPracticeAccount(controller.signal)).catch(() => undefined);
     const handleOnline = () => {
-      void practice.then(module => module.syncSharedPracticeIfEnabled()).catch(() => undefined);
+      void import('./services/practiceSync')
+        .then(module => module.syncPracticeCloud())
+        .catch(() => undefined);
     };
     window.addEventListener('online', handleOnline);
     return () => {
@@ -73,7 +76,10 @@ const App: React.FC = () => {
     void reconcileStorageOnStartup()
       .then(() => {
         useStore.getState().refreshMyScores();
-        return import('./services/practiceSharing').then(module => module.syncSharedPracticeIfEnabled());
+        return import('./services/practicePersonal')
+          .then(module => module.refreshPersonalPracticeView())
+          .then(() => import('./services/practiceSync'))
+          .then(module => module.syncPracticeCloud());
       })
       .catch(() => undefined);
   }), []);
@@ -118,6 +124,7 @@ const App: React.FC = () => {
         {/* 其他路由重定向到首页 */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <PracticeMergePrompt />
       <WebUpdatePrompt />
     </HashRouter>
   );

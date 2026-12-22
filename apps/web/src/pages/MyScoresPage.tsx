@@ -20,9 +20,14 @@ import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from '../compone
 import SiteViewCount from '../components/SiteViews/SiteViewCount';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
-import { buildPracticeHeatmap, clearPracticeLog, loadPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
+import { buildPracticeHeatmap, clearPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
 import { buildPersonalGrowthFeedback, formatScoreMilestone } from '../services/practiceGrowth';
 import { loadPracticeSessions } from '../services/practiceSessions';
+import {
+  clearPersonalPracticeLocalState, queuePersonalPracticeSync, refreshPersonalPracticeView,
+} from '../services/practicePersonal';
+import { clearPracticeOwnership } from '../services/practiceAccount';
+import { usePersonalPracticeState } from '../hooks/usePersonalPracticeState';
 import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
 import { searchScoreCatalog } from '../services/scoreCatalogSearch';
 import type { MyScore } from '../services/myScores';
@@ -121,12 +126,16 @@ const MyScoresPage: React.FC = () => {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const { isSearching, visibleScores, libraryMatches, activityMarkers } =
     useMemo(() => searchScoreCatalog(myScores, searchQuery), [myScores, searchQuery]);
-  // 进入页面时读取一次每日练习记录；播放和录音发生在编辑页，返回本页会重新挂载。
-  const [practiceHeatmap, setPracticeHeatmap] = useState(() => buildPracticeHeatmap(loadPracticeLog()));
-  const [personalGrowth, setPersonalGrowth] = useState(() => buildPersonalGrowthFeedback(loadPracticeLog()));
-  const refreshPracticeData = useCallback((log = loadPracticeLog()) => {
-    setPracticeHeatmap(buildPracticeHeatmap(log));
-    setPersonalGrowth(buildPersonalGrowthFeedback(log));
+  // 个人面板与下载统一读取当前视图（游客或当前账号）的练习记录。
+  const personalPractice = usePersonalPracticeState();
+  const practiceHeatmap = useMemo(() => buildPracticeHeatmap(personalPractice.log), [personalPractice.log]);
+  const personalGrowth = useMemo(
+    () => buildPersonalGrowthFeedback(personalPractice.log),
+    [personalPractice.log],
+  );
+  const refreshPracticeData = useCallback(() => {
+    refreshPersonalPracticeView();
+    queuePersonalPracticeSync(0);
   }, []);
   const [communityPracticeRefreshKey, setCommunityPracticeRefreshKey] = useState(0);
   const handleCommunityPracticeRefresh = useCallback(() => {
@@ -213,16 +222,19 @@ const MyScoresPage: React.FC = () => {
       if (loc.type === 'fileSystem') {
         // 有本地目录：扫描目录文件，合并到 localStorage 后刷新列表
         const scan = await scanScoresFromFileSystem();
-        const practiceLog = await scanPracticeLogFromFileSystem();
+        await scanPracticeLogFromFileSystem();
         setDirectoryPermissionDenied(getFilesystemSyncState().permissionDenied);
         setStorageError(getFilesystemSyncError());
         if (scan.conflictCopies > 0) {
           setBackupMessage(`发现 ${scan.conflictCopies} 首曲谱在浏览器与目录中的内容不同，已将较旧版本保留为“冲突副本”`);
         }
-        refreshPracticeData(practiceLog);
+        refreshPracticeData();
       }
       // 无论何种模式，均从 localStorage 刷新 store
       refreshMyScores();
+      void import('../services/practiceSync')
+        .then(module => module.syncPracticeCloud())
+        .catch(() => undefined);
     };
     void init();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -479,8 +491,10 @@ const MyScoresPage: React.FC = () => {
       await abandonStorage();
       await clearAllRecordings();
       clearAllScores();
+      clearPersonalPracticeLocalState();
+      clearPracticeOwnership();
       clearPracticeLog();
-      refreshPracticeData();
+      refreshPersonalPracticeView();
       setStorageLocation({ type: 'localStorage' });
       setIsAbandonDialogOpen(false);
       setAbandonInput('');
@@ -490,7 +504,7 @@ const MyScoresPage: React.FC = () => {
     } finally {
       setIsAbandoning(false);
     }
-  }, [abandonInput, refreshMyScores, refreshPracticeData]);
+  }, [abandonInput, refreshMyScores]);
 
   const handleLoadLibraryScore = useCallback((categoryId: string, scoreId: string) => {
     navigate(libraryScorePath(categoryId, scoreId));
@@ -1053,6 +1067,12 @@ const MyScoresPage: React.FC = () => {
               isSearching={isSearching}
               personalData={practiceHeatmap}
               personalGrowth={personalGrowth}
+              personalDownloadLog={personalPractice.log}
+              personalStatus={personalPractice.status}
+              personalSyncing={personalPractice.syncing}
+              personalError={personalPractice.error}
+              personalIsAccountView={personalPractice.accountId !== null}
+              onRetryPersonal={() => { void import('../services/practicePersonal').then(module => module.syncPersonalPracticeNow()).catch(() => undefined); }}
               communityRefreshKey={communityPracticeRefreshKey}
             />
 
@@ -1086,6 +1106,11 @@ const MyScoresPage: React.FC = () => {
                   此操作将<strong>删除本地目录中所有曲谱文件</strong>，并清除浏览器中的所有曲谱数据与存储设置。
                   <br />此操作<strong>不可恢复</strong>。
                 </p>
+                {personalPractice.pendingCount > 0 && (
+                  <p role="alert" className="mt-2 rounded-md bg-warning-soft px-2.5 py-2 text-xs leading-5 text-error">
+                    还有 {personalPractice.pendingCount} 条个人练习记录尚未上传，放弃后这些待传记录将无法恢复；已同步的个人练习历史仍保留在云端。
+                  </p>
+                )}
               </div>
             </div>
             <div className="space-y-2">

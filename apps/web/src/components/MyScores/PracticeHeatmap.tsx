@@ -8,13 +8,24 @@ import {
   serializePracticeLogFile,
   type PracticeHeatmapData,
   type PracticeHeatmapDay,
+  type PracticeLog,
 } from '../../services/practiceLog';
 import { formatPracticeCalendarDayLabel } from '../../services/practiceCalendar';
 import type { PersonalGrowthFeedback } from '../../services/practiceGrowth';
+import type { PersonalPracticeStatus } from '../../services/practicePersonal';
+import { communityText as copy } from '../../communityScoresConfig';
 
 interface PracticeHeatmapProps {
   readonly data: PracticeHeatmapData;
   readonly growth?: PersonalGrowthFeedback;
+  /** 当前视图的完整每日记录；缺省保持本机读取以兼容旧调用。 */
+  readonly downloadLog?: PracticeLog;
+  readonly syncStatus?: PersonalPracticeStatus;
+  readonly syncing?: boolean;
+  readonly error?: string | null;
+  readonly isAccountView?: boolean;
+  readonly offlineHint?: boolean;
+  readonly onRetry?: () => void;
 }
 
 /** 练习次数由浅到深，使用猫眼绿（Lime Soap）的透明度阶梯。 */
@@ -31,7 +42,10 @@ const LEVEL_CLASSES = [
  * 按容器宽度展示最近若干周（桌面约一年、移动端几个月），年份与月份随周变化标记。
  * 宽度始终由容器决定，不会出现横向滚动条。
  */
-const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data, growth }) => {
+const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
+  data, growth, downloadLog, syncStatus = 'guest', syncing = false, error = null,
+  isAccountView = false, offlineHint = false, onRetry,
+}) => {
   const now = useMemo(() => new Date(), []);
   const { containerRef, visibleWeekCount } = useVisiblePracticeCalendarWeeks(data.weeks.length);
 
@@ -56,17 +70,28 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data, growth }) => {
     return { totalCount: total, activeDays: active };
   }, [weeks]);
 
+  const emptyMessage = syncStatus === 'loading'
+    ? copy.personalPracticeLoading
+    : syncStatus === 'error'
+      ? (error || copy.personalPracticeSyncError)
+      : isAccountView
+        ? copy.personalPracticeEmptyHint
+        : '播放或录音后，这里会点亮';
   const summary = totalCount > 0
     ? `${rangeLabel}练习 ${totalCount} 遍 · 坚持 ${activeDays} 天`
-    : '播放或录音后，这里会点亮';
+    : emptyMessage;
 
   const ariaLabel = totalCount > 0
     ? `${rangeLabel}练习热力图：共练习 ${totalCount} 遍，坚持 ${activeDays} 天`
-    : `${rangeLabel}暂无练习记录`;
+    : syncStatus === 'loading'
+      ? copy.personalPracticeLoading
+      : syncStatus === 'error'
+        ? copy.personalPracticeSyncError
+        : `${rangeLabel}暂无练习记录`;
 
-  // 下载的是每日记录本身，而不是曲谱或录音；格式与所选目录中的镜像文件一致。
+  // 下载的是当前视图的每日记录本身（游客未归属或当前账号的个人记录），格式保持 v1。
   const handleDownload = useCallback(() => {
-    const text = serializePracticeLogFile(loadPracticeLog());
+    const text = serializePracticeLogFile(downloadLog ?? loadPracticeLog());
     const blob = new Blob([text], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
@@ -74,7 +99,7 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data, growth }) => {
     anchor.download = createPracticeLogDownloadFileName();
     anchor.click();
     URL.revokeObjectURL(url);
-  }, []);
+  }, [downloadLog]);
 
   const cellClassName = useCallback((day: PracticeHeatmapDay) => [
     'practice-heatmap-cell rounded-[2px] transition-shadow duration-150',
@@ -107,6 +132,23 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data, growth }) => {
         <p className="text-xs text-secondary">{summary}</p>
       </div>
 
+      {syncStatus === 'loading' && (
+        <p role="status" className="mb-3 text-xs leading-5 text-secondary">{copy.personalPracticeLoading}</p>
+      )}
+      {syncStatus === 'error' && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-xs leading-5 text-error">
+          <span>{error || copy.personalPracticeSyncError}</span>
+          {onRetry && (
+            <ButtonTip tipContent={copy.personalPracticeRetry} position="top" onClick={onRetry} variant="ghost" size="sm">
+              {copy.personalPracticeRetry}
+            </ButtonTip>
+          )}
+        </div>
+      )}
+      {syncStatus === 'ready' && syncing && (
+        <p role="status" className="mb-3 text-xs leading-5 text-secondary">{copy.personalPracticeSyncing}</p>
+      )}
+
       {(growth?.welcomeBackNotice || growth?.monthlyNotice) && (
         <div className="mb-3 space-y-0.5">
           {growth?.welcomeBackNotice && (
@@ -131,7 +173,7 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data, growth }) => {
         />
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-3 sm:pr-36 xl:pr-0">
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:pr-36 xl:pr-0">
         <div className="flex items-center gap-1 text-[10px] text-secondary" aria-hidden="true">
           <span>少</span>
           {LEVEL_CLASSES.map((className, level) => (
@@ -140,23 +182,28 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({ data, growth }) => {
           <span>多</span>
         </div>
 
-        <ButtonTip
-          tipContent={(
-            <span>
-              仅含每日练习日期与次数
-              <br />
-              不含曲谱、录音与曲目
-            </span>
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          {offlineHint && (
+            <p className="text-[10px] leading-4 text-secondary">{copy.personalPracticeOfflineHint}</p>
           )}
-          position="top"
-          onClick={handleDownload}
-          variant="nude"
-          size="sm"
-          className="text-secondary transition-colors hover:text-link"
-          aria-label="下载练习记录 JSON，仅含每个练习日期和当天练习遍数，不含曲谱、录音和练习曲目"
-        >
-          下载练习记录
-        </ButtonTip>
+          <ButtonTip
+            tipContent={(
+              <span>
+                仅含每日练习日期与次数
+                <br />
+                不含曲谱、录音与曲目
+              </span>
+            )}
+            position="top"
+            onClick={handleDownload}
+            variant="nude"
+            size="sm"
+            className="text-secondary transition-colors hover:text-link"
+            aria-label="下载练习记录 JSON，仅含每个练习日期和当天练习遍数，不含曲谱、录音和练习曲目"
+          >
+            下载练习记录
+          </ButtonTip>
+        </div>
       </div>
     </section>
   );

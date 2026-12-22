@@ -31,6 +31,7 @@ import { deleteRecordingsForScore } from '../services/recordings';
 import { sanitizeCommunityScoreId } from '../services/practiceSessions';
 import { createPlaybackPracticeClock } from '../services/playbackPracticeClock';
 import { rememberPracticeAccount } from '../services/practiceAccount';
+import { notifyPracticeChanged } from '../services/practiceSync';
 import { scoreSourceHash } from '../services/scoreHash';
 import { appendRecognizedScore } from '../services/scoreSource';
 import { recordSiteUsageUse } from '../services/communityUsageStats';
@@ -324,6 +325,7 @@ export const useStore = create<AppState>((set, get) => {
       const recorded = recordScorePracticeSession(scoreId, startedAt, communityScoreId);
       if (!recorded) return;
       rememberPracticeAccount(recorded.sessionId);
+      notifyPracticeChanged();
       practiceClock.start(recorded.sessionId, startedAt);
       set({ myScores: loadMyScores() });
     } catch {
@@ -526,8 +528,8 @@ export const useStore = create<AppState>((set, get) => {
       practiceClock.finish();
       practiceRecordedForPlayback = false;
       set({ currentNoteIndex: -1, activeNoteIndices: [] });
-      void import('../services/practiceSharing')
-        .then(({ syncSharedPracticeIfEnabled }) => syncSharedPracticeIfEnabled())
+      void import('../services/practiceSync')
+        .then(({ syncPracticeCloud }) => syncPracticeCloud())
         .catch(() => undefined);
     } else if (status === 'playing') {
       if (!practiceRecordedForPlayback) {

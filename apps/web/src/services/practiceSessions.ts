@@ -12,6 +12,7 @@ import { getActiveDirectoryHandle, getStorageLocation } from './storageLocation'
 import { PRACTICE_SESSIONS_FILE_NAME, isSafeStorageSegment } from './storageLayout';
 import { toPracticeDateKey } from './practiceDate';
 import { collectScoreIds, resolveScoreAlias } from './scoreAliases';
+import { rememberPracticeAccount } from './practiceAccount';
 
 const STORAGE_KEY = 'hh-jianpu-practice-sessions';
 const ARCHIVE_STORAGE_KEY = 'hh-jianpu-practice-sessions-v2';
@@ -37,6 +38,8 @@ export interface PracticeSession {
   readonly scoreClearedAt?: number;
   /** 本次练习实际播放时长（秒）；旧会话或升级前数据缺省。 */
   readonly durationSec?: number;
+  /** 会话创建时固定的本地练习日期；旧会话缺省时按发生时间的本地日期推断。 */
+  readonly practiceDate?: string;
 }
 
 export interface PracticeBaseline {
@@ -102,6 +105,7 @@ function sanitizeSession(value: unknown): PracticeSession | null {
     clipId?: unknown;
     scoreClearedAt?: unknown;
     durationSec?: unknown;
+    practiceDate?: unknown;
   };
   if (typeof record.id !== 'string' || !isSafeStorageSegment(record.id)) return null;
   if (typeof record.scoreId !== 'string' || !isSafeStorageSegment(record.scoreId)) return null;
@@ -114,6 +118,7 @@ function sanitizeSession(value: unknown): PracticeSession | null {
     ? record.scoreClearedAt : undefined;
   const total = scoreClearedAt !== undefined ? undefined : sanitizeScore(record.total);
   const durationSec = sanitizeDuration(record.durationSec);
+  const practiceDate = sanitizePracticeDate(record.practiceDate);
   return {
     id: record.id,
     scoreId: record.scoreId,
@@ -123,7 +128,22 @@ function sanitizeSession(value: unknown): PracticeSession | null {
     ...(clipId !== undefined ? { clipId } : {}),
     ...(scoreClearedAt !== undefined ? { scoreClearedAt } : {}),
     ...(durationSec !== undefined ? { durationSec } : {}),
+    ...(practiceDate !== undefined ? { practiceDate } : {}),
   };
+}
+
+/** 固定本地练习日期只接受真实存在的 YYYY-MM-DD。 */
+export function sanitizePracticeDate(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return undefined;
+  return value;
+}
+
+/** 取会话固定的本地练习日期；旧会话按发生时间的本地日期补齐。 */
+export function practiceSessionDateKey(session: Pick<PracticeSession, 'at' | 'practiceDate'>): string {
+  return sanitizePracticeDate(session.practiceDate) ?? toPracticeDateKey(new Date(session.at));
 }
 
 /** 社区曲谱 UUID 只接受标准 36 位格式，非法来源不写入会话。 */
@@ -190,8 +210,8 @@ function sanitizeSnapshot(value: unknown): PracticeSessionsSnapshot {
   if (Array.isArray(record.archivedSessions)) {
     for (const entry of record.archivedSessions) {
       if (!Array.isArray(entry) || entry.length < 3) continue;
-      const [id, scoreId, at, durationSec, communityScoreId, total, clipId, scoreClearedAt] = entry as unknown[];
-      addSession({ id, scoreId, at, durationSec, communityScoreId, total, clipId, scoreClearedAt });
+      const [id, scoreId, at, durationSec, communityScoreId, total, clipId, scoreClearedAt, practiceDate] = entry as unknown[];
+      addSession({ id, scoreId, at, durationSec, communityScoreId, total, clipId, scoreClearedAt, practiceDate });
     }
   }
   const baselines: Record<string, PracticeBaseline> = {};
@@ -215,7 +235,7 @@ function snapshotForStorage(snapshot: PracticeSessionsSnapshot) {
   if (cutoff === 0) return snapshot;
   const archivedSessions = snapshot.sessions.slice(0, cutoff).map(session => {
     const values = [session.id, session.scoreId, session.at, session.durationSec,
-      session.communityScoreId, session.total, session.clipId, session.scoreClearedAt];
+      session.communityScoreId, session.total, session.clipId, session.scoreClearedAt, session.practiceDate];
     while (values.length > 3 && values[values.length - 1] === undefined) values.pop();
     return values;
   });
@@ -271,6 +291,7 @@ function mergeSession(existing: PracticeSession | undefined, incoming: PracticeS
   const clipId = existing.clipId ?? incoming.clipId;
   const communityScoreId = existing.communityScoreId ?? incoming.communityScoreId;
   const durationSec = Math.max(existing.durationSec ?? 0, incoming.durationSec ?? 0);
+  const practiceDate = existing.practiceDate ?? incoming.practiceDate;
   const duration = durationSec > 0 ? { durationSec } : {};
   if (clearedAt > 0) {
     return {
@@ -280,6 +301,7 @@ function mergeSession(existing: PracticeSession | undefined, incoming: PracticeS
       ...duration,
       ...(communityScoreId !== undefined ? { communityScoreId } : {}),
       ...(clipId !== undefined ? { clipId } : {}),
+      ...(practiceDate !== undefined ? { practiceDate } : {}),
       scoreClearedAt: clearedAt,
     };
   }
@@ -292,6 +314,7 @@ function mergeSession(existing: PracticeSession | undefined, incoming: PracticeS
     ...(communityScoreId !== undefined ? { communityScoreId } : {}),
     ...(scored.total !== undefined ? { total: scored.total } : {}),
     ...(clipId !== undefined ? { clipId } : {}),
+    ...(practiceDate !== undefined ? { practiceDate } : {}),
   };
 }
 
@@ -500,6 +523,7 @@ export function recordPracticeSessionWithId(
   const id = sessionId(at);
   const session: PracticeSession = {
     id, scoreId: canonical, at,
+    practiceDate: toPracticeDateKey(new Date(at)),
     ...(validCommunityScoreId !== undefined ? { communityScoreId: validCommunityScoreId } : {}),
   };
   const sessions = [...snapshot.sessions, session];
@@ -510,6 +534,7 @@ export function recordPracticeSessionWithId(
     sessions,
     deleted: Object.fromEntries(Object.entries(snapshot.deleted).filter(([entryId]) => entryId !== canonical)),
   });
+  rememberPracticeAccount(id);
   void syncPracticeSessionsToFileSystem();
   return { snapshot: next, sessionId: id };
 }
@@ -622,6 +647,7 @@ export function clearPracticeScoreForRecording(scoreId: string, createdAt: numbe
     at: target.at,
     ...(target.communityScoreId !== undefined ? { communityScoreId: target.communityScoreId } : {}),
     ...(target.clipId !== undefined ? { clipId: target.clipId } : {}),
+    ...(target.practiceDate !== undefined ? { practiceDate: target.practiceDate } : {}),
     scoreClearedAt,
   };
 
@@ -789,7 +815,7 @@ export function clearPracticeDeletion(scoreId: string): void {
 export function practiceSessionDays(): Record<string, number> {
   const days: Record<string, number> = {};
   for (const session of loadPracticeSessions().sessions) {
-    const key = toPracticeDateKey(new Date(session.at));
+    const key = practiceSessionDateKey(session);
     days[key] = (days[key] ?? 0) + 1;
   }
   return days;

@@ -4,6 +4,8 @@ import { TestStorage } from './test-storage';
 const api = vi.hoisted(() => ({
   getSharing: vi.fn(),
   sync: vi.fn<typeof import('../services/communityScores').syncCommunityPracticeEvents>(),
+  syncPersonal: vi.fn(),
+  getPersonalPage: vi.fn(),
   getSession: vi.fn(),
   subscribe: vi.fn(),
 }));
@@ -20,6 +22,8 @@ vi.mock('../services/communityScores', () => ({
   getCommunityPracticeSharing: (...args: unknown[]) => api.getSharing(...args),
   getCommunityClient: async () => ({ auth: { getSession: api.getSession, onAuthStateChange: api.subscribe } }),
   syncCommunityPracticeEvents: api.sync,
+  syncCommunityPersonalPractice: (...args: unknown[]) => api.syncPersonal(...args),
+  getCommunityPersonalPracticePage: (...args: unknown[]) => api.getPersonalPage(...args),
 }));
 
 const SESSIONS_KEY = 'hh-jianpu-practice-sessions';
@@ -52,6 +56,10 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', storage);
   api.getSharing.mockReset();
   api.sync.mockReset();
+  api.syncPersonal.mockReset();
+  api.getPersonalPage.mockReset();
+  api.syncPersonal.mockResolvedValue({ acceptedIds: [], conflictedIds: [], conflictedCount: 0 });
+  api.getPersonalPage.mockResolvedValue({ events: [], legacyDays: [], cursor: 0, hasMore: false });
   api.getSession.mockReset();
   api.subscribe.mockReset();
   loginAs('account-a');
@@ -133,9 +141,16 @@ function loginAs(id: string | null) {
   api.getSession.mockResolvedValue({ data: { session: id ? { user: { id } } : null }, error: null });
 }
 
+async function ownSeedData(accountId: string) {
+  const accounts = await import('../services/practiceAccount');
+  for (const id of ['s1', 's2', 's3', 's4']) accounts.assignPracticeSessionOwner(id, accountId);
+  accounts.claimLegacyPracticeForAccount(accountId, { '2026-12-10': 2 });
+}
+
 describe('练习分享同步', () => {
-  it('合并登录前的会话和旧日报，重试时使用相同会话 ID', async () => {
+  it('只上传已归属当前账号的会话与已确认旧日报，重试时使用相同会话 ID', async () => {
     seedPracticeData();
+    await ownSeedData('account-a');
     const sharing = await import('../services/practiceSharing');
     api.getSharing.mockResolvedValue(shared);
     api.sync.mockResolvedValue(shared);
@@ -154,8 +169,19 @@ describe('练习分享同步', () => {
     expect(api.sync.mock.calls[1].slice(0, 5)).toEqual(api.sync.mock.calls[0].slice(0, 5));
   });
 
+  it('未确认的未归属历史不会自动上传到当前账号', async () => {
+    seedPracticeData();
+    const sharing = await import('../services/practiceSharing');
+    api.getSharing.mockResolvedValue(shared);
+    api.sync.mockResolvedValue(shared);
+    await sharing.loadCommunityPracticeSharing();
+    expect(api.sync.mock.calls[0][2]).toEqual([]);
+    expect(api.sync.mock.calls[0][3]).toEqual([]);
+  });
+
   it('离线失败后切号，已归属的会话和旧日报仍留在原账号', async () => {
     seedPracticeData();
+    await ownSeedData('account-a');
     const sharing = await import('../services/practiceSharing');
     const accounts = await import('../services/practiceAccount');
     const sessions = await import('../services/practiceSessions');
@@ -166,10 +192,10 @@ describe('练习分享同步', () => {
     const loggedInEvent = sessions.recordPracticeSessionWithId('local-1', Date.now()).sessionId;
     accounts.rememberPracticeAccount(loggedInEvent);
     accounts.setPracticeAccount(null);
-    const visitorEvent = sessions.recordPracticeSessionWithId('local-1', Date.now()).sessionId;
+    sessions.recordPracticeSessionWithId('local-1', Date.now());
     loginAs('account-b');
     await sharing.loadCommunityPracticeSharing();
-    expect(api.sync.mock.calls[1][2].map(event => event.id)).toEqual([visitorEvent]);
+    expect(api.sync.mock.calls[1][2]).toEqual([]);
     expect(api.sync.mock.calls[1][3]).toEqual([]);
     expect(api.sync.mock.calls[0][5].aborted).toBe(true);
 
@@ -178,8 +204,9 @@ describe('练习分享同步', () => {
     expect(api.sync.mock.calls[2][2].map(event => event.id)).toEqual(['s1', 's2', 's3', 's4', loggedInEvent]);
   });
 
-  it('关闭统计无需发送练习，重新开启时合并原账号本机历史', async () => {
+  it('关闭统计无需发送练习，重新开启时同步已确认归属的本机历史', async () => {
     seedPracticeData();
+    await ownSeedData('account-a');
     const sharing = await import('../services/practiceSharing');
     api.getSharing.mockResolvedValue(disabled);
     expect(await sharing.loadCommunityPracticeSharing()).toEqual(disabled);

@@ -28,7 +28,11 @@ import { communityAvatarText as avatarCopy } from '../../communityAvatars';
 import CommunityAuthForm from './CommunityAuthForm';
 import CommunityIdentityCard from './CommunityIdentityCard';
 import CommunityMyScoresSection from './CommunityMyScoresSection';
+import CommunityPersonalPracticeSection from './CommunityPersonalPracticeSection';
 import CommunityPracticeSharingSection from './CommunityPracticeSharingSection';
+import PracticeMergeDialog from './PracticeMergeDialog';
+import { usePersonalPracticeState } from '../../hooks/usePersonalPracticeState';
+import { syncPersonalPracticeNow } from '../../services/practicePersonal';
 
 interface CommunityAccountDialogProps {
   readonly onClose: () => void;
@@ -80,6 +84,8 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
   const [sharingError, setSharingError] = useState('');
   const [sharingMessage, setSharingMessage] = useState('');
   const [sharingAttempt, setSharingAttempt] = useState(0);
+  const [mergeDialogOpen, setMergeDialogOpen] = useState(false);
+  const personalPractice = usePersonalPracticeState();
 
   const loggedIn = typeof account === 'string' && account.length > 0;
   const nicknameError = editingIdentity && isCommunityNicknameErrorMessage(message) ? message : '';
@@ -153,6 +159,11 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
     });
     return () => { active = false; };
   }, [loggedIn, myScoresAttempt]);
+
+  useEffect(() => {
+    if (!loggedIn || !accountUserId) return;
+    void syncPersonalPracticeNow().catch(() => undefined);
+  }, [loggedIn, accountUserId]);
 
   useEffect(() => {
     if (!loggedIn) {
@@ -465,7 +476,12 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
                 }}
               />
             </div>
-            <div className="md:col-start-1 md:row-start-2">
+            <div className="space-y-4 md:col-start-1 md:row-start-2">
+              <CommunityPersonalPracticeSection
+                state={personalPractice}
+                onRetry={() => { void syncPersonalPracticeNow().catch(() => undefined); }}
+                onOpenMerge={() => setMergeDialogOpen(true)}
+              />
               <CommunityPracticeSharingSection
                 sharing={sharing}
                 localSummary={localSummary}
@@ -497,6 +513,15 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
           </div>
         ))}
       </div>
+      {mergeDialogOpen && loggedIn && personalPractice.mergePreview && personalPractice.accountId === accountUserId && (
+        <PracticeMergeDialog
+          accountId={accountUserId}
+          preview={personalPractice.mergePreview}
+          nickname={account}
+          onSharingChanged={() => setSharingAttempt(previous => previous + 1)}
+          onClose={() => setMergeDialogOpen(false)}
+        />
+      )}
     </Modal>
   );
 };

@@ -161,6 +161,24 @@ describe('共享练习会话', () => {
     expect(disk.deleted).toHaveProperty('score-deleted');
   });
 
+  it('新会话固定本地练习日期，合并、评分补写和恢复都保留原日期', async () => {
+    const sessions = await import('../services/practiceSessions');
+    const at = new Date(2026, 11, 10, 23, 30).getTime();
+    const { sessionId } = sessions.recordPracticeSessionWithId('score-1', at);
+    let session = sessions.loadPracticeSessions().sessions.find(item => item.id === sessionId);
+    expect(session?.practiceDate).toBe('2026-12-10');
+    sessions.updatePracticeSessionDuration(sessionId, 42);
+    sessions.attachPracticeScore('score-1', 88, at, 'clip-1');
+    sessions.clearPracticeScoreForRecording('score-1', at, 'clip-1');
+    session = sessions.loadPracticeSessions().sessions.find(item => item.id === sessionId);
+    expect(session?.practiceDate).toBe('2026-12-10');
+    expect(session?.scoreClearedAt).toBeDefined();
+    sessions.mergePracticeSessionsIntoStorage({
+      sessions: [{ id: 'merged-old', scoreId: 'score-2', at: new Date(2026, 11, 11, 0, 30).getTime(), practiceDate: '2026-12-10' }],
+    });
+    expect(sessions.practiceSessionDays()).toEqual({ '2026-12-10': 2 });
+  });
+
   it('基线取升级前次数，新会话精确累加，并按本地日期汇总热力图', async () => {
     const sessions = await import('../services/practiceSessions');
     const at = new Date(2026, 11, 8, 10, 0).getTime();

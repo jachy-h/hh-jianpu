@@ -113,8 +113,36 @@ export const communityText = {
   shareAnonymous: '匿名分享',
   sharePracticeTitle: '参与社区统计',
   sharePracticeToggle: '参与社区统计',
-  sharePracticeNotice: '登录并参与统计后，本机历史中尚未归属的练习会自动并入当前账号，已归属的练习随原账号保留。所有曲谱的练习按日公开汇总人数、遍数和时长，匹配到社区曲谱的练习还会公开练习者头像、昵称和最近一次练习时间。社区练习记录最多显示 5 个头像和昵称，曲谱卡片最多显示 3 个。当天至少有 1 个账号练习就展示汇总。上传内容不含曲谱源码、歌词或录音。同一条会话跨设备只计一次。清除本站数据不会删除账号已上传的统计。关闭后会删除已公开的统计，重新参与会同步该账号的本机练习历史。',
-  practiceMergeOnLogin: '参与社区统计时，本机尚未归属的练习会并入当前账号。',
+  sharePracticeNotice: '参与统计后，本机历史中尚未归属的练习需确认后才会并入当前账号，已归属的练习随原账号保留。所有曲谱的练习按日公开汇总人数、遍数和时长，匹配到社区曲谱的练习还会公开练习者头像、昵称和最近一次练习时间。社区练习记录最多显示 5 个头像和昵称，曲谱卡片最多显示 3 个。当天至少有 1 个账号练习就展示汇总。上传内容不含曲谱源码、歌词或录音。同一条会话跨设备只计一次。关闭后会删除已公开的统计，重新参与会同步该账号的本机练习历史。',
+  practiceMergeOnLogin: '参与社区统计时，本机尚未归属的练习需确认后才会并入当前账号。',
+  personalPracticeTitle: '个人练习记录',
+  personalPracticeScopeNotice: '登录后自动同步个人练习日历与时长。首次同步会先确认本机尚未归属的历史；单曲累计遍数、趋势、评分、录音、曲谱和本地目录仍按本机管理，同一浏览器中的本地曲库继续共用。',
+  personalPracticeLoading: '正在恢复个人练习记录…',
+  personalPracticeSyncing: '正在同步个人练习记录…',
+  personalPracticeSyncError: '个人练习记录同步失败，请检查网络后重试。',
+  personalPracticeMergeError: '合并本机练习历史失败，请重试。',
+  personalPracticeRetry: '重试同步',
+  personalPracticeMergeEntry: '合并本机历史',
+  personalPracticePendingLabel: '待上传',
+  personalPracticeLastSyncedLabel: '最近同步',
+  personalPracticeOfflineHint: '当前离线或同步未完成，下载内容可能未包含云端全部记录。',
+  personalPracticeEmptyHint: '还没有可恢复的个人练习记录',
+  personalPracticeDisabledHint: '当前未连接社区服务，练习记录仅保存在本机。',
+  mergeDialogTitle: '合并本机练习历史',
+  mergeDialogScopeNotice: '仅合并个人练习日历与时长。单曲累计遍数、评分、录音、曲谱和本地目录仍按本机逻辑管理；同一浏览器中的本地曲库继续共用。',
+  mergeDialogLegacyNotice: '旧版每日练习没有唯一 ID，两台设备各自的旧记录若落在同一天，合并后可能少算。',
+  mergeDialogSharingEnabled: '当前已参与社区统计。合并后，这批练习也会按现有规则计入公开的社区每日汇总；如不希望公开，可以先关闭社区统计。',
+  mergeDialogSharingDisabled: '当前未参与社区统计。合并后只保存为个人练习记录，不会公开到社区。',
+  mergeDialogSharingUnknown: '合并会先保存为个人练习记录；社区统计开关可稍后在社区账号中调整。',
+  mergeDialogDisableSharing: '先关闭社区统计',
+  mergeDialogDisablingSharing: '正在关闭…',
+  mergeDialogSharingDisabledDone: '已关闭社区统计，合并只会保存为个人记录。',
+  mergeDialogDisableSharingError: '暂时无法关闭社区统计，请重试。',
+  mergeDialogConfirm: '合并到我的账号',
+  mergeDialogConfirming: '正在合并…',
+  mergeDialogSkip: '暂不合并',
+  mergeDialogOpen: '合并本机练习历史',
+  personalPracticeConflictNotice: '有部分记录已归属其他社区账号，已跳过且不会覆盖原归属。',
   loadingPracticeSharing: '正在读取社区统计设置…',
   savingPracticeSharing: '正在更新社区统计设置…',
   sharingLoadError: '暂时无法读取社区统计设置，请重试。',
@@ -192,6 +220,38 @@ export function formatLastPracticed(value: string | null | undefined): string {
   if (!value) return communityText.noneValue;
   const time = new Date(value).getTime();
   return Number.isFinite(time) ? new Date(time).toLocaleString() : communityText.noneValue;
+}
+
+export function formatPersonalPracticeLastSynced(timestamp: number | null | undefined): string {
+  if (typeof timestamp !== 'number' || !Number.isFinite(timestamp) || timestamp <= 0) return communityText.noneValue;
+  return new Date(timestamp).toLocaleString();
+}
+
+export function formatPersonalPracticePending(count: number): string {
+  const safe = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  return `${safe} 条`;
+}
+
+export function formatPersonalPracticeConflictNotice(count: number): string {
+  const safe = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  return safe > 0
+    ? `有 ${safe} 条记录已归属其他社区账号，已跳过且不会覆盖原归属。`
+    : communityText.personalPracticeConflictNotice;
+}
+
+export function formatPersonalPracticeMergeSummary(
+  startDate: string,
+  endDate: string,
+  activeDays: number,
+  totalCount: number,
+): string {
+  const range = startDate === endDate ? startDate : `${startDate} 至 ${endDate}`;
+  return `${range}，共 ${Math.max(0, Math.floor(activeDays))} 天 ${Math.max(0, Math.floor(totalCount))} 遍`;
+}
+
+export function formatPersonalPracticeMergeTarget(nickname: string): string {
+  const name = nickname.trim() || communityText.communityAccount;
+  return `将把本机尚未归属的练习合并到「${name}」。`;
 }
 
 /** 社区曲谱分享人展示名；旧数据或昵称缺失时回退「匿名分享」。 */
