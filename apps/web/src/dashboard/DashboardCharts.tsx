@@ -220,6 +220,8 @@ interface ComicBarChartProps {
   readonly ariaLabel: string;
   readonly selectedKey?: string;
   readonly onSelect?: (key: string) => void;
+  /** 紧凑模式：柱子均分容器宽度，仅间隔显示标签，避免多日图表横向滚动。 */
+  readonly compact?: boolean;
   /** 仅测试用：初始高亮柱子 key。 */
   readonly defaultHoveredKey?: string;
 }
@@ -230,6 +232,7 @@ export const ComicBarChart: React.FC<ComicBarChartProps> = ({
   ariaLabel,
   selectedKey,
   onSelect,
+  compact,
   defaultHoveredKey,
 }) => {
   const [hovered, setHovered] = useState<{ key: string; x: number; y: number } | null>(() => (
@@ -264,9 +267,18 @@ export const ComicBarChart: React.FC<ComicBarChartProps> = ({
       ref={wrapRef}
       onContextMenu={(event) => event.preventDefault()}
     >
-      <div className="comic-bars" role="group" aria-label={ariaLabel} data-comic-bar-chart="">
+      <div
+        className={`comic-bars${compact ? ' comic-bars--compact' : ''}`}
+        role="group"
+        aria-label={ariaLabel}
+        data-comic-bar-chart=""
+      >
         {items.map((item, index) => {
           const itemStyle = { '--comic-i': index } as React.CSSProperties;
+          const showLabel = !compact
+            || index === 0
+            || index === items.length - 1
+            || ((index + 1) % 5 === 0 && items.length - 1 - index >= 2);
           const content = (
             <>
               <span className="comic-bar-columns">
@@ -283,8 +295,13 @@ export const ComicBarChart: React.FC<ComicBarChartProps> = ({
                   );
                 })}
               </span>
-              {item.valueLabel && <span className="comic-bar-value">{item.valueLabel}</span>}
-              <span className="comic-bar-label">{item.label}</span>
+              {item.valueLabel && !compact && <span className="comic-bar-value">{item.valueLabel}</span>}
+              <span
+                className="comic-bar-label"
+                aria-hidden={compact && !showLabel ? true : undefined}
+              >
+                {compact && !showLabel ? '\u00A0' : item.label}
+              </span>
             </>
           );
           const accessibleLabel = item.ariaLabel ?? item.label;

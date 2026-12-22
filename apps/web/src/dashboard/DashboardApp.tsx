@@ -14,10 +14,14 @@ import {
 import {
   addDaysToKey,
   formatPeriodRange,
-  listCompletePeriods,
+  monthContaining,
   parseDateKey,
   previousCompletePeriod,
+  shiftPeriod,
 } from '../practiceReport/dates.js';
+import { buildCommunityReportPeriods } from './communityPeriods.js';
+import { AnimatedNumber } from './AnimatedNumber.js';
+import { CommunityPracticeSkeleton, SiteUsageSkeleton } from './DashboardSkeletons.js';
 import {
   buildSiteUsageHistory,
   formatUsageRatio,
@@ -135,18 +139,35 @@ const SiteUsageSection: React.FC<{ readonly snapshots: readonly SiteUsageSnapsho
       </div>
 
       <dl className="comic-stats">
-        {[
-          { label: copy.visitedBrowsers, value: String(metrics.visitedBrowsers) },
-          { label: copy.usedBrowsers, value: String(metrics.usedBrowsers) },
-          { label: copy.usedToday, value: String(metrics.usedToday) },
+        {([
+          {
+            label: copy.visitedBrowsers,
+            value: metrics.visitedBrowsers,
+            format: (value: number) => String(Math.round(value)),
+          },
+          {
+            label: copy.usedBrowsers,
+            value: metrics.usedBrowsers,
+            format: (value: number) => String(Math.round(value)),
+          },
+          {
+            label: copy.usedToday,
+            value: metrics.usedToday,
+            format: (value: number) => String(Math.round(value)),
+          },
           {
             label: copy.usageRatio,
-            value: metrics.usageRatio === null ? '—' : formatUsageRatio(metrics.usageRatio),
+            value: metrics.usageRatio,
+            format: (value: number) => formatUsageRatio(value),
           },
-        ].map((item, index) => (
+        ] as const).map((item, index) => (
           <div key={item.label} className={`comic-stat${index === 0 ? ' comic-stat--hot' : ''}`}>
             <dt>{item.label}</dt>
-            <dd>{item.value}</dd>
+            <dd>
+              {item.value === null
+                ? '—'
+                : <AnimatedNumber value={item.value} format={item.format} />}
+            </dd>
           </div>
         ))}
       </dl>
@@ -227,36 +248,55 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
     () => normalizePracticeReportDays(snapshot.days),
     [snapshot.days],
   );
-  const completePeriods = useMemo(
-    () => listCompletePeriods(kind, snapshot.startDate, snapshot.endDate),
+  const periods = useMemo(
+    () => buildCommunityReportPeriods(kind, snapshot.startDate, snapshot.endDate),
     [kind, snapshot.endDate, snapshot.startDate],
   );
-  const defaultPeriod = useMemo(
-    () => previousCompletePeriod(kind, reference),
-    [kind, reference],
-  );
-  const lastPeriod = completePeriods[completePeriods.length - 1] ?? null;
+  const currentMonth = useMemo(() => monthContaining(reference), [reference]);
+  const previousMonth = useMemo(() => shiftPeriod(currentMonth, -1), [currentMonth]);
+  const defaultPeriod = useMemo(() => {
+    if (kind === 'month') {
+      const current = periods.find(period => period.startKey === currentMonth.startKey);
+      if (current) return current;
+    }
+    return previousCompletePeriod(kind, reference);
+  }, [currentMonth.startKey, kind, periods, reference]);
+  const lastPeriod = periods[periods.length - 1] ?? null;
   const selectedPeriod: PracticeDatePeriod | null = useMemo(() => {
-    if (completePeriods.length === 0) return null;
+    if (periods.length === 0) return null;
     const matched = selectedStartKey
-      ? completePeriods.find(period => period.startKey === selectedStartKey)
+      ? periods.find(period => period.startKey === selectedStartKey)
       : undefined;
     return matched
-      ?? completePeriods.find(period => period.startKey === defaultPeriod.startKey)
+      ?? periods.find(period => period.startKey === defaultPeriod.startKey)
       ?? lastPeriod;
-  }, [completePeriods, defaultPeriod.startKey, lastPeriod, selectedStartKey]);
+  }, [defaultPeriod.startKey, lastPeriod, periods, selectedStartKey]);
   const isLatestPeriod = selectedPeriod !== null && lastPeriod !== null
     && selectedPeriod.startKey === lastPeriod.startKey;
-  const report = useMemo(() => (
-    selectedPeriod
-      ? buildPracticePeriodReport(days, selectedPeriod, {
-        prefix: isLatestPeriod ? undefined : (kind === 'week' ? '这一周' : '这个月'),
-        referenceYear: reference.getFullYear(),
-      })
-      : null
-  ), [days, isLatestPeriod, kind, reference, selectedPeriod]);
+  const report = useMemo(() => {
+    if (!selectedPeriod) return null;
+    const prefix = kind === 'week'
+      ? (isLatestPeriod ? undefined : '这一周')
+      : selectedPeriod.startKey === currentMonth.startKey
+        ? '本月'
+        : selectedPeriod.startKey === previousMonth.startKey
+          ? undefined
+          : '这个月';
+    return buildPracticePeriodReport(days, selectedPeriod, {
+      prefix,
+      referenceYear: reference.getFullYear(),
+    });
+  }, [
+    currentMonth.startKey,
+    days,
+    isLatestPeriod,
+    kind,
+    previousMonth.startKey,
+    reference,
+    selectedPeriod,
+  ]);
   const selectedIndex = selectedPeriod
-    ? completePeriods.findIndex(period => period.startKey === selectedPeriod.startKey)
+    ? periods.findIndex(period => period.startKey === selectedPeriod.startKey)
     : -1;
   const latestRecordedDate = useMemo(() => {
     if (!selectedPeriod || report?.recordedDays !== 0) return null;
@@ -264,17 +304,17 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
   }, [days, report?.recordedDays, selectedPeriod]);
   const latestRecordedPeriod = useMemo(() => {
     if (!latestRecordedDate) return null;
-    return completePeriods.find(period => (
+    return periods.find(period => (
       period.startKey <= latestRecordedDate && latestRecordedDate <= period.endKey
     )) ?? null;
-  }, [completePeriods, latestRecordedDate]);
+  }, [latestRecordedDate, periods]);
   const milestones = useMemo(
     () => buildPracticeMilestones(days, snapshot.startDate, snapshot.endDate),
     [days, snapshot.endDate, snapshot.startDate],
   );
   const trendPeriods = useMemo(
-    () => completePeriods.slice(Math.max(0, completePeriods.length - 12)).reverse(),
-    [completePeriods],
+    () => periods.slice(Math.max(0, periods.length - 12)).reverse(),
+    [periods],
   );
   const trendSummaries = useMemo(() => trendPeriods.map((period) => {
     const summary = buildPracticePeriodReport(days, period, {
@@ -393,7 +433,7 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
             aria-label={copy.reportPrevious}
             disabled={selectedIndex <= 0}
             onClick={() => {
-              const next = completePeriods[selectedIndex - 1];
+              const next = periods[selectedIndex - 1];
               if (next) handleSelectPeriod(next.startKey);
             }}
             className="comic-arrow"
@@ -403,9 +443,9 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
           <button
             type="button"
             aria-label={copy.reportNext}
-            disabled={selectedIndex < 0 || selectedIndex >= completePeriods.length - 1}
+            disabled={selectedIndex < 0 || selectedIndex >= periods.length - 1}
             onClick={() => {
-              const next = completePeriods[selectedIndex + 1];
+              const next = periods[selectedIndex + 1];
               if (next) handleSelectPeriod(next.startKey);
             }}
             className="comic-arrow"
@@ -452,6 +492,7 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
             <ComicBarChart
               items={reportDailyItems}
               ariaLabel={copy.reportDailyAriaLabel(report.rangeLabel)}
+              compact={kind === 'month'}
             />
           </div>
           {expanded && (
@@ -618,6 +659,9 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
       : onlineStatus === 'error'
         ? copy.onlineError(onlineError ?? '未知错误')
         : copy.onlineReady(formatBeijingDateTime(onlineUpdatedAt ?? new Date().toISOString()));
+  const showInitialSkeleton = onlineStatus === 'loading'
+    && state.siteSnapshots.length === 0
+    && state.community === null;
 
   return (
     <div className="comic-dashboard" data-dashboard-app="">
@@ -639,9 +683,15 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
           </div>
         </header>
 
-        <SiteUsageSection snapshots={state.siteSnapshots} />
+        {showInitialSkeleton ? (
+          <SiteUsageSkeleton />
+        ) : (
+          <SiteUsageSection snapshots={state.siteSnapshots} />
+        )}
 
-        {state.community ? (
+        {showInitialSkeleton ? (
+          <CommunityPracticeSkeleton />
+        ) : state.community ? (
           <CommunitySection
             key={`${state.community.exportedAt}-${state.community.startDate}-${state.community.endDate}-${state.community.days.length}`}
             snapshot={state.community}

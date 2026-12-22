@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import DashboardApp from '../dashboard/DashboardApp';
+import { AnimatedNumber } from '../dashboard/AnimatedNumber';
+import { buildCommunityReportPeriods } from '../dashboard/communityPeriods';
 import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart } from '../dashboard/DashboardCharts';
 import { buildDailyUsageSeries, buildSiteChartPoints } from '../dashboard/dashboardSeries';
 import type { DashboardState } from '../dashboard/dashboardModel';
@@ -81,6 +83,13 @@ describe('开发者看板界面', () => {
     expect(html).toContain('comic-hero-meta');
     expect(html).toContain('data-dashboard-online-status="loading"');
     expect(html).toContain('正在读取 Supabase 公开统计数据…');
+    expect(html).toContain('data-dashboard-loading-section="site"');
+    expect(html).toContain('data-dashboard-loading-section="community"');
+    expect(html).toContain('data-dashboard-skeleton="site"');
+    expect(html).toContain('data-dashboard-skeleton="community"');
+    expect(html).toContain('加载中…');
+    expect(html).not.toContain('暂无站点使用数据');
+    expect(html).not.toContain('暂无社区公开汇总');
     expect(html).not.toContain('在线统计');
     expect(html).not.toContain('developer-online-heading');
     expect(html).not.toContain('<button');
@@ -88,6 +97,14 @@ describe('开发者看板界面', () => {
     expect(html).not.toContain('刷新数据');
     expect(html).not.toContain('清空视图');
     expect(html).not.toContain('data-dashboard-online-refresh');
+  });
+
+  it('数字组件在静态渲染显示目标值，浏览器加载完成后再执行递增动画', () => {
+    const html = renderToStaticMarkup(
+      <AnimatedNumber value={128} format={value => `${Math.round(value)} 人`} />,
+    );
+    expect(html).toContain('data-dashboard-count-up="128"');
+    expect(html).toContain('128 人');
   });
 
   it('有在线数据时展示漫画风面板、统计图表、历史变化与游戏化鼓励', () => {
@@ -110,6 +127,8 @@ describe('开发者看板界面', () => {
     expect(html).toContain('当天首次使用人数');
     expect(html).toContain('120');
     expect(html).toContain('25.0%');
+    expect(html).toContain('data-dashboard-count-up="120"');
+    expect(html).toContain('data-dashboard-count-up="0.25"');
     expect(html).toContain('区间 2026-12-19 至 2026-12-20（1 天）访问 +20 人 · 使用 +5 人');
     expect(html).toContain('data-comic-line-chart');
     expect(html).toContain('data-comic-bar-chart');
@@ -135,6 +154,35 @@ describe('开发者看板界面', () => {
     expect(html).not.toContain('黄黑漫画风开发者补给站');
     expect(html).not.toContain('等级');
     expect(html).not.toContain('经验条');
+  });
+});
+
+describe('看板社区练习周期选择', () => {
+  it('月报追加截至数据截止日的当前月份，周报仍只保留完整周', () => {
+    const months = buildCommunityReportPeriods('month', '2025-12-22', '2026-12-22');
+    expect(months[months.length - 2]).toEqual({
+      kind: 'month', startKey: '2026-11-01', endKey: '2026-11-30',
+    });
+    expect(months[months.length - 1]).toEqual({
+      kind: 'month', startKey: '2026-12-01', endKey: '2026-12-22',
+    });
+    expect(months.some(period => period.startKey === '2025-12-01')).toBe(false);
+    expect(buildCommunityReportPeriods('month', '2026-12-01', '2026-12-22')).toEqual([
+      { kind: 'month', startKey: '2026-12-01', endKey: '2026-12-22' },
+    ]);
+
+    const weeks = buildCommunityReportPeriods('week', '2026-12-01', '2026-12-22');
+    expect(weeks[weeks.length - 1]).toEqual({
+      kind: 'week', startKey: '2026-12-14', endKey: '2026-12-20',
+    });
+    expect(weeks.every(period => period.endKey <= '2026-12-22')).toBe(true);
+  });
+
+  it('数据截止日恰逢月末时当前月份只出现一次', () => {
+    expect(buildCommunityReportPeriods('month', '2026-11-01', '2026-12-31')).toEqual([
+      { kind: 'month', startKey: '2026-11-01', endKey: '2026-11-30' },
+      { kind: 'month', startKey: '2026-12-01', endKey: '2026-12-31' },
+    ]);
   });
 });
 
@@ -225,6 +273,29 @@ describe('看板图表与开发者鼓励', () => {
     const sizes = [...css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)].map(match => Number(match[1]));
     expect(sizes.length).toBeGreaterThan(0);
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
+  });
+
+  it('月报多柱状图均分宽度且不产生横向滚动条', () => {
+    const css = readFileSync(new URL('../dashboard/dashboard.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.comic-shell\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+    expect(css).toMatch(/\.comic-panel\s*\{[^}]*min-width:\s*0/);
+    expect(css).toMatch(/\.comic-bars-wrap\s*\{[^}]*min-width:\s*0/);
+    expect(css).toMatch(/\.comic-bars\.comic-bars--compact\s*\{[^}]*overflow-x:\s*hidden/);
+    expect(css).toMatch(/\.comic-bars--compact \.comic-bar-item\s*\{[^}]*flex:\s*1 1 0[^}]*min-width:\s*0/);
+
+    const items = Array.from({ length: 31 }, (_, index) => ({
+      key: `2026-12-${String(index + 1).padStart(2, '0')}`,
+      label: String(index + 1),
+      valueLabel: String(index + 1),
+      values: [{ value: index + 1, tone: 'ink' as const }],
+    }));
+    const html = renderToStaticMarkup(
+      <ComicBarChart items={items} ariaLabel="月报每日练习" compact />,
+    );
+    expect(html).toContain('comic-bars comic-bars--compact');
+    expect(html).not.toContain('comic-bar-value');
+    expect(html.match(/aria-hidden="true"/g)).toHaveLength(24);
+    expect(html).toContain('>31</span>');
   });
 
 });
