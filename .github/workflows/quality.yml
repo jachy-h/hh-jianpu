@@ -9,8 +9,6 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    env:
-      NODE_PATH: ${{ runner.temp }}/hh-jianpu-checks/node_modules
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -34,4 +32,8 @@ jobs:
       - run: pnpm audit:minitool
       - run: node --import tsx experiments/jianpu-omr/verify-love-score.mjs
       - run: node scripts/check-community-sql.mjs
+        env:
+          NODE_PATH: ${{ runner.temp }}/hh-jianpu-checks/node_modules
       - run: node scripts/check-browser-flows.mjs
+        env:
+          NODE_PATH: ${{ runner.temp }}/hh-jianpu-checks/node_modules
