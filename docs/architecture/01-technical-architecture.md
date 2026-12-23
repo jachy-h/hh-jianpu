@@ -5,7 +5,7 @@
 - 编辑路由负责加载本地、社区和内置曲谱。Zustand 管理编辑状态，同一份谱文在预览、保存和起播时复用解析结果。谱面组件单独订阅播放高亮。[编辑路由](../../apps/web/src/hooks/useEditorScoreRoute.ts) · [编辑状态](../../apps/web/src/store/useStore.ts)
 - 曲库分离谱文 JSONC 编解码、存储与备份导入。练习会话在目录中按原会话 ID 合并。长期记录用紧凑归档保存，旧版目录文件仍可读。[曲谱文件](../../apps/web/src/services/myScores/scoreFiles.ts) · [练习会话](../../apps/web/src/services/practiceSessions.ts)
 - 录音评分使用实际播放时序计算演奏覆盖率。社区只同步获授权的练习统计，跨设备按会话 ID 去重。[录音评分](../../apps/web/src/services/recordingScore.ts) · [社区统计](../community-supabase-setup.md)
-- PR 检查覆盖单元测试、生产构建、识谱样本、隔离数据库和浏览器回归。[质量检查](../../.github/workflows/quality.yml)
+- 手动质量检查覆盖单元测试、生产构建、识谱样本、隔离数据库和浏览器回归。[质量检查](../../.github/workflows/quality.yml)
 
 ## v0.8.0 多应用架构
 

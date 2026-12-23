@@ -26,9 +26,9 @@ export const dashboardText = {
   milestoneRange: (start: string, end: string, achieved: string) => (
     `区间 ${start} 至 ${end} · 达成 ${achieved}`
   ),
-  visitedBrowsers: '累计访问人数',
-  usedBrowsers: '累计使用人数',
-  usedToday: '当天首次使用人数',
+  visitedBrowsers: '累计访问浏览器数',
+  usedBrowsers: '累计使用浏览器数',
+  usedToday: '当天首次使用浏览器数',
   usageRatio: '累计使用占比',
   ratioHidden: '访问人数为 0，不显示占比',
   historyEmpty: '',
@@ -38,7 +38,7 @@ export const dashboardText = {
     readonly intervalDays: number;
     readonly visitedBrowsers: number;
     readonly usedBrowsers: number;
-  }) => `区间 ${change.intervalStart} 至 ${change.intervalEnd}（${change.intervalDays} 天）访问 +${change.visitedBrowsers} 人 · 使用 +${change.usedBrowsers} 人`,
+  }) => `区间 ${change.intervalStart} 至 ${change.intervalEnd}（${change.intervalDays} 天）访问 +${change.visitedBrowsers} 个浏览器 · 使用 +${change.usedBrowsers} 个浏览器`,
   breakdown: '无法比较：',
   trendCumulativeTitle: '累计访问与使用',
   trendCumulativeHint: (days: number) => `近 ${days} 天每日快照`,
@@ -50,8 +50,8 @@ export const dashboardText = {
   legendUsed: '累计使用',
   dailyVisited: '新增访问',
   dailyUsed: '新增使用',
-  tooltipVisited: (count: number) => `累计访问 ${count} 人`,
-  tooltipUsed: (count: number) => `累计使用 ${count} 人`,
+  tooltipVisited: (count: number) => `累计访问 ${count} 个浏览器`,
+  tooltipUsed: (count: number) => `累计使用 ${count} 个浏览器`,
   tooltipRatio: (value: string) => `累计使用占比 ${value}`,
   tooltipDailyVisits: (count: number) => `新增访问 ${count} 人`,
   tooltipDailyUses: (count: number) => `新增使用 ${count} 人`,

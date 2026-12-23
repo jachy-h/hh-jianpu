@@ -41,6 +41,7 @@ import {
 } from './onlineStats.js';
 import { dashboardText as copy } from './dashboardConfig.js';
 import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart } from './DashboardCharts.js';
+import { ProductAnalyticsSection } from './ProductAnalyticsSection.js';
 import {
   buildDailyUsageSeries,
   buildSiteChartPoints,
@@ -693,6 +694,8 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
         ) : (
           <SiteUsageSection snapshots={state.siteSnapshots} />
         )}
+
+        {onlineConfig && <ProductAnalyticsSection />}
 
         {showInitialSkeleton ? (
           <CommunityPracticeSkeleton />

@@ -27,6 +27,7 @@ interface Request {
 type Response =
   | { readonly type: "result" | "melody"; readonly result: DocumentResult }
   | { readonly type: "progress"; readonly progress: OmrProgress }
+  | { readonly type: "model-cache"; readonly hit: boolean }
   | { readonly type: "error"; readonly message: string };
 
 const scope = globalThis as unknown as {
@@ -42,7 +43,12 @@ scope.onmessage = (event) => {
       lastProgress = { ...progress, fraction: Math.max(progress.fraction, lastProgress.fraction) };
       scope.postMessage({ type: "progress", progress: lastProgress });
     };
+    let modelCache: boolean | undefined;
     setAssetDownloadListener(({ url, loaded, total, cached }) => {
+      if (url.endsWith('.onnx') && modelCache !== false && modelCache !== cached) {
+        modelCache = cached;
+        scope.postMessage({ type: 'model-cache', hit: cached });
+      }
       const name = url.includes("_det_") ? "文字检测模型" : "文字识别模型";
       const amount = total ? `${Math.min(100, Math.round(loaded / total * 100))}%` : `${(loaded / 1048576).toFixed(1)} MB`;
       report({ ...lastProgress, label: cached ? `已从缓存读取${name}` : `下载${name} · ${amount}` });

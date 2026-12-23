@@ -1,7 +1,6 @@
 import { LabHeader } from '../components/Labs/LabHeader';
 import { Button } from '../components/ui/shadcn';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Player } from '../adapters/audio/synth';
 import ScoreView from '../components/ScoreView/ScoreView';
 import Select from '../components/ui/Select';
@@ -9,6 +8,7 @@ import type { SelectOption } from '../components/ui/Select';
 import { loadMyScores, loadMyScoresForPreview } from '../services/myScores';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { TIMBRE_CATALOG } from '../services/timbres';
+import { beginProductTask, finishProductTask } from '../services/productAnalytics';
 import { HarmonicaDiagram } from '../components/InstrumentFollow/HarmonicaDiagram';
 import { XiaoDiagram } from '../components/InstrumentFollow/XiaoDiagram';
 import { DiziDiagram } from '../components/InstrumentFollow/DiziDiagram';
@@ -51,12 +51,15 @@ let practiceMemory: PracticeProgress = {
   results: { 'harmonica-c': {}, 'xiao-g': {}, 'dizi-small-g': {} },
 };
 
-const InstrumentFollowPage: React.FC = () => {
+export const InstrumentClassroomTool: React.FC<{
+  readonly initialInstrument?: FollowInstrumentKind;
+  readonly trackProductUsage?: boolean;
+}> = ({ initialInstrument = 'harmonica', trackProductUsage = false }) => {
   const [myScores, setMyScores] = useState(loadMyScores);
   const [directoryError, setDirectoryError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [sideBySide, setSideBySide] = useState(false);
-  const [tuningId, setTuningId] = useState<FollowTuningId>(() => getDefaultFollowTuning('harmonica').id);
+  const [tuningId, setTuningId] = useState<FollowTuningId>(() => getDefaultFollowTuning(initialInstrument).id);
   const tuning = getFollowTuning(tuningId);
   const instrument = tuning.instrument;
   const instrumentConfig = getFollowInstrument(instrument);
@@ -162,6 +165,7 @@ const InstrumentFollowPage: React.FC = () => {
 
   const handlePlay = async () => {
     if (!score) return;
+    const attempt = trackProductUsage ? beginProductTask('play') : undefined;
     const request = ++generation.current;
     try {
       const player = playerRef.current ??= instrument === 'harmonica'
@@ -175,6 +179,7 @@ const InstrumentFollowPage: React.FC = () => {
         if (generation.current !== request) return;
         if (status === 'playing') {
           started = true;
+          finishProductTask(attempt, 'success');
           setState('playing');
         } else if (status === 'idle') {
           generation.current++;
@@ -183,8 +188,10 @@ const InstrumentFollowPage: React.FC = () => {
         }
       });
       await player.play();
+      if (request !== generation.current && !started) finishProductTask(attempt, 'cancel');
       if (request === generation.current && !started) throw new Error('试听未开始');
     } catch {
+      finishProductTask(attempt, request === generation.current ? 'failure' : 'cancel', { reason: 'audio' });
       if (request !== generation.current) return;
       generation.current++;
       playerRef.current?.stop();
@@ -222,8 +229,7 @@ const InstrumentFollowPage: React.FC = () => {
     setMode(next);
   };
   return (
-    <main className="lab-shell labs-page instrument-follow-page">
-      <LabHeader title="乐器跟谱" description="跟着简谱看指法，用麦克风练音准。" />
+    <div className="instrument-follow-page instrument-classroom-tool">
       <section className="labs-content lab-body">
         <div className="instrument-follow-intro">
           <div className="instrument-mode-controls" role="group" aria-label="跟谱模式">
@@ -281,7 +287,7 @@ const InstrumentFollowPage: React.FC = () => {
         </div>
         <p className="instrument-follow-tuning-note">{formatFollowTuningDetail(tuning)}</p>
         {!practicing && <div className="instrument-follow-notices">
-          {directoryError && <p role="status">{directoryError} <Link to="/">我的谱子</Link></p>}
+          {directoryError && <p role="status">{directoryError} <a href="/#/">我的谱子</a></p>}
           {selectedId && !chosen?.score && <p role="alert">{chosen?.error ?? '所选曲谱已不可用。'} 已显示内置练习。</p>}
           {state === 'error' && <p role="alert">试听未开始，请检查音频或网络后重试。</p>}
         </div>}
@@ -315,8 +321,15 @@ const InstrumentFollowPage: React.FC = () => {
           </section>
         </div>
       </section>
-    </main>
+    </div>
   );
 };
+
+const InstrumentFollowPage: React.FC = () => (
+  <main className="lab-shell labs-page instrument-follow-page">
+    <LabHeader title="乐器跟谱" description="跟着简谱看指法，用麦克风练音准。" />
+    <InstrumentClassroomTool />
+  </main>
+);
 
 export default InstrumentFollowPage;

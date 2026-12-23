@@ -18,11 +18,17 @@ interface WorkerError {
   readonly message: string;
 }
 
+interface WorkerModelCache {
+  readonly type: 'model-cache';
+  readonly hit: boolean;
+}
+
 export interface BrowserRecognizeOptions {
   readonly signal?: AbortSignal;
   readonly melodyOnly?: boolean;
   readonly onMelody?: (draft: RecognitionDraft) => void;
   readonly onProgress?: (progress: OmrProgress) => void;
+  readonly onModelCache?: (hit: boolean) => void;
 }
 
 let sharedWorker: Worker | null = null;
@@ -34,7 +40,7 @@ function createWorker(): Worker {
 
 /** 在浏览器 Worker 里识别一张图。同一时间只允许一个任务。 */
 export function recognizeInBrowser(image: Blob, options: BrowserRecognizeOptions = {}): Promise<RecognitionDraft> {
-  const { signal, melodyOnly, onProgress, onMelody } = options;
+  const { signal, melodyOnly, onProgress, onMelody, onModelCache } = options;
   if (busy) return Promise.reject(new Error('上一次识别还没结束。'));
   if (signal?.aborted) return Promise.reject(new DOMException('识别已取消。', 'AbortError'));
 
@@ -63,8 +69,12 @@ export function recognizeInBrowser(image: Blob, options: BrowserRecognizeOptions
     };
     signal?.addEventListener('abort', abort);
 
-    worker.onmessage = (event: MessageEvent<WorkerResult | WorkerProgress | WorkerError>) => {
+    worker.onmessage = (event: MessageEvent<WorkerResult | WorkerProgress | WorkerError | WorkerModelCache>) => {
       if (settled) return;
+      if (event.data.type === 'model-cache') {
+        onModelCache?.(event.data.hit);
+        return;
+      }
       if (event.data.type === 'progress') {
         onProgress?.(event.data.progress);
         return;

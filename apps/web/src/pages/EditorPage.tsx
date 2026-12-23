@@ -18,6 +18,7 @@ import { FloatingScoreImage } from '../components/FloatingScoreImage/FloatingSco
 import { ShareCardButton } from '../components/ShareCard/ShareCardButton';
 import TopBar from '../components/Layout/TopBar';
 import TopBarActionButton from '../components/Layout/TopBarActionButton';
+import { beginProductTask, finishProductTask } from '../services/productAnalytics';
 import DirectoryPermissionHint from '../components/ui/DirectoryPermissionHint';
 import LoadingDialog from '../components/ui/LoadingDialog';
 import LoadingState from '../components/ui/LoadingState';
@@ -704,11 +705,13 @@ const EditorPage: React.FC = () => {
     : null;
 
   const handleDownloadDraft = () => {
+    const attempt = beginProductTask('export', 'text');
     const url = URL.createObjectURL(new Blob([useStore.getState().source], { type: 'text/plain;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
     link.download = '哈哈简谱-未保存谱文.txt';
     link.click();
+    finishProductTask(attempt, 'success');
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 

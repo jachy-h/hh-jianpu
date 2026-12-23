@@ -1354,3 +1354,99 @@ input {
     animation-delay: 0ms !important;
   }
 }
+
+.comic-product-meta {
+  margin-block: 8px;
+  color: var(--comic-ink-soft);
+  font-size: 0.8rem;
+}
+
+.comic-product-group {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--comic-ink);
+}
+
+.comic-product-group > h3 {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.comic-product-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+.comic-product-stats dd {
+  font-size: clamp(0.9rem, 2.1vw, 1.3rem);
+}
+
+.comic-product-table,
+.comic-product-task {
+  min-width: 0;
+  border: 1px solid var(--comic-ink);
+  padding: 8px;
+  background: var(--comic-paper);
+}
+
+.comic-product-task > summary {
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.comic-product-task > summary span {
+  float: right;
+  font-size: 0.82rem;
+}
+
+.comic-product-task > :not(summary) {
+  margin-top: 8px;
+}
+
+.comic-product-table h4 {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.comic-product-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.comic-product-table :is(th, td) {
+  padding: 4px 3px;
+  text-align: right;
+  border-top: 1px solid var(--comic-ink);
+}
+
+.comic-product-table :is(th, td):first-child {
+  text-align: left;
+}
+
+.comic-product-quality,
+.comic-product-task dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+.comic-product-quality > div,
+.comic-product-task dl > div {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.comic-product-quality dd,
+.comic-product-task dd {
+  margin: 0;
+  font-weight: 900;
+}

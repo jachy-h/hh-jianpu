@@ -35,6 +35,7 @@ import { notifyPracticeChanged } from '../services/practiceSync';
 import { scoreSourceHash } from '../services/scoreHash';
 import { appendRecognizedScore } from '../services/scoreSource';
 import { recordSiteUsageUse } from '../services/communityUsageStats';
+import { beginProductTask, finishProductTask, type ProductAttempt } from '../services/productAnalytics';
 
 /** 视图模式 */
 export type ViewMode = 'edit';
@@ -309,6 +310,7 @@ export const useStore = create<AppState>((set, get) => {
   }, [...HOME_PRESETS, SILENT_INSTRUMENT]);
   player.setMetronomeEnabled(initialMetronomeEnabled);
   let playbackRequest = 0;
+  let playAttempt: ProductAttempt | undefined;
   const recognitionState = createRecognitionState(set);
   let parsedSource = '';
   /** 当前播放会话是否已经计过练习；暂停恢复不重复计入。 */
@@ -533,6 +535,8 @@ export const useStore = create<AppState>((set, get) => {
         .then(({ syncPracticeCloud }) => syncPracticeCloud())
         .catch(() => undefined);
     } else if (status === 'playing') {
+      finishProductTask(playAttempt, 'success');
+      playAttempt = undefined;
       if (!practiceRecordedForPlayback) {
         // 播放和录音都以播放为起点，一次播放会话只计一遍；暂停后继续不重复。
         practiceRecordedForPlayback = true;
@@ -583,9 +587,12 @@ export const useStore = create<AppState>((set, get) => {
       if (!persisted) set({ saveStatus: 'error', saveError: '本地草稿保存失败，请下载备份。' });
     },
     retrySave: () => {
+      const attempt = beginProductTask('save');
       const { source, currentScoreId } = get();
       set({ isAutoSaving: true, saveStatus: 'saving', saveError: null });
-      if (commitEdit({ source, targetId: currentScoreId }) === 'saved') {
+      const result = commitEdit({ source, targetId: currentScoreId });
+      finishProductTask(attempt, result === 'saved' ? 'success' : 'failure', { reason: result === 'duplicate' ? 'duplicate' : 'storage' });
+      if (result === 'saved') {
         pendingEdit = null;
         if (debounceTimer) clearTimeout(debounceTimer);
         debounceTimer = null;
@@ -593,9 +600,12 @@ export const useStore = create<AppState>((set, get) => {
       }
     },
     forceSave: () => {
+      const attempt = beginProductTask('save');
       const { source, currentScoreId } = get();
       set({ isAutoSaving: true, saveStatus: 'saving', saveError: null });
-      if (commitEdit({ source, targetId: currentScoreId }, { allowDuplicate: true }) === 'saved') {
+      const result = commitEdit({ source, targetId: currentScoreId }, { allowDuplicate: true });
+      finishProductTask(attempt, result === 'saved' ? 'success' : 'failure', { reason: 'storage' });
+      if (result === 'saved') {
         pendingEdit = null;
         if (debounceTimer) clearTimeout(debounceTimer);
         debounceTimer = null;
@@ -757,6 +767,8 @@ export const useStore = create<AppState>((set, get) => {
     },
     cancelCountdown: () => {
       playbackRequest++;
+      finishProductTask(playAttempt, 'cancel');
+      playAttempt = undefined;
       get().player.stopMetronomeWarmup();
       set({ countdownValue: 0, isMetronomeActive: false, isLoading: false });
     },
@@ -768,6 +780,12 @@ export const useStore = create<AppState>((set, get) => {
 
     play: async (scoreOverride?: Score) => {
       if (get().isLoading) return;
+      if (get().isMetronomeActive) {
+        get().stop();
+        return;
+      }
+      const attempt = get().player.status === 'paused' && scoreOverride === undefined ? undefined : beginProductTask('play');
+      playAttempt = attempt;
       const request = ++playbackRequest;
       set({ playbackError: null });
       let current = get();
@@ -779,21 +797,20 @@ export const useStore = create<AppState>((set, get) => {
         set({ score: parsed.score, parseErrors: parsed.parseErrors, ...(scoreTempo ? { tempo: scoreTempo } : {}) });
         current = get();
       }
-      const { player, playDelay, isMetronomeActive } = current;
+      const { player, playDelay } = current;
       const score = scoreOverride ?? current.score;
-      if (!score) return;
+      if (!score) {
+        finishProductTask(attempt, 'failure', { reason: 'invalid_score' });
+        return;
+      }
       if (current.parseErrors.some(error => error.message.includes('反复'))) {
+        finishProductTask(attempt, 'failure', { reason: 'invalid_score' });
         set({ playbackError: '请先修正反复记号诊断，再播放曲谱。' });
         return;
       }
       if (score.secondaryVoice && current.parseErrors.length) {
+        finishProductTask(attempt, 'failure', { reason: 'invalid_score' });
         set({ playbackError: '请先修正双声部曲谱中的语法或小节时值错误。' });
-        return;
-      }
-
-      // 倒计时期间再次触发 → 停止倒计时，不重新开始
-      if (isMetronomeActive) {
-        get().stop();
         return;
       }
 
@@ -804,7 +821,10 @@ export const useStore = create<AppState>((set, get) => {
           set({ isLoading: true });
           const { score: stateScore, loopSelection: selection, tempo, practiceSpeed } = get();
           const latestScore = scoreOverride ?? stateScore;
-          if (!latestScore) return;
+          if (!latestScore) {
+            finishProductTask(attempt, 'failure', { reason: 'invalid_score' });
+            return;
+          }
           // 暂停状态下直接恢复，不能调用 loadScore（其内部会 stop，导致状态重置为 idle 从头播放）；
           // 临时调号录音必须加载本次覆盖的曲谱。
           if (latestScore !== preparedScore && (scoreOverride !== undefined || player.status !== 'paused')) {
@@ -816,8 +836,12 @@ export const useStore = create<AppState>((set, get) => {
           player.setTempo(Math.round(tempo * practiceSpeed));
           // 延迟已在预热节拍器期间完成，这里不再延迟
           await player.play(0);
+          if (request === playbackRequest && player.status !== 'playing') {
+            finishProductTask(attempt, 'failure', { reason: 'audio' });
+          }
         } catch (error) {
           if (request === playbackRequest) {
+            finishProductTask(attempt, 'failure', { reason: 'audio' });
             console.error('播放失败:', error);
             player.stop();
             set({ playbackError: '音频播放失败，请重试。' });
@@ -843,6 +867,7 @@ export const useStore = create<AppState>((set, get) => {
           });
         } catch (error) {
           if (request === playbackRequest) {
+            finishProductTask(attempt, 'failure', { reason: 'audio' });
             console.error('节拍器预热失败:', error);
             get().stop();
             set({ playbackError: '音频加载或节拍器启动失败，请重试。' });
@@ -864,6 +889,8 @@ export const useStore = create<AppState>((set, get) => {
 
     stop: () => {
       playbackRequest++;
+      finishProductTask(playAttempt, 'cancel');
+      playAttempt = undefined;
       // 同时取消倒计时
       set({ countdownValue: 0, isMetronomeActive: false, isLoading: false });
       get().player.stopMetronomeWarmup();
@@ -920,7 +947,10 @@ export const useStore = create<AppState>((set, get) => {
 
       const recognized = reviewedSource ?? result.source;
       const importedSource = mode === 'replace' ? recognized : appendRecognizedScore(source, recognized);
-      if (importedSource !== source) queueSourceEdit(importedSource, true);
+      if (importedSource !== source) {
+        queueSourceEdit(importedSource, true);
+        recognitionState.recordOCRApplied();
+      }
 
       // 应用后清除 OCR 状态
       get().clearOCRState();
@@ -1082,7 +1112,11 @@ Q 1 2 3 1 |`;
     },
 
     saveAsNewScore: (source: string, titleSuffix?: string) => {
-      if (!flushPendingEdit()) return;
+      const attempt = beginProductTask('save');
+      if (!flushPendingEdit()) {
+        finishProductTask(attempt, 'failure', { reason: 'storage' });
+        return;
+      }
       const { score: parsedScore } = parseEditorSource(source);
       const baseTitle = extractTitle(parsedScore, source);
       let finalSource = source;
@@ -1103,6 +1137,7 @@ Q 1 2 3 1 |`;
       try {
         created = createMyScore(finalSource, title);
       } catch {
+        finishProductTask(attempt, 'failure', { reason: 'storage' });
         set({ source: finalSource, score, parseErrors, currentScoreId: null, loopSelection: null, loopModeActive: false, saveStatus: 'error', saveError: '另存失败，已保留新稿，请重试或下载备份。', duplicateScore: null });
         savePersistedState(buildPersistedState(finalSource, get().tempo, get().playDelay, null));
         return;
@@ -1126,9 +1161,11 @@ Q 1 2 3 1 |`;
         ...(scoreTempo ? { tempo: scoreTempo } : {}),
       });
       if (!savePersistedState(buildPersistedState(finalSource, scoreTempo ?? get().tempo, get().playDelay, created.id, created.updatedAt))) {
+        finishProductTask(attempt, 'failure', { reason: 'storage' });
         set({ saveStatus: 'error', saveError: '曲谱已保存，恢复草稿写入失败，请重试。' });
         return;
       }
+      finishProductTask(attempt, 'success');
       void recordSiteUsageUse();
     },
   };

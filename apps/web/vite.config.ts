@@ -54,6 +54,52 @@ export default defineConfig(({ command }) => ({
       },
     },
     {
+      name: 'classroom-pages',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const rawUrl = req.url ?? '';
+          let pathname: string;
+          try {
+            pathname = new URL(rawUrl, 'http://127.0.0.1').pathname;
+          } catch {
+            next();
+            return;
+          }
+          const match = /^\/classroom(?:\/([a-z0-9-]+))?\/?$/.exec(pathname);
+          if (!match) {
+            next();
+            return;
+          }
+          const slug = match[1] ?? '';
+          const root = server.config.root;
+          const styleHrefs = [
+            `/@fs${resolve(root, '../../packages/score-view/dist/colors.css')}`,
+            '/src/index.css',
+            '/src/pages/labs.css',
+            '/src/pages/instrument-follow.css',
+            `/@fs${resolve(root, '../../packages/score-view/dist/style.css')}`,
+            '/src/classroom/classroom.css',
+          ];
+          void server.ssrLoadModule('/src/classroom/render.tsx').then(module => {
+            if (!module.CLASSROOM_PAGES_BY_SLUG.has(slug)) {
+              next();
+              return;
+            }
+            const html = module.renderClassroomDocument(slug, {
+              mode: 'dev',
+              scriptSrc: '/src/classroom/client.tsx',
+              styleHrefs,
+            });
+            void server.transformIndexHtml(rawUrl, html).then(transformed => {
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'text/html; charset=utf-8');
+              res.end(transformed);
+            }).catch(next);
+          }).catch(next);
+        });
+      },
+    },
+    {
       name: 'web-hosted-services',
       configureServer(server) {
         // 工作区包的编译结果在 Web 根目录之外。

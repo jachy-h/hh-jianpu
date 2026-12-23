@@ -4,6 +4,7 @@ import { loadRecognitionImage } from './recognitionImage';
 import { recordTimingSample } from './timing';
 import { validateImage } from './preprocessor';
 import type { OCRError, OCRResult, OCRStatus } from './types';
+import { beginProductTask, finishProductTask, recordProductRecognitionApplied, type ProductAttempt } from '../productAnalytics';
 
 export interface RecognitionState {
   ocrStatus: OCRStatus;
@@ -16,6 +17,7 @@ export interface RecognitionState {
   ocrImagePixels: number | null;
   recognizeImage: (file: File) => Promise<{ preview: Blob; name: string } | null>;
   clearOCRState: () => void;
+  recordOCRApplied: () => void;
 }
 
 const emptyRecognition = {
@@ -30,18 +32,25 @@ const emptyRecognition = {
 /** 单个编辑器识谱任务。取消时关闭 Worker 并丢弃迟到的阶段回调。 */
 export function createRecognitionState(set: (patch: Partial<RecognitionState>) => void): RecognitionState {
   let recognitionRequest: AbortController | null = null;
+  let recognitionAttempt: ProductAttempt | undefined;
   const clearOCRState = () => {
     recognitionRequest?.abort();
     recognitionRequest = null;
+    finishProductTask(recognitionAttempt, 'cancel');
+    recognitionAttempt = undefined;
     set(emptyRecognition);
   };
   return {
     ...emptyRecognition,
     clearOCRState,
+    recordOCRApplied: () => recordProductRecognitionApplied(recognitionAttempt),
     recognizeImage: async (file: File) => {
       clearOCRState();
+      const attempt = beginProductTask('recognition');
+      recognitionAttempt = attempt;
       const invalid = validateImage(file);
       if (invalid) {
+        finishProductTask(attempt, 'failure', { reason: 'invalid_image' });
         set({ ocrStatus: 'error', ocrError: invalid });
         return null;
       }
@@ -50,6 +59,8 @@ export function createRecognitionState(set: (patch: Partial<RecognitionState>) =
       recognitionRequest = controller;
       const { signal } = controller;
       const started = Date.now();
+      let cache: 'warm' | 'cold' | 'unknown' = 'unknown';
+      let loadingModel = false;
       try {
         set({ ocrStatus: 'preprocessing' });
         const image = await loadRecognitionImage(file);
@@ -59,11 +70,16 @@ export function createRecognitionState(set: (patch: Partial<RecognitionState>) =
         const draft = await recognizeInBrowser(image.preview, {
           signal,
           onMelody: (melody) => {
-            if (!signal.aborted) set({
-              ocrDraft: { source: melody.source, warnings: [...melody.issues], duration: Date.now() - started },
-            });
+            if (signal.aborted) return;
+            set({ ocrDraft: { source: melody.source, warnings: [...melody.issues], duration: Date.now() - started } });
+            if (melody.source.trim()) finishProductTask(attempt, 'success', { cache });
+          },
+          onModelCache: hit => {
+            if (cache !== 'cold') cache = hit ? 'warm' : 'cold';
+            loadingModel = true;
           },
           onProgress: (progress) => {
+            if (progress.stage === 'verify' || progress.stage === 'assemble') loadingModel = false;
             if (!signal.aborted) set({ ocrProgress: progress });
           },
         });
@@ -76,9 +92,14 @@ export function createRecognitionState(set: (patch: Partial<RecognitionState>) =
           duration: Date.now() - started,
         };
         set({ ocrStatus: 'done', ocrResult: result, ocrError: null, ocrProgress: null });
+        if (result.source.trim()) finishProductTask(attempt, 'success', { cache });
+        else finishProductTask(attempt, 'failure', { reason: 'processing', cache });
         return { preview: image.preview, name: image.name };
       } catch (error) {
         if (signal.aborted) return null;
+        const reason = error instanceof DOMException && error.name === 'TimeoutError' ? 'timeout'
+          : loadingModel ? 'model' : 'processing';
+        finishProductTask(attempt, 'failure', { reason, cache });
         set({
           ocrStatus: 'error',
           ocrError: {

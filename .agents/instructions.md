@@ -253,7 +253,7 @@ const store = useStore();
 
 ### 自动化质量门禁
 
-- 根目录 `pnpm lint`、`pnpm build:core`、`pnpm test`、`pnpm build:web` 必须通过；PR 由 `.github/workflows/quality.yml` 自动检查。
+- 根目录 `pnpm lint`、`pnpm build:core`、`pnpm test`、`pnpm build:web` 必须通过。版本分支或标签触发发布构建；完整质量检查可通过 `.github/workflows/quality.yml` 手动运行。
 - ESLint flat config 统一检查 TypeScript、React Hooks 和刷新边界。
 - Web 回归覆盖文档保存隔离、失败恢复和备份导入；播放器音频和响应式布局还需浏览器验收。
 

@@ -68,7 +68,6 @@ describe('开发者看板界面', () => {
     expect(html).not.toContain('data-dashboard-dropzone');
     expect(html).not.toContain('下载合并后的本地汇总');
     expect(html).not.toContain('数据截止日期');
-    expect(html).not.toContain('浏览器数');
     expect(html).not.toContain('等级');
     expect(html).not.toContain('经验条');
     expect(html).not.toContain('42 遍');
@@ -92,7 +91,7 @@ describe('开发者看板界面', () => {
     expect(html).not.toContain('暂无社区公开汇总');
     expect(html).not.toContain('在线统计');
     expect(html).not.toContain('developer-online-heading');
-    expect(html).not.toContain('<button');
+    expect(html).toContain('查看维护者统计');
     expect(html).not.toContain('读取中…');
     expect(html).not.toContain('刷新数据');
     expect(html).not.toContain('清空视图');
@@ -122,14 +121,14 @@ describe('开发者看板界面', () => {
     expect(html).not.toContain('截至 2026-12-20');
     expect(html).not.toContain('统计起点 2026-12-01');
     expect(html).toMatch(/<div class="comic-panel-head comic-panel-head--meta"><h2[^>]*>社区练习<\/h2><p class="comic-panel-meta">2025-12-22 至 2026-12-20/);
-    expect(html).toContain('累计访问人数');
-    expect(html).toContain('累计使用人数');
-    expect(html).toContain('当天首次使用人数');
+    expect(html).toContain('累计访问浏览器数');
+    expect(html).toContain('累计使用浏览器数');
+    expect(html).toContain('当天首次使用浏览器数');
     expect(html).toContain('120');
     expect(html).toContain('25.0%');
     expect(html).toContain('data-dashboard-count-up="120"');
     expect(html).toContain('data-dashboard-count-up="0.25"');
-    expect(html).toContain('区间 2026-12-19 至 2026-12-20（1 天）访问 +20 人 · 使用 +5 人');
+    expect(html).toContain('区间 2026-12-19 至 2026-12-20（1 天）访问 +20 个浏览器 · 使用 +5 个浏览器');
     expect(html).toContain('data-comic-line-chart');
     expect(html).toContain('data-comic-bar-chart');
     expect(html).toContain('data-comic-hbar-chart');
@@ -148,7 +147,6 @@ describe('开发者看板界面', () => {
     expect(html).not.toContain('开发者补给站');
     expect(html).not.toContain('多人副本进行中！');
     expect(html).not.toContain('开发者 buff');
-    expect(html).not.toContain('浏览器数');
     expect(html).not.toContain('刷新数据');
     expect(html).not.toContain('清空视图');
     expect(html).not.toContain('黄黑漫画风开发者补给站');
@@ -194,8 +192,8 @@ describe('看板图表与开发者鼓励', () => {
     ]);
     const daily = buildDailyUsageSeries(SITE_SNAPSHOTS);
     expect(daily).toEqual([
-      { key: '2026-12-19', label: '12/19 周六', visits: 100, uses: 25, ariaLabel: '12/19 周六：新增访问 100 人，新增使用 25 人' },
-      { key: '2026-12-20', label: '12/20 周日', visits: 20, uses: 5, ariaLabel: '12/20 周日：新增访问 20 人，新增使用 5 人' },
+      { key: '2026-12-19', label: '12/19 周六', visits: 100, uses: 25, ariaLabel: '12/19 周六：新增访问 100 个浏览器，新增使用 25 个浏览器' },
+      { key: '2026-12-20', label: '12/20 周日', visits: 20, uses: 5, ariaLabel: '12/20 周日：新增访问 20 个浏览器，新增使用 5 个浏览器' },
     ]);
   });
 
@@ -210,8 +208,8 @@ describe('看板图表与开发者鼓励', () => {
     expect(line).toContain('comic-chart-guide');
     expect(line).toContain('role="tooltip"');
     expect(line).toContain('2026-12-19 周六');
-    expect(line).toContain('累计访问 100 人');
-    expect(line).toContain('累计使用 25 人');
+    expect(line).toContain('累计访问 100 个浏览器');
+    expect(line).toContain('累计使用 25 个浏览器');
     expect(line).toContain('累计使用占比 25.0%');
 
     const bars = renderToStaticMarkup(

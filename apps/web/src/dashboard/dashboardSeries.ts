@@ -57,7 +57,7 @@ export function buildDailyUsageSeries(
       label,
       visits,
       uses,
-      ariaLabel: `${label}：新增访问 ${visits} 人，新增使用 ${uses} 人`,
+      ariaLabel: `${label}：新增访问 ${visits} 个浏览器，新增使用 ${uses} 个浏览器`,
     };
   });
 }

@@ -6,6 +6,7 @@ import SymbolReference from '../components/Help/SymbolReference';
 import ScorePlayground from '../components/Help/ScorePlayground';
 import { HELP_PAGE_VERSION, HELP_PAGE_UPDATED_DATE } from '../config';
 import { RECORDING_COMPLETENESS_RULE, RECORDING_SCORE_RULE } from '../services/recordingScoreConfig';
+import { productAnalyticsText } from '../productAnalyticsConfig';
 
 const SECTIONS = [
   { id: 'start', title: '先试一首', hint: '第一次使用，从这里开始' },
@@ -188,6 +189,7 @@ const HelpPage: React.FC = () => {
               <p className="mb-3 text-xs font-medium tracking-widest text-link">写谱 · 听谱 · 练习</p>
               <h1 className="font-serif text-3xl font-semibold leading-tight sm:text-4xl">把数字，变成旋律。</h1>
               <p className="mt-4 text-sm leading-7 text-secondary">不用先学会所有符号。跟着下面三步，就能听到第一段旋律。</p>
+              <p className="mt-2 text-sm leading-7"><a href="/classroom/" className="font-semibold text-link hover:underline">系统学习：进入简谱教室 →</a></p>
             </header>
 
             <div className="space-y-12 sm:space-y-16">
@@ -333,7 +335,11 @@ const HelpPage: React.FC = () => {
                   <p>重复导入相同曲谱会跳过；同一曲谱内容不同时，保留原谱并新增导入副本。文件夹与浏览器发生冲突时，会保留较旧内容为“冲突副本”，可核对后整理。</p>
                 </Fold>
                 <Fold title="开发者看板">
-                  <p>开发者看板随站点部署在 `/_/dashboard/`，访问 `/_` 会自动跳转进入，页面标题为「开发者看板」，采用紧凑的黄黑漫画风分镜与自绘统计图表（站点累计趋势、每日新增、社区练习趋势、练习天数与每日分布）。打开后会通过 Supabase 公开只读统计 RPC 自动读取站点使用每日历史与社区公开练习汇总，并每 5 分钟自动重新读取更新数据（`/_/dashboard` 只是入口，不是访问控制，统计为公开聚合信息），不提供刷新/清空/文件导入按钮；读取失败保留当前视图并在下一次自动重试，未配置在线统计时显示提示。站点快照按北京时间日期展示累计访问人数、累计使用人数、当天首次使用人数与累计使用占比（访问人数为 0 时不显示占比）；相邻快照显示净增量和区间，统计起点缺失/变化或累计值回退时中断比较。图表支持悬停/点按显示明细，移动端长按不会选中文字。累计使用占比不是用户留存，单曲练习人数变化只在本机保存曲谱 ID 与上次公开人数，不保存参与者资料。</p>
+                  <p>开发者看板随站点部署在 `/_/dashboard/`，访问 `/_` 会自动跳转进入，页面标题为「开发者看板」，采用紧凑的黄黑漫画风分镜与自绘统计图表（站点累计趋势、每日新增、社区练习趋势、练习天数与每日分布）。打开后会通过 Supabase 公开只读统计 RPC 自动读取站点使用每日历史与社区公开练习汇总，并每 5 分钟自动重新读取更新数据（`/_/dashboard` 只是入口，不是访问控制，此处统计为公开聚合信息），不提供刷新/清空/文件导入按钮；读取失败保留当前视图并在下一次自动重试，未配置在线统计时显示提示。站点快照按北京时间日期展示累计访问浏览器数、累计使用浏览器数、当天首次使用浏览器数与累计使用占比（访问浏览器数为 0 时不显示占比）；相邻快照显示净增量和区间，统计起点缺失/变化或累计值回退时中断比较。图表支持悬停/点按显示明细，移动端长按不会选中文字。累计使用占比不是用户留存，单曲练习人数变化只在本机保存曲谱 ID 与上次公开人数，不保存参与者资料。新增的「产品使用」区需由获授权的维护者登录主站后查看。</p>
+                </Fold>
+                <Fold title={productAnalyticsText.title}>
+                  <p>首页底部可开启或退出「参与产品使用统计」，默认关闭。{productAnalyticsText.description}</p>
+                  <p>{productAnalyticsText.scope} {productAnalyticsText.withdrawing}</p>
                 </Fold>
               </section>
 

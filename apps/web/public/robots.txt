@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hh-jianpu.jinyu.cool/sitemap.xml

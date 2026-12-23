@@ -8,6 +8,10 @@ packages/score-library/resources/scores/
 │   ├── category.jsonc
 │   ├── 001-duetDemo.jsonc
 │   ├── 002-twinkle.jsonc
+│   ├── 012-two-tigers.jsonc
+│   ├── 014-jasmine.jsonc
+│   ├── 015-mary-lamb.jsonc
+│   ├── 016-jingle-bells.jsonc
 │   └── ...
 └── bamboo/
     ├── category.jsonc
@@ -68,7 +72,17 @@ packages/score-library/resources/scores/
 
 通过根目录 `pnpm dev` 或 `pnpm dev:minitool` 开发时，资源变化会触发共享包重建与页面更新；已部署的网站需要重新构建和部署。先运行 `pnpm build:shared` 校验所有启用资源的解析与播放事件，再运行 `pnpm test` 检查分类与曲谱行为，配置错误与重复 ID 会指出文件名；`pnpm build:web` 验证打包。打开新增曲目检查谱面、播放及移调。
 
-示例分类保留基础示例曲谱（双声部、小星星、变拍号等）用于演示语法；完整歌曲请到社区分享查看。
+示例分类除语法示例外，也包含可确认公版的儿歌与童谣，方便直接从「我的谱子 → 示例曲谱」选择：
+
+- 小星星（法国民歌 / Jane Taylor，公版）
+- 两只老虎（法国民歌《Frère Jacques》，传统中文词）
+- 生日快乐（Mildred J. Hill / Patty Hill，公版）
+- 茉莉花（江苏民歌）
+- 玛丽有只小羊羔（Lowell Mason / Sarah Josepha Hale，公版）
+- 铃儿响叮当（James Lord Pierpont，公版）
+- 欢乐颂（Schiller / Beethoven，公版）
+
+儿歌已并入示例曲谱，不保留单独的 `nursery` 分类。`attribution` 记录词曲作者与来源。`虫儿飞`、`数鸭子`、`兰花草`、`小兔子乖乖`、`小白船`、`蜗牛与黄鹂鸟` 等版权状态未完全确认的曲目不要直接加入；如需新增，先核对词曲作者、发表年份和保护期，再补充到本清单。所有曲目须通过 `pnpm build:shared` 的解析与播放校验。
 
 ## 导入
 

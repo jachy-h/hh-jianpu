@@ -13,6 +13,7 @@ import { createPracticePostcardPdfBlob } from './exportPracticePostcardPdf';
 import { DEFAULT_PRACTICE_CARD_ARTWORK_ID } from './practicePostcard';
 import { PRACTICE_ANNOTATION_OPTIONS, type PracticeAnnotationOptions } from './practicePostcardAnnotations';
 import { printShareCardPages } from './printShareCard';
+import { beginProductTask, finishProductTask } from '../../services/productAnalytics';
 
 type ShareCardStatus = 'generating' | 'ready' | 'error';
 
@@ -122,18 +123,24 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
   const handleDownloadCurrent = () => {
     if (!currentPage) return;
+    const attempt = beginProductTask('export', 'png');
     downloadPage(currentPage);
+    finishProductTask(attempt, 'success');
     setNotice(pageCount > 1 ? `已下载第 ${pageIndex + 1} 页 PNG` : '已下载 PNG');
   };
 
   const handleDownloadPdf = async () => {
     if (!pages.length || pdfBusy) return;
+    const attempt = beginProductTask('export', 'pdf');
     const job = ++pdfJobRef.current;
     setPdfBusy(true);
     setNotice('');
     try {
       const pdf = await createPracticePostcardPdfBlob(pages.map(page => page.blob));
-      if (job !== pdfJobRef.current || !isOpenRef.current) return;
+      if (job !== pdfJobRef.current || !isOpenRef.current) {
+        finishProductTask(attempt, 'cancel');
+        return;
+      }
       const url = URL.createObjectURL(pdf);
       const anchor = document.createElement('a');
       anchor.href = url;
@@ -141,9 +148,11 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       document.body.append(anchor);
       anchor.click();
       anchor.remove();
+      finishProductTask(attempt, 'success');
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setNotice(PRACTICE_CARD_PDF_DONE);
     } catch {
+      finishProductTask(attempt, 'failure', { reason: 'generation' });
       if (job !== pdfJobRef.current || !isOpenRef.current) return;
       setNotice(PRACTICE_CARD_PDF_ERROR);
     } finally {
@@ -153,12 +162,15 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
   const handlePrint = async () => {
     if (!pages.length || printBusy) return;
+    const attempt = beginProductTask('export', 'print');
     const job = ++printJobRef.current;
     setPrintBusy(true);
     setNotice('');
     try {
       await printShareCardPages(pages.map(page => page.preview), displayTitle);
+      finishProductTask(attempt, 'success');
     } catch {
+      finishProductTask(attempt, 'failure', { reason: 'generation' });
       if (job !== printJobRef.current || !isOpenRef.current) return;
       setNotice(PRACTICE_CARD_PRINT_ERROR);
     } finally {
@@ -168,12 +180,13 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
   const handleDownloadAll = () => {
     if (status !== 'ready' || !pages.length) return;
+    const attempt = beginProductTask('export', 'png');
+    for (const page of pages) downloadPage(page);
+    finishProductTask(attempt, 'success');
     if (pages.length === 1) {
-      downloadPage(pages[0]);
       setNotice('已下载 PNG');
       return;
     }
-    for (const page of pages) downloadPage(page);
     setNotice(`已开始下载 ${pages.length} 张 PNG，如浏览器询问请允许下载多个文件`);
   };
 

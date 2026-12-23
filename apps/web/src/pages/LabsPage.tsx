@@ -26,6 +26,9 @@ interface Experiment {
 }
 
 const experiments: readonly Experiment[] = [
+  { path: '/classroom/', title: '简谱教室', description: '零基础学简谱、简谱符号大全、时值与五线谱对照，示例可直接试听。', tag: 'LEARN', cover: 'classroom', external: true },
+  { path: '/classroom/harmonica/', title: '口琴教室', description: '认识 12 孔半音阶口琴，跟着孔位图和简谱练吹吸与音准。', tag: 'MUSIC', cover: 'instruments', external: true },
+  { path: '/classroom/xiao/', title: '洞箫教室', description: '八孔 G 调洞箫指法、长音与音准练习，配合简谱跟谱。', tag: 'MUSIC', cover: 'instruments', external: true },
   { path: SINGING_LAB_PATH, title: SINGING_LAB_TITLE, description: SINGING_LAB_DESCRIPTION, tag: 'MUSIC', cover: 'singing' },
   { path: SOLFEGE_LAB_PATH, title: SOLFEGE_LAB_TITLE, description: SOLFEGE_LAB_DESCRIPTION, tag: 'NOTATION', cover: 'solfege' },
   { path: COMPONENTS_LAB_PATH, title: COMPONENTS_LAB_TITLE, description: COMPONENTS_LAB_DESCRIPTION, tag: 'UI', cover: 'components' },

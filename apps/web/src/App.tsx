@@ -8,8 +8,10 @@ import { useStore } from './store/useStore';
 import { sweepTimbreCache } from './services/timbreCache';
 import { reconcileStorageOnStartup } from './services/myScores';
 import { legacyEditPathToScore } from './services/scoreRoutes';
+import { RouteMetadata } from './components/RouteMetadata';
 import { scheduleIdleAfterPaint } from './utils/scheduleAfterPaint';
 import { recordSiteUsageVisit, retryPendingSiteUsage } from './services/communityUsageStats';
+import { listenForProductAnalytics, setProductAnalyticsRoute } from './services/productAnalytics';
 import { SOLFEGE_LAB_COPY, SOLFEGE_LAB_PATH } from './features/solfege-lab/config';
 import { SINGING_COPY, SINGING_LAB_PATH } from './features/singing-lab/config';
 
@@ -42,6 +44,13 @@ const LegacyEditRedirect: React.FC = () => {
   const location = useLocation();
   const target = legacyEditPathToScore(location.pathname) ?? '/';
   return <Navigate to={{ pathname: target, search: location.search }} replace state={location.state} />;
+};
+
+const ProductAnalyticsObserver: React.FC = () => {
+  const { pathname } = useLocation();
+  useEffect(listenForProductAnalytics, []);
+  useEffect(() => setProductAnalyticsRoute(pathname), [pathname]);
+  return null;
 };
 
 const App: React.FC = () => {
@@ -86,6 +95,8 @@ const App: React.FC = () => {
 
   return (
     <HashRouter>
+      <RouteMetadata />
+      <ProductAnalyticsObserver />
       <Routes>
         {/* 首页：我的谱子列表 */}
         <Route path="/" element={<MyScoresPage />} />

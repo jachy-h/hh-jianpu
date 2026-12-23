@@ -14,7 +14,8 @@ export type LabCoverKind =
   | 'recognition'
   | 'layout'
   | 'beat'
-  | 'symbol';
+  | 'symbol'
+  | 'classroom';
 
 interface LabCoverProps {
   readonly kind: LabCoverKind;
@@ -76,6 +77,8 @@ function renderArtwork(kind: LabCoverKind): React.ReactNode {
       return <BeatCover />;
     case 'symbol':
       return <SymbolCover />;
+    case 'classroom':
+      return <ClassroomCover />;
   }
 }
 
@@ -465,5 +468,20 @@ const SymbolCover: React.FC = () => (
     </g>
     <circle cx="318" cy="82" r="4" fill="var(--hh-accent-warm)" />
     <circle cx="92" cy="112" r="2.5" fill="var(--hh-text-secondary)" opacity="0.55" />
+  </>
+);
+
+const ClassroomCover: React.FC = () => (
+  <>
+    <rect x="62" y="42" width="276" height="172" rx="14" fill="var(--hh-surface)" stroke="var(--hh-border)" strokeWidth="2" />
+    <rect x="62" y="42" width="18" height="172" rx="8" fill="var(--hh-link)" />
+    <g fill="var(--hh-text-primary)" fontFamily="sans-serif" fontWeight="700" fontSize="26">
+      <text x="108" y="104">1</text><text x="152" y="104">2</text><text x="196" y="104">3</text><text x="240" y="104">5</text><text x="284" y="104">6</text>
+    </g>
+    <g fill="var(--hh-link)" fontSize="15" fontFamily="sans-serif">
+      <text x="108" y="126">do</text><text x="152" y="126">re</text><text x="196" y="126">mi</text><text x="240" y="126">sol</text><text x="284" y="126">la</text>
+    </g>
+    <path d="M108 168h188M108 186h148" stroke="var(--hh-border)" strokeWidth="4" strokeLinecap="round" />
+    <circle cx="312" cy="66" r="10" fill="var(--hh-accent)" />
   </>
 );

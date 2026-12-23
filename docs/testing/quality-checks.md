@@ -2,7 +2,9 @@
 
 ## 常规检查
 
-在工作区根目录使用 `pnpm lint`、`pnpm build`、`pnpm check:boundaries`、`pnpm test` 和 `pnpm audit:minitool`。PR 执行同一组检查，版本分支触发部署；推送到 `main` 不触发 GitHub Actions。[质量工作流](../../.github/workflows/quality.yml)
+在工作区根目录使用 `pnpm lint`、`pnpm build`、`pnpm check:boundaries`、`pnpm test` 和 `pnpm audit:minitool`。也可以在 GitHub Actions 中手动运行同一组质量检查。[质量工作流](../../.github/workflows/quality.yml)
+
+推送 `vX.Y.Z` 格式的分支或标签才会自动构建并部署。推送 `main`、更新 PR 或删除版本引用均不会启动构建。[部署工作流](../../.github/workflows/deploy.yml)
 
 ## 图片识谱
 
