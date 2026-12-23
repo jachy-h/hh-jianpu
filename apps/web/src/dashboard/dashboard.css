@@ -766,6 +766,11 @@ input {
   white-space: nowrap;
 }
 
+.comic-bar-tooltip,
+.comic-hbar-tooltip {
+  transform: none;
+}
+
 .comic-bars-wrap {
   position: relative;
   display: flex;
@@ -1429,7 +1434,6 @@ input {
   text-align: left;
 }
 
-.comic-product-quality,
 .comic-product-task dl {
   display: flex;
   flex-wrap: wrap;
@@ -1438,14 +1442,12 @@ input {
   font-size: 0.8rem;
 }
 
-.comic-product-quality > div,
 .comic-product-task dl > div {
   display: flex;
   align-items: baseline;
   gap: 4px;
 }
 
-.comic-product-quality dd,
 .comic-product-task dd {
   margin: 0;
   font-weight: 900;

@@ -63,12 +63,32 @@ export const ROUTE_SEO: Readonly<Record<string, RouteSeo>> = {
     title: '唱谱实验室 - 简谱唱名与视唱练习 | 哈哈简谱',
     description: '选择真人采样或合成人声，按简谱音高和节奏唱出唱名，练习唱谱与视唱。',
   },
+  '/changelog': {
+    title: '更新日志 - 版本更新记录 | 哈哈简谱',
+    description: '查看哈哈简谱的版本更新记录、功能改进与修复说明。',
+  },
 };
+
+/** 去掉应用路径多余的尾斜杠，但保留根路径。 */
+export function normalizeAppPath(pathname: string): string {
+  const trimmed = pathname.replace(/\/+$/, '');
+  return trimmed || '/';
+}
+
+/** 主应用真实路径的规范地址；与内部链接一致，不使用尾斜杠。 */
+export function canonicalUrlForPath(pathname: string): string {
+  const normalized = normalizeAppPath(pathname);
+  return normalized === '/' ? SITE_URL : `${SITE_URL}${normalized.replace(/^\//, '')}`;
+}
 
 /** 将路径解析为现有页面的元信息；未知路径回退到站点默认。 */
 export function resolveRouteSeo(pathname: string): RouteSeo {
-  if (pathname === '/' || pathname === '') return DEFAULT_SEO;
-  if (pathname === '/score' || pathname.startsWith('/score/')) return ROUTE_SEO['/score'];
-  if (pathname === '/edit' || pathname.startsWith('/edit/')) return ROUTE_SEO['/score'];
-  return ROUTE_SEO[pathname] ?? DEFAULT_SEO;
+  const path = normalizeAppPath(pathname || '/');
+  if (path === '/') return DEFAULT_SEO;
+  if (path === '/score' || path.startsWith('/score/')) return ROUTE_SEO['/score'];
+  if (path === '/edit' || path.startsWith('/edit/')) return ROUTE_SEO['/score'];
+  if (path === '/labs' || path.startsWith('/labs/') || path === '/lab/beat-visualizer') {
+    return ROUTE_SEO[path] ?? ROUTE_SEO['/labs'];
+  }
+  return ROUTE_SEO[path] ?? DEFAULT_SEO;
 }

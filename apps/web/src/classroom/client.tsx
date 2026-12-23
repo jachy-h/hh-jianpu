@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { parse } from '@hh-jianpu/core';
 import { Player } from '../adapters/audio/synth';
 import { beginProductTask, finishProductTask, listenForProductAnalytics, setProductAnalyticsRoute } from '../services/productAnalytics';
+import { listenForSiteAnalytics, recordSitePageView } from '../services/siteAnalytics';
 import { InstrumentClassroomTool } from '../pages/InstrumentFollowPage';
 import { CLASSROOM_DEMOS, type ClassroomDemo as Demo } from './examples';
 import {
@@ -443,6 +444,8 @@ function bindCopyButtons(): void {
 
 listenForProductAnalytics();
 setProductAnalyticsRoute(window.location.pathname);
+listenForSiteAnalytics();
+recordSitePageView(window.location.pathname);
 mountDemos();
 mountInstrumentTool();
 bindCopyButtons();

@@ -78,7 +78,7 @@ export async function fetchLatestVersion(
   }
 }
 
-/** 给当前地址加上版本查询参数；hash 路由会原样保留。 */
+/** 给当前地址加上版本查询参数；路径片段与既有查询参数原样保留。 */
 export function buildReloadUrl(href: string, buildId: string): string {
   const url = new URL(href);
   url.searchParams.set(RELOAD_QUERY_KEY, buildId);

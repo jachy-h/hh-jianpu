@@ -42,7 +42,7 @@ export function FolkPanel(props: Props) {
 }
 
 function FolkContent({ value, cursor, apply, showLabLink }: Props) {
-  const demo = showLabLink && <a className="ml-2 underline" href="#/labs/folk" target="_blank" rel="noopener noreferrer">民乐示例 ↗</a>;
+  const demo = showLabLink && <a className="ml-2 underline" href="/labs/folk" target="_blank" rel="noopener noreferrer">民乐示例 ↗</a>;
   const [group, setGroup] = useState<keyof typeof folkGroups>('二胡');
   const [selected, setSelected] = useState('');
   const notes = useMemo(() => {

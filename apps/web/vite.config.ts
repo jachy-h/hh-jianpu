@@ -100,6 +100,46 @@ export default defineConfig(({ command }) => ({
       },
     },
     {
+      name: 'score-pages',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          const rawUrl = req.url ?? '';
+          let pathname: string;
+          try {
+            pathname = new URL(rawUrl, 'http://127.0.0.1').pathname;
+          } catch {
+            next();
+            return;
+          }
+          if (!pathname.startsWith('/scores')) {
+            next();
+            return;
+          }
+          // 分享预览图和公共静态资源继续交给 Vite 的 public 中间件。
+          if (pathname.startsWith('/scores/og/')) {
+            next();
+            return;
+          }
+          const styleHrefs = ['/src/scores/scores.css'];
+          void server.ssrLoadModule('/src/scores/render.tsx').then(module => {
+            const model = module.findScorePageModel(pathname);
+            if (!model) {
+              res.statusCode = 404;
+              res.setHeader('Content-Type', 'text/html; charset=utf-8');
+              res.end('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>页面不存在 | 哈哈简谱</title></head><body><h1>404</h1><p>找不到这个公共曲谱页面。</p><p><a href="/scores/">返回公共曲谱目录</a></p></body></html>');
+              return;
+            }
+            const html = module.renderScoreDocument(module.normalizeScorePath(pathname), { styleHrefs });
+            void server.transformIndexHtml(rawUrl, html).then(transformed => {
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'text/html; charset=utf-8');
+              res.end(transformed);
+            }).catch(next);
+          }).catch(next);
+        });
+      },
+    },
+    {
       name: 'web-hosted-services',
       configureServer(server) {
         // 工作区包的编译结果在 Web 根目录之外。

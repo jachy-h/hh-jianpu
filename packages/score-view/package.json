@@ -6,6 +6,10 @@
   "type": "module",
   "exports": {
     "./colors.css": "./dist/colors.css",
+    "./excerpt": {
+      "types": "./dist/ScoreExcerpt.d.ts",
+      "import": "./dist/ScoreExcerpt.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"

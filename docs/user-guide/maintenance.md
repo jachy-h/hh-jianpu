@@ -7,6 +7,7 @@
 | Parser、Renderer、Player 的符号、时值和限制 | `notation-syntax.md`、网页 `apps/web/src/pages/HelpPage.tsx`、速查数据 `apps/web/src/components/Help/symbol-reference-data.ts` |
 | 播放控件、移调、保存、导入、目录恢复 | `getting-started.md`、网页帮助与常见问题 |
 | 公共曲谱分类、曲目 | 网页帮助、使用指南中的数量和名称、`docs/score-library.md` |
+| 公共曲谱静态页、站点地图与分享预览图 | `apps/web/src/scores/`、`apps/web/scripts/generate-score-og.mjs`、`docs/score-library.md` |
 | 音色加载与播放行为 | 网页帮助、使用指南、`docs/playback-instruments.md` |
 | 帮助页版本、更新日志 | `apps/web/src/pages/HelpPage.tsx`、`apps/web/src/pages/ChangelogPage.tsx`、`CHANGELOG.md` |
 

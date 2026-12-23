@@ -1,8 +1,63 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { formatWeekdayLabel } from '../practiceReport/dates.js';
 import { formatUsageRatio } from '../practiceReport/siteUsage.js';
 import { dashboardText as copy } from './dashboardConfig.js';
-import type { SiteChartPoint } from './dashboardSeries.js';
+import { placeChartTooltip, type SiteChartPoint } from './dashboardSeries.js';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+interface ChartTooltipAnchor {
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+}
+
+function useChartTooltipPosition(
+  wrapRef: React.RefObject<HTMLDivElement>,
+  tooltipRef: React.RefObject<HTMLDivElement>,
+  anchor: ChartTooltipAnchor | null,
+): { readonly left: number; readonly top: number } {
+  const [position, setPosition] = useState<{ readonly left: number; readonly top: number }>({ left: 4, top: 4 });
+  useIsomorphicLayoutEffect(() => {
+    if (!anchor) return;
+    const wrap = wrapRef.current;
+    const tooltip = tooltipRef.current;
+    if (!wrap || !tooltip) return;
+    const wrapRect = wrap.getBoundingClientRect();
+    const tooltipRect = tooltip.getBoundingClientRect();
+    const next = placeChartTooltip(
+      wrapRect.width,
+      wrapRect.height,
+      anchor.x,
+      anchor.y,
+      tooltipRect.width,
+      tooltipRect.height,
+    );
+    setPosition(previous => (
+      previous.left === next.left && previous.top === next.top ? previous : next
+    ));
+  }, [anchor, wrapRef, tooltipRef]);
+  return position;
+}
+
+function pointerAnchor(
+  event: React.SyntheticEvent<HTMLElement>,
+  wrap: HTMLElement,
+): { x: number; y: number } {
+  const wrapRect = wrap.getBoundingClientRect();
+  if (event.type.startsWith('pointer')) {
+    const pointer = event as React.PointerEvent<HTMLElement>;
+    return {
+      x: pointer.clientX - wrapRect.left,
+      y: pointer.clientY - wrapRect.top,
+    };
+  }
+  const itemRect = event.currentTarget.getBoundingClientRect();
+  return {
+    x: itemRect.left + itemRect.width / 2 - wrapRect.left,
+    y: itemRect.top - wrapRect.top,
+  };
+}
 
 interface ComicLineChartProps {
   readonly points: readonly SiteChartPoint[];
@@ -46,7 +101,7 @@ export const ComicLineChart: React.FC<ComicLineChartProps> = ({
   ].join(' ');
   const first = visible[0]!;
   const last = visible[visible.length - 1]!;
-  const ariaSummary = `访问 ${first.visited} 人 至 ${last.visited} 人，使用 ${first.used} 人 至 ${last.used} 人`;
+  const ariaSummary = `访客 ${first.visited} 个 至 ${last.visited} 个，有效使用 ${first.used} 个 至 ${last.used} 个`;
   const effectiveIndex = hoveredIndex !== null
     && hoveredIndex >= 0
     && hoveredIndex < visible.length
@@ -235,10 +290,12 @@ export const ComicBarChart: React.FC<ComicBarChartProps> = ({
   compact,
   defaultHoveredKey,
 }) => {
-  const [hovered, setHovered] = useState<{ key: string; x: number; y: number } | null>(() => (
-    defaultHoveredKey ? { key: defaultHoveredKey, x: 0, y: 0 } : null
+  const [hovered, setHovered] = useState<ChartTooltipAnchor | null>(() => (
+    defaultHoveredKey ? { key: defaultHoveredKey, x: 4, y: 4 } : null
   ));
   const wrapRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const tooltipPosition = useChartTooltipPosition(wrapRef, tooltipRef, hovered);
   const tooltipId = useId();
   if (items.length === 0) {
     return <p className="comic-chart-empty">{copy.chartNoData}</p>;
@@ -252,13 +309,8 @@ export const ComicBarChart: React.FC<ComicBarChartProps> = ({
   const showTooltip = (event: React.SyntheticEvent<HTMLElement>, item: ComicBarItem) => {
     const wrap = wrapRef.current;
     if (!wrap) return;
-    const itemRect = event.currentTarget.getBoundingClientRect();
-    const wrapRect = wrap.getBoundingClientRect();
-    setHovered({
-      key: item.key,
-      x: itemRect.left + itemRect.width / 2 - wrapRect.left,
-      y: itemRect.top - wrapRect.top,
-    });
+    const anchor = pointerAnchor(event, wrap);
+    setHovered({ key: item.key, x: anchor.x, y: anchor.y });
   };
 
   return (
@@ -349,12 +401,10 @@ export const ComicBarChart: React.FC<ComicBarChartProps> = ({
       {hovered && hoveredItem && (
         <div
           id={tooltipId}
+          ref={tooltipRef}
           role="tooltip"
           className="comic-chart-tooltip comic-bar-tooltip"
-          style={{
-            left: `clamp(84px, ${Math.max(84, hovered.x)}px, calc(100% - 84px))`,
-            top: `${Math.max(4, hovered.y)}px`,
-          }}
+          style={{ left: `${tooltipPosition.left}px`, top: `${tooltipPosition.top}px` }}
         >
           <strong>{hoveredItem.tooltip?.title ?? hoveredItem.label}</strong>
           {(hoveredItem.tooltip?.lines ?? [hoveredItem.ariaLabel ?? hoveredItem.label]).map((line, index) => (
@@ -383,10 +433,12 @@ export const ComicHorizontalBarChart: React.FC<ComicHorizontalBarChartProps> = (
   onSelect,
   defaultHoveredKey,
 }) => {
-  const [hovered, setHovered] = useState<{ key: string; x: number; y: number } | null>(() => (
-    defaultHoveredKey ? { key: defaultHoveredKey, x: 0, y: 0 } : null
+  const [hovered, setHovered] = useState<ChartTooltipAnchor | null>(() => (
+    defaultHoveredKey ? { key: defaultHoveredKey, x: 4, y: 4 } : null
   ));
   const wrapRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const tooltipPosition = useChartTooltipPosition(wrapRef, tooltipRef, hovered);
   const tooltipId = useId();
   if (items.length === 0) {
     return <p className="comic-chart-empty">{copy.chartNoData}</p>;
@@ -400,13 +452,8 @@ export const ComicHorizontalBarChart: React.FC<ComicHorizontalBarChartProps> = (
   const showTooltip = (event: React.SyntheticEvent<HTMLElement>, item: ComicBarItem) => {
     const wrap = wrapRef.current;
     if (!wrap) return;
-    const itemRect = event.currentTarget.getBoundingClientRect();
-    const wrapRect = wrap.getBoundingClientRect();
-    setHovered({
-      key: item.key,
-      x: itemRect.left + itemRect.width / 2 - wrapRect.left,
-      y: itemRect.top - wrapRect.top,
-    });
+    const anchor = pointerAnchor(event, wrap);
+    setHovered({ key: item.key, x: anchor.x, y: anchor.y });
   };
 
   return (
@@ -483,12 +530,10 @@ export const ComicHorizontalBarChart: React.FC<ComicHorizontalBarChartProps> = (
       {hovered && hoveredItem && (
         <div
           id={tooltipId}
+          ref={tooltipRef}
           role="tooltip"
           className="comic-chart-tooltip comic-hbar-tooltip"
-          style={{
-            left: `clamp(84px, ${Math.max(84, hovered.x)}px, calc(100% - 84px))`,
-            top: `${Math.max(4, hovered.y)}px`,
-          }}
+          style={{ left: `${tooltipPosition.left}px`, top: `${tooltipPosition.top}px` }}
         >
           <strong>{hoveredItem.tooltip?.title ?? hoveredItem.label}</strong>
           {(hoveredItem.tooltip?.lines ?? [hoveredItem.ariaLabel ?? hoveredItem.label]).map((line, index) => (

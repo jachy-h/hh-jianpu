@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SEO, ROUTE_SEO, resolveRouteSeo } from '../seoConfig';
+import {
+  DEFAULT_SEO,
+  ROUTE_SEO,
+  canonicalUrlForPath,
+  normalizeAppPath,
+  resolveRouteSeo,
+} from '../seoConfig';
 
 const indexHtml = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
 
@@ -28,6 +34,17 @@ describe('站点关键词与页面元信息', () => {
     expect(ROUTE_SEO['/labs/instruments'].title).toContain('口琴');
     expect(ROUTE_SEO['/labs/recognition'].title).toContain('图片识谱');
     expect(ROUTE_SEO['/help'].title).toContain('简谱符号');
+  });
+
+  it('真实路径去除尾斜杠并生成一致 canonical，未知实验室页回退实验室元信息', () => {
+    expect(normalizeAppPath('/score/')).toBe('/score');
+    expect(normalizeAppPath('/')).toBe('/');
+    expect(canonicalUrlForPath('/score/library/examples/l_mxpsrp0s4c7f'))
+      .toBe('https://hh-jianpu.jinyu.cool/score/library/examples/l_mxpsrp0s4c7f');
+    expect(canonicalUrlForPath('/')).toBe('https://hh-jianpu.jinyu.cool/');
+    expect(resolveRouteSeo('/score/')).toEqual(ROUTE_SEO['/score']);
+    expect(resolveRouteSeo('/labs/staff')).toEqual(ROUTE_SEO['/labs']);
+    expect(resolveRouteSeo('/changelog')).toEqual(ROUTE_SEO['/changelog']);
   });
 
   it('robots.txt 与 sitemap.xml 可被搜索引擎读取并包含独立教室页面', () => {

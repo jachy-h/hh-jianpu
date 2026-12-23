@@ -3,10 +3,49 @@ import {
   createOnlineCommunitySnapshot,
   DASHBOARD_REFRESH_INTERVAL_MS,
   fetchOnlineDashboardData,
+  fetchPublicRpc,
   getOnlineStatsConfig,
   validateOnlineSiteUsageHistory,
 } from '../dashboard/onlineStats';
 import { applyOnlineDashboardData, createEmptyDashboardState } from '../dashboard/dashboardModel';
+import { PUBLIC_PRODUCT_ANALYTICS_REPORT_RPC, readProductAnalyticsReport } from '../dashboard/productAnalyticsReport';
+import { normalizeSiteUsageInsights } from '../dashboard/siteInsights';
+
+const SITE_INSIGHTS = {
+  version: 1,
+  startDate: '2026-12-15',
+  endDate: '2026-12-21',
+  days: Array.from({ length: 7 }, (_, index) => ({
+    date: `2026-12-${15 + index}`,
+    pageviews: index + 1,
+    visits: index,
+    visitors: index,
+  })),
+  summary: {
+    pageviews: 28,
+    visits: 21,
+    visitors: 15,
+    bounceRate: { visits: 21, bounces: 1 },
+    averageDurationSeconds: 75.5,
+    pages: [{ key: 'home', total: 20 }, { key: 'editor', total: 8 }],
+    sources: [{ key: 'search', total: 21 }],
+    utmSources: [{ key: 'newsletter', total: 21 }],
+    utmMediums: [],
+    utmCampaigns: [],
+    devices: [{ key: 'desktop', total: 21 }],
+    browsers: [{ key: 'chrome', total: 21 }],
+    os: [{ key: 'macos', total: 21 }],
+    screens: [{ key: 'gt1024', total: 21 }],
+    languages: [{ key: 'zh', total: 21 }],
+  },
+  vitals: {
+    LCP: { samples: 21, p75: 1200 },
+    INP: { samples: 21, p75: 80 },
+    CLS: { samples: 21, p75: 0.02 },
+    FCP: { samples: 21, p75: 500 },
+    TTFB: { samples: 21, p75: 200 },
+  },
+};
 
 const NOW = new Date(2026, 11, 21, 12, 0, 0);
 
@@ -131,12 +170,13 @@ describe('看板在线统计配置与校验', () => {
     ], NOW)).toThrow();
   });
 
-  it('并行请求两个公开只读 RPC 并合并数据，不携带 service_role key', async () => {
+  it('并行请求三个公开只读 RPC 并合并数据，不携带 service_role key', async () => {
     const calls: { url: string; init: RequestInit }[] = [];
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       calls.push({ url, init: init ?? {} });
       if (url.endsWith('/get_public_site_usage_history')) return responseLike(SITE_HISTORY);
+      if (url.endsWith('/get_public_site_usage_insights')) return responseLike(SITE_INSIGHTS);
       if (url.endsWith('/get_community_practice_calendar')) return responseLike(COMMUNITY_ROWS);
       return responseLike({}, false, 404);
     }) as unknown as typeof fetch;
@@ -144,11 +184,12 @@ describe('看板在线统计配置与校验', () => {
       { url: 'https://example.supabase.co', key: 'public-key' },
       { fetcher, now: NOW },
     );
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
     const paths = calls.map(call => call.url).sort();
     expect(paths).toEqual([
       'https://example.supabase.co/rest/v1/rpc/get_community_practice_calendar',
       'https://example.supabase.co/rest/v1/rpc/get_public_site_usage_history',
+      'https://example.supabase.co/rest/v1/rpc/get_public_site_usage_insights',
     ]);
     for (const call of calls) {
       expect(call.init.method).toBe('POST');
@@ -161,14 +202,69 @@ describe('看板在线统计配置与校验', () => {
       expect(JSON.stringify(call.init.headers)).not.toContain('service_role');
     }
     expect(data.siteSnapshots.map(snapshot => snapshot.asOfDate)).toEqual(['2026-12-19', '2026-12-20']);
+    expect(data.siteInsights?.summary.pageviews).toBe(28);
+    expect(data.siteInsights?.vitals.LCP?.p75).toBe(1200);
     expect(data.community.days).toHaveLength(2);
     expect(data.fetchedAt).toBe(NOW.toISOString());
+  });
+
+  it('校验站点访问洞察结构，拒绝缺失或非法字段', () => {
+    expect(normalizeSiteUsageInsights(SITE_INSIGHTS).days).toHaveLength(7);
+    expect(() => normalizeSiteUsageInsights({ ...SITE_INSIGHTS, version: 2 })).toThrow(/version/);
+    expect(() => normalizeSiteUsageInsights({
+      ...SITE_INSIGHTS,
+      summary: { ...SITE_INSIGHTS.summary, pages: [{ key: 'home', total: -1 }] },
+    })).toThrow(/pages/);
+    expect(() => normalizeSiteUsageInsights({
+      ...SITE_INSIGHTS,
+      vitals: { LCP: { samples: 1, p75: 'slow' } },
+    })).toThrow(/vitals/);
+  });
+
+  it('公开产品统计 RPC 匿名读取最新快照并校验返回结构', async () => {
+    const payload = {
+      version: 1,
+      endDate: '2026-12-20',
+      generatedAt: '2026-12-23T04:40:00.000Z',
+      tasks: [],
+      features: [],
+      active: { current: 20, previous: 12, returning: 8 },
+    };
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), init: init ?? {} });
+      return responseLike(payload);
+    }) as unknown as typeof fetch;
+    const raw = await fetchPublicRpc(
+      { url: 'https://example.supabase.co', key: 'public-key' },
+      PUBLIC_PRODUCT_ANALYTICS_REPORT_RPC,
+      new AbortController().signal,
+      fetcher,
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe(
+      'https://example.supabase.co/rest/v1/rpc/get_public_product_analytics_report',
+    );
+    expect(calls[0]?.init).toMatchObject({
+      method: 'POST',
+      body: '{}',
+      headers: {
+        apikey: 'public-key',
+        Authorization: 'Bearer public-key',
+        'Content-Type': 'application/json',
+      },
+    });
+    expect(JSON.stringify(calls[0]?.init.headers)).not.toContain('service_role');
+    expect(readProductAnalyticsReport(raw)).toEqual(payload);
+    expect(readProductAnalyticsReport(null)).toBeNull();
+    expect(() => readProductAnalyticsReport({ version: 2 })).toThrow(/Invalid product analytics report/);
   });
 
   it('任一 RPC 失败或响应异常时整体失败，保留调用方原有数据', async () => {
     const failingFetcher = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith('/get_public_site_usage_history')) return responseLike({}, false, 401);
+      if (url.endsWith('/get_public_site_usage_insights')) return responseLike(SITE_INSIGHTS);
       return responseLike(COMMUNITY_ROWS);
     }) as unknown as typeof fetch;
     await expect(fetchOnlineDashboardData(
@@ -179,6 +275,7 @@ describe('看板在线统计配置与校验', () => {
     const invalidFetcher = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith('/get_public_site_usage_history')) return responseLike([]);
+      if (url.endsWith('/get_public_site_usage_insights')) return responseLike(SITE_INSIGHTS);
       return responseLike(COMMUNITY_ROWS);
     }) as unknown as typeof fetch;
     await expect(fetchOnlineDashboardData(
@@ -189,9 +286,11 @@ describe('看板在线统计配置与校验', () => {
     const state = createEmptyDashboardState();
     const updated = applyOnlineDashboardData(state, {
       siteSnapshots: validateOnlineSiteUsageHistory(SITE_HISTORY),
+      siteInsights: normalizeSiteUsageInsights(SITE_INSIGHTS),
       community: createOnlineCommunitySnapshot(COMMUNITY_ROWS, NOW),
     });
     expect(updated.siteSnapshots.map(snapshot => snapshot.asOfDate)).toEqual(['2026-12-19', '2026-12-20']);
+    expect(updated.siteInsights?.summary.visits).toBe(21);
     expect(updated.community?.days).toHaveLength(2);
     expect(updated.siteSnapshots[0]?.visitedBrowsers).toBe(110);
   });

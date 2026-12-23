@@ -84,6 +84,35 @@ packages/score-library/resources/scores/
 
 儿歌已并入示例曲谱，不保留单独的 `nursery` 分类。`attribution` 记录词曲作者与来源。`虫儿飞`、`数鸭子`、`兰花草`、`小兔子乖乖`、`小白船`、`蜗牛与黄鹂鸟` 等版权状态未完全确认的曲目不要直接加入；如需新增，先核对词曲作者、发表年份和保护期，再补充到本清单。所有曲目须通过 `pnpm build:shared` 的解析与播放校验。
 
+## 公共曲谱静态页面
+
+可公开展示的内置曲谱会在构建时生成独立静态页面，不进入个人曲谱、备份、练习记录或社区数据：
+
+- 目录：`/scores/`
+- 分类：`/scores/category/{slug}/`
+- 主题：`/scores/topic/{slug}/`（儿歌启蒙、口琴入门、竹笛入门、写法示例）
+- 单曲：`/scores/{slug}/`，包含 SVG 谱面、可选择的数字简谱源码文本、调号/拍号/速度、来源核对、难度依据、适用乐器、具体小节练习建议、相关曲目、相关教室和 `/score/library/...` 编辑器直达链接。
+
+实现集中在 `apps/web/src/scores/`：
+
+| 文件 | 职责 |
+|---|---|
+| `catalog.ts` | 独立收录清单、稳定 URL 短名、主题定义、来源核对与校验 |
+| `ScorePages.tsx` / `ScorePreview.tsx` | 目录、分类、主题、单曲页面与静态 SVG 谱面组件 |
+| `render.tsx` | 页面元信息、canonical、Open Graph/Twitter、JSON-LD、站点地图与分享预览 HTML |
+| `scores.css` | 独立加载并限定在 `body.score-body` 内的页面样式 |
+| `scripts/generate-scores.mjs` | 生产构建时输出 `dist/scores/.../index.html` 与 `dist/sitemap.xml` |
+| `scripts/generate-score-og.mjs` | 用无头 Chrome 生成 1200×630 单曲分享预览图 |
+
+收录规则：
+
+1. 只有出现在 `SCORE_CATALOG` 且 `categoryId` + `scoreId` 能在已开放分类中定位的内置谱源才会生成页面。未核实版权或来源的曲目暂不公开；目前 `圣诞快乐劳伦斯先生`、`沧海一声笑`、`爱尔兰画眉` 与竹笛 `练习(1)`–`练习(5)` 暂缓收录。
+2. `slug` 是稳定网址的一部分，标题或谱源调整时保持不变；`scoreKey` 与曲谱 ID 共同定位原谱。重复 slug、失效引用、解析错误和未知主题会在构建或测试时报告；空分类与空主题不生成页面。
+3. 来源与署名逐首记录在清单的 `credit` 中，无法核实的信息留空，不改动原谱在现有页面的显示。小星星的谱源署名为与本文档一致，已将“作曲：莫扎特”校正为“作曲：法国民歌”，并补充公版署名。
+4. 单个曲目的主题归属与首页标签独立；新增收录时补充 `summary`、`keywords`、`difficulty` / `difficultyReason`、`instruments`、`practiceTips`、`topics` 和来源核对结果。
+5. 新增单曲后运行 `node --import tsx apps/web/scripts/generate-score-og.mjs` 更新 `apps/web/public/scores/og/{slug}.png`；`apps/web/public/sitemap.xml` 由同一份页面清单生成，需与 `renderSiteSitemapXml()` 输出保持一致（回归会检查）。
+6. 现有页面不新增指向 `/scores/` 的入口；静态页只单向链接到首页、编辑器与简谱教室。v0.38.1 起主应用使用真实路径，静态页指向 `/score`、`/help` 等真实地址，不再使用 `/#/...`。原有首页标签和编辑器行为不变。
+
 ## 导入
 
 首页「导入曲谱」接受 `.json` 和 `.jsonc`，支持本目录的单首 `id / name / source` 结构、旧版 `id / title / source` 存储文件以及本工具的版本化备份。`source` 支持字符串或逐行数组；单首文件缺少 ID 和时间戳时自动补齐。重复导入相同 ID、标题和谱文会跳过；同 ID 内容不同时保留原曲谱并新增导入副本。

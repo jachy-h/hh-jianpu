@@ -10,10 +10,12 @@ import { parseCommunityPracticeReportRows } from '../practiceReport/communityRow
 import { addDays, formatDateKey, startOfWeekMonday } from '../practiceReport/dates.js';
 import { normalizeSiteUsageSnapshot, ReportValidationError, sortSiteUsageSnapshots, type SiteUsageSnapshot } from '../practiceReport/siteUsage.js';
 import { PRACTICE_CALENDAR_WEEK_COUNT } from '../services/practiceCalendar';
+import { normalizeSiteUsageInsights, type SiteUsageInsights } from './siteInsights.js';
 
 export const ONLINE_STATS_TIMEOUT_MS = 15_000;
 export const DASHBOARD_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 export const PUBLIC_SITE_USAGE_HISTORY_RPC = 'get_public_site_usage_history';
+export const PUBLIC_SITE_USAGE_INSIGHTS_RPC = 'get_public_site_usage_insights';
 export const PUBLIC_COMMUNITY_CALENDAR_RPC = 'get_community_practice_calendar';
 
 export interface OnlineStatsConfig {
@@ -23,6 +25,7 @@ export interface OnlineStatsConfig {
 
 export interface OnlineDashboardData {
   readonly siteSnapshots: readonly SiteUsageSnapshot[];
+  readonly siteInsights?: SiteUsageInsights;
   readonly community: CommunityPracticeExportFile;
   readonly fetchedAt: string;
 }
@@ -117,7 +120,7 @@ export function createOnlineCommunitySnapshot(data: unknown, now: Date = new Dat
   };
 }
 
-async function fetchPublicRpc(
+export async function fetchPublicRpc(
   config: OnlineStatsConfig,
   rpcName: string,
   signal: AbortSignal,
@@ -152,12 +155,14 @@ export async function fetchOnlineDashboardData(
   const now = options.now ?? new Date();
   const fetcher = options.fetcher ?? fetch;
   const signal = combineAbortSignals(options.signal, ONLINE_STATS_TIMEOUT_MS);
-  const [siteRaw, communityRaw] = await Promise.all([
+  const [siteRaw, insightsRaw, communityRaw] = await Promise.all([
     fetchPublicRpc(config, PUBLIC_SITE_USAGE_HISTORY_RPC, signal, fetcher),
+    fetchPublicRpc(config, PUBLIC_SITE_USAGE_INSIGHTS_RPC, signal, fetcher),
     fetchPublicRpc(config, PUBLIC_COMMUNITY_CALENDAR_RPC, signal, fetcher),
   ]);
   return {
     siteSnapshots: validateOnlineSiteUsageHistory(siteRaw),
+    siteInsights: normalizeSiteUsageInsights(insightsRaw),
     community: createOnlineCommunitySnapshot(communityRaw, now),
     fetchedAt: now.toISOString(),
   };

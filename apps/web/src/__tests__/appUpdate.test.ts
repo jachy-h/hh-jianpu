@@ -93,15 +93,20 @@ describe('请求线上 version.json', () => {
 });
 
 describe('强制刷新地址', () => {
-  it('保留 hash 路由和已有查询参数，并覆盖旧的 __v', () => {
+  it('保留真实路径、已有查询参数和片段，并覆盖旧的 __v', () => {
     expect(buildReloadUrl(
-      'https://example.com/?foo=1&__v=old#/score/score-1',
+      'https://example.com/score/score-1?foo=1&__v=old#section',
       'next',
-    )).toBe('https://example.com/?foo=1&__v=next#/score/score-1');
+    )).toBe('https://example.com/score/score-1?foo=1&__v=next#section');
   });
 
-  it('首页刷新时只增加版本参数', () => {
-    expect(buildReloadUrl('https://example.com/#/labs', 'next'))
+  it('无查询参数时只增加版本参数并保留路径', () => {
+    expect(buildReloadUrl('https://example.com/help#symbols', 'next'))
+      .toBe('https://example.com/help?__v=next#symbols');
+  });
+
+  it('旧 Hash 地址在迁移前刷新时仍可保留完整片段', () => {
+    expect(buildReloadUrl('https://example.com/?__v=old#/labs', 'next'))
       .toBe('https://example.com/?__v=next#/labs');
   });
 });

@@ -6,19 +6,22 @@
 
 import { sortSiteUsageSnapshots, type SiteUsageSnapshot } from '../practiceReport/siteUsage.js';
 import type { CommunityPracticeExportFile } from '../practiceReport/communityExport.js';
+import type { SiteUsageInsights } from './siteInsights.js';
 
 export interface DashboardState {
   readonly siteSnapshots: readonly SiteUsageSnapshot[];
+  readonly siteInsights: SiteUsageInsights | null;
   readonly community: CommunityPracticeExportFile | null;
 }
 
 export interface OnlineDashboardPayload {
   readonly siteSnapshots: readonly SiteUsageSnapshot[];
+  readonly siteInsights?: SiteUsageInsights;
   readonly community: CommunityPracticeExportFile;
 }
 
 export function createEmptyDashboardState(): DashboardState {
-  return { siteSnapshots: [], community: null };
+  return { siteSnapshots: [], siteInsights: null, community: null };
 }
 
 /** 在线读取成功后以公开统计数据替换当前视图。 */
@@ -29,6 +32,7 @@ export function applyOnlineDashboardData(
   return {
     ...state,
     siteSnapshots: sortSiteUsageSnapshots(payload.siteSnapshots),
+    siteInsights: payload.siteInsights ?? state.siteInsights,
     community: payload.community,
   };
 }

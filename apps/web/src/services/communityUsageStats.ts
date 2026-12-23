@@ -5,6 +5,11 @@ import {
   COMMUNITY_USAGE_USE_SENT_KEY,
   COMMUNITY_USAGE_VISIT_SENT_KEY,
 } from '../communityUsageStatsConfig';
+import {
+  SITE_ANALYTICS_QUEUE_KEY,
+  SITE_ANALYTICS_SENT_AT_KEY,
+  SITE_ANALYTICS_VISIT_KEY,
+} from '../siteAnalyticsConfig';
 import { withBrowserLock } from './browserLock';
 import { communityConfigured, getCommunityClient } from './communityScores';
 
@@ -87,6 +92,24 @@ function setSentFlag(key: string): void {
   }
 }
 
+function clearStoredSiteAnalytics(): void {
+  try {
+    localStorage.removeItem(SITE_ANALYTICS_QUEUE_KEY);
+    localStorage.removeItem(SITE_ANALYTICS_SENT_AT_KEY);
+  } catch {
+    // 忽略存储清理失败。
+  }
+  try {
+    sessionStorage.removeItem(SITE_ANALYTICS_VISIT_KEY);
+  } catch {
+    // 忽略会话清理失败。
+  }
+}
+
+export function ensureSiteUsageBrowserId(): string | null {
+  return ensureBrowserId();
+}
+
 /** 切换匿名使用统计；关闭时停止上报并清除本机标识，下次开启生成新标识。 */
 export function setUsageStatsEnabled(enabled: boolean): boolean {
   if (!storageAvailable()) return false;
@@ -97,6 +120,10 @@ export function setUsageStatsEnabled(enabled: boolean): boolean {
       localStorage.removeItem(COMMUNITY_USAGE_VISIT_SENT_KEY);
       localStorage.removeItem(COMMUNITY_USAGE_USE_SENT_KEY);
       localStorage.removeItem(COMMUNITY_USAGE_USE_PENDING_KEY);
+      clearStoredSiteAnalytics();
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new Event('hh:site-usage-disabled'));
+      }
       return true;
     }
     localStorage.removeItem(COMMUNITY_USAGE_DISABLED_KEY);
@@ -104,9 +131,13 @@ export function setUsageStatsEnabled(enabled: boolean): boolean {
     localStorage.removeItem(COMMUNITY_USAGE_VISIT_SENT_KEY);
     localStorage.removeItem(COMMUNITY_USAGE_USE_SENT_KEY);
     localStorage.removeItem(COMMUNITY_USAGE_USE_PENDING_KEY);
+    clearStoredSiteAnalytics();
     ensureBrowserId();
     void reportSiteUsageEvent('visit');
     if (usedInThisPage) void reportSiteUsageEvent('use');
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new Event('hh:site-usage-enabled'));
+    }
     return true;
   } catch {
     return false;

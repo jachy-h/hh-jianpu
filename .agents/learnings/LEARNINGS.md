@@ -7,6 +7,35 @@
 
 <!-- 在此下方追加经验条目 -->
 
+## [LRN-20261223-002] 主应用迁移真实路径与 GitHub Pages 静态壳
+
+**状态**: resolved
+
+- 从 HashRouter 切到 BrowserRouter 时，旧链接兼容必须在 `main.tsx` 渲染前用 `history.replaceState` 改写 `location.hash`，且只处理根路径上的 `#/`，否则 `/classroom/#quiz-...` 这类静态页页内锚点会被误判成路由。
+- GitHub Pages 没有服务端 rewrite：为已知顶层路由和曲库直达路径生成带路由元信息的 `index.html` 静态壳，返回 200；动态个人/社区链接用复制主应用壳的 `404.html` 加 `noindex` 回退，URL 保持原样。
+- 静态壳从构建后的 `dist/index.html` 复制并只改 head，保留 Vite 资源、分析脚本和版本 meta；不要在构建脚本里自行拼脚本标签，否则容易漏掉版本或统计注入。
+- React Router 的 `matchRoutes` 同时匹配无/有尾斜杠路径，路径生成函数继续使用无尾斜杠；canonical 和 RouteMetadata 用统一 normalize 后的路径，避免静态页与主应用地址形式不一致。
+- 浏览器回归可用同源 iframe 读取 `contentWindow.location` 验证旧 Hash 改写与首页点击后的最终网址；不要只看 DOM 文本。
+
+### 元数据
+- 来源: user_request
+- 关联文件: apps/web/src/services/legacyHashRoute.ts, apps/web/src/appRoutes.ts, apps/web/src/routeShells.ts, apps/web/scripts/generate-app-shells.mjs, apps/web/src/App.tsx
+- 标签: browser-router, github-pages, spa-fallback, legacy-redirect, canonical
+
+## [LRN-20261223-001] 公共曲谱静态页复用 score-view 的 SSR 入口
+
+**状态**: resolved
+
+- `@hh-jianpu/score-view` 主入口会经 `ScoreView.js` 带入 `import './style.css'`，Node/Vite SSR 直接导入会因 `.css` 失败；新增 `./excerpt` 子路径只导出 `ScoreExcerpt`（不引入 CSS），服务端静态生成和 OG 预览共用它。页面样式单独由静态页 CSS 导入 `colors.css`。
+- 公共静态页的 Vite 构建入口不能把 `.css` 直接作为 `rollupOptions.input` 并设置 `cssCodeSplit: false`（Vite 5 报错）；直接以 CSS 为 input、保留默认 CSS 拆分配置即可输出 `dist/score-assets/scores.css`。
+- 开发服务器 `transformIndexHtml` 会给 HTML 注入 Vite client 脚本，生产静态页不注入；因此“无 JS 访问”的回归应检查生产 HTML 无模块脚本，开发环境视觉检查可用 `sandbox="allow-same-origin"` 的 iframe 关闭脚本。
+- Chrome headless 在 macOS 的 `--window-size=390,844` 实际布局视口最小为 500px，截图会裁切右侧；390px 验收用 iframe 固定宽 390 或页面内 `scrollWidth` 核对。
+
+### 元数据
+- 来源: user_request
+- 关联文件: packages/score-view/package.json, apps/web/vite.scores.config.ts, apps/web/src/scores/render.tsx, apps/web/scripts/generate-scores.mjs
+- 标签: static-site, ssr, score-view, vite, og-image
+
 ## [LRN-20261213-001] 列表页黑猫的睡眠、朝向与跑步位移
 
 **状态**: resolved

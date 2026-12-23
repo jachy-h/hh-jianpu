@@ -1,3 +1,5 @@
+export const PUBLIC_PRODUCT_ANALYTICS_REPORT_RPC = 'get_public_product_analytics_report';
+
 export interface ProductRate {
   readonly total: number;
   readonly completed: number;
@@ -44,7 +46,6 @@ export interface ProductAnalyticsReport {
   readonly reasons: ProductGroups;
   readonly durations: ProductGroups;
   readonly features: readonly ProductBreakdownRow[];
-  readonly quality: { readonly duplicates: number; readonly rejected: number; readonly delayed: number };
 }
 
 type ProductGroups = Readonly<Record<string, readonly ProductBreakdownRow[] | null>>;

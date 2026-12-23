@@ -68,8 +68,8 @@ export const ClassroomHomePage: React.FC = () => (
     <section className="classroom-section" aria-labelledby="next-title">
       <h2 id="next-title">接下来做什么</h2>
       <ol className="classroom-steps">
-        <li><a href="/#/">在首页选一首示例或新建曲谱</a>，或打开<strong>我的谱子 → 示例曲谱</strong>选择熟悉的儿歌。</li>
-        <li>把简谱文本贴进<a href="/#/score">在线简谱编辑器</a>，实时查看谱面。</li>
+        <li><a href="/">在首页选一首示例或新建曲谱</a>，或打开<strong>我的谱子 → 示例曲谱</strong>选择熟悉的儿歌。</li>
+        <li>把简谱文本贴进<a href="/score">在线简谱编辑器</a>，实时查看谱面。</li>
         <li>点击播放，慢放、选段循环，跟着高亮和指法练习。</li>
       </ol>
     </section>
@@ -129,7 +129,7 @@ export const ClassroomBasicsPage: React.FC = () => (
       <h2 id="basics-lyrics">5. 歌词怎么写</h2>
       <p>旋律行以 <code>Q</code> 开头（单声部可以省略），歌词行以 <code>C</code> 开头，一个字对应一个音符。没有歌词的音符写 <code>_</code> 占位；休止符和延长线不需要配词。</p>
       <ClassroomDemo demoId="lyric" caption="C 行与上方 Q 行逐音对齐" />
-      <p>更完整的写法可以查看<a href="/#/help">使用帮助</a>，或直接到<a href="/#/score">编辑器</a>里试写。</p>
+      <p>更完整的写法可以查看<a href="/help">使用帮助</a>，或直接到<a href="/score">编辑器</a>里试写。</p>
     </section>
 
     <ClassroomQuizMount quizId="basics" />
@@ -140,7 +140,7 @@ export const ClassroomBasicsPage: React.FC = () => (
         <li><a href="/classroom/symbols/">简谱符号大全</a>：遇到不认识的符号随时查。</li>
         <li><a href="/classroom/rhythm/">音符时值与节拍</a>：把节奏看得更清楚。</li>
         <li><a href="/classroom/staff/">五线谱与简谱对照</a>：认识两种谱的区别。</li>
-        <li><a href="/#/labs/solfege">唱名与节奏实验室</a>：跟着唱名和节奏线唱一遍。</li>
+        <li><a href="/labs/solfege">唱名与节奏实验室</a>：跟着唱名和节奏线唱一遍。</li>
       </ul>
     </section>
   </ClassroomLayout>
@@ -163,7 +163,7 @@ export const ClassroomSymbolsPage: React.FC = () => (
     />
 
     <div className="classroom-callout">
-      <p><strong>输入提示：</strong>符号请用英文输入法；音符之间留空格；组合写法按顺序输入。键盘位置可在<a href="/#/help">使用帮助</a>的符号速查里查看。</p>
+      <p><strong>输入提示：</strong>符号请用英文输入法；音符之间留空格；组合写法按顺序输入。键盘位置可在<a href="/help">使用帮助</a>的符号速查里查看。</p>
     </div>
 
     <div className="classroom-symbol-groups">
@@ -206,7 +206,7 @@ export const ClassroomSymbolsPage: React.FC = () => (
         <li><code>/</code> 写在数字后面表示减时线；<code>1/ 2/</code> 留空格时各有一条减时线，<code>1/2/</code> 连写时共用减时线。</li>
         <li><code>#4</code> 是升半音，<code>b7</code> 是降半音；升降号写在数字前面。</li>
       </ul>
-      <p>想边改边看谱面，可以打开<a href="/#/score">在线简谱编辑器</a>。</p>
+      <p>想边改边看谱面，可以打开<a href="/score">在线简谱编辑器</a>。</p>
     </section>
 
     <ClassroomQuizMount quizId="symbols" />
@@ -257,9 +257,9 @@ export const ClassroomRhythmPage: React.FC = () => (
     <section className="classroom-section" aria-labelledby="rhythm-next-title">
       <h2 id="rhythm-next-title">继续练习</h2>
       <ul className="classroom-next-links">
-        <li><a href="/#/labs/solfege">唱名与节奏</a>：跟着节奏线看每一拍的长短。</li>
+        <li><a href="/labs/solfege">唱名与节奏</a>：跟着节奏线看每一拍的长短。</li>
         <li><a href="/classroom/symbols/">简谱符号大全</a>：查看减时线、连音线和反复写法。</li>
-        <li><a href="/#/score">打开编辑器</a>：自己写一段 4 拍节奏试试。</li>
+        <li><a href="/score">打开编辑器</a>：自己写一段 4 拍节奏试试。</li>
       </ul>
     </section>
   </ClassroomLayout>
@@ -304,8 +304,8 @@ export const ClassroomStaffPage: React.FC = () => (
     <section className="classroom-section" aria-labelledby="staff-tool-title">
       <h2 id="staff-tool-title">在工具里查看对照</h2>
       <ul className="classroom-list">
-        <li>打开<a href="/#/score">曲谱编辑器</a>，在播放与排版设置中切换到“五线谱”或“五线谱+简谱”，可查看同一份简谱的五线谱显示。</li>
-        <li>在<a href="/#/labs/staff">五线谱实验室</a>中可以直接试听和对照音级。</li>
+        <li>打开<a href="/score">曲谱编辑器</a>，在播放与排版设置中切换到“五线谱”或“五线谱+简谱”，可查看同一份简谱的五线谱显示。</li>
+        <li>在<a href="/labs/staff">五线谱实验室</a>中可以直接试听和对照音级。</li>
       </ul>
       <div className="classroom-callout">
         <p><strong>说明：</strong>本页是基础对照教学；目前项目未提供完整五线谱或 MusicXML/MIDI 与简谱的互转工具。</p>
@@ -365,7 +365,7 @@ export const ClassroomHarmonicaPage: React.FC = () => (
       <p>下方工具可以在“试听”和“练习”之间切换，支持选择内置练习、我的曲谱或曲库曲目（例如示例曲谱里的公版儿歌）。练习模式会请求麦克风权限，只在本机分析音高。</p>
       <div className="classroom-instrument-tool-wrap">
         <div id="instrument-classroom-root" data-instrument="harmonica">
-          <p><a href="/#/labs/instruments">在实验室打开口琴跟谱工具</a></p>
+          <p><a href="/labs/instruments">在实验室打开口琴跟谱工具</a></p>
         </div>
       </div>
     </section>
@@ -439,7 +439,7 @@ export const ClassroomXiaoPage: React.FC = () => (
       <p>下方工具支持试听、练习、选择内置示例或我的曲谱；练习模式会请求麦克风权限，只在本机分析音高。</p>
       <div className="classroom-instrument-tool-wrap">
         <div id="instrument-classroom-root" data-instrument="xiao">
-          <p><a href="/#/labs/instruments">在实验室打开洞箫跟谱工具</a></p>
+          <p><a href="/labs/instruments">在实验室打开洞箫跟谱工具</a></p>
         </div>
       </div>
     </section>

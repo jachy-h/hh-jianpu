@@ -287,7 +287,7 @@ export const InstrumentClassroomTool: React.FC<{
         </div>
         <p className="instrument-follow-tuning-note">{formatFollowTuningDetail(tuning)}</p>
         {!practicing && <div className="instrument-follow-notices">
-          {directoryError && <p role="status">{directoryError} <a href="/#/">我的谱子</a></p>}
+          {directoryError && <p role="status">{directoryError} <a href="/">我的谱子</a></p>}
           {selectedId && !chosen?.score && <p role="alert">{chosen?.error ?? '所选曲谱已不可用。'} 已显示内置练习。</p>}
           {state === 'error' && <p role="alert">试听未开始，请检查音频或网络后重试。</p>}
         </div>}

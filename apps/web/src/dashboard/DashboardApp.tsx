@@ -42,6 +42,8 @@ import {
 import { dashboardText as copy } from './dashboardConfig.js';
 import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart } from './DashboardCharts.js';
 import { ProductAnalyticsSection } from './ProductAnalyticsSection.js';
+import { SiteTrafficInsights } from './SiteTrafficInsights.js';
+import type { SiteUsageInsights } from './siteInsights.js';
 import {
   buildDailyUsageSeries,
   buildSiteChartPoints,
@@ -84,8 +86,12 @@ function formatPeriodChartLabel(
   return `${pad(start.getMonth() + 1)}/${pad(start.getDate())}-${pad(end.getMonth() + 1)}/${pad(end.getDate())}`;
 }
 
-const SiteUsageSection: React.FC<{ readonly snapshots: readonly SiteUsageSnapshot[] }> = ({
+const SiteUsageSection: React.FC<{
+  readonly snapshots: readonly SiteUsageSnapshot[];
+  readonly insights: SiteUsageInsights | null;
+}> = ({
   snapshots,
+  insights,
 }) => {
   if (snapshots.length === 0) {
     return (
@@ -95,6 +101,7 @@ const SiteUsageSection: React.FC<{ readonly snapshots: readonly SiteUsageSnapsho
           <span className="comic-tag">{copy.siteEmptyTitle}</span>
         </div>
         <p className="comic-copy">{copy.siteEmptyDescription}</p>
+        {insights && <SiteTrafficInsights insights={insights} />}
       </section>
     );
   }
@@ -121,7 +128,7 @@ const SiteUsageSection: React.FC<{ readonly snapshots: readonly SiteUsageSnapsho
     },
   }));
   const dailySummary = dailySeries.length > 0
-    ? dailySeries.map(point => `${point.label} 新增访问 ${point.visits}、新增使用 ${point.uses}`).join('；')
+    ? dailySeries.map(point => `${point.label} 新增访客 ${point.visits}、新增有效使用 ${point.uses}`).join('；')
     : copy.chartNoData;
   const latestChangeText = history.length >= 2
     ? latestEntry.change
@@ -173,6 +180,7 @@ const SiteUsageSection: React.FC<{ readonly snapshots: readonly SiteUsageSnapsho
           </div>
         ))}
       </dl>
+      <p className="comic-hint">{copy.browserDedupNote}</p>
       {metrics.usageRatio === null && (
         <p className="comic-hint">{copy.ratioHidden}</p>
       )}
@@ -203,6 +211,7 @@ const SiteUsageSection: React.FC<{ readonly snapshots: readonly SiteUsageSnapsho
           </div>
         </div>
       </div>
+      {insights && <SiteTrafficInsights insights={insights} />}
     </section>
   );
 };
@@ -689,13 +698,13 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
           </div>
         </header>
 
+        {onlineConfig && <ProductAnalyticsSection config={onlineConfig} />}
+
         {showInitialSkeleton ? (
           <SiteUsageSkeleton />
         ) : (
-          <SiteUsageSection snapshots={state.siteSnapshots} />
+          <SiteUsageSection snapshots={state.siteSnapshots} insights={state.siteInsights} />
         )}
-
-        {onlineConfig && <ProductAnalyticsSection />}
 
         {showInitialSkeleton ? (
           <CommunityPracticeSkeleton />

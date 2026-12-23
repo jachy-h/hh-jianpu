@@ -30,8 +30,9 @@ describe('独立简谱教室页面', () => {
       expect(html, page.slug).toContain(`<link rel="canonical" href="https://hh-jianpu.jinyu.cool${page.path}" />`);
       expect(html, page.slug).toMatch(/"@type":"(LearningResource|CollectionPage)"/);
       expect(html, page.slug).toContain('<h1>');
-      expect(html, page.slug).toContain('href="/#/score"');
-      expect(html, page.slug).toContain('href="/#/labs"');
+      expect(html, page.slug).toContain('href="/score"');
+      expect(html, page.slug).toContain('href="/labs"');
+      expect(html, page.slug).not.toContain('href="/#/');
       expect(html, page.slug).toContain('<script type="module" src="/classroom-assets/classroom.js"></script>');
       expect(html, page.slug).toContain('<link rel="stylesheet" href="/classroom-assets/classroom.css" />');
       expect(html, page.slug).toContain('classroom-site');
@@ -77,7 +78,7 @@ describe('独立简谱教室页面', () => {
     const staff = pageMarkup('staff');
     expect(staff).toContain('固定高音谱表');
     expect(staff).toContain('音名与简谱数字');
-    expect(staff).toContain('/#/labs/staff');
+    expect(staff).toContain('/labs/staff');
 
     const harmonica = pageMarkup('harmonica');
     expect(harmonica).toContain('12 孔半音阶口琴');

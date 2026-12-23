@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { resolveRouteSeo } from '../seoConfig';
+import { canonicalUrlForPath, resolveRouteSeo } from '../seoConfig';
 
 const setMetaContent = (name: string, content: string): void => {
   let meta = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
@@ -22,20 +22,35 @@ const setPropertyContent = (property: string, content: string): void => {
   meta.content = content;
 };
 
+const setCanonical = (href: string): void => {
+  let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'canonical';
+    document.head.appendChild(link);
+  }
+  link.href = href;
+};
+
 /**
- * 在 HashRouter 下同步当前路由的 title 与描述元信息。
- * 不修改可见页面；只影响浏览器标签页、分享预览和后续可抓取页面迁移。
+ * 在真实路径路由下同步当前页面的 title、描述与 canonical 元信息。
+ * 不修改可见页面；只影响浏览器标签页、分享预览和搜索引擎抓取。
  */
 export const RouteMetadata: React.FC = () => {
   const location = useLocation();
   const seo = resolveRouteSeo(location.pathname);
+  const canonical = canonicalUrlForPath(location.pathname);
 
   useEffect(() => {
     document.title = seo.title;
     setMetaContent('description', seo.description);
     setPropertyContent('og:title', seo.title);
     setPropertyContent('og:description', seo.description);
-  }, [seo]);
+    setPropertyContent('og:url', canonical);
+    setMetaContent('twitter:title', seo.title);
+    setMetaContent('twitter:description', seo.description);
+    setCanonical(canonical);
+  }, [seo, canonical]);
 
   return null;
 };

@@ -1,10 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { getCommunityClient } from '../services/communityScores';
 import { productAnalyticsLabel as label, productDashboardText as copy } from './productAnalyticsCopy';
-import { readProductAnalyticsReport, type ProductAnalyticsReport, type ProductBreakdownRow, type ProductRate } from './productAnalyticsReport';
-import { DASHBOARD_REFRESH_INTERVAL_MS } from './onlineStats';
+import {
+  PUBLIC_PRODUCT_ANALYTICS_REPORT_RPC,
+  readProductAnalyticsReport,
+  type ProductAnalyticsReport,
+  type ProductBreakdownRow,
+  type ProductRate,
+} from './productAnalyticsReport';
+import { DASHBOARD_REFRESH_INTERVAL_MS, fetchPublicRpc, type OnlineStatsConfig } from './onlineStats';
 
-type Status = 'idle' | 'loading' | 'anonymous' | 'denied' | 'error' | 'ready';
+type Status = 'loading' | 'error' | 'ready';
 
 const numberFormat = new Intl.NumberFormat('zh-CN');
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'medium', timeStyle: 'short' });
@@ -51,9 +56,33 @@ const ProductRows: React.FC<{
   );
 };
 
-const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }> = ({ report }) => (
+const SOURCE_ORDER = ['search', 'share', 'external', 'direct'] as const;
+
+const SourceSummary: React.FC<{ readonly rows?: readonly ProductBreakdownRow[] | null }> = ({ rows }) => {
+  if (rows === null) return <p className="comic-product-meta">{copy.insufficient}</p>;
+  if (!rows?.length) return <p className="comic-product-meta">—</p>;
+  const byKey = new Map(rows.map(row => [row.key, row]));
+  const ordered = [
+    ...SOURCE_ORDER.map(key => byKey.get(key) ?? { key, total: 0 }),
+    ...rows.filter(row => !(SOURCE_ORDER as readonly string[]).includes(row.key)),
+  ];
+  const total = rows.reduce((sum, row) => sum + (row.total ?? 0), 0);
+  return (
+    <dl className="comic-stats comic-product-stats comic-product-source">
+      {ordered.map(row => (
+        <div key={row.key} className="comic-stat">
+          <dt>{label(row.key)}</dt>
+          <dd>{numberFormat.format(row.total ?? 0)}</dd>
+          <small>{total > 0 ? copy.sourceShare(rate(row.total ?? 0, total)) : '—'}</small>
+        </div>
+      ))}
+    </dl>
+  );
+};
+
+export const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }> = ({ report }) => (
   <>
-    {report.startDate ? <p className="comic-product-meta">{copy.scope(report.startDate, report.endDate)}</p> : <p>{copy.empty}</p>}
+    {report.startDate ? <p className="comic-product-meta">{copy.firstObserved(report.startDate)}</p> : <p>{copy.empty}</p>}
     {report.startDate && (
       <>
         <dl className="comic-stats comic-product-stats">
@@ -61,6 +90,14 @@ const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }> = ({ 
             <dt>{copy.active}</dt>
             <dd>{report.hasFullWindow ? numberFormat.format(report.active.current) : copy.partial}</dd>
             {report.hasPriorWindow && <small>{copy.previous(numberFormat.format(report.active.previous))}</small>}
+          </div>
+          <div className="comic-stat">
+            <dt>{copy.retentionRate}</dt>
+            <dd>{!report.hasFullWindow ? copy.partial
+              : report.active.current > 0
+                ? rateWithSample({ total: report.active.current, completed: report.active.returning })
+                : '—'}</dd>
+            {report.hasFullWindow && <small>{copy.retentionRateHint}</small>}
           </div>
           <div className="comic-stat">
             <dt>{copy.activation}</dt>
@@ -77,6 +114,10 @@ const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }> = ({ 
             <dd>{report.hasFullWindow ? numberFormat.format(report.active.returning) : copy.partial}</dd>
           </div>
         </dl>
+        <div className="comic-product-group">
+          <h3>{copy.sourceSummary}</h3>
+          <SourceSummary rows={report.acquisition.source} />
+        </div>
         <div className="comic-product-group">
           <h3>{copy.acquisition}</h3>
           <div className="comic-product-columns">
@@ -128,108 +169,64 @@ const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }> = ({ 
         </div>
       </>
     )}
-    <div className="comic-product-group">
-      <h3>{copy.quality}</h3>
-      <dl className="comic-product-quality">
-        <div><dt>{copy.generated}</dt><dd>{dateFormat.format(new Date(report.generatedAt))}</dd></div>
-        <div><dt>{copy.rule}</dt><dd>v{report.version}</dd></div>
-        <div><dt>{copy.delayed}</dt><dd>{numberFormat.format(report.quality.delayed)}</dd></div>
-        <div><dt>{copy.duplicates}</dt><dd>{numberFormat.format(report.quality.duplicates)}</dd></div>
-        <div><dt>{copy.rejected}</dt><dd>{numberFormat.format(report.quality.rejected)}</dd></div>
-      </dl>
-      <p className="comic-product-meta">{copy.threshold}</p>
-    </div>
   </>
 );
 
-export const ProductAnalyticsSection: React.FC = () => {
-  const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState<Status>('idle');
+export const ProductAnalyticsSection: React.FC<{ readonly config: OnlineStatsConfig }> = ({ config }) => {
+  const [status, setStatus] = useState<Status>('loading');
   const [report, setReport] = useState<ProductAnalyticsReport | null>(null);
 
   useEffect(() => {
-    if (!open) return;
     let disposed = false;
     let request = 0;
     let controller: AbortController | undefined;
-    let lastUser: string | undefined;
-    let cleanup: (() => void) | undefined;
-    setStatus('loading');
-
-    void getCommunityClient().then(client => {
-      if (disposed) return;
-      const load = async () => {
-        const id = ++request;
-        controller?.abort();
-        const active = new AbortController();
-        controller = active;
-        const deadline = window.setTimeout(() => active.abort(), 15_000);
-        try {
-          const { data, error: sessionError } = await client.auth.getSession();
-          if (sessionError) throw sessionError;
-          if (disposed || id !== request) return;
-          const user = data.session?.user.id;
-          if (lastUser !== user) setReport(null);
-          lastUser = user;
-          if (!user) {
-            setStatus('anonymous');
-            return;
-          }
-          const { data: payload, error, status: responseStatus } = await client.rpc('get_product_analytics_report').abortSignal(active.signal);
-          if (disposed || id !== request) return;
-          if (error?.code === '42501' || responseStatus === 401 || responseStatus === 403) {
-            setReport(null);
-            setStatus('denied');
-            return;
-          }
-          if (error || active.signal.aborted) throw error ?? new Error('Aborted');
-          setReport(readProductAnalyticsReport(payload));
-          setStatus('ready');
-        } catch {
-          if (!disposed && id === request) setStatus('error');
-        } finally {
-          window.clearTimeout(deadline);
-        }
-      };
-      const { data: auth } = client.auth.onAuthStateChange((event, session) => {
-        if (event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') return;
-        if (lastUser !== session?.user.id) {
-          request++;
-          controller?.abort();
-          setReport(null);
-          setStatus(session ? 'loading' : 'anonymous');
-          // Auth 锁释放后再读取会话。
-          window.setTimeout(() => { if (!disposed) void load(); }, 0);
-        }
-      });
-      void load();
-      const timer = window.setInterval(() => { void load(); }, DASHBOARD_REFRESH_INTERVAL_MS);
-      cleanup = () => {
-        auth.subscription.unsubscribe();
-        window.clearInterval(timer);
-      };
-    }).catch(() => { if (!disposed) setStatus('error'); });
-
+    const load = async () => {
+      const id = ++request;
+      controller?.abort();
+      const active = new AbortController();
+      controller = active;
+      const deadline = window.setTimeout(() => active.abort(), 15_000);
+      try {
+        const payload = await fetchPublicRpc(
+          config,
+          PUBLIC_PRODUCT_ANALYTICS_REPORT_RPC,
+          active.signal,
+          fetch,
+        );
+        if (disposed || id !== request) return;
+        setReport(readProductAnalyticsReport(payload));
+        setStatus('ready');
+      } catch {
+        if (!disposed && id === request) setStatus('error');
+      } finally {
+        window.clearTimeout(deadline);
+      }
+    };
+    void load();
+    const timer = window.setInterval(() => { void load(); }, DASHBOARD_REFRESH_INTERVAL_MS);
     return () => {
       disposed = true;
       controller?.abort();
-      cleanup?.();
+      window.clearInterval(timer);
     };
-  }, [open]);
+  }, [config]);
 
-  const message = status === 'loading' ? copy.loading : status === 'anonymous' ? copy.signIn
-    : status === 'denied' ? copy.denied : status === 'error' ? report ? copy.stale : copy.failure
-        : status === 'ready' && !report ? copy.empty
-          : report && Date.now() - Date.parse(report.generatedAt) > 2 * 60 * 60 * 1000 ? copy.stale : null;
+  const message = status === 'loading' ? copy.loading
+    : status === 'error' ? report ? copy.stale : copy.failure
+      : !report ? copy.empty
+        : Date.now() - Date.parse(report.generatedAt) > 2 * 60 * 60 * 1000 ? copy.stale : null;
 
   return (
     <section aria-labelledby="product-analytics-heading" className="comic-panel comic-panel--compact">
       <div className="comic-panel-head">
         <h2 id="product-analytics-heading" className="comic-panel-title">{copy.title}</h2>
-        {!open && <button type="button" className="comic-button comic-button--secondary" onClick={() => setOpen(true)}>{copy.open}</button>}
+        {report && (
+          <p className="comic-panel-meta">
+            {copy.latest(report.endDate, dateFormat.format(new Date(report.generatedAt)))}
+          </p>
+        )}
       </div>
       {message && <p role="status" className="comic-copy">{message}</p>}
-      {status === 'anonymous' && <a href="/#/" className="comic-button comic-button--secondary">{copy.home}</a>}
       {report && <ProductReport report={report} />}
     </section>
   );

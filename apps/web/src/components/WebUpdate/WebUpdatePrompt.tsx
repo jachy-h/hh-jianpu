@@ -6,7 +6,7 @@ import { useWebUpdate } from '../../hooks/useWebUpdate';
 
 /**
  * Web 端版本更新提示。
- * 只提示，不自动刷新；刷新会保留当前 hash 路由，并绕过 index.html 的缓存。
+ * 只提示，不自动刷新；刷新会保留当前路径，并绕过 index.html 的缓存。
  */
 const WebUpdatePrompt: React.FC = () => {
   const { latest, isVisible, dismiss, reload } = useWebUpdate();

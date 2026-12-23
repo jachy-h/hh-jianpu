@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect } from 'react';
-import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import MyScoresPage from './pages/MyScoresPage';
 import WebUpdatePrompt from './components/WebUpdate/WebUpdatePrompt';
 import PracticeMergePrompt from './components/CommunityScores/PracticeMergePrompt';
@@ -12,6 +12,7 @@ import { RouteMetadata } from './components/RouteMetadata';
 import { scheduleIdleAfterPaint } from './utils/scheduleAfterPaint';
 import { recordSiteUsageVisit, retryPendingSiteUsage } from './services/communityUsageStats';
 import { listenForProductAnalytics, setProductAnalyticsRoute } from './services/productAnalytics';
+import { listenForSiteAnalytics, recordSitePageView, retryPendingSiteAnalytics } from './services/siteAnalytics';
 import { SOLFEGE_LAB_COPY, SOLFEGE_LAB_PATH } from './features/solfege-lab/config';
 import { SINGING_COPY, SINGING_LAB_PATH } from './features/singing-lab/config';
 
@@ -46,6 +47,13 @@ const LegacyEditRedirect: React.FC = () => {
   return <Navigate to={{ pathname: target, search: location.search }} replace state={location.state} />;
 };
 
+const SiteAnalyticsObserver: React.FC = () => {
+  const { pathname } = useLocation();
+  useEffect(listenForSiteAnalytics, []);
+  useEffect(() => { recordSitePageView(pathname); }, [pathname]);
+  return null;
+};
+
 const ProductAnalyticsObserver: React.FC = () => {
   const { pathname } = useLocation();
   useEffect(listenForProductAnalytics, []);
@@ -58,7 +66,11 @@ const App: React.FC = () => {
   useEffect(() => {
     void recordSiteUsageVisit();
     retryPendingSiteUsage();
-    const handleOnline = () => retryPendingSiteUsage();
+    retryPendingSiteAnalytics();
+    const handleOnline = () => {
+      retryPendingSiteUsage();
+      retryPendingSiteAnalytics();
+    };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
   }, []);
@@ -94,8 +106,9 @@ const App: React.FC = () => {
   }), []);
 
   return (
-    <HashRouter>
+    <BrowserRouter>
       <RouteMetadata />
+      <SiteAnalyticsObserver />
       <ProductAnalyticsObserver />
       <Routes>
         {/* 首页：我的谱子列表 */}
@@ -137,7 +150,7 @@ const App: React.FC = () => {
       </Routes>
       <PracticeMergePrompt />
       <WebUpdatePrompt />
-    </HashRouter>
+    </BrowserRouter>
   );
 };
 

@@ -28,6 +28,17 @@ end;
 $$;
 reset role;
 
+set local role anon;
+do $$
+declare
+  public_report jsonb;
+begin
+  public_report := public.get_public_product_analytics_report();
+  assert public_report is null or public_report->>'version' = '1', '匿名角色没有读到公开快照';
+end;
+$$;
+reset role;
+
 do $$
 declare
   browser_key bytea := product_analytics.browser_key('5be4046d-ad6f-4bd9-805c-d45b79890d02');
@@ -91,8 +102,33 @@ begin
   result := product_analytics.build_report(day - 4);
   assert (result #>> '{activation,total}')::integer = 20, '首用分母批次错误';
   assert (result #>> '{activation,completed}')::integer = 20, '首用成功分子错误';
+
+  insert into product_analytics.reports (end_day, generated_at, payload)
+  values (day - 7, now_at, product_analytics.build_report(day - 7)),
+    (day, now_at, product_analytics.build_report(day));
 end;
 $$;
+
+set local role anon;
+do $$
+declare
+  report jsonb := public.get_public_product_analytics_report();
+begin
+  assert report->>'version' = '1', '公开快照版本错误';
+  assert report->>'endDate' = '2039-11-18', '公开快照不是最新结算日期';
+  assert report->>'generatedAt' is not null, '公开快照缺少聚合时间';
+  assert report->'previous' is not null, '公开快照缺少上一周期对比';
+  assert report #> '{acquisition,device}' = 'null'::jsonb, '公开快照泄露了小样本细分';
+  assert report #>> '{active,current}' = '20', '公开快照有效使用人数错误';
+  assert not has_schema_privilege('anon', 'product_analytics', 'USAGE'), '访客可访问私有 schema';
+  begin
+    perform 1 from product_analytics.reports;
+    raise exception '访客可直接读取私有快照表';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+reset role;
 
 insert into auth.users (id, email, raw_app_meta_data)
 values ('08bc1193-4503-47ae-8e5e-c691dc10c075', 'analytics-test@example.invalid', '{}'::jsonb);
@@ -102,6 +138,7 @@ set local role authenticated;
 do $$
 begin
   perform set_config('request.jwt.claim.sub', '7aaa5849-e104-43a4-94ed-91b17bf5f8d0', true);
+  assert public.get_public_product_analytics_report()->>'version' = '1', '普通登录角色没有读到公开快照';
   begin
     perform public.get_product_analytics_report();
     raise exception '普通登录角色读到了维护者看板';
@@ -109,6 +146,7 @@ begin
   end;
   perform set_config('request.jwt.claim.sub', '08bc1193-4503-47ae-8e5e-c691dc10c075', true);
   assert public.get_product_analytics_report()->>'version' = '1', '维护者没有读到快照';
+  assert public.get_public_product_analytics_report() = public.get_product_analytics_report(), '公开与维护者快照不一致';
 end;
 $$;
 

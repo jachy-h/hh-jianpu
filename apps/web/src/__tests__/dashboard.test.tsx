@@ -4,12 +4,15 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import DashboardApp from '../dashboard/DashboardApp';
 import { AnimatedNumber } from '../dashboard/AnimatedNumber';
+import { ProductReport } from '../dashboard/ProductAnalyticsSection';
+import type { ProductAnalyticsReport } from '../dashboard/productAnalyticsReport';
 import { buildCommunityReportPeriods } from '../dashboard/communityPeriods';
 import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart } from '../dashboard/DashboardCharts';
-import { buildDailyUsageSeries, buildSiteChartPoints } from '../dashboard/dashboardSeries';
+import { buildDailyUsageSeries, buildSiteChartPoints, placeChartTooltip } from '../dashboard/dashboardSeries';
 import type { DashboardState } from '../dashboard/dashboardModel';
 import type { CommunityPracticeExportFile } from '../practiceReport/communityExport';
 import type { SiteUsageSnapshot } from '../practiceReport/siteUsage';
+import type { SiteUsageInsights } from '../dashboard/siteInsights';
 
 const SITE_SNAPSHOTS: readonly SiteUsageSnapshot[] = [
   {
@@ -44,8 +47,45 @@ const COMMUNITY: CommunityPracticeExportFile = {
   ],
 };
 
+const SITE_INSIGHTS: SiteUsageInsights = {
+  version: 1,
+  startDate: '2026-12-15',
+  endDate: '2026-12-21',
+  days: Array.from({ length: 7 }, (_, index) => ({
+    date: `2026-12-${15 + index}`,
+    pageviews: index + 1,
+    visits: index,
+    visitors: index,
+  })),
+  summary: {
+    pageviews: 28,
+    visits: 21,
+    visitors: 15,
+    bounceRate: { visits: 21, bounces: 1 },
+    averageDurationSeconds: 75.5,
+    pages: [{ key: 'home', total: 20 }, { key: 'editor', total: 8 }],
+    sources: [{ key: 'search', total: 21 }],
+    utmSources: [{ key: 'newsletter', total: 21 }],
+    utmMediums: [],
+    utmCampaigns: [],
+    devices: [{ key: 'desktop', total: 21 }],
+    browsers: [{ key: 'chrome', total: 21 }],
+    os: [{ key: 'macos', total: 21 }],
+    screens: [{ key: 'gt1024', total: 21 }],
+    languages: [{ key: 'zh', total: 21 }],
+  },
+  vitals: {
+    LCP: { samples: 21, p75: 1200 },
+    INP: { samples: 21, p75: 80 },
+    CLS: { samples: 21, p75: 0.02 },
+    FCP: { samples: 21, p75: 500 },
+    TTFB: { samples: 21, p75: 200 },
+  },
+};
+
 const POPULATED_STATE: DashboardState = {
   siteSnapshots: SITE_SNAPSHOTS,
+  siteInsights: SITE_INSIGHTS,
   community: COMMUNITY,
 };
 
@@ -91,11 +131,62 @@ describe('开发者看板界面', () => {
     expect(html).not.toContain('暂无社区公开汇总');
     expect(html).not.toContain('在线统计');
     expect(html).not.toContain('developer-online-heading');
-    expect(html).toContain('查看维护者统计');
+    expect(html).toContain('正在读取产品统计…');
+    expect(html).not.toContain('请先在主站');
+    expect(html.indexOf('product-analytics-heading')).toBeLessThan(html.indexOf('data-dashboard-loading-section="site"'));
     expect(html).not.toContain('读取中…');
     expect(html).not.toContain('刷新数据');
     expect(html).not.toContain('清空视图');
     expect(html).not.toContain('data-dashboard-online-refresh');
+  });
+
+  it('产品使用概览展示留存率并移除底部数据状态区', () => {
+    const report: ProductAnalyticsReport = {
+      version: 1,
+      startDate: '2026-12-01',
+      endDate: '2026-12-20',
+      generatedAt: '2026-12-23T05:40:00.000Z',
+      hasFullWindow: true,
+      hasPriorWindow: true,
+      hasActivationWindow: true,
+      hasRetentionWindow: true,
+      active: { current: 40, previous: 30, returning: 10 },
+      activation: { total: 20, completed: 10 },
+      retention: { total: 20, completed: 5 },
+      previous: null,
+      retentionWeeks: [],
+      firstTasks: [],
+      acquisition: {
+        source: [
+          { key: 'search', total: 50, entered: 40, completed: 20 },
+          { key: 'share', total: 25, entered: 20, completed: 10 },
+          { key: 'external', total: 15, entered: 10, completed: 5 },
+          { key: 'direct', total: 10, entered: 8, completed: 4 },
+        ],
+      },
+      tasks: [],
+      taskDevices: {},
+      reasons: {},
+      durations: {},
+      features: [],
+    };
+    const html = renderToStaticMarkup(<ProductReport report={report} />);
+    expect(html).toContain('留存率');
+    expect(html).toContain('25.0%（10/40）');
+    expect(html).toContain('近 7 日有效使用访客');
+    expect(html).toContain('次周留存率');
+    expect(html).toContain('回访访客');
+    expect(html).toContain('回访使用 ÷ 近 7 日有效使用');
+    expect(html).toContain('来源统计');
+    expect(html).toContain('占比 50.0%');
+    expect(html).toContain('占比 25.0%');
+    expect(html.indexOf('来源统计')).toBeLessThan(html.indexOf('到访与承接'));
+    expect(html).not.toContain('数据状态');
+    expect(html).not.toContain('统计规则');
+    expect(html).not.toContain('迟到记录');
+    expect(html).not.toContain('重复记录');
+    expect(html).not.toContain('拒绝记录');
+    expect(html).not.toContain('细分样本少于 20 时隐藏');
   });
 
   it('数字组件在静态渲染显示目标值，浏览器加载完成后再执行递增动画', () => {
@@ -121,14 +212,26 @@ describe('开发者看板界面', () => {
     expect(html).not.toContain('截至 2026-12-20');
     expect(html).not.toContain('统计起点 2026-12-01');
     expect(html).toMatch(/<div class="comic-panel-head comic-panel-head--meta"><h2[^>]*>社区练习<\/h2><p class="comic-panel-meta">2025-12-22 至 2026-12-20/);
-    expect(html).toContain('累计访问浏览器数');
-    expect(html).toContain('累计使用浏览器数');
-    expect(html).toContain('当天首次使用浏览器数');
+    expect(html).toContain('累计访客');
+    expect(html).toContain('有效使用访客');
+    expect(html).toContain('当日新增有效使用访客');
+    expect(html).toContain('以上指标按浏览器去重，同一浏览器只计一次。');
     expect(html).toContain('120');
     expect(html).toContain('25.0%');
     expect(html).toContain('data-dashboard-count-up="120"');
     expect(html).toContain('data-dashboard-count-up="0.25"');
-    expect(html).toContain('区间 2026-12-19 至 2026-12-20（1 天）访问 +20 个浏览器 · 使用 +5 个浏览器');
+    expect(html).toContain('区间 2026-12-19 至 2026-12-20（1 天）访客 +20 个 · 有效使用 +5 个');
+    expect(html).toContain('近 7 日访问概览');
+    expect(html).toContain('浏览量');
+    expect(html).toContain('访问次数');
+    expect(html).toContain('跳出率');
+    expect(html).toContain('4.8%（1/21）');
+    expect(html).toContain('平均停留时长');
+    expect(html).toContain('1 分 16 秒');
+    expect(html).toContain('Web Vitals');
+    expect(html).toContain('1200 ms');
+    expect(html).toContain('0.020');
+    expect(html).toContain('样本 21');
     expect(html).toContain('data-comic-line-chart');
     expect(html).toContain('data-comic-bar-chart');
     expect(html).toContain('data-comic-hbar-chart');
@@ -192,8 +295,8 @@ describe('看板图表与开发者鼓励', () => {
     ]);
     const daily = buildDailyUsageSeries(SITE_SNAPSHOTS);
     expect(daily).toEqual([
-      { key: '2026-12-19', label: '12/19 周六', visits: 100, uses: 25, ariaLabel: '12/19 周六：新增访问 100 个浏览器，新增使用 25 个浏览器' },
-      { key: '2026-12-20', label: '12/20 周日', visits: 20, uses: 5, ariaLabel: '12/20 周日：新增访问 20 个浏览器，新增使用 5 个浏览器' },
+      { key: '2026-12-19', label: '12/19 周六', visits: 100, uses: 25, ariaLabel: '12/19 周六：新增访客 100 个，新增有效使用 25 个' },
+      { key: '2026-12-20', label: '12/20 周日', visits: 20, uses: 5, ariaLabel: '12/20 周日：新增访客 20 个，新增有效使用 5 个' },
     ]);
   });
 
@@ -208,9 +311,9 @@ describe('看板图表与开发者鼓励', () => {
     expect(line).toContain('comic-chart-guide');
     expect(line).toContain('role="tooltip"');
     expect(line).toContain('2026-12-19 周六');
-    expect(line).toContain('累计访问 100 个浏览器');
-    expect(line).toContain('累计使用 25 个浏览器');
-    expect(line).toContain('累计使用占比 25.0%');
+    expect(line).toContain('累计访客 100 个');
+    expect(line).toContain('有效使用访客 25 个');
+    expect(line).toContain('访问转使用率 25.0%');
 
     const bars = renderToStaticMarkup(
       <ComicBarChart
@@ -266,6 +369,13 @@ describe('看板图表与开发者鼓励', () => {
     expect(hbars).toContain('练习 5 遍');
   });
 
+  it('柱状图浮层贴近鼠标并限制在图表容器内', () => {
+    expect(placeChartTooltip(400, 200, 100, 100, 120, 60)).toEqual({ left: 112, top: 70 });
+    expect(placeChartTooltip(400, 200, 350, 10, 120, 60)).toEqual({ left: 218, top: 4 });
+    expect(placeChartTooltip(400, 200, 10, 190, 120, 60)).toEqual({ left: 22, top: 136 });
+    expect(placeChartTooltip(180, 120, 90, 60, 200, 80)).toEqual({ left: 4, top: 20 });
+  });
+
   it('看板文字字号不小于 12px', () => {
     const css = readFileSync(new URL('../dashboard/dashboard.css', import.meta.url), 'utf8');
     const sizes = [...css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)].map(match => Number(match[1]));
@@ -280,6 +390,8 @@ describe('看板图表与开发者鼓励', () => {
     expect(css).toMatch(/\.comic-bars-wrap\s*\{[^}]*min-width:\s*0/);
     expect(css).toMatch(/\.comic-bars\.comic-bars--compact\s*\{[^}]*overflow-x:\s*hidden/);
     expect(css).toMatch(/\.comic-bars--compact \.comic-bar-item\s*\{[^}]*flex:\s*1 1 0[^}]*min-width:\s*0/);
+
+    expect(css).toMatch(/\.comic-bar-tooltip,\s*\.comic-hbar-tooltip\s*\{[^}]*transform:\s*none/);
 
     const items = Array.from({ length: 31 }, (_, index) => ({
       key: `2026-12-${String(index + 1).padStart(2, '0')}`,

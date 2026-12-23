@@ -57,8 +57,32 @@ export function buildDailyUsageSeries(
       label,
       visits,
       uses,
-      ariaLabel: `${label}：新增访问 ${visits} 个浏览器，新增使用 ${uses} 个浏览器`,
+      ariaLabel: `${label}：新增访客 ${visits} 个，新增有效使用 ${uses} 个`,
     };
   });
+}
+
+/** 将柱状图/条形图的浮层放在鼠标旁边，并限制在图表容器内，靠近边缘时自动换到另一侧。 */
+export function placeChartTooltip(
+  wrapWidth: number,
+  wrapHeight: number,
+  pointerX: number,
+  pointerY: number,
+  tooltipWidth: number,
+  tooltipHeight: number,
+): { readonly left: number; readonly top: number } {
+  const gap = 12;
+  const margin = 4;
+  const maxLeft = Math.max(margin, wrapWidth - tooltipWidth - margin);
+  const rightLeft = pointerX + gap;
+  const leftLeft = pointerX - gap - tooltipWidth;
+  const left = rightLeft <= maxLeft
+    ? Math.max(margin, rightLeft)
+    : leftLeft >= margin
+      ? leftLeft
+      : Math.min(Math.max(rightLeft, margin), maxLeft);
+  const maxTop = Math.max(margin, wrapHeight - tooltipHeight - margin);
+  const top = Math.min(Math.max(pointerY - tooltipHeight / 2, margin), maxTop);
+  return { left, top };
 }
 

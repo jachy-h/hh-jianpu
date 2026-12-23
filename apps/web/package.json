@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build --config vite.classroom.config.ts && pnpm run build:dashboard && node ../../scripts/embed-dashboard.mjs && node --import tsx scripts/generate-classroom.mjs",
+    "build": "tsc -b && vite build && vite build --config vite.classroom.config.ts && vite build --config vite.scores.config.ts && pnpm run build:dashboard && node ../../scripts/embed-dashboard.mjs && node --import tsx scripts/generate-classroom.mjs && node --import tsx scripts/generate-scores.mjs && node --import tsx scripts/generate-app-shells.mjs",
     "build:dashboard": "vite build --config vite.dashboard.config.ts",
     "preview": "vite preview",
     "lint": "eslint src/",
@@ -45,6 +45,7 @@
     "tailwind-merge": "^2.6.2",
     "tone": "^15.0.4",
     "vexflow": "^5.11.0",
+    "web-vitals": "^6.2.3",
     "zustand": "^4.5.0"
   },
   "devDependencies": {

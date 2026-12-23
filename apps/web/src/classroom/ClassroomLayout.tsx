@@ -34,8 +34,8 @@ export const ClassroomLayout: React.FC<ClassroomLayoutProps> = ({ currentSlug, c
             {item.label}
           </a>
         ))}
-        <a className="classroom-nav-utility" href="/#/labs">实验室</a>
-        <a className="classroom-nav-utility" href="/#/score">打开编辑器</a>
+        <a className="classroom-nav-utility" href="/labs">实验室</a>
+        <a className="classroom-nav-utility" href="/score">打开编辑器</a>
       </nav>
       <ClassroomHudMount />
     </header>
@@ -46,8 +46,8 @@ export const ClassroomLayout: React.FC<ClassroomLayoutProps> = ({ currentSlug, c
       <p>简谱教室目前放在实验室阶段，内容与示例会持续补充。</p>
       <nav aria-label="页脚链接">
         <a href="/classroom/">教室首页</a>
-        <a href="/#/labs">返回实验室</a>
-        <a href="/#/help">使用帮助</a>
+        <a href="/labs">返回实验室</a>
+        <a href="/help">使用帮助</a>
         <a href="/">哈哈简谱首页</a>
       </nav>
     </footer>
@@ -58,7 +58,7 @@ export const ClassroomBreadcrumb: React.FC<{ readonly label?: string }> = ({ lab
   <nav className="classroom-breadcrumb" aria-label="面包屑">
     <a href="/">首页</a>
     <span aria-hidden="true">/</span>
-    <a href="/#/labs">实验室</a>
+    <a href="/labs">实验室</a>
     <span aria-hidden="true">/</span>
     <a href="/classroom/">简谱教室</a>
     {label && (
@@ -84,7 +84,7 @@ export const ClassroomDemo: React.FC<{
       </figcaption>
       <pre><code>{demo.source}</code></pre>
       <div className="classroom-demo-slot" data-demo-id={demoId}>
-        <a href="/#/score">在编辑器中打开示例</a>
+        <a href="/score">在编辑器中打开示例</a>
       </div>
     </figure>
   );
