@@ -8,6 +8,8 @@ import { ProductReport } from '../dashboard/ProductAnalyticsSection';
 import type { ProductAnalyticsReport } from '../dashboard/productAnalyticsReport';
 import { buildCommunityReportPeriods } from '../dashboard/communityPeriods';
 import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart } from '../dashboard/DashboardCharts';
+import { resolveActiveTocItem } from '../dashboard/dashboardTocModel';
+import { getDashboardTocItems } from '../dashboard/dashboardConfig';
 import { buildDailyUsageSeries, buildSiteChartPoints, placeChartTooltip } from '../dashboard/dashboardSeries';
 import type { DashboardState } from '../dashboard/dashboardModel';
 import type { CommunityPracticeExportFile } from '../practiceReport/communityExport';
@@ -111,6 +113,13 @@ describe('开发者看板界面', () => {
     expect(html).not.toContain('等级');
     expect(html).not.toContain('经验条');
     expect(html).not.toContain('42 遍');
+    expect(html).toContain('data-dashboard-toc');
+    expect(html).toContain('aria-label="看板目录"');
+    expect(html).toContain('aria-label="目录"');
+    expect(html).toContain('href="#developer-site-heading"');
+    expect(html).toContain('href="#developer-community-heading"');
+    expect(html).not.toContain('href="#product-analytics-heading"');
+    expect(html.match(/aria-current="location"/g)).toHaveLength(1);
   });
 
   it('已配置在线统计时首屏在页头右上角显示加载状态且不再提供手动操作按钮', () => {
@@ -138,6 +147,9 @@ describe('开发者看板界面', () => {
     expect(html).not.toContain('刷新数据');
     expect(html).not.toContain('清空视图');
     expect(html).not.toContain('data-dashboard-online-refresh');
+    expect(html).toContain('href="#product-analytics-heading"');
+    expect(html).toContain('href="#developer-site-heading"');
+    expect(html).toContain('href="#developer-community-heading"');
   });
 
   it('产品使用概览展示留存率并移除底部数据状态区', () => {
@@ -408,4 +420,39 @@ describe('看板图表与开发者鼓励', () => {
     expect(html).toContain('>31</span>');
   });
 
+});
+
+describe('看板悬浮目录', () => {
+  it('按是否配置在线统计过滤目录项', () => {
+    expect(getDashboardTocItems(false).map(item => item.id)).toEqual([
+      'developer-site-heading',
+      'developer-community-heading',
+    ]);
+    expect(getDashboardTocItems(true).map(item => item.id)).toEqual([
+      'product-analytics-heading',
+      'developer-site-heading',
+      'developer-community-heading',
+    ]);
+  });
+
+  it('按滚动位置高亮当前区块并在页面底部选中最后一项', () => {
+    const entries = [
+      { id: 'a', top: -200 },
+      { id: 'b', top: 80 },
+      { id: 'c', top: 500 },
+    ];
+    expect(resolveActiveTocItem([], 200, false)).toBeNull();
+    expect(resolveActiveTocItem(entries, 200, false)).toBe('b');
+    expect(resolveActiveTocItem(entries, 40, false)).toBe('a');
+    expect(resolveActiveTocItem(entries, 200, true)).toBe('c');
+  });
+
+  it('目录在窄屏折叠为按钮、宽屏常驻并保留顶部安全区', () => {
+    const css = readFileSync(new URL('../dashboard/dashboard.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.comic-toc\s*\{[^}]*position:\s*fixed/);
+    expect(css).toMatch(/\.comic-toc\s*\{[^}]*top:\s*max\(10px, env\(safe-area-inset-top\)\)/);
+    expect(css).toMatch(/\.comic-toc\s*\{[^}]*right:\s*10px/);
+    expect(css).toMatch(/@media \(min-width: 1400px\)\s*\{[\s\S]*?\.comic-toc-toggle\s*\{[^}]*display:\s*none/);
+    expect(css).toMatch(/\.comic-toc\.is-open \.comic-toc-panel\s*\{[^}]*display:\s*block/);
+  });
 });

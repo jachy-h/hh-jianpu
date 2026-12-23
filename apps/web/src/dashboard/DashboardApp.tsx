@@ -39,8 +39,9 @@ import {
   DASHBOARD_REFRESH_INTERVAL_MS,
   type OnlineStatsConfig,
 } from './onlineStats.js';
-import { dashboardText as copy } from './dashboardConfig.js';
+import { dashboardText as copy, getDashboardTocItems } from './dashboardConfig.js';
 import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart } from './DashboardCharts.js';
+import { DashboardToc } from './DashboardToc.js';
 import { ProductAnalyticsSection } from './ProductAnalyticsSection.js';
 import { SiteTrafficInsights } from './SiteTrafficInsights.js';
 import type { SiteUsageInsights } from './siteInsights.js';
@@ -629,6 +630,10 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
   const [onlineUpdatedAt, setOnlineUpdatedAt] = useState<string | null>(null);
   const onlineRequestRef = useRef(0);
   const onlineAbortRef = useRef<AbortController | null>(null);
+  const tocItems = useMemo(
+    () => getDashboardTocItems(onlineConfig !== null),
+    [onlineConfig],
+  );
 
   const loadOnlineStats = useCallback(async () => {
     if (!onlineConfig) return;
@@ -680,6 +685,7 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
 
   return (
     <div className="comic-dashboard" data-dashboard-app="">
+      <DashboardToc items={tocItems} />
       <main className="comic-shell">
         <header className="comic-hero">
           <div className="comic-hero-main">

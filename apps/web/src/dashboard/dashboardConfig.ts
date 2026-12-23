@@ -99,4 +99,25 @@ export const dashboardText = {
   reportDailyAriaLabel: (range: string) => `${range}每日练习遍数柱状图`,
   reportDailyBarAriaLabel: (date: string, count: number) => `${date}：${count} 遍`,
   stretchDaily: '每日账号数只按日展示，不代表周去重人数。',
+  tocAriaLabel: '看板目录',
+  tocTitle: '目录',
+  tocToggle: '目录',
 } as const;
+
+export interface DashboardTocItem {
+  readonly id: string;
+  readonly label: string;
+  readonly requiresOnlineConfig?: boolean;
+}
+
+export const dashboardTocItems: readonly DashboardTocItem[] = [
+  { id: 'product-analytics-heading', label: '产品使用', requiresOnlineConfig: true },
+  { id: 'developer-site-heading', label: '站点使用' },
+  { id: 'developer-community-heading', label: '社区练习' },
+];
+
+export function getDashboardTocItems(hasOnlineConfig: boolean): readonly DashboardTocItem[] {
+  return hasOnlineConfig
+    ? dashboardTocItems
+    : dashboardTocItems.filter(item => !item.requiresOnlineConfig);
+}
