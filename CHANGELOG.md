@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 登录社区账号后，可跨设备同步个人练习日历与时长。首次合并本机历史需要确认，个人同步可独立于社区公开统计使用。
+
+### Fixed
+- 补齐生产数据库的个人练习同步迁移，恢复练习记录的上传和读取。
+
 ## [0.32.3] - 2026-12-22
 
 ### Added
