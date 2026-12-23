@@ -1,0 +1,11 @@
+哈哈简谱 · V13 合成男声 (solfege-v13.sf2)
+ACV-001 © 2025 YiChen Huang (ArchiVoice)
+Voice provided by Jonathan Huang 黃奕晨
+https://github.com/Archivoice/ACV-001
+https://github.com/Archivoice/ACV-001/releases/tag/v1.0_segment
+
+原始语料及本音源按 CC BY-SA 4.0 共享。
+https://creativecommons.org/licenses/by-sa/4.0/
+改动：使用普通话分段语料训练 V13，结合神经波形与元音采样，
+离线合成七个唱名并校音，导出 15 个 24 kHz 单声道 SoundFont 采样。
+上述署名不表示原作者对本产品的认可。

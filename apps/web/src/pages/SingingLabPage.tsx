@@ -12,7 +12,7 @@ import {
   SINGING_COPY as COPY, SINGING_LAB_DESCRIPTION, SINGING_LAB_TITLE, SINGING_PARTS,
   SINGING_SAMPLE, type SingingPart,
 } from '../features/singing-lab/config';
-import { SAMPLE_VOICES } from '../adapters/audio/solfege-samples';
+import { SAMPLE_VOICES, V13_VOICE } from '../adapters/audio/solfege-samples';
 import { TimeScoreView } from '../features/time-score/TimeScoreView';
 import { loadMyScoresForPreview, type MyScore } from '../services/myScores';
 import './labs.css';
@@ -29,7 +29,7 @@ const builtIns = [
 ];
 
 const SCORE_ANNOTATIONS = { solfege: true, rhythm: false } as const;
-const voices = [...SAMPLE_VOICES, ...SINGING_INSTRUMENTS];
+const voices = [...SAMPLE_VOICES, ...SINGING_INSTRUMENTS, V13_VOICE];
 const VOICE_OPTIONS = voices.map(({ id, label }) => ({ value: id, label }));
 
 const SingingLabPage: React.FC = () => {
@@ -165,6 +165,12 @@ const SingingLabPage: React.FC = () => {
         {errors[0] && <p className="solfege-message" role="status">第 {errors[0].position.line} 行 · {errors[0].message}</p>}
         <section className="solfege-sheet" aria-label={COPY.scoreRegion}>
           <p className="solfege-guide">{COPY.guide}</p>
+          {voice === V13_VOICE.id && (
+            <p className="solfege-guide">
+              V13 采用 ACV-001 合成男声采样，第 5、7 级唱 so、si。{' '}
+              <a className="underline" href={import.meta.env.BASE_URL + 'labs/solfege/V13.txt'} target="_blank" rel="noreferrer">音源署名与许可 · CC BY-SA 4.0</a>
+            </p>
+          )}
           {SAMPLE_VOICES.some(item => item.id === voice) && (
             <p className="solfege-guide">
               真人录音的第 5、7 级唱 so、ti，对应谱面 sol、si。首次播放会加载所选音源。{' '}

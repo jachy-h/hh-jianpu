@@ -117,7 +117,7 @@ try {
     await stop.click();
     await expect(play).toBeEnabled();
     await page.waitForFunction(() => window.singingCheck.peak() < 0.002);
-    for (const label of ['柔和人声', '电子人声', 'Jennifer · 真人女声', 'Chengu · 真人男声']) {
+    for (const label of ['柔和人声', '电子人声', 'Jennifer · 真人女声', 'Chengu · 真人男声', 'V13 · 合成男声']) {
       await chooseVoice(label);
       await play.click();
       await expect(pause).toBeEnabled();
@@ -135,7 +135,7 @@ try {
       return rows[0].source;
     }), local.source, '预览不应改写本机谱文');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    console.log(`PASS ${viewport.width}×${viewport.height}: 唱谱入口、本机谱、五音色切换、实际 G4/A4、延音/休止、暂停与停止`);
+    console.log(`PASS ${viewport.width}×${viewport.height}: 唱谱入口、本机谱、六音色切换、实际 G4/A4、延音/休止、暂停与停止`);
     await page.close();
   }
 } finally {
