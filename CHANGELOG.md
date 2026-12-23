@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.1] - 2026-12-23
+
 ### Added
 - 开发者看板新增右上角悬浮目录：宽屏常驻、窄屏收起为低对比度图标按钮，支持点击跳转与滚动高亮当前区块，样式弱化存在感并适配顶部安全区。
 
