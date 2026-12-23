@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.2] - 2026-12-23
+
 ### Added
 - 登录社区账号后，可跨设备同步个人练习日历与时长。首次合并本机历史需要确认，个人同步可独立于社区公开统计使用。
 - 简谱支持三条减时线 `///`，可输入、识别、显示和播放三十二分音符及休止符。
