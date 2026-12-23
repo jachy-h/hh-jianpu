@@ -36,6 +36,7 @@ import {
 import {
   fetchOnlineDashboardData,
   getOnlineStatsConfig,
+  DASHBOARD_REFRESH_INTERVAL_MS,
   type OnlineStatsConfig,
 } from './onlineStats.js';
 import { dashboardText as copy } from './dashboardConfig.js';
@@ -646,7 +647,11 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
   useEffect(() => {
     if (!onlineConfig) return;
     void loadOnlineStats();
+    const timer = window.setInterval(() => {
+      void loadOnlineStats();
+    }, DASHBOARD_REFRESH_INTERVAL_MS);
     return () => {
+      window.clearInterval(timer);
       onlineRequestRef.current += 1;
       onlineAbortRef.current?.abort();
     };
@@ -692,10 +697,7 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
         {showInitialSkeleton ? (
           <CommunityPracticeSkeleton />
         ) : state.community ? (
-          <CommunitySection
-            key={`${state.community.exportedAt}-${state.community.startDate}-${state.community.endDate}-${state.community.days.length}`}
-            snapshot={state.community}
-          />
+          <CommunitySection snapshot={state.community} />
         ) : (
           <section aria-labelledby="developer-community-heading" className="comic-panel comic-panel--compact">
             <div className="comic-panel-head">

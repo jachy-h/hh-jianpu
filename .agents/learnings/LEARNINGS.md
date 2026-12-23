@@ -445,3 +445,18 @@ measureStr += (needSpace ? ' ' : '') + token;
 - 来源: development
 - 关联文件: supabase/tests/community_scores.sql, supabase/tests/community_accounts.sql, supabase/migrations/20270101020000_community_score_immutable.sql
 - 标签: supabase, sql-test, community-scores, permissions, rollback
+
+---
+
+## [LRN-20261222-001] Vite transformIndexHtml 的 attrs 会二次转义 JSON 属性
+
+**状态**: resolved
+
+- `transformIndexHtml` 返回的 tag `attrs` 由 Vite 的 `serializeAttrs` 逐项 `JSON.stringify(value)` 生成 HTML 属性。不要用 `attrs['data-cf-beacon'] = JSON.stringify({ token })` 传 JSON，否则双引号会变成 `\"`，浏览器解析属性值在第一个引号处截断，Cloudflare beacon 的 `JSON.parse` 失败并因缺 token 直接 return，导致 Web Analytics 恒为 0。
+- 带引号的属性用原始 HTML 字符串注入（`transformIndexHtml(html)` 直接返回替换后的 HTML）；单引号包裹 JSON 属性值即可，并用单测校验 `data-cf-beacon` 能被 `JSON.parse`。
+- 统计脚本只在 `command === 'build'` 时注入，避免本地 Vite dev 访问污染线上统计（GoatCounter 自带 localhost 过滤，Cloudflare beacon 没有）。
+
+### 元数据
+- 来源: user_request
+- 关联文件: apps/web/vite.config.ts, apps/web/src/analyticsConfig.ts, apps/web/src/__tests__/analytics-scripts.test.ts
+- 标签: vite, transform-index-html, cloudflare-analytics, goatcounter, html-escaping

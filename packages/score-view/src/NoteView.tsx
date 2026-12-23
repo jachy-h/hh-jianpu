@@ -1,7 +1,7 @@
 import { folkLayout } from '@hh-jianpu/core';
 import React from 'react';
-import { createNoteMetrics, lineCountForBase, lineOffset, lowOctaveOffset } from '@hh-jianpu/core';
-import type { NoteElement } from '@hh-jianpu/core';
+import { compactBeamOverhang, createNoteMetrics, lineCountForBase, lineOffset, lowOctaveOffset } from '@hh-jianpu/core';
+import type { NoteElement, NotePosition } from '@hh-jianpu/core';
 import { SCORE_COLORS } from './score-colors.js';
 
 interface NoteViewProps {
@@ -13,6 +13,7 @@ interface NoteViewProps {
   isPlayed: boolean;
   beamGroup?: number;
   noteFontSize?: number;
+  compact?: NotePosition['compact'];
   onClick?: (index: number) => void;
 }
 
@@ -34,7 +35,7 @@ function getNoteDisplay(note: NoteElement): string {
   }
 }
 
-const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlayed, beamGroup, noteFontSize = 18, onClick }) => {
+const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlayed, beamGroup, noteFontSize = 18, compact, onClick }) => {
   const display = getNoteDisplay(note);
 
   // 确定样式类
@@ -75,9 +76,13 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
 
   // 倚音（装饰音）特殊渲染：小号字体，位置左上（已在 layout 中使用主音符的X坐标）
   const isGrace = note.type === 'note' && note.isGrace;
-  const fontSize = isGrace ? Math.max(10, noteFontSize - 6) : noteFontSize;
+  const fontSize = isGrace ? Math.max(10, noteFontSize - 6) : compact?.fontSize ?? noteFontSize;
   const metrics = createNoteMetrics(fontSize);
   const noteMetrics = createNoteMetrics(noteFontSize);
+  const dot = (compact && !isGrace ? metrics : noteMetrics).dot;
+  const underline = compact ? noteMetrics : metrics;
+  const underlineHalfWidth = compact ? compactBeamOverhang(compact.fontSize, true) : metrics.line.halfWidth;
+  const highlightWidth = compact?.highlightWidth ?? 28;
   const graceOffsetX = isGrace ? noteMetrics.grace.offsetX : 0;
   const graceOffsetY = isGrace ? noteMetrics.grace.offsetY : 0;
 
@@ -88,7 +93,7 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
   const lineCount = !isGrace && (note.type === 'note' || note.type === 'rest')
     ? lineCountForBase(note.duration.base)
     : 0;
-  const baseOctaveYOffset = isGrace ? metrics.octaveDot.upOffset : lowOctaveOffset(metrics, lineCount);
+  const baseOctaveYOffset = isGrace ? metrics.octaveDot.upOffset : lowOctaveOffset(underline, lineCount);
 
   // 波音折线的位置与宽度随字号缩放。
   const trillBaseY = y - metrics.trill.baseOffset;
@@ -118,11 +123,11 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
       style={{ cursor: 'pointer' }}
     >
       {/* 高亮背景 */}
-      {isActive && (
+      {isActive && highlightWidth > 0 && (
         <rect
-          x={x - 14}
+          x={x - highlightWidth / 2}
           y={y - 16}
-          width={28}
+          width={highlightWidth}
           height={28}
           rx={4}
           fill={SCORE_COLORS.activeBackground}
@@ -253,12 +258,12 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
           {Array.from({ length: lineCount }).map((_, i) => (
             <line
               key={`underline-${i}`}
-              x1={x - metrics.line.halfWidth}
-              y1={y + lineOffset(metrics, i + 1)}
-              x2={x + metrics.line.halfWidth}
-              y2={y + lineOffset(metrics, i + 1)}
+              x1={x - underlineHalfWidth}
+              y1={y + lineOffset(underline, i + 1)}
+              x2={x + underlineHalfWidth}
+              y2={y + lineOffset(underline, i + 1)}
               stroke={fillColor}
-              strokeWidth={metrics.line.strokeWidth}
+              strokeWidth={underline.line.strokeWidth}
             />
           ))}
         </>
@@ -295,17 +300,17 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
       {/* 附点 */}
       {note.type === 'note' && note.dot && (
         <circle
-          cx={x + noteMetrics.dot.offsetX}
+          cx={x + dot.offsetX}
           cy={y}
-          r={noteMetrics.dot.radius}
+          r={dot.radius}
           fill={fillColor}
         />
       )}
       {note.type === 'rest' && note.duration.dots > 0 && (
         <circle
-          cx={x + noteMetrics.dot.offsetX}
+          cx={x + dot.offsetX}
           cy={y}
-          r={noteMetrics.dot.radius}
+          r={dot.radius}
           fill={fillColor}
         />
       )}

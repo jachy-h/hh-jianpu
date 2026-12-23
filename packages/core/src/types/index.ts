@@ -34,8 +34,8 @@ export interface Metadata {
 
 // ---- 音符与时值 ----
 
-/** 基础时值：全音符=1, 二分=2, 四分=4, 八分=8, 十六分=16 */
-export type BaseDuration = 1 | 2 | 4 | 8 | 16;
+/** 基础时值：全音符=1, 二分=2, 四分=4, 八分=8, 十六分=16, 三十二分=32 */
+export type BaseDuration = 1 | 2 | 4 | 8 | 16 | 32;
 
 /** 时值 */
 export interface Duration {
@@ -251,6 +251,12 @@ export interface NotePosition {
   slurGroup?: number;
   /** 前奏组编号（渲染为小括号），相同编号的音符共享一对括号 */
   introGroup?: number;
+  /** 紧凑时值排版的局部显示度量。 */
+  compact?: {
+    readonly fontSize: number;
+    readonly highlightWidth: number;
+    readonly raisedLabel: boolean;
+  };
 }
 
 /** 边界框 */
@@ -293,12 +299,16 @@ export interface LyricsPosition {
   isGroup: boolean;
   /** 对应的音符在扁平化序列中的索引 */
   noteIndex: number;
+  /** 句读单独布置时使用的正文与句读宽度。 */
+  punctuationSpacing?: { readonly bodyWidth: number; readonly markWidth: number };
 }
 
 /** 小节渲染布局 */
 export interface MeasureLayout {
   voiceId?: VoiceId;
   height?: number;
+  /** 唱名错层时，拍号和声部名称需要额外上移的高度。 */
+  labelHeadroom?: number;
   measure: Measure;
   x: number;
   y: number;
@@ -307,7 +317,21 @@ export interface MeasureLayout {
   /** 可选的歌词位置 */
   lyrics?: LyricsPosition[];
   /** 时值排版的记谱拍数区间及其坐标原点。 */
-  timeGeometry?: { readonly startBeat: number; readonly endBeat: number; readonly originX: number; readonly pixelsPerBeat: number };
+  timeGeometry?: TimeGeometry;
+}
+
+export interface TimeAnchor {
+  readonly beat: number;
+  readonly x: number;
+}
+
+export interface TimeGeometry {
+  readonly startBeat: number;
+  readonly endBeat: number;
+  readonly originX: number;
+  /** 线性排版的比例。存在 anchors 时，此值仅表示平均拍宽。 */
+  readonly pixelsPerBeat: number;
+  readonly anchors?: readonly TimeAnchor[];
 }
 
 /** 行布局 */

@@ -13,13 +13,9 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { getPlaybackArea } from '../../services/playbackFocus';
 import type { SheetMode, TimeScoreAnnotations } from '../../services/playbackPreferences';
 import { TimeAnnotationsControl } from './TimeAnnotationsControl';
+import { LAYOUT_OPTIONS, type PlaybackLayoutMode } from '../../features/time-score/layoutOptions';
 import { STAFF_SHEET_COPY } from '../../features/staff-view/formal';
 
-const LAYOUT_OPTIONS = [
-  { value: 'natural', label: '自然排版', description: '根据内容和节奏灵活分配空间' },
-  { value: 'aligned', label: '小节对齐', description: '各行对应小节和相同拍点对齐' },
-  { value: 'time', label: '时值排版', description: '音符间距与时值成比例' },
-] as const;
 const FONT_SIZES = [
   { label: "中杯", value: 18 },
   { label: "大杯", value: 24 },
@@ -44,8 +40,8 @@ interface PlayerBarProps {
   countdownValue?: number;
   noteFontSize: number;
   respectSourceLineBreaks: boolean;
-  layoutMode: 'natural' | 'aligned' | 'time';
-  onLayoutModeChange: (mode: 'natural' | 'aligned' | 'time') => void;
+  layoutMode: PlaybackLayoutMode;
+  onLayoutModeChange: (mode: PlaybackLayoutMode) => void;
   timeAnnotations: TimeScoreAnnotations;
   onTimeAnnotationsChange: (value: TimeScoreAnnotations) => void;
   onRespectSourceLineBreaksChange: (value: boolean) => void;

@@ -7,6 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
 import { TimeScoreView } from '../features/time-score/TimeScoreView';
 import { DEFAULT_TIME_SCORE_FONT_SIZE } from '../features/time-score/config';
+import type { PlaybackLayoutMode } from '../features/time-score/layoutOptions';
 import PlayerBar from '../components/Player/PlayerBar';
 import type { RecordingControlHandle } from '../components/Player/RecordingControl';
 import { getPitchOverlayStore } from '../services/pitchOverlay';
@@ -223,7 +224,7 @@ const EditorPage: React.FC = () => {
   const countInTotal = isMetronomeActive ? Math.max(playDelay, countdownValue)
     : gapRemaining ? useStore.getState().player.getLoopGapBeats() : 0;
   const [timeAnnotations, setTimeAnnotations] = useState(loadTimeScoreAnnotations);
-  const [layoutMode, setLayoutMode] = useState<'natural' | 'aligned' | 'time'>(() =>
+  const [layoutMode, setLayoutMode] = useState<PlaybackLayoutMode>(() =>
     timeAnnotations.solfege || timeAnnotations.rhythm ? 'time' : 'natural');
   const [sheetMode, setSheetMode] = useState<SheetMode>(loadSheetMode);
   const timeJianpu = layoutMode === 'time' && sheetMode === 'jianpu';
@@ -419,14 +420,15 @@ const EditorPage: React.FC = () => {
   const handleTimeAnnotationsChange = (value: TimeScoreAnnotations) => {
     const measure = isMobile && followMode === 'manual' ? browseMeasure : currentAnchorMeasure();
     locateAt(measure ?? currentAnchorMeasure());
-    if (value.solfege || value.rhythm) setLayoutMode('time');
+    if ((value.solfege || value.rhythm) && layoutMode !== 'time') setLayoutMode('time');
     setTimeAnnotations(value);
     saveTimeScoreAnnotations(value);
   };
 
   const handleLayoutModeChange = (next: typeof layoutMode) => {
     if (next === layoutMode) return;
-    locateAt(currentAnchorMeasure());
+    const anchor = isMobile && followMode === 'manual' ? browseMeasure : null;
+    locateAt(anchor ?? currentAnchorMeasure());
     if (next !== 'time' && (timeAnnotations.solfege || timeAnnotations.rhythm)) {
       const cleared = { solfege: false, rhythm: false };
       setTimeAnnotations(cleared);

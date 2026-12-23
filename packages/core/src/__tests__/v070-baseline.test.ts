@@ -40,9 +40,9 @@ describe('v0.7.0 notation baseline', () => {
     expect(repeated.errors.some((error) => error.message.includes('双附点'))).toBe(true);
   });
 
-  it('diagnoses durations that exceed the supported sixteenth note', () => {
-    const result = parse('---\n拍号: 4/4\n---\n1/// 2 3 4 |');
-    expect(result.errors.some((error) => error.message.includes('三条及以上减时线'))).toBe(true);
+  it('diagnoses durations that exceed the supported thirty-second note', () => {
+    const result = parse('---\n拍号: 4/4\n---\n1//// 1 - - - |');
+    expect(result.errors.some((error) => error.message.includes('四条及以上减时线'))).toBe(true);
   });
 
   it('transposes the key once and preserves custom metadata and lyrics on serialization', () => {

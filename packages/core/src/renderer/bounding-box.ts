@@ -22,9 +22,10 @@ export function calculateNoteBoundingBox(
   note: NoteElement,
   fontSize: number,
   x: number,
-  y: number
+  y: number,
+  compact = false
 ): NoteBoundingBox {
-  const cacheKey = getCacheKey(note, fontSize, x, y);
+  const cacheKey = getCacheKey(note, fontSize, x, y) + (compact ? ':compact' : '');
   
   if (boundingBoxCache.has(cacheKey)) {
     return boundingBoxCache.get(cacheKey)!;
@@ -33,7 +34,9 @@ export function calculateNoteBoundingBox(
   const metrics = createNoteMetrics(fontSize);
   
   // 数字使用等宽字体，字形宽度约为字号的 0.6；升降号与数字居中组合。
-  const noteWidth = Math.max(18, fontSize * 0.65) * (note.type === 'note' && note.accidental ? 2 : 1);
+  const digitWidth = compact ? fontSize * 0.65 : Math.max(18, fontSize * 0.65);
+  const noteWidth = compact && note.type === 'tie' ? fontSize
+    : digitWidth * (note.type === 'note' && note.accidental ? 2 : 1);
   const noteHeight = fontSize;
   
   // 基础边界框（音符数字）
@@ -44,7 +47,8 @@ export function calculateNoteBoundingBox(
   
   // 处理倚音偏移（与 NoteView 共用同一套比例）
   if (note.type === 'note' && note.isGrace) {
-    const graceWidth = calculateSymbolWidth('graceNote', fontSize);
+    const graceWidth = compact ? Math.max(10, fontSize - 6) * (note.accidental ? 1.3 : 0.9)
+      : calculateSymbolWidth('graceNote', fontSize);
     left = x + metrics.grace.offsetX - graceWidth / 2;
     right = x + metrics.grace.offsetX + graceWidth / 2;
   }
@@ -72,9 +76,11 @@ export function calculateNoteBoundingBox(
   if ((note.type === 'note' || note.type === 'rest') && note.duration.base >= 8) {
     const lineCount = lineCountForBase(note.duration.base);
     // 18px 下保持原有 21.6px 的保守宽度，大字号随线段实际长度扩展。
-    const beamWidth = Math.max(21.6, metrics.line.halfWidth * 2);
-    right = Math.max(right, x + beamWidth / 2);
-    left = Math.min(left, x - beamWidth / 2);
+    if (!compact) {
+      const beamWidth = Math.max(21.6, metrics.line.halfWidth * 2);
+      right = Math.max(right, x + beamWidth / 2);
+      left = Math.min(left, x - beamWidth / 2);
+    }
     bottom = Math.max(bottom, y + lineOffset(metrics, lineCount) + metrics.line.strokeWidth / 2);
   }
   
@@ -101,7 +107,7 @@ export function calculateNoteBoundingBox(
   }
   // 处理附点
   if ((note.type === 'note' && note.dot) || (note.type === 'rest' && note.duration.dots > 0)) {
-    const dotExtent = Math.max(
+    const dotExtent = compact ? metrics.dot.offsetX + metrics.dot.radius : Math.max(
       noteWidth / 2 + calculateSymbolWidth('dot', fontSize),
       metrics.dot.offsetX + metrics.dot.radius,
     );

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { createNoteMetrics } from '@hh-jianpu/core';
+import { compactBeamOverhang, createNoteMetrics } from '@hh-jianpu/core';
 import type { MeasureLayout, TimeSignature } from '@hh-jianpu/core';
 import NoteView from './NoteView.js';
 import { SCORE_COLORS } from './score-colors.js';
@@ -28,6 +28,8 @@ interface MeasureViewProps {
 const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, timeSignature, showTimeSignature = false, timeSignatureYOffset, onNoteClick, onMeasureClick, onMeasureLongPress, isLoopSelected = false, isCurrentMeasure = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
   const { measure, x, y, width, notes } = layout;
   const metrics = createNoteMetrics(noteFontSize);
+  const beamOverhang = (position: MeasureLayout['notes'][number]) => position.compact
+    ? compactBeamOverhang(position.compact.fontSize) : metrics.line.halfWidth;
   const longPressRef = useRef<{ timer: number; startX: number; startY: number; fired: boolean } | null>(null);
 
   const clearLongPress = () => {
@@ -196,11 +198,11 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
         const strokeColor = hasActive ? SCORE_COLORS.active : hasPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink;
 
         // 找出需要绘制次级 beam（第二条减时线）的连续段
-        // base >= 16 的音符需要次级 beam
+        // base >= 16 的音符或休止符需要次级 beam
         const secondaryRuns: (typeof notes)[] = [];
         let currentRun: typeof notes = [];
         for (const notePos of group) {
-          if (notePos.note.type === 'note' && notePos.note.duration.base >= 16) {
+          if ((notePos.note.type === 'note' || notePos.note.type === 'rest') && notePos.note.duration.base >= 16) {
             currentRun.push(notePos);
           } else {
             if (currentRun.length > 0) {
@@ -212,11 +214,11 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
         if (currentRun.length > 0) secondaryRuns.push(currentRun);
 
         // 找出需要绘制三级 beam（第三条减时线）的连续段
-        // base >= 32 的音符需要三级 beam
+        // base >= 32 的音符或休止符需要三级 beam
         const tertiaryRuns: (typeof notes)[] = [];
         let currentTertiaryRun: typeof notes = [];
         for (const notePos of group) {
-          if (notePos.note.type === 'note' && notePos.note.duration.base >= 32) {
+          if ((notePos.note.type === 'note' || notePos.note.type === 'rest') && notePos.note.duration.base >= 32) {
             currentTertiaryRun.push(notePos);
           } else {
             if (currentTertiaryRun.length > 0) {
@@ -231,17 +233,17 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
           <g key={`beam-group-${idx}`}>
             {/* 主 beam：连接所有音符 */}
             <line
-              x1={firstNote.x - metrics.line.halfWidth}
+              x1={firstNote.x - beamOverhang(firstNote)}
               y1={beamY}
-              x2={lastNote.x + metrics.line.halfWidth}
+              x2={lastNote.x + beamOverhang(lastNote)}
               y2={beamY}
               stroke={strokeColor}
               strokeWidth={metrics.line.strokeWidth}
             />
             {/* 次级 beam（十六分音符段） */}
             {secondaryRuns.map((run, runIdx) => {
-              const rx1 = run[0].x - metrics.line.halfWidth;
-              const rx2 = run[run.length - 1].x + metrics.line.halfWidth;
+              const rx1 = run[0].x - beamOverhang(run[0]);
+              const rx2 = run[run.length - 1].x + beamOverhang(run[run.length - 1]);
               return (
                 <line
                   key={`beam2-${runIdx}`}
@@ -256,8 +258,8 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
             })}
             {/* 三级 beam（三十二分音符段） */}
             {tertiaryRuns.map((run, runIdx) => {
-              const rx1 = run[0].x - metrics.line.halfWidth;
-              const rx2 = run[run.length - 1].x + metrics.line.halfWidth;
+              const rx1 = run[0].x - beamOverhang(run[0]);
+              const rx2 = run[run.length - 1].x + beamOverhang(run[run.length - 1]);
               return (
                 <line
                   key={`beam3-${runIdx}`}
@@ -296,6 +298,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
           isPlayed={currentNoteIndex >= 0 && notePos.index < currentNoteIndex}
           beamGroup={notePos.beamGroup}
           noteFontSize={noteFontSize}
+          compact={notePos.compact}
           onClick={onNoteClick}
         />
       ))}
@@ -308,18 +311,24 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
         
         const isHighlight = lyricsPos.noteIndex === currentNoteIndex;
         const isPlayed = currentNoteIndex >= 0 && lyricsPos.noteIndex < currentNoteIndex;
+        const punctuation = lyricsPos.punctuationSpacing;
+        const bodyX = punctuation ? lyricsPos.x - punctuation.markWidth / 2 : lyricsPos.x;
         
         return (
           <text
             key={idx}
-            x={lyricsPos.x}
+            x={bodyX}
             y={lyricsPos.y}
             textAnchor="middle"
             fontSize={noteFontSize * 0.85}
             fill={isHighlight ? SCORE_COLORS.active : isPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink}
             fontWeight={isHighlight ? 650 : undefined}
           >
-            {lyricsPos.text}
+            {punctuation ? <>
+              <tspan>{lyricsPos.text.slice(0, -1)}</tspan>
+              <tspan x={bodyX + punctuation.bodyWidth / 2} textAnchor="start"
+                style={{ fontFeatureSettings: '"halt" 1' }}>{lyricsPos.text.slice(-1)}</tspan>
+            </> : lyricsPos.text}
           </text>
         );
       })}

@@ -226,12 +226,12 @@ function serializeRow(
       ? "^" + grace.digit + octaveText(grace.octave) + (grace.div > 1 ? "//" : "/")
       : note.ornament === "lower-mordent" ? "~." : note.ornament === "upper-mordent" ? "~" : "";
     const accidental = note.accidental === "sharp" ? "#" : note.accidental === "flat" ? "b" : "";
-    if (note.accidental === "natural" || note.div > 2 || note.dot > 1 || (note.grace?.length ?? 0) > 1) {
+    if (note.accidental === "natural" || note.div > 3 || note.dot > 1 || (note.grace?.length ?? 0) > 1) {
       issues.add("原图有超出当前语法的修饰记号，请核对近似转写。");
     }
     const short = note.articulation === "staccato" && !slur && !end && !prefix && !note.augment ? "!" : "";
     const token = (note.introStart ? "[" : "") + (start ? "(" : "") + prefix + accidental + note.digit + octaveText(note.octave)
-      + "/".repeat(Math.min(note.div, 2)) + (note.dot ? "." : "") + short + (end ? ")" : "");
+      + "/".repeat(Math.min(note.div, 3)) + (note.dot ? "." : "") + short + (end ? ")" : "");
     if (previous?.div && note.div && shareBeam(previous, note, width, contrast?.beams ?? printed?.beams)) {
       tokens[tokens.length - 1] += token;
     } else {

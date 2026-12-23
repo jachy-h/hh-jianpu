@@ -1,3 +1,4 @@
+import type { PlaybackLayoutMode } from '../../features/time-score/layoutOptions';
 import Select from '../ui/Select';
 import { Button } from '../ui/shadcn';
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
@@ -330,8 +331,8 @@ export interface RecordingControlHandle {
 
 interface RecordingControlProps {
   readonly keyContainer?: HTMLDivElement | null;
-  readonly layoutMode: 'natural' | 'aligned' | 'time';
-  readonly onLayoutModeChange: (mode: 'natural' | 'aligned' | 'time') => void;
+  readonly layoutMode: PlaybackLayoutMode;
+  readonly onLayoutModeChange: (mode: PlaybackLayoutMode) => void;
   readonly controlRef?: React.Ref<RecordingControlHandle>;
 }
 
@@ -777,8 +778,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
         <div className="overflow-y-auto p-5">
           <h2 id="recording-layout-title" className="text-base font-semibold">建议使用「时值排版」录音</h2>
           <p className="mt-2 text-sm leading-relaxed text-played">
-            时值排版的横向间距与实际时值成比例，录制结束后的音高色带会更容易和节奏对齐。
-            是否立即切换？
+            时值排版的横向间距与实际时值成比例，录制结束后的音高色带会更容易和节奏对齐。是否立即切换？
           </p>
           <div className="mt-5 flex justify-end gap-2">
             <Button variant="outline" size={null}

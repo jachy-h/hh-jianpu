@@ -1,9 +1,9 @@
-import { getMeasureTimeSignatures } from '@hh-jianpu/core';
+import { getMeasureTimeSignatures, timeXAt } from '@hh-jianpu/core';
 import type { MeasureLayout, NoteElement, NotePosition, PlaybackPosition, Score, ScoreLayout } from '@hh-jianpu/core';
 
-import { SOLFEGE_SYLLABLES } from './syllables';
-const ACCIDENTALS = { sharp: '♯', flat: '♭', natural: '♮' };
+import { SOLFEGE_ACCIDENTALS, SOLFEGE_SYLLABLES } from './syllables';
 const SOLFEGE_SPACE = 14;
+export const SOLFEGE_ROW_STEP = 24;
 export const RHYTHM_SPACE = 39;
 export const RHYTHM_DEPTH = 18;
 export const RHYTHM_TOP_GAP = 12;
@@ -12,7 +12,7 @@ const BEAT_EPSILON = 1e-8;
 export function solfegeLabel(note: NoteElement): string | undefined {
   if (note.type !== 'note') return undefined;
   const syllable = SOLFEGE_SYLLABLES[note.pitch - 1];
-  return syllable && (note.accidental ? syllable + ACCIDENTALS[note.accidental] : syllable);
+  return syllable && (note.accidental ? syllable + SOLFEGE_ACCIDENTALS[note.accidental] : syllable);
 }
 
 /** 在每个声部上方预留唱名空间，并在整行下方预留节奏线空间。 */
@@ -20,9 +20,10 @@ export function spaceAnnotations(base: ScoreLayout, solfege: boolean, rhythm: bo
   if (!solfege && !rhythm) return base;
 
   const noteMap = new Map<number, NotePosition>();
-  const shiftRow = (measures: MeasureLayout[], offset: number): MeasureLayout[] => measures.map(measure => ({
+  const shiftRow = (measures: MeasureLayout[], offset: number, labelHeadroom: number): MeasureLayout[] => measures.map(measure => ({
     ...measure,
     y: measure.y + offset,
+    ...(labelHeadroom > 0 && { labelHeadroom }),
     notes: measure.notes.map(note => {
       const shifted = { ...note, y: note.y + offset };
       noteMap.set(note.index, shifted);
@@ -43,16 +44,20 @@ export function spaceAnnotations(base: ScoreLayout, solfege: boolean, rhythm: bo
       || (meter && initial && (meter.beats !== initial.beats || meter.beatValue !== initial.beatValue));
     // 唱名上方另留一行拍号，不能占用上一行的数字或节奏线区域。
     const meterSpace = solfege && changed ? 24 + Math.ceil(fontSize * 0.5) : 0;
-    const upperOffset = offset + labelSpace + meterSpace;
-    const extraVoiceSpace = line.secondaryMeasures ? labelSpace : 0;
+    const raisedSpace = (row: MeasureLayout[]) => solfege && row.some(measure =>
+      measure.notes.some(note => note.compact?.raisedLabel)) ? SOLFEGE_ROW_STEP : 0;
+    const upperHeadroom = raisedSpace(line.measures);
+    const lowerHeadroom = line.secondaryMeasures ? raisedSpace(line.secondaryMeasures) : 0;
+    const upperOffset = offset + labelSpace + meterSpace + upperHeadroom;
+    const extraVoiceSpace = line.secondaryMeasures ? labelSpace + lowerHeadroom : 0;
     offset = upperOffset + extraVoiceSpace + (rhythm ? RHYTHM_SPACE : 0);
     if (rhythm && index < base.lines.length - 1) offset += rhythmCursorSpace;
     return {
       ...line,
       y: line.y + upperOffset,
       height: line.height + extraVoiceSpace,
-      measures: shiftRow(line.measures, upperOffset),
-      secondaryMeasures: line.secondaryMeasures && shiftRow(line.secondaryMeasures, upperOffset + extraVoiceSpace),
+      measures: shiftRow(line.measures, upperOffset, upperHeadroom),
+      secondaryMeasures: line.secondaryMeasures && shiftRow(line.secondaryMeasures, upperOffset + extraVoiceSpace, lowerHeadroom),
     };
   });
   return {
@@ -75,6 +80,8 @@ export interface RhythmBeat {
   readonly x2: number;
   readonly phase: number;
   readonly arrows: RhythmArrow[];
+  readonly xAt?: (beat: number) => number;
+  readonly anchorPhases?: readonly number[];
 }
 
 export interface RhythmMeasure {
@@ -154,11 +161,18 @@ export function createRhythmMeasures(score: Score, layout: ScoreLayout): RhythmM
     if (!Number.isFinite(beatWidth) || beatWidth < 1) return [];
     const lower = line.secondaryMeasures?.[index]?.notes ?? [];
     // 时值排版：每拍宽度等于实际时值对应的时值坐标宽度，相邻拍首尾相接。
-    const xAt = (beat: number) => time.originX + (beat - time.startBeat) * time.pixelsPerBeat;
+    const xAt = (beat: number) => timeXAt(time, beat);
     const beats = createRhythmBeats([{ notes: measure.notes }, { notes: lower }], {
       startBeat: time.startBeat, endBeat: time.endBeat, unit, xAt,
     });
-    return [{ number, y: line.y + line.height + RHYTHM_TOP_GAP, beats }];
+    const anchors = time.anchors;
+    const mappedBeats = anchors ? beats.map(beat => ({
+      ...beat,
+      xAt,
+      anchorPhases: anchors.filter(anchor => anchor.beat > beat.start && anchor.beat < beat.end)
+        .map(anchor => (anchor.beat - beat.start) / unit),
+    })) : beats;
+    return [{ number, y: line.y + line.height + RHYTHM_TOP_GAP, beats: mappedBeats }];
   }));
 }
 
@@ -168,7 +182,7 @@ const depthAt = (phase: number) => RHYTHM_DEPTH * (1 - Math.abs(2 * phase - 1));
 export function rhythmBallPosition(beat: RhythmBeat, writtenBeat: number) {
   const progress = Math.max(0, Math.min(1, (writtenBeat - beat.start) / (beat.end - beat.start)));
   return {
-    x: beat.x1 + (beat.x2 - beat.x1) * progress,
+    x: beat.xAt ? beat.xAt(beat.start + (beat.end - beat.start) * progress) : beat.x1 + (beat.x2 - beat.x1) * progress,
     y: depthAt(progress * beat.phase),
   };
 }
@@ -181,13 +195,13 @@ interface RhythmDrawingOptions {
 
 /** 箭尖沿进入折点的方向。传入自然谱面的横坐标时，每个标记仍落在路径上。 */
 export function rhythmBeatDrawing(beat: RhythmBeat, options: RhythmDrawingOptions = {}) {
-  const { xAt, depth = RHYTHM_DEPTH, arrowSize = 11 } = options;
+  const { xAt = beat.xAt, depth = RHYTHM_DEPTH, arrowSize = 11 } = options;
   const pointAt = (phase: number) => ({
     x: xAt ? xAt(beat.start + (beat.end - beat.start) * phase / beat.phase)
       : beat.x1 + (beat.x2 - beat.x1) * phase / beat.phase,
     y: depthAt(phase) * depth / RHYTHM_DEPTH,
   });
-  const phases = [...new Set([0, Math.min(0.5, beat.phase), beat.phase, ...beat.arrows.map(arrow => arrow.phase)])]
+  const phases = [...new Set([0, Math.min(0.5, beat.phase), beat.phase, ...beat.arrows.map(arrow => arrow.phase), ...(beat.anchorPhases ?? [])])]
     .sort((a, b) => a - b);
   const points = phases.map(pointAt);
   const path = points.map(({ x, y }, index) => `${index === 0 ? 'M' : 'L'} ${x} ${y}`).join(' ');

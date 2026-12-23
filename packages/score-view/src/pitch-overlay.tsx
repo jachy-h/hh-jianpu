@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { KEY_SEMITONE_OFFSET, noteToAbsoluteMidi } from '@hh-jianpu/core';
-import type { KeyName, LineLayout, MeasureLayout, Note, Score, ScoreLayout } from '@hh-jianpu/core';
+import { KEY_SEMITONE_OFFSET, noteToAbsoluteMidi, timeXAt } from '@hh-jianpu/core';
+import type { KeyName, LineLayout, MeasureLayout, Note, NotePosition, Score, ScoreLayout } from '@hh-jianpu/core';
 import { describePitchDeviation } from './pitch-deviation.js';
 import { ACCURATE_CENTS, pitchDeviationTier, pitchTierColor, type PitchTier } from './pitch-tier.js';
 
@@ -49,6 +49,7 @@ interface NoteCell {
   readonly lineIndex: number;
   readonly x: number;
   readonly nextX: number;
+  readonly xAt?: (progress: number) => number;
 }
 
 interface PerformancePoint {
@@ -145,6 +146,14 @@ function buildLineScales(
   });
 }
 
+function elasticCellMapping(measure: MeasureLayout, position: NotePosition): NoteCell['xAt'] {
+  const time = measure.timeGeometry;
+  const { startBeat, durationBeats } = position;
+  if (!time?.anchors || startBeat === undefined || durationBeats === undefined) return undefined;
+  if (durationBeats === 0) return () => position.x;
+  return progress => timeXAt(time, startBeat + progress * durationBeats);
+}
+
 /** 每个谱面元素到下一个元素（或小节末）的横向格，自然排版里代表它的时值。 */
 function buildNoteCells(layout: ScoreLayout): Map<number, NoteCell> {
   const cells = new Map<number, NoteCell>();
@@ -152,10 +161,12 @@ function buildNoteCells(layout: ScoreLayout): Map<number, NoteCell> {
     for (const measure of line.measures) {
       const positions = measure.notes;
       positions.forEach((position, index) => {
+        const xAt = elasticCellMapping(measure, position);
         cells.set(position.index, {
           lineIndex,
           x: position.x,
-          nextX: positions[index + 1]?.x ?? measure.x + measure.width,
+          nextX: xAt ? xAt(1) : positions[index + 1]?.x ?? measure.x + measure.width,
+          xAt,
         });
       });
     }
@@ -175,6 +186,7 @@ function connectSegment(path: string, fromX: number, toX: number, y: number, pre
 function buildCorrectPaths(
   scales: readonly LineScale[],
   keyOffset: number,
+  cells: ReadonlyMap<number, NoteCell>,
 ): string[] {
   const paths: string[] = [];
   for (const scale of scales) {
@@ -184,10 +196,11 @@ function buildCorrectPaths(
     let lastPitchY: number | null = null;
 
     for (const measure of scale.measures) {
-      const positions = measure.notes;
-      positions.forEach((position, index) => {
+      measure.notes.forEach(position => {
+        const cell = cells.get(position.index);
+        if (!cell) return;
         const fromX = position.x;
-        const toX = positions[index + 1]?.x ?? measure.x + measure.width;
+        const toX = cell.nextX;
         if (toX <= fromX) return;
         let y: number | null = null;
         if (position.note.type === 'note') {
@@ -314,7 +327,7 @@ function buildPerformanceRuns(
     for (let index = 0; index < count; index += 1) {
       const sample = run.samples[index];
       const progress = count === 1 ? 0.5 : index / (count - 1);
-      const x = run.cell.x + progress * width;
+      const x = run.cell.xAt?.(progress) ?? run.cell.x + progress * width;
       // 超出谱行音高范围的演唱也留在本行内，避免压到相邻谱行。
       const y = Math.min(scale.bottom, Math.max(scale.top, scale.toY(sample.m)));
       const canMerge = cluster !== null
@@ -508,10 +521,11 @@ export const PitchOverlay: React.FC<PitchOverlayProps> = ({ layout, score, noteF
       maxPitch += 1;
     }
     const scales = buildLineScales(layout, noteFontSize, minPitch, maxPitch);
+    const cells = buildNoteCells(layout);
     return {
       scales,
-      cells: buildNoteCells(layout),
-      correctPaths: buildCorrectPaths(scales, keyOffset),
+      cells,
+      correctPaths: buildCorrectPaths(scales, keyOffset, cells),
       correctPitches: buildCorrectPitches(scales, keyOffset),
     };
   }, [layout, score, noteFontSize, snapshot.key]);

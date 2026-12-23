@@ -176,7 +176,7 @@ const SymbolReference: React.FC<SymbolReferenceProps> = ({ scrollContainerRef })
       <div className="mt-5 space-y-2 text-xs leading-6 text-secondary">
         <p>拍数以 4/4 拍为例。6/8 拍中，一个普通数字占两拍；速度始终按每分钟四分音符数计算。</p>
         <p>兼容旧写法：前置高八度 '1、前置低八度 .1，以及减时线后的八度 5/,。新谱建议使用后置八度 1'、1,。</p>
-        <p>最多支持两条减时线、一个附点。短顿音不能与倚音、波音、圆滑线或延长线组合。反复暂不支持嵌套、跳房子或指定次数。</p>
+        <p>最多支持三条减时线、一个附点；倚音最多支持两条减时线。短顿音不能与倚音、波音、圆滑线或延长线组合。反复暂不支持嵌套、跳房子或指定次数。</p>
       </div>
     </div>
   );

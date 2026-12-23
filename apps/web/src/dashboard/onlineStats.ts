@@ -2,7 +2,7 @@
  * 看板在线统计：通过公开只读 RPC 读取站点使用历史与社区公开练习汇总。
  *
  * 仅使用公开的 Supabase URL / publishable key，不包含 service_role key；
- * 每次加载只发两个只读 POST 请求，不写数据库、不轮询、不订阅实时更新。
+ * 每次加载发两个只读 POST 请求，不写数据库、不订阅实时更新。
  */
 
 import { COMMUNITY_PRACTICE_EXPORT_FORMAT, COMMUNITY_PRACTICE_EXPORT_VERSION, toCommunityPracticeExportDays, type CommunityPracticeExportFile } from '../practiceReport/communityExport.js';
@@ -12,6 +12,7 @@ import { normalizeSiteUsageSnapshot, ReportValidationError, sortSiteUsageSnapsho
 import { PRACTICE_CALENDAR_WEEK_COUNT } from '../services/practiceCalendar';
 
 export const ONLINE_STATS_TIMEOUT_MS = 15_000;
+export const DASHBOARD_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 export const PUBLIC_SITE_USAGE_HISTORY_RPC = 'get_public_site_usage_history';
 export const PUBLIC_COMMUNITY_CALENDAR_RPC = 'get_community_practice_calendar';
 

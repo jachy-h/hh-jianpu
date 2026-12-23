@@ -6,11 +6,11 @@ import { fileURLToPath } from 'node:url';
 import appVersion from './vite-plugin-app-version';
 import { createScoreLibraryMiddleware } from './server/score-library/api.mjs';
 import { createArtworkStudioMiddleware } from './server/artwork-studio/api.mjs';
-import { GOATCOUNTER_COUNT_ENDPOINT } from './src/analyticsConfig';
+import { buildAnalyticsScriptTags } from './src/analyticsConfig';
 
 const dashboardHtmlPath = fileURLToPath(new URL('./dashboard-dist/index.html', import.meta.url));
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   // GitHub Pages 部署时使用仓库名作为 base 路径, 这里用子域名了，所以直接设置为根路径
   base: '/',
   plugins: [
@@ -69,25 +69,13 @@ export default defineConfig({
           onArtworkImported: () => server.moduleGraph.invalidateAll(),
         }));
       },
-      transformIndexHtml() {
-        return [
-          {
-            tag: 'script',
-            attrs: {
-              async: true,
-              'data-goatcounter': GOATCOUNTER_COUNT_ENDPOINT,
-              src: '/js/goatcounter-count.js',
-            },
-          },
-          {
-            tag: 'script',
-            attrs: {
-              defer: true,
-              src: 'https://static.cloudflareinsights.com/beacon.min.js',
-              'data-cf-beacon': JSON.stringify({ token: 'f304920afc06447d822aab215c630631' }),
-            },
-          },
-        ];
+      transformIndexHtml(html) {
+        // 统计脚本只在生产构建注入，避免本地开发访问计入线上统计。
+        if (command !== 'build') return html;
+        const scripts = buildAnalyticsScriptTags()
+          .map(tag => `    ${tag}`)
+          .join('\n');
+        return html.replace('</head>', `${scripts}\n  </head>`);
       },
     },
   ],
@@ -104,5 +92,5 @@ export default defineConfig({
     alias: {
       '@': '/src',
     },
-  }
-});
+  },
+}));

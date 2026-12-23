@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createLayout, parse } from '@hh-jianpu/core';
+import { createLayout, parse, resolveTimeCursor, timeXAt, type ScoreLayout } from '@hh-jianpu/core';
 import { activeRhythmBeat, createRhythmMeasures, rhythmBallPosition, rhythmBeatDrawing, RHYTHM_DEPTH, solfegeLabel, spaceAnnotations } from './annotations';
+import { timeScoreLayout } from './config';
 import { SOLFEGE_SAMPLES } from '../solfege-lab/config';
 
 describe('唱名与节奏 Lab', () => {
@@ -102,6 +103,50 @@ describe('唱名与节奏 Lab', () => {
     });
     const halfBeat = second.beats[0];
     expect(rhythmBallPosition(halfBeat, halfBeat.end)).toEqual({ x: halfBeat.x2, y: RHYTHM_DEPTH });
+  });
+
+  it('弹性间距下的节奏线折点、小球、箭头和播放竖线使用同一横坐标', () => {
+    const score = parse('Q 1/ 5/// 6//. 2 3 4 |').score!;
+    const layout = createLayout(score, { layoutMode: 'time', timeSpacing: 'elastic', noteFontSize: 24 });
+    const measure = layout.lines[0].measures[0];
+    const geometry = measure.timeGeometry!;
+    const [first] = createRhythmMeasures(score, layout);
+    const beat = first.beats[0];
+    const { path, arrows } = rhythmBeatDrawing(beat);
+    const shortNoteEnd = measure.notes[2];
+    const x = shortNoteEnd.x;
+    expect(x).not.toBeCloseTo(beat.x1 + (beat.x2 - beat.x1) * 0.625);
+    expect(resolveTimeCursor(layout, 1, 0.625)?.x).toBeCloseTo(x);
+    expect(rhythmBallPosition(beat, 0.5625).x).toBeCloseTo(timeXAt(geometry, 0.5625));
+    expect(rhythmBallPosition(beat, 0.625).x).toBeCloseTo(x);
+    expect(Number(arrows.find(arrow => arrow.phase === 0.625)?.points.split(',')[0])).toBeCloseTo(x);
+    expect(path).toContain(`L ${x} 13.5`);
+  });
+
+  it('短唱名有足够净空时共用基线，只有密集处仍需错层', () => {
+    const widths = new Map([['do', 20], ['re', 18], ['mi', 19], ['fa', 17]]);
+    const options = { layoutMode: 'time', noteFontSize: 18, width: 800 } as const;
+    const regular = parse('Q 1 2 3 4 | 1 2 3 4 |').score!;
+    const dense = parse('Q 1/2/3/4/ 1/2/3/4/ |').score!;
+    const raisedCount = (layout: ScoreLayout) => layout.allNotes.filter(note => note.compact?.raisedLabel).length;
+    expect(raisedCount(createLayout(regular, { ...options, ...timeScoreLayout(true) }))).toBeGreaterThan(0);
+    expect(raisedCount(createLayout(regular, { ...options, ...timeScoreLayout(true, widths) }))).toBe(0);
+    expect(raisedCount(createLayout(dense, { ...options, ...timeScoreLayout(true, widths) }))).toBeGreaterThan(0);
+  });
+
+  it('时值排版开启唱名后全曲匀速，节奏球和播放线仍与起音对齐', () => {
+    const score = parse('Q 1/ 5/// 6//. 2 3 4 | 1 2 3 4 |').score!;
+    const config = { ...timeScoreLayout(true), width: 390, noteFontSize: 24, layoutMode: 'time' } as const;
+    const layout = createLayout(score, config);
+    const measure = layout.lines[0].measures[0];
+    expect(layout.lines.flatMap(line => line.measures).every(item =>
+      item.timeGeometry?.pixelsPerBeat === measure.timeGeometry?.pixelsPerBeat)).toBe(true);
+    const [first] = createRhythmMeasures(score, layout);
+    const [beat] = first.beats;
+    for (const note of measure.notes.slice(0, 3)) {
+      expect(resolveTimeCursor(layout, 1, note.startBeat!)?.x).toBeCloseTo(note.x, 8);
+      expect(rhythmBallPosition(beat, note.startBeat!).x).toBeCloseTo(note.x, 8);
+    }
   });
 
   it('联谱唱名与歌词各自保留空间，两声部共享拍线', () => {

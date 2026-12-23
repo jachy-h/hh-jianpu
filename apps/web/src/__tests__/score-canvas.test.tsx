@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { parse } from '@hh-jianpu/core';
 import { RUNNING_CAT_BOTTOM_SPACE } from '@hh-jianpu/score-view';
 import ScoreView from '../components/ScoreView/ScoreView';
+import { LAYOUT_OPTIONS } from '../features/time-score/layoutOptions';
 import { TimeScoreView } from '../features/time-score/TimeScoreView';
+import { SOLFEGE_ROW_STEP } from '../features/time-score/annotations';
 
 const svgHeight = (html: string): number => {
   const match = /<svg width="[\d.]+" height="([\d.]+)"/.exec(html);
@@ -48,15 +50,35 @@ describe('时值排版播放小猫画布', () => {
     expect(render(true, true, 'natural')).not.toContain('class="solfege-annotations"');
   });
 
-  it('圆滑线内的高低音和同一行其他小节共用唱名基线', () => {
+  it('正式简谱只提供一个时值排版选项，启用紧凑布局并支持唱名和节奏线', () => {
+    const score = parse('Q 1/// 2//. 3. 4 5 | 1 2 3 4 |').score!;
+    expect(LAYOUT_OPTIONS.map(({ label }) => label)).toEqual(['自然排版', '小节对齐', '时值排版']);
+    const shared = { score, currentNoteIndex: -1, width: 390, layoutMode: 'time', noteFontSize: 24 } as const;
+    const plain = renderToStaticMarkup(<TimeScoreView {...shared} />);
+    const annotated = renderToStaticMarkup(
+      <TimeScoreView {...shared} annotations={{ solfege: true, rhythm: true }} />,
+    );
+    const sharedLayout = renderToStaticMarkup(<ScoreView {...shared} />);
+    const svgWidth = (html: string) => Number(/<svg width="([\d.]+)"/.exec(html)?.[1]);
+    expect(annotated).toContain('class="solfege-syllable"');
+    expect(annotated).toContain('class="solfege-rhythm"');
+    expect(svgWidth(plain)).toBeLessThan(svgWidth(sharedLayout));
+    expect(svgWidth(annotated)).toBeLessThan(svgWidth(sharedLayout));
+  });
+
+  it('圆滑线内的高低音和同一行其他小节共用唱名基线，密集时允许错开一层', () => {
     const score = parse("Q (5 6 1' 2') | 3 2 1 6, ||").score!;
     const html = renderToStaticMarkup(
       <TimeScoreView score={score} currentNoteIndex={-1} width={1000} layoutMode="time" noteFontSize={18}
         annotations={{ solfege: true, rhythm: false }} />,
     );
-    const ys = Array.from(html.matchAll(/<text [^>]* y="([^"]+)"[^>]*class="solfege-syllable"/g), match => match[1]);
+    const ys = Array.from(html.matchAll(/<text [^>]* y="([^"]+)"[^>]*class="solfege-syllable"/g), match => Number(match[1]));
     expect(ys).toHaveLength(8);
-    expect(new Set(ys).size).toBe(1);
+    const baselines = [...new Set(ys)].sort((a, b) => a - b);
+    expect(baselines).toHaveLength(2);
+    expect(baselines[1] - baselines[0]).toBe(SOLFEGE_ROW_STEP);
+    expect(ys.slice(0, 4)).toContain(baselines[1]);
+    expect(ys.slice(4)).toContain(baselines[1]);
   });
 
   it('唱名相对数字上移 20 px，变拍号与唱名仍然错开', () => {

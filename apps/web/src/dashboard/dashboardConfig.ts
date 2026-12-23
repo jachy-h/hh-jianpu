@@ -11,7 +11,7 @@ export const dashboardText = {
   onlineLoading: '正在读取 Supabase 公开统计数据…',
   onlineUnavailable: '未配置在线统计（缺少 VITE_SUPABASE_URL 或 VITE_SUPABASE_PUBLISHABLE_KEY）。',
   onlineReady: (time: string) => `更新于 ${time}（北京时间）`,
-  onlineError: (message: string) => `读取失败：${message}。已保留当前视图，可重新打开页面重试。`,
+  onlineError: (message: string) => `读取失败：${message}。已保留当前视图，每 5 分钟自动重试。`,
   sectionLoading: '加载中…',
   siteHeading: '站点使用',
   siteSource: '',

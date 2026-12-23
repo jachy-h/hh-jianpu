@@ -8,18 +8,15 @@
 
 .solfege-syllable {
   fill: var(--solfege-label);
-  font-size: 16px;
-  font-weight: 650;
+  font-family: var(--ui-font, system-ui, sans-serif);
   paint-order: stroke;
   stroke: var(--hh-surface);
-  stroke-width: 2px;
   stroke-linejoin: round;
 }
 
 .solfege-syllable[data-current='true'] {
   fill: var(--solfege-active);
   stroke: var(--hh-accent-soft);
-  stroke-width: 5px;
 }
 
 .solfege-rhythm {

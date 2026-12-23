@@ -38,3 +38,23 @@ test('序列化保留谱行歌词、八度和小节线', () => {
   assert.match(result.source, /^C 春 夏 秋 冬$/m);
   assert.deepEqual(result.issues, []);
 });
+
+test('序列化保留三条减时线并仅对四条以上提示', () => {
+  const makeNote = (div: number): JpNum => ({
+    digit: 5, bbox: { x: 10, y: 10, w: 12, h: 20 },
+    dot: 0, octave: 0, div, augment: 0,
+  });
+  const serialize = (div: number) => serializeScore({
+    title: '三十二分', key: 'C', fifths: 0, beats: 4, beatType: 4,
+    rows: [{ topY: 10, bottomY: 30, nums: [makeNote(div)], barlineXs: [90] }],
+  });
+
+  const three = serialize(3);
+  assert.match(three.source, /^Q 5\/\/\/ \|$/m);
+  assert.deepEqual(three.issues, []);
+  assert.deepEqual(three.rows[0].issues, []);
+
+  const four = serialize(4);
+  assert.match(four.source, /^Q 5\/\/\/ \|$/m);
+  assert.ok(four.rows[0].issues.some((issue) => issue.includes('超出当前语法')));
+});

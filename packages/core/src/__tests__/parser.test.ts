@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { parse } from '../parser/index';
+import { durationInBeats } from '../music.js';
+import { scoreToSource, transposeScore } from '../parser/transpose.js';
 
 describe('Parser', () => {
   it('should parse basic metadata', () => {
@@ -1315,6 +1317,83 @@ describe('Edge Cases and Error Handling', () => {
     if (notes[1].type === 'rest') {
       expect(notes[1].duration.base).toBe(16);
     }
+  });
+
+  it('should parse thirty-second notes and rests with three underlines', () => {
+    const source = `---
+调号：C
+拍号：4/4
+速度：120
+---
+
+5///0///5///0///5///0///5///0/// 1 - - |`;
+
+    const result = parse(source);
+    expect(result.errors).toHaveLength(0);
+    const notes = result.score!.measures[0].notes;
+
+    expect(notes[0]).toMatchObject({ type: 'note', pitch: 5, duration: { base: 32, dots: 0 } });
+    expect(notes[1]).toMatchObject({ type: 'rest', duration: { base: 32, dots: 0 } });
+    expect(durationInBeats(notes[0])).toBeCloseTo(0.125, 8);
+    expect(durationInBeats(notes[1])).toBeCloseTo(0.125, 8);
+    expect(notes[0].type === 'note' ? notes[0].beamGroup : undefined).toBeDefined();
+    expect(notes[0].type === 'note' ? notes[0].beamGroup : undefined)
+      .toBe(notes[1].type === 'rest' ? notes[1].beamGroup : undefined);
+  });
+
+  it('should parse modifiers around three underlines', () => {
+    const source = `---
+调号：C
+拍号：4/4
+速度：120
+---
+
+#5///' 5'/// 5///' 5/// 1 - - 2/ |`;
+
+    const result = parse(source);
+    expect(result.errors).toHaveLength(0);
+    const notes = result.score!.measures[0].notes;
+
+    expect(notes[0]).toMatchObject({
+      type: 'note', pitch: 5, accidental: 'sharp', octave: 1, duration: { base: 32, dots: 0 },
+    });
+    expect(notes[1]).toMatchObject({ type: 'note', pitch: 5, octave: 1, duration: { base: 32, dots: 0 } });
+
+    const dotted = parse(`---
+拍号：4/4
+---
+5///. 5///. 5/// 1 - - 2/ |`);
+    expect(dotted.errors).toHaveLength(0);
+    expect(dotted.score!.measures[0].notes[0]).toMatchObject({
+      type: 'note', pitch: 5, dot: true, duration: { base: 32, dots: 1 },
+    });
+  });
+
+  it('should diagnose four underlines and triple-underlined grace notes', () => {
+    const tooMany = parse('---\n拍号: 1/32\n---\n1//// |');
+    expect(tooMany.errors.some((error) => error.message.includes('四条及以上减时线'))).toBe(true);
+
+    const grace = parse('---\n拍号: 4/4\n---\n^5/// 1 - - - |');
+    expect(grace.errors.some((error) => error.message.includes('倚音最多支持两条减时线'))).toBe(true);
+  });
+
+  it('should preserve three underlines across transposition and serialization', () => {
+    const source = `---
+调号：C
+拍号：4/4
+速度：120
+---
+
+5/// 0/// 5/// 0/// 5/// 0/// 5/// 0/// 1 - - |`;
+    const score = parse(source).score!;
+    const serialized = scoreToSource(transposeScore(score, 2));
+
+    expect(serialized).toContain('调号：D');
+    expect(serialized).toContain('5///');
+    expect(serialized).toContain('0///');
+    const reparsed = parse(serialized);
+    expect(reparsed.errors).toHaveLength(0);
+    expect(reparsed.score!.measures[0].notes[0]).toMatchObject({ duration: { base: 32, dots: 0 } });
   });
 
   it('should handle breath marks in measure', () => {

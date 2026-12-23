@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   createOnlineCommunitySnapshot,
+  DASHBOARD_REFRESH_INTERVAL_MS,
   fetchOnlineDashboardData,
   getOnlineStatsConfig,
   validateOnlineSiteUsageHistory,
@@ -52,6 +53,10 @@ const COMMUNITY_ROWS = [
 ];
 
 describe('看板在线统计配置与校验', () => {
+  it('自动刷新间隔为 5 分钟', () => {
+    expect(DASHBOARD_REFRESH_INTERVAL_MS).toBe(5 * 60 * 1000);
+  });
+
   it('读取公开 Supabase 配置，缺失或异常时返回 null', () => {
     expect(getOnlineStatsConfig({
       VITE_SUPABASE_URL: ' https://example.supabase.co/ ',

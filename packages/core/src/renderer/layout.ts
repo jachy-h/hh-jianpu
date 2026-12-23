@@ -10,6 +10,7 @@ import type {
   NotePosition,
   LyricsPosition,
   Measure,
+  NoteElement,
 } from '../types/index.js';
 import { alignScoreLayout } from './aligned-layout.js';
 import { groupMeasures } from './line-groups.js';
@@ -30,6 +31,10 @@ export interface LayoutConfig {
   respectSourceLineBreaks: boolean;
   /** 排版模式：自然间距或按小节列和拍点对齐。 */
   layoutMode: 'natural' | 'aligned' | 'time';
+  /** 时值排版的横向间距策略，默认全曲使用统一比例。 */
+  timeSpacing?: 'elastic' | 'uniform-compact';
+  /** 时值排版的音符上方标签宽度。 */
+  timeNoteLabelWidth?: (note: NoteElement) => number;
   /** 音符间距（px） */
   noteSpacing: number;
   /** 音符字号（px） */

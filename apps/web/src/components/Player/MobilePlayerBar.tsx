@@ -12,6 +12,7 @@ import type { FollowMode, SheetMode, TimeScoreAnnotations } from '../../services
 import { useOrientationLock } from '../../hooks/useOrientationLock';
 import { getPlaybackArea } from '../../services/playbackFocus';
 import { TimeAnnotationsControl } from './TimeAnnotationsControl';
+import { LAYOUT_OPTIONS, type PlaybackLayoutMode } from '../../features/time-score/layoutOptions';
 import { STAFF_SHEET_COPY } from '../../features/staff-view/formal';
 
 const MOBILE_FONT_SIZES = [
@@ -20,23 +21,11 @@ const MOBILE_FONT_SIZES = [
   { label: '大', value: 30 },
   { label: '演奏', value: 36 },
 ] as const;
-const LAYOUT_OPTIONS = [
-  { value: 'natural', label: '自然排版', description: '根据内容和节奏灵活分配空间' },
-  { value: 'aligned', label: '小节对齐', description: '各行对应小节和相同拍点对齐' },
-  { value: 'time', label: '时值排版', description: '音符间距与时值成比例' },
-] as const;
-const LAYOUT_LABELS = {
-  natural: '自然排版',
-  aligned: '小节对齐',
-  time: '时值排版',
-} as const;
 const FOLLOW_MODES: Array<{ value: FollowMode; label: string; description: string }> = [
   { value: 'smooth', label: '平滑跟随', description: '当前行平滑滚动，适合大多数曲目' },
   { value: 'line', label: '整行翻页', description: '跨行时立即换行，减少持续滚动' },
   { value: 'manual', label: '手动', description: '不自动跟随，适合自己翻谱或双手演奏' },
 ];
-
-type LayoutMode = (typeof LAYOUT_OPTIONS)[number]['value'];
 
 interface MobilePlayerBarProps {
   playButtonRef?: React.RefObject<HTMLButtonElement>;
@@ -55,8 +44,8 @@ interface MobilePlayerBarProps {
   countdownValue?: number;
   noteFontSize: number;
   respectSourceLineBreaks: boolean;
-  layoutMode: LayoutMode;
-  onLayoutModeChange: (mode: LayoutMode) => void;
+  layoutMode: PlaybackLayoutMode;
+  onLayoutModeChange: (mode: PlaybackLayoutMode) => void;
   timeAnnotations: TimeScoreAnnotations;
   onTimeAnnotationsChange: (value: TimeScoreAnnotations) => void;
   onRespectSourceLineBreaksChange: (value: boolean) => void;
@@ -177,7 +166,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
     ? sheetMode === 'both'
       ? `${STAFF_SHEET_COPY.both}·${STAFF_SHEET_COPY.time}`
       : `${STAFF_SHEET_COPY.staff}·${STAFF_SHEET_COPY.time}`
-    : LAYOUT_LABELS[layoutMode];
+    : LAYOUT_OPTIONS.find(option => option.value === layoutMode)?.label;
   const displayBpm = Math.round(tempo * practiceSpeed);
   const progress = totalMeasures > 0 && currentMeasure > 0
     ? Math.min(100, (currentMeasure / totalMeasures) * 100)

@@ -544,7 +544,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
                 <path d={`M ${x},${top} C ${x - 12},${top} ${x},${mid - 12} ${x - 12},${mid} C ${x},${mid + 12} ${x - 12},${bottom} ${x},${bottom}`} fill="none" stroke={SCORE_COLORS.ink} strokeWidth={1.5} />
                 {[line.measures, line.secondaryMeasures].map((row, index) => (
                   <text key={index} x={noteLabelLift !== undefined ? x + 10 : row[0]?.x}
-                    y={(row[0]?.y ?? top) + (noteLabelLift !== undefined ? -7 - noteLabelLift : noteFontSize * 0.65)}
+                    y={(row[0]?.y ?? top) + (noteLabelLift !== undefined ? -7 - noteLabelLift - (row[0]?.labelHeadroom ?? 0) : noteFontSize * 0.65)}
                     textAnchor={noteLabelLift !== undefined ? 'end' : undefined}
                     fontSize={noteFontSize * 0.55} fill={SCORE_COLORS.muted}>{voices[index].name}</text>
                 ))}
@@ -566,7 +566,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
                   isCurrentMeasure={currentNoteIndex >= 0 && measureLayout.measure.number === playbackMeasure}
                   timeSignature={signature}
                   showTimeSignature={showTimeSignature}
-                  timeSignatureYOffset={noteLabelLift !== undefined ? -14 - noteLabelLift : undefined}
+                  timeSignatureYOffset={noteLabelLift !== undefined ? -14 - noteLabelLift - (measureLayout.labelHeadroom ?? 0) : undefined}
                   joinedRepeatStart={Boolean([...line.measures, ...(line.secondaryMeasures ?? [])].some(previous =>
                     previous.voiceId === measureLayout.voiceId && previous.measure.number === measureLayout.measure.number - 1 && previous.measure.combinedRepeat))}
                   joinedRepeatEnd={Boolean(measureLayout.measure.combinedRepeat && [...line.measures, ...(line.secondaryMeasures ?? [])].some(next =>

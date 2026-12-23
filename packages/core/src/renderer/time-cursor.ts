@@ -1,4 +1,23 @@
-import type { ScoreLayout } from '../types/index.js';
+import type { ScoreLayout, TimeGeometry } from '../types/index.js';
+
+/** 将原谱拍点转换为画布坐标。弹性间距在相邻锚点之间按时间插值。 */
+export function timeXAt(time: TimeGeometry, writtenBeat: number): number {
+  const beat = Math.max(time.startBeat, Math.min(writtenBeat, time.endBeat));
+  const anchors = time.anchors;
+  if (!anchors?.length) return time.originX + (beat - time.startBeat) * time.pixelsPerBeat;
+  let left = 0;
+  let right = anchors.length - 1;
+  while (right - left > 1) {
+    const middle = (left + right) >>> 1;
+    if (anchors[middle].beat <= beat) left = middle;
+    else right = middle;
+  }
+  const from = anchors[left];
+  const to = anchors[right];
+  if (beat <= from.beat) return from.x;
+  if (beat >= to.beat) return to.x;
+  return from.x + (to.x - from.x) * (beat - from.beat) / (to.beat - from.beat);
+}
 
 export interface TimeCursor {
   readonly lineIndex: number;
@@ -15,8 +34,7 @@ export function resolveTimeCursor(layout: ScoreLayout, measureNumber: number, wr
     const measure = line.measures.find(item => item.measure.number === measureNumber);
     const time = measure?.timeGeometry;
     if (!time || time.endBeat <= time.startBeat || writtenBeat < time.startBeat - 1e-7 || writtenBeat > time.endBeat + 1e-7) continue;
-    const beat = Math.max(time.startBeat, Math.min(writtenBeat, time.endBeat));
-    return { lineIndex, measureNumber, x: time.originX + (beat - time.startBeat) * time.pixelsPerBeat,
+    return { lineIndex, measureNumber, x: timeXAt(time, writtenBeat),
       top: line.y, bottom: line.y + line.height };
   }
   return null;

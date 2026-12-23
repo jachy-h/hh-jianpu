@@ -1,11 +1,11 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { parse } from '@hh-jianpu/core';
+import { createLayout, parse, timeXAt } from '@hh-jianpu/core';
 import ScoreView from '../ScoreView.js';
 import { describePitchDeviation } from '../pitch-deviation.js';
 import { pitchDeviationTier, pitchTierColor } from '../pitch-tier.js';
-import type { PitchOverlaySnapshot, PitchOverlaySource } from '../pitch-overlay.js';
+import { PitchOverlay, type PitchOverlaySnapshot, type PitchOverlaySource } from '../pitch-overlay.js';
 
 const sourceOf = (snapshot: PitchOverlaySnapshot): PitchOverlaySource => ({
   subscribe: () => () => undefined,
@@ -56,6 +56,19 @@ function renderOverlay(snapshot: PitchOverlaySnapshot, scoreSource = 'Q 1 2 3 4 
 }
 
 describe('谱面音高叠加层', () => {
+  it('弹性排版的正确音高线延伸到末音时间终点', () => {
+    const score = parse('Q 1/ 2/// 3//. 4 5 6 |').score!;
+    const layout = createLayout(score, { layoutMode: 'time', timeSpacing: 'elastic', noteFontSize: 24 });
+    const measure = layout.lines[0].measures[0];
+    const time = measure.timeGeometry!;
+    const html = renderToStaticMarkup(<PitchOverlay score={score} layout={layout} noteFontSize={24}
+      source={sourceOf({ active: true, samples: [], revealTime: null })} />);
+    const path = /<path d="([^"]+)"[^>]*stroke="var\(--hh-success-text\)"/.exec(html)?.[1];
+    const endX = Number(/L ([\d.]+) [\d.]+$/.exec(path ?? '')?.[1]);
+    expect(endX).toBeCloseTo(timeXAt(time, time.endBeat), 1);
+    expect(endX).toBeGreaterThan(measure.x + measure.width);
+  });
+
   it('保留加粗的绿色虚线目标音高，并用半透明色带显示分级偏差', () => {
     const html = renderOverlay({ active: true, samples: tieredSamples, revealTime: null });
     expect(html).toContain('var(--hh-success-text)');

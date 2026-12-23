@@ -379,7 +379,7 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
         
         if (foundNote) {
           const noteResult = parseNote(bodyTokens, noteIndex, prefixStartIndex);
-          reportUnsupportedDuration(bodyTokens, noteIndex, noteResult.nextIndex, errors);
+          reportUnsupportedDuration(bodyTokens, noteIndex, noteResult.nextIndex, errors, 2);
           const note = noteResult.note;
           const articulationToken = bodyTokens.slice(noteIndex + 1, noteResult.nextIndex).find(item => item.type === 'STACCATO');
           if (articulationToken) articulationPositions.set(note, articulationToken);
@@ -937,9 +937,9 @@ function parseNote(tokens: Token[], startIndex: number, prefixStartIndex: number
 
 /**
  * 消费连续的减时线，返回对应的基础时值
- * 无下划线=四分音符(4)，一个=八分(8)，两个=十六分(16)
+ * 无下划线=四分音符(4)，一个=八分(8)，两个=十六分(16)，三个及以上=三十二分(32)
  */
-function consumeUnderlines(tokens: Token[], startIndex: number): { base: 1 | 2 | 4 | 8 | 16; nextIndex: number } {
+function consumeUnderlines(tokens: Token[], startIndex: number): { base: 1 | 2 | 4 | 8 | 16 | 32; nextIndex: number } {
   let i = startIndex;
   let underlineCount = 0;
 
@@ -948,19 +948,28 @@ function consumeUnderlines(tokens: Token[], startIndex: number): { base: 1 | 2 |
     i++;
   }
 
-  let base: 1 | 2 | 4 | 8 | 16 = 4; // 默认四分音符
+  let base: 1 | 2 | 4 | 8 | 16 | 32 = 4; // 默认四分音符
   if (underlineCount === 1) base = 8;
-  if (underlineCount >= 2) base = 16;
+  if (underlineCount === 2) base = 16;
+  if (underlineCount >= 3) base = 32;
 
   return { base, nextIndex: i };
 }
 
-function reportUnsupportedDuration(tokens: Token[], start: number, end: number, errors: ParseError[]): void {
+function reportUnsupportedDuration(
+  tokens: Token[],
+  start: number,
+  end: number,
+  errors: ParseError[],
+  maxUnderlines = 3,
+): void {
   const slashes = tokens.slice(start, end).filter((token) => token.type === 'UNDERLINE');
-  if (slashes.length > 2) {
-    const token = slashes[2];
+  if (slashes.length > maxUnderlines) {
+    const token = slashes[maxUnderlines];
     errors.push({
-      message: '暂不支持三条及以上减时线（小于十六分音符）',
+      message: maxUnderlines === 2
+        ? '倚音最多支持两条减时线（长倚音用 ^音符/，短倚音用 ^音符//）'
+        : '暂不支持四条及以上减时线（小于三十二分音符）',
       position: { line: token.line, column: token.column, offset: token.offset },
       length: 1,
     });
