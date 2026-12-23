@@ -185,11 +185,11 @@ describe('个人练习私有同步', () => {
     await personal.syncPersonalPracticeNow();
     expect(personal.getPersonalPracticeState().log).toEqual({ '2026-12-10': 1 });
 
+    api.getPage.mockClear();
     let finishOld!: (page: unknown) => void;
     api.getPage.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }));
     const pendingA = personal.syncPersonalPracticeNow();
-    await Promise.resolve();
-    await Promise.resolve();
+    await vi.waitFor(() => expect(api.getPage.mock.calls[0]?.[0]).toBe(ACCOUNT_A));
     accounts.setPracticeAccount(ACCOUNT_B);
     expect(personal.getPersonalPracticeState().accountId).toBe(ACCOUNT_B);
     expect(personal.getPersonalPracticeState().log).toEqual({ '2026-12-12': 1 });
