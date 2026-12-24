@@ -47,14 +47,14 @@ describe('音符装饰度量', () => {
   it('低八度点始终位于最后一条减时线下方', () => {
     const metrics18 = createNoteMetrics(18);
     expect(lowOctaveOffset(metrics18, 0)).toBeCloseTo(16);
-    expect(lowOctaveOffset(metrics18, 1)).toBeCloseTo(20);
-    expect(lowOctaveOffset(metrics18, 2)).toBeCloseTo(24);
+    expect(lowOctaveOffset(metrics18, 1)).toBeCloseTo(17);
+    expect(lowOctaveOffset(metrics18, 2)).toBeCloseTo(21);
 
     const metrics36 = createNoteMetrics(36);
     expect(lowOctaveOffset(metrics36, 0)).toBeCloseTo(32);
-    expect(lowOctaveOffset(metrics36, 1)).toBeCloseTo(40);
-    expect(lowOctaveOffset(metrics36, 2)).toBeCloseTo(48);
-    expect(lowOctaveOffset(metrics36, 2) - lineOffset(metrics36, 2)).toBeCloseTo(16);
+    expect(lowOctaveOffset(metrics36, 1)).toBeCloseTo(34);
+    expect(lowOctaveOffset(metrics36, 2)).toBeCloseTo(42);
+    expect(lowOctaveOffset(metrics36, 2) - lineOffset(metrics36, 2)).toBeCloseTo(10);
   });
 
   it('按基础时值返回正确的减时线数量', () => {

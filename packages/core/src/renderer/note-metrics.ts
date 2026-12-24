@@ -113,7 +113,7 @@ export function createNoteMetrics(fontSize: number): NoteMetrics {
       step: em(4 / 18),
       upOffset: em(18 / 18),
       downOffset: em(16 / 18),
-      lineGap: em(8 / 18),
+      lineGap: em(5 / 18),
     },
     dot: {
       offsetX: em(12 / 18),

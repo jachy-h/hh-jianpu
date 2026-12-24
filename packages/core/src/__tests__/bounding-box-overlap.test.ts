@@ -7,6 +7,8 @@ import {
   lowOctaveOffset,
 } from '../renderer/note-metrics.js';
 import { NoteElement } from '../types/index.js';
+import { parse } from '../parser/parser.js';
+import { createLayout } from '../renderer/layout.js';
 
 describe('BoundingBox Overlap Check', () => {
   it('should place low octave dots below the second beam line for 6,//', () => {
@@ -61,6 +63,29 @@ describe('BoundingBox Overlap Check', () => {
         + metrics.octaveDot.radius,
     );
     expect(lastLineY).toBeLessThan(y + lowOctaveOffset(metrics, lineCount));
+  });
+
+  it('should keep low octave dots clear of lyrics in 24px natural layout', () => {
+    const { score, errors } = parse('Q 5,/ 6,/ 5,/ 6,/ 5,/ 6,/ 5,/ 6,/ |\nC 摆 好 啊 啊 啊 啊 啊 啊');
+    expect(errors).toEqual([]);
+
+    const fontSize = 24;
+    const layout = createLayout(score!, { width: 800, noteFontSize: fontSize, layoutMode: 'natural' });
+    const measure = layout.lines[0].measures[0];
+    const notePosition = measure.notes[0];
+    const lyric = measure.lyrics![0];
+    const metrics = createNoteMetrics(fontSize);
+    const lineCount = lineCountForBase(notePosition.note.type === 'note' || notePosition.note.type === 'rest'
+      ? notePosition.note.duration.base
+      : 4);
+    const dotOffset = lowOctaveOffset(metrics, lineCount);
+    const dotBottom = notePosition.y + dotOffset + metrics.octaveDot.radius;
+    // 中文字形顶部按保守比例估算，低音点下缘需留在歌词字形上方。
+    const lyricTop = lyric.y - fontSize * 0.85 * 0.95;
+
+    expect(lineCount).toBe(1);
+    expect(dotOffset - lineOffset(metrics, lineCount)).toBeGreaterThanOrEqual(metrics.octaveDot.radius * 2);
+    expect(dotBottom).toBeLessThan(lyricTop - 2);
   });
 
   it('scales decorations with font size instead of keeping old pixel offsets', () => {
