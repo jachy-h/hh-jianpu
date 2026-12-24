@@ -29,7 +29,7 @@ import {
   subscribePracticeAccount,
   type PracticeAccount,
 } from './practiceAccount';
-import { loadLegacyPracticeLog, type PracticeLog } from './practiceLog';
+import { loadLegacyPracticeLog, type PracticeDurationLog, type PracticeLog } from './practiceLog';
 import {
   loadPersonalPracticeCache,
   savePersonalPracticeCache,
@@ -76,6 +76,8 @@ export interface PersonalPracticeState {
   readonly status: PersonalPracticeStatus;
   readonly syncing: boolean;
   readonly log: PracticeLog;
+  /** 当前视图按日的练习时长（秒），与 `log` 同范围；旧版记录没有时长。 */
+  readonly durationLog: PracticeDurationLog;
   readonly pendingCount: number;
   readonly conflictCount: number;
   readonly lastSyncedAt: number | null;
@@ -126,6 +128,7 @@ const EMPTY_STATE: PersonalPracticeState = {
   status: 'guest',
   syncing: false,
   log: {},
+  durationLog: {},
   pendingCount: 0,
   conflictCount: 0,
   lastSyncedAt: null,
@@ -170,6 +173,7 @@ function setState(next: PersonalPracticeState): void {
       && previous.mergePromptOpen === next.mergePromptOpen
       && previous.hasCache === next.hasCache
       && previous.log === next.log
+      && previous.durationLog === next.durationLog
       && previous.mergePreview === next.mergePreview) return;
   state = next;
   notify();
@@ -306,8 +310,24 @@ function addCount(log: Record<string, number>, date: string, count: number): voi
   log[date] = (log[date] ?? 0) + Math.floor(count);
 }
 
-function buildGuestView(): PracticeLog {
+function safeDurationSec(value: number | null | undefined): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.round(value) : 0;
+}
+
+function addDuration(log: Record<string, number>, date: string, durationSec: number): void {
+  if (!DATE_KEY_PATTERN.test(date) || !Number.isFinite(durationSec) || durationSec <= 0) return;
+  log[date] = (log[date] ?? 0) + Math.round(durationSec);
+}
+
+interface PersonalPracticeViews {
+  readonly log: PracticeLog;
+  readonly durationLog: PracticeDurationLog;
+}
+
+function buildGuestView(): PersonalPracticeViews {
   const log: Record<string, number> = {};
+  const durationLog: Record<string, number> = {};
   const localMode = !communityConfigured;
   if (localMode || getLegacyPracticeClaim() === null) {
     for (const [date, count] of Object.entries(loadLegacyPracticeLog())) {
@@ -316,35 +336,57 @@ function buildGuestView(): PracticeLog {
   }
   for (const session of loadPracticeSessions().sessions) {
     if (!localMode && getPracticeSessionOwner(session.id) !== null) continue;
-    addCount(log, practiceSessionDateKey(session), 1);
+    const date = practiceSessionDateKey(session);
+    addCount(log, date, 1);
+    addDuration(durationLog, date, safeDurationSec(session.durationSec));
   }
-  return log;
+  return { log, durationLog };
 }
 
-function buildAccountView(accountId: string, cache: PersonalPracticeCache | null): PracticeLog {
-  const events = new Map<string, string>();
+function buildAccountView(accountId: string, cache: PersonalPracticeCache | null): PersonalPracticeViews {
+  // 同一会话 ID 以云端日期为准，时长取本地与云端的较大值。
+  const events = new Map<string, { readonly date: string; readonly durationSec: number }>();
   for (const session of loadPracticeSessions().sessions) {
     if (getPracticeSessionOwner(session.id) !== accountId) continue;
-    events.set(session.id, practiceSessionDateKey(session));
+    events.set(session.id, {
+      date: practiceSessionDateKey(session),
+      durationSec: safeDurationSec(session.durationSec),
+    });
   }
   if (cache && cache.accountId === accountId) {
-    for (const event of cache.events) events.set(event.id, event.date);
+    for (const event of cache.events) {
+      const existing = events.get(event.id);
+      events.set(event.id, {
+        date: event.date,
+        durationSec: Math.max(existing?.durationSec ?? 0, safeDurationSec(event.durationSec)),
+      });
+    }
   }
   const legacy: Record<string, number> = {};
+  const legacyDuration: Record<string, number> = {};
   for (const [date, count] of Object.entries(claimedLegacyDaysForAccount(accountId))) {
     legacy[date] = Math.max(legacy[date] ?? 0, Math.floor(count));
   }
   if (cache && cache.accountId === accountId) {
     for (const day of cache.legacyDays) {
       legacy[day.date] = Math.max(legacy[day.date] ?? 0, day.practiceCount);
+      const duration = safeDurationSec(day.durationSec);
+      if (duration > 0) legacyDuration[day.date] = Math.max(legacyDuration[day.date] ?? 0, duration);
     }
   }
   const log: Record<string, number> = { ...legacy };
-  for (const date of events.values()) addCount(log, date, 1);
+  const durationLog: Record<string, number> = { ...legacyDuration };
+  for (const event of events.values()) {
+    addCount(log, event.date, 1);
+    addDuration(durationLog, event.date, event.durationSec);
+  }
   for (const [date, count] of Object.entries(log)) {
     if (count <= 0) delete log[date];
   }
-  return log;
+  for (const [date, duration] of Object.entries(durationLog)) {
+    if (duration <= 0 || (log[date] ?? 0) <= 0) delete durationLog[date];
+  }
+  return { log, durationLog };
 }
 
 function computePendingUploads(
@@ -427,12 +469,14 @@ function refreshView(statusOverride?: PersonalPracticeStatus, errorOverride?: st
     return;
   }
   if (!accountId || !communityConfigured) {
+    const view = buildGuestView();
     setState({
       ...state,
       accountId: null,
       status: 'guest',
       syncing: false,
-      log: buildGuestView(),
+      log: view.log,
+      durationLog: view.durationLog,
       pendingCount: 0,
       conflictCount: 0,
       lastSyncedAt: null,
@@ -449,11 +493,13 @@ function refreshView(statusOverride?: PersonalPracticeStatus, errorOverride?: st
   const pending = pendingUploads.events.length + pendingUploads.legacy.length;
   const preview = buildMergePreview(accountId, accountState);
   const status = statusOverride ?? (state.accountId === accountId ? state.status : 'ready');
+  const view = buildAccountView(accountId, cache);
   setState({
     accountId,
     status,
     syncing: state.accountId === accountId ? state.syncing : false,
-    log: buildAccountView(accountId, cache),
+    log: view.log,
+    durationLog: view.durationLog,
     pendingCount: pending,
     conflictCount: accountState.conflictIds.length,
     lastSyncedAt: accountState.lastSyncedAt,
@@ -494,11 +540,13 @@ function beginAccountSession(accountId: string | null): void {
   const currentAccountState = loadAccountState(accountId);
   const preview = buildMergePreview(accountId, currentAccountState);
   const pendingUploads = computePendingUploads(accountId, currentAccountState);
+  const initialView = buildAccountView(accountId, null);
   setState({
     accountId,
     status: 'loading',
     syncing: false,
-    log: buildAccountView(accountId, null),
+    log: initialView.log,
+    durationLog: initialView.durationLog,
     pendingCount: pendingUploads.events.length + pendingUploads.legacy.length,
     conflictCount: currentAccountState.conflictIds.length,
     lastSyncedAt: currentAccountState.lastSyncedAt,
@@ -535,7 +583,7 @@ function ensureInitialized(): void {
     refreshView();
     if (!current?.id) {
       const localState = buildGuestView();
-      setState({ ...EMPTY_STATE, log: localState });
+      setState({ ...EMPTY_STATE, log: localState.log, durationLog: localState.durationLog });
     }
   }
 }

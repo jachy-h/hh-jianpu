@@ -37,9 +37,13 @@ export const HEATMAP_WEEK_COUNT = PRACTICE_CALENDAR_WEEK_COUNT;
 export const HEATMAP_LEVEL_MAX = 4;
 
 export type PracticeLog = Readonly<Record<string, number>>;
+/** 每日练习时长（秒），与 `PracticeLog` 一样按本地日期为键。 */
+export type PracticeDurationLog = Readonly<Record<string, number>>;
 
 export interface PracticeHeatmapDay extends PracticeCalendarDayBase {
   readonly count: number;
+  /** 当天累计练习时长（秒）；旧记录或未记录时为 0。 */
+  readonly durationSec: number;
   readonly level: number;
 }
 
@@ -256,7 +260,11 @@ export function practiceLevelForCount(count: number, maxCount: number): number {
 }
 
 /** 生成以 `endDate` 所在周为最后一列、共 53 周的热力图数据。 */
-export function buildPracticeHeatmap(log: PracticeLog, endDate = new Date()): PracticeHeatmapData {
+export function buildPracticeHeatmap(
+  log: PracticeLog,
+  endDate = new Date(),
+  durations: PracticeDurationLog = {},
+): PracticeHeatmapData {
   const today = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
   const todayKey = toPracticeDateKey(today);
   const baseWeeks = buildPracticeCalendarWeeks(today);
@@ -269,6 +277,11 @@ export function buildPracticeHeatmap(log: PracticeLog, endDate = new Date()): Pr
     monthLabel: week.monthLabel,
     days: week.days.map((day): Omit<PracticeHeatmapDay, 'level'> => {
       const count = day.isFuture ? 0 : log[day.dateKey] ?? 0;
+      const rawDuration = durations[day.dateKey];
+      const durationSec = day.isFuture || typeof rawDuration !== 'number'
+        || !Number.isFinite(rawDuration) || rawDuration <= 0
+        ? 0
+        : Math.round(rawDuration);
       if (!day.isFuture) {
         totalCount += count;
         if (count > 0) activeDays += 1;
@@ -278,6 +291,7 @@ export function buildPracticeHeatmap(log: PracticeLog, endDate = new Date()): Pr
         dateKey: day.dateKey,
         date: day.date,
         count,
+        durationSec,
         isToday: day.isToday,
         isFuture: day.isFuture,
       };

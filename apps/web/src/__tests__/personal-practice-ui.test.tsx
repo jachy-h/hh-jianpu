@@ -56,6 +56,7 @@ const BASE_STATE: PersonalPracticeState = {
   status: 'ready',
   syncing: false,
   log: {},
+  durationLog: {},
   pendingCount: 2,
   conflictCount: 1,
   lastSyncedAt: new Date(2026, 11, 12, 8, 30).getTime(),

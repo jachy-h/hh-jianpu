@@ -129,7 +129,10 @@ const MyScoresPage: React.FC = () => {
     useMemo(() => searchScoreCatalog(myScores, searchQuery), [myScores, searchQuery]);
   // 个人面板与下载统一读取当前视图（游客或当前账号）的练习记录。
   const personalPractice = usePersonalPracticeState();
-  const practiceHeatmap = useMemo(() => buildPracticeHeatmap(personalPractice.log), [personalPractice.log]);
+  const practiceHeatmap = useMemo(
+    () => buildPracticeHeatmap(personalPractice.log, new Date(), personalPractice.durationLog),
+    [personalPractice.log, personalPractice.durationLog],
+  );
   const personalGrowth = useMemo(
     () => buildPersonalGrowthFeedback(personalPractice.log),
     [personalPractice.log],

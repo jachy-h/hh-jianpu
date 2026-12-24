@@ -2,6 +2,10 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import PracticeHeatmap from '../components/MyScores/PracticeHeatmap';
+import {
+  formatPracticeHeatmapDaySummary,
+  practiceHeatmapText,
+} from '../practicePanelConfig';
 import { TestDirectory } from './test-directory';
 import { TestStorage } from './test-storage';
 import {
@@ -65,6 +69,35 @@ describe('practiceLog', () => {
   it('今天还没练习时，连续天数从昨天算起', () => {
     const data = buildPracticeHeatmap({ '2026-12-07': 1 }, new Date(2026, 11, 8, 12));
     expect(data.currentStreak).toBe(1);
+  });
+
+  it('按日期附加每日练习时长，未来与无效时长按 0 处理', () => {
+    const data = buildPracticeHeatmap({
+      '2026-12-07': 2,
+      '2026-12-08': 1,
+    }, new Date(2026, 11, 8, 12), {
+      '2026-12-07': 95.4,
+      '2026-12-08': -5,
+      '2026-12-09': 30,
+    });
+    const days = data.weeks.flatMap(week => week.days);
+    expect(days.find(day => day.dateKey === '2026-12-07')?.durationSec).toBe(95);
+    expect(days.find(day => day.dateKey === '2026-12-08')?.durationSec).toBe(0);
+    expect(days.find(day => day.dateKey === '2026-12-09')).toMatchObject({ isFuture: true, durationSec: 0 });
+    expect(days.find(day => day.dateKey === '2026-12-06')?.durationSec).toBe(0);
+  });
+
+  it('生成个人热力图悬停摘要：日期、练习次数与时长', () => {
+    const reference = new Date(2026, 11, 8, 12);
+    expect(formatPracticeHeatmapDaySummary({
+      date: new Date(2026, 11, 8), isToday: true, count: 2, durationSec: 95,
+    }, reference)).toBe('今天\u3000练习 2 遍 · 1 分钟 35 秒');
+    expect(formatPracticeHeatmapDaySummary({
+      date: new Date(2025, 11, 7), isToday: false, count: 1,
+    }, reference)).toBe(`2025年12月7日\u3000练习 1 遍 · ${practiceHeatmapText.durationUnrecorded}`);
+    expect(formatPracticeHeatmapDaySummary({
+      date: new Date(2026, 11, 7), isToday: false, count: 0, durationSec: 30,
+    }, reference)).toBe(`12月7日\u3000${practiceHeatmapText.noPractice}`);
   });
 
   it('按当天次数相对分档，次数很少时不直接给最深色', () => {

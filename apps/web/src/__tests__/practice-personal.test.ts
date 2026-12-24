@@ -142,7 +142,7 @@ describe('个人练习私有同步', () => {
         { id: localSession, date: '2026-12-10', practiced_at: new Date(at).toISOString(), duration_seconds: 20, revision: 2 },
         { id: 'remote-session', date: '2026-12-10', practiced_at: new Date(at).toISOString(), duration_seconds: 30, revision: 3 },
       ],
-      legacyDays: [{ date: '2026-12-10', practice_count: 3, duration_seconds: null, revision: 1 }],
+      legacyDays: [{ date: '2026-12-10', practice_count: 3, duration_seconds: 45, revision: 1 }],
       cursor: 3,
       hasMore: false,
     });
@@ -150,7 +150,23 @@ describe('个人练习私有同步', () => {
     await personal.syncPersonalPracticeNow();
     const state = personal.getPersonalPracticeState();
     expect(state.log).toEqual({ '2026-12-10': 7 });
+    expect(state.durationLog).toEqual({ '2026-12-10': 95 });
     expect(api.getPage).toHaveBeenCalledWith(ACCOUNT_A, 0, 1000, expect.any(AbortSignal));
+  });
+
+  it('游客视图只汇总当前会话时长，旧版每日记录没有时长', async () => {
+    const sessions = await import('../services/practiceSessions');
+    const log = await import('../services/practiceLog');
+    const personal = await import('../services/practicePersonal');
+    const at = new Date(2026, 11, 10, 9).getTime();
+    const first = sessions.recordPracticeSessionWithId('score-1', at).sessionId;
+    sessions.recordPracticeSessionWithId('score-2', at + 1000);
+    sessions.updatePracticeSessionDuration(first, 18);
+    log.recordPracticeDay(at);
+    personal.refreshPersonalPracticeView();
+    const state = personal.getPersonalPracticeState();
+    expect(state.log).toEqual({ '2026-12-10': 3 });
+    expect(state.durationLog).toEqual({ '2026-12-10': 18 });
   });
 
   it('服务端已有日期的旧会话使用服务端日期，不按当前时区重新分日', async () => {

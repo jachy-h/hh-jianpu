@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 个人练习记录热力图支持鼠标悬停日期格时在卡片右上角显示日期、练习遍数与练习时长（无时长记录时显示「时长未记录」），同时保留「过去一年练习 x 遍 · 坚持 y 天」汇总；不再使用悬浮提示气泡。
+
 ## [0.40.0] - 2026-12-24
 
 ### Added

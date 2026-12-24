@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import ButtonTip from '../ui/ButtonTip';
 import PracticeCalendarGrid from './PracticeCalendarGrid';
 import { useVisiblePracticeCalendarWeeks } from '../../hooks/useVisiblePracticeCalendarWeeks';
@@ -10,9 +10,9 @@ import {
   type PracticeHeatmapDay,
   type PracticeLog,
 } from '../../services/practiceLog';
-import { formatPracticeCalendarDayLabel } from '../../services/practiceCalendar';
 import type { PersonalGrowthFeedback } from '../../services/practiceGrowth';
 import type { PersonalPracticeStatus } from '../../services/practicePersonal';
+import { formatPracticeHeatmapDaySummary } from '../../practicePanelConfig';
 import { communityText as copy } from '../../communityScoresConfig';
 
 interface PracticeHeatmapProps {
@@ -48,11 +48,22 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
 }) => {
   const now = useMemo(() => new Date(), []);
   const { containerRef, visibleWeekCount } = useVisiblePracticeCalendarWeeks(data.weeks.length);
+  const [hoveredDateKey, setHoveredDateKey] = useState<string | null>(null);
 
   const weeks = useMemo(
     () => data.weeks.slice(-Math.min(visibleWeekCount, data.weeks.length)),
     [data.weeks, visibleWeekCount],
   );
+  const dayByDateKey = useMemo(() => {
+    const map = new Map<string, PracticeHeatmapDay>();
+    for (const week of weeks) {
+      for (const day of week.days) map.set(day.dateKey, day);
+    }
+    return map;
+  }, [weeks]);
+  const hoveredDay = hoveredDateKey ? dayByDateKey.get(hoveredDateKey) : undefined;
+  const activeDay = hoveredDay && !hoveredDay.isFuture ? hoveredDay : undefined;
+  const hoverSummary = activeDay ? formatPracticeHeatmapDaySummary(activeDay, now) : null;
   const isFullRange = weeks.length >= data.weeks.length;
   const rangeMonths = Math.max(1, Math.round(weeks.length / (52 / 12)));
   const rangeLabel = isFullRange ? '过去一年' : `近 ${rangeMonths} 个月`;
@@ -104,14 +115,25 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
   const cellClassName = useCallback((day: PracticeHeatmapDay) => [
     'practice-heatmap-cell rounded-[2px] transition-shadow duration-150',
     day.isFuture ? 'invisible' : LEVEL_CLASSES[day.level],
-    day.isToday ? 'ring-1 ring-link' : 'hover:ring-1 hover:ring-link',
-  ].join(' '), []);
+    day.isToday || day.dateKey === hoveredDateKey
+      ? 'ring-1 ring-link'
+      : 'hover:ring-1 hover:ring-link',
+  ].join(' '), [hoveredDateKey]);
 
-  const dayTooltip = useCallback((day: PracticeHeatmapDay) => (
-    day.count > 0
-      ? `${formatPracticeCalendarDayLabel(day, now)} · 练习 ${day.count} 遍`
-      : `${formatPracticeCalendarDayLabel(day, now)} · 没有练习`
-  ), [now]);
+  const handleGridPointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse') return;
+    const target = event.target as HTMLElement | null;
+    const element = target?.closest?.<HTMLElement>('[data-date-key]');
+    const dateKey = element?.dataset.dateKey;
+    if (!dateKey) return;
+    const day = dayByDateKey.get(dateKey);
+    if (!day || day.isFuture) return;
+    setHoveredDateKey(previous => (previous === dateKey ? previous : dateKey));
+  }, [dayByDateKey]);
+
+  const handleGridPointerLeave = useCallback(() => {
+    setHoveredDateKey(null);
+  }, []);
 
   return (
     <section
@@ -129,7 +151,14 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
             </span>
           )}
         </div>
-        <p className="text-xs text-secondary">{summary}</p>
+        <div className="flex min-w-0 flex-col gap-0.5 text-xs sm:items-end sm:text-right">
+          {hoverSummary && (
+            <p data-practice-heatmap-hover="" aria-live="polite" className="text-ink">
+              {hoverSummary}
+            </p>
+          )}
+          <p className="text-secondary">{summary}</p>
+        </div>
       </div>
 
       {syncStatus === 'loading' && (
@@ -168,8 +197,12 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
         <PracticeCalendarGrid
           weeks={weeks}
           getCellClassName={cellClassName}
-          getDayTooltip={dayTooltip}
-          bodyProps={{ role: 'img', 'aria-label': ariaLabel }}
+          bodyProps={{
+            role: 'img',
+            'aria-label': ariaLabel,
+            onPointerMove: handleGridPointerMove,
+            onPointerLeave: handleGridPointerLeave,
+          }}
         />
       </div>
 
