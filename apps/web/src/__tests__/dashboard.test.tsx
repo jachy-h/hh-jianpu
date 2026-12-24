@@ -8,11 +8,12 @@ import { ProductReport } from '../dashboard/ProductAnalyticsSection';
 import { SiteTrafficInsights } from '../dashboard/SiteTrafficInsights';
 import type { ProductAnalyticsReport } from '../dashboard/productAnalyticsReport';
 import { buildCommunityReportPeriods } from '../dashboard/communityPeriods';
-import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart } from '../dashboard/DashboardCharts';
+import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart, ComicPieChart } from '../dashboard/DashboardCharts';
 import { MetricHelp } from '../dashboard/MetricHelp';
 import { placeMetricTooltip } from '../dashboard/metricTooltipPosition';
 import { dashboardMetricInfo } from '../dashboard/dashboardMetricInfo';
 import { formatSampleShortfall } from '../dashboard/dashboardShortfall';
+import { formatSharePercent } from '../dashboard/dashboardShare';
 import { resolveActiveTocItem } from '../dashboard/dashboardTocModel';
 import { getDashboardTocItems } from '../dashboard/dashboardConfig';
 import { buildDailyUsageSeries, buildSiteChartPoints, placeChartTooltip } from '../dashboard/dashboardSeries';
@@ -341,6 +342,9 @@ describe('看板图表与开发者鼓励', () => {
     expect(line).toContain('累计访客 100 个');
     expect(line).toContain('有效使用访客 25 个');
     expect(line).toContain('访问转使用率 25.0%');
+    const areaGradientId = /<linearGradient[^>]*id="(dash-area-[^"]+)"/.exec(line)?.[1];
+    expect(areaGradientId).toBeTruthy();
+    expect(line).toContain(`fill="url(#${areaGradientId})"`);
 
     const bars = renderToStaticMarkup(
       <ComicBarChart
@@ -394,6 +398,88 @@ describe('看板图表与开发者鼓励', () => {
     expect(hbars).not.toContain('<button');
     expect(hbars).toContain('role="tooltip"');
     expect(hbars).toContain('练习 5 遍');
+
+    const autoScale = renderToStaticMarkup(
+      <ComicHorizontalBarChart
+        ariaLabel="自适应条形图"
+        items={[{
+          key: 'a',
+          label: 'A',
+          values: [{ value: 25, tone: 'ink' }],
+        }]}
+      />,
+    );
+    expect(autoScale).toContain('width:100%');
+    const fixedScale = renderToStaticMarkup(
+      <ComicHorizontalBarChart
+        ariaLabel="占比条形图"
+        axisMax={100}
+        items={[{
+          key: 'a',
+          label: 'A',
+          valueLabel: '25 · 25.0%',
+          values: [{ value: 25, tone: 'ink' }],
+        }]}
+      />,
+    );
+    expect(fixedScale).toContain('width:25%');
+
+    expect(renderToStaticMarkup(
+      <ComicPieChart items={[]} ariaLabel="a" />,
+    )).toContain('暂无足够数据绘图');
+    const pie = renderToStaticMarkup(
+      <ComicPieChart
+        ariaLabel="操作系统占比图，总样本 28 次访问"
+        defaultHoveredKey="windows"
+        items={[
+          {
+            key: 'windows',
+            label: 'Windows',
+            valueLabel: '15 · 53.6%',
+            share: 53.6,
+            ariaLabel: 'Windows：次数 15，占比 53.6%，总样本 28 次访问',
+            tooltip: {
+              title: 'Windows',
+              lines: ['次数 15', '占比 53.6%', '总样本 28 次访问'],
+            },
+          },
+          {
+            key: 'macos',
+            label: 'macOS',
+            valueLabel: '11 · 39.3%',
+            share: 39.3,
+            ariaLabel: 'macOS：次数 11，占比 39.3%，总样本 28 次访问',
+            tooltip: {
+              title: 'macOS',
+              lines: ['次数 11', '占比 39.3%', '总样本 28 次访问'],
+            },
+          },
+        ]}
+      />,
+    );
+    expect(pie).toContain('data-comic-pie-chart');
+    expect(pie).toContain('comic-pie-slice');
+    expect(pie).not.toContain('comic-donut');
+    expect(pie).toContain('Windows');
+    expect(pie).toContain('15 · 53.6%');
+    expect(pie).toContain('role="tooltip"');
+    expect(pie).toContain('次数 15');
+    expect(pie).toContain('占比 53.6%');
+    expect(pie).toContain('总样本 28 次访问');
+    const fullPie = renderToStaticMarkup(
+      <ComicPieChart
+        ariaLabel="来源饼图，总样本 30 次访问"
+        items={[{
+          key: 'direct',
+          label: '直接或未知',
+          valueLabel: '30 · 100.0%',
+          share: 100,
+          ariaLabel: '直接或未知：次数 30，占比 100.0%，总样本 30 次访问',
+        }]}
+      />,
+    );
+    expect(fullPie).toContain('<circle');
+    expect(fullPie).toContain('comic-pie-slice');
   });
 
   it('柱状图浮层贴近鼠标并限制在图表容器内', () => {
@@ -418,7 +504,7 @@ describe('看板图表与开发者鼓励', () => {
     expect(css).toMatch(/\.comic-bars\.comic-bars--compact\s*\{[^}]*overflow-x:\s*hidden/);
     expect(css).toMatch(/\.comic-bars--compact \.comic-bar-item\s*\{[^}]*flex:\s*1 1 0[^}]*min-width:\s*0/);
 
-    expect(css).toMatch(/\.comic-bar-tooltip,\s*\.comic-hbar-tooltip\s*\{[^}]*transform:\s*none/);
+    expect(css).toMatch(/\.comic-bar-tooltip,\s*\.comic-hbar-tooltip,\s*\.comic-pie-tooltip\s*\{[^}]*transform:\s*none/);
 
     const items = Array.from({ length: 31 }, (_, index) => ({
       key: `2026-12-${String(index + 1).padStart(2, '0')}`,
@@ -624,6 +710,66 @@ describe('看板指标说明', () => {
     expect(formatSampleShortfall(5)).toBe('还差 5 个');
     expect(formatSampleShortfall(0)).toBeUndefined();
     expect(formatSampleShortfall(undefined)).toBeUndefined();
+  });
+
+  it('站点分组以图形展示小样本次数与占比，悬停明细与标题带总样本数', () => {
+    const insights: SiteUsageInsights = {
+      ...SITE_INSIGHTS,
+      summary: {
+        ...SITE_INSIGHTS.summary,
+        pageviews: 100,
+        visits: 40,
+        pages: [{ key: 'home', total: 99 }, { key: 'labs', total: 1 }],
+        devices: [{ key: 'desktop', total: 39 }, { key: 'tablet', total: 1 }],
+        browsers: [{ key: 'chrome', total: 38 }, { key: 'safari', total: 2 }],
+        os: [{ key: 'windows', total: 35 }, { key: 'macos', total: 3 }, { key: 'ios', total: 2 }],
+        screens: [{ key: 'gt1024', total: 36 }, { key: '360to430', total: 4 }],
+        languages: [{ key: 'zh', total: 39 }, { key: 'en', total: 1 }],
+      },
+    };
+    const html = renderToStaticMarkup(<SiteTrafficInsights insights={insights} />);
+    expect(html).toContain('data-comic-hbar-chart');
+    expect(html).toContain('data-comic-pie-chart');
+    expect(html).not.toContain('<table');
+    // 页面浏览使用横向条形图，页面浏览占比按总浏览量计算。
+    expect(html).toContain('首页');
+    expect(html).toContain('99 · 99.0%');
+    expect(html).toContain('实验室');
+    expect(html).toContain('1 · 1.0%');
+    expect(html).toContain('aria-label="首页：次数 99，占比 99.0%，总样本 100 次浏览"');
+    // 操作系统使用饼图，图例显示各分类次数与占比；悬停明细包含总样本。
+    expect(html).toContain('Windows');
+    expect(html).toContain('35 · 87.5%');
+    expect(html).toContain('macOS');
+    expect(html).toContain('3 · 7.5%');
+    expect(html).toContain('iOS');
+    expect(html).toContain('2 · 5.0%');
+    expect(html).toContain('aria-label="Windows：次数 35，占比 87.5%，总样本 40 次访问"');
+    expect(html).not.toContain('comic-donut');
+    expect(html).toContain('data-metric-help="siteDimensionOs"');
+    expect(html).toContain('data-metric-sample="40 次访问"');
+    expect(html).toContain('data-metric-sample="100 次浏览"');
+    expect(html).not.toContain('样本不足');
+    // 页面浏览 + 来源一组，UTM 三项一组，DOM 阅读顺序保持不变。
+    expect(html).toContain('comic-site-charts--overview');
+    expect(html).toContain('comic-site-charts--utm');
+    const order = [
+      'siteDimensionPages',
+      'siteDimensionSources',
+      'siteDimensionUtmSources',
+      'siteDimensionUtmMediums',
+      'siteDimensionUtmCampaigns',
+    ].map(metric => html.indexOf(`data-metric-help="${metric}"`));
+    expect(order.every(index => index >= 0)).toBe(true);
+    expect([...order].sort((left, right) => left - right)).toEqual(order);
+  });
+
+  it('占比格式化处理零值、小占比与零分母', () => {
+    expect(formatSharePercent(35, 40)).toBe('87.5%');
+    expect(formatSharePercent(0, 40)).toBe('0.0%');
+    expect(formatSharePercent(1, 2000)).toBe('0.1%');
+    expect(formatSharePercent(1, 2001)).toBe('<0.1%');
+    expect(formatSharePercent(3, 0)).toBe('—');
   });
 
   it('站点访问概览样本不足时显示缺口，旧数据回退原提示', () => {

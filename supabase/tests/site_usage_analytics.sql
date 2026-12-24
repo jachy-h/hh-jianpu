@@ -39,10 +39,13 @@ begin
   assert public.get_public_site_usage_insights()->>'version' = '1', '公开站点洞察版本错误';
   assert public.get_public_site_usage_insights() #> '{summary,pageviews}' = '1'::jsonb, '浏览量计算错误';
   assert public.get_public_site_usage_insights() #> '{summary,visits}' = '1'::jsonb, '访问次数计算错误';
-  assert public.get_public_site_usage_insights() #> '{summary,pages}' = 'null'::jsonb, '小样本页面细分未隐藏';
-  assert public.get_public_site_usage_insights() #>> '{summary,shortfalls,pages}' = '19', '页面分组样本缺口错误';
-  assert public.get_public_site_usage_insights() #>> '{summary,shortfalls,sources}' = '19', '来源分组样本缺口错误';
-  assert public.get_public_site_usage_insights() #> '{summary,shortfalls,utmMediums}' = 'null'::jsonb, '空分组不应有样本缺口';
+  assert jsonb_typeof(public.get_public_site_usage_insights() #> '{summary,pages}') = 'array', '小样本页面细分不应整表隐藏';
+  assert public.get_public_site_usage_insights() #> '{summary,pages}' = '[{"key":"home","total":1}]'::jsonb, '小样本页面细分行内容错误';
+  assert public.get_public_site_usage_insights() #> '{summary,sources}' = '[{"key":"search","total":1}]'::jsonb, '小样本来源细分行内容错误';
+  assert public.get_public_site_usage_insights() #> '{summary,os}' = '[{"key":"macos","total":1}]'::jsonb, '小样本系统细分行内容错误';
+  assert public.get_public_site_usage_insights() #> '{summary,browsers}' = '[{"key":"chrome","total":1}]'::jsonb, '小样本浏览器细分行内容错误';
+  assert public.get_public_site_usage_insights() #> '{summary,utmMediums}' = '[]'::jsonb, '空分组应为空数组';
+  assert public.get_public_site_usage_insights() #> '{summary,shortfalls}' = '{}'::jsonb, '站点分组不应再返回样本缺口';
   assert public.get_public_site_usage_insights() #> '{vitals,LCP,samples}' = '1'::jsonb, 'Web Vitals 样本数错误';
   assert public.get_public_site_usage_insights() #> '{vitals,LCP,p75}' = 'null'::jsonb, '小样本 Web Vitals 未隐藏';
   assert not has_table_privilege('anon', 'public.site_usage_events', 'SELECT'), '访客可直接读取站点明细';
@@ -96,7 +99,7 @@ begin
   assert report #>> '{summary,pageviews}' = '41', '阈值后浏览量错误';
   assert report #> '{summary,bounceRate}' = '{"visits":21,"bounces":1}'::jsonb, '跳出率分母或分子错误';
   assert report #> '{summary,pages}' is not null and jsonb_array_length(report #> '{summary,pages}') = 2, '页面细分未显示';
-  assert report #> '{summary,shortfalls,pages}' = 'null'::jsonb, '达到阈值后仍有页面样本缺口';
+  assert report #> '{summary,shortfalls}' = '{}'::jsonb, '站点分组不应再返回样本缺口';
   assert report #> '{summary,sources}' is not null, '来源细分未显示';
   assert report #> '{summary,utmSources}' is not null, 'UTM 来源细分未显示';
   assert report #> '{summary,devices}' is not null, '设备细分未显示';

@@ -1,8 +1,10 @@
 import React from 'react';
 import { formatWeekdayLabel } from '../practiceReport/dates.js';
-import { ComicBarChart } from './DashboardCharts.js';
+import { ComicBarChart, ComicHorizontalBarChart, ComicPieChart } from './DashboardCharts.js';
+import type { ComicBarItem, ComicPieItem } from './DashboardCharts.js';
 import { MetricCard, MetricHelp } from './MetricHelp.js';
 import { remainingSamples } from './dashboardShortfall.js';
+import { formatSharePercent } from './dashboardShare.js';
 import { siteInsightLabel as label, siteInsightsText as copy } from './siteInsightsCopy.js';
 import type { SiteInsightRow, SiteUsageInsights } from './siteInsights.js';
 
@@ -29,35 +31,64 @@ function shortDate(dateKey: string): string {
 const Breakdown: React.FC<{
   readonly title: string;
   readonly metric: string;
+  readonly chart: 'bar' | 'pie';
   readonly rows: readonly SiteInsightRow[] | null | undefined;
+  readonly denominator: number;
+  readonly sampleText: string;
   readonly shortfall?: number | null;
-}> = ({ title, metric, rows, shortfall }) => (
-  <div className="comic-product-table">
-    <h4>
-      <MetricHelp metric={metric} shortfall={rows === null ? shortfall : undefined}>{title}</MetricHelp>
-    </h4>
-    {rows === null ? (
-      <p><MetricHelp metric={metric} shortfall={shortfall}>{copy.insufficient}</MetricHelp></p>
-    ) : !rows?.length ? <p>—</p> : (
-      <table aria-label={title}>
-        <thead>
-          <tr>
-            <th scope="col">{copy.dimension}</th>
-            <th scope="col"><MetricHelp metric="siteDimensionCount">{copy.count}</MetricHelp></th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(row => (
-            <tr key={row.key}>
-              <th scope="row">{label(row.key)}</th>
-              <td>{numberFormat.format(row.total)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    )}
-  </div>
-);
+}> = ({ title, metric, chart, rows, denominator, sampleText, shortfall }) => {
+  const chartItems = (rows ?? []).map(row => {
+    const countText = numberFormat.format(row.total);
+    const shareText = formatSharePercent(row.total, denominator);
+    const rowLabel = label(row.key);
+    const share = denominator > 0 ? Math.min(100, (100 * row.total) / denominator) : 0;
+    return {
+      key: row.key,
+      label: rowLabel,
+      valueLabel: copy.chartValue(countText, shareText),
+      share,
+      ariaLabel: copy.chartRowAria(rowLabel, countText, shareText, sampleText),
+      tooltip: {
+        title: rowLabel,
+        lines: [
+          copy.chartCount(countText),
+          copy.chartShare(shareText),
+          copy.chartSample(sampleText),
+        ],
+      },
+    };
+  });
+  const barItems: readonly ComicBarItem[] = chartItems.map(item => ({
+    key: item.key,
+    label: item.label,
+    valueLabel: item.valueLabel,
+    values: [{ value: item.share, tone: 'ink' }],
+    ariaLabel: item.ariaLabel,
+    tooltip: item.tooltip,
+  }));
+  const pieItems: readonly ComicPieItem[] = chartItems.map(item => ({
+    key: item.key,
+    label: item.label,
+    valueLabel: item.valueLabel,
+    share: item.share,
+    ariaLabel: item.ariaLabel,
+    tooltip: item.tooltip,
+  }));
+  return (
+    <div className={`comic-product-table comic-site-breakdown comic-site-breakdown--${chart}`}>
+      <h4>
+        <MetricHelp metric={metric} sampleText={sampleText} shortfall={rows === null ? shortfall : undefined}>{title}</MetricHelp>
+      </h4>
+      {rows === null ? (
+        <p><MetricHelp metric={metric} sampleText={sampleText} shortfall={shortfall}>{copy.insufficient}</MetricHelp></p>
+      ) : !rows?.length ? <p>—</p> : chart === 'bar' ? (
+        <ComicHorizontalBarChart items={barItems} ariaLabel={copy.chartAria(title, sampleText)} axisMax={100} />
+      ) : (
+        <ComicPieChart items={pieItems} ariaLabel={copy.chartAria(title, sampleText)} />
+      )}
+    </div>
+  );
+};
 
 export const SiteTrafficInsights: React.FC<{ readonly insights: SiteUsageInsights }> = ({ insights }) => {
   const { summary } = insights;
@@ -95,6 +126,8 @@ export const SiteTrafficInsights: React.FC<{ readonly insights: SiteUsageInsight
     },
   }));
 
+  const visitSampleText = copy.sampleVisits(summary.visits);
+  const pageviewSampleText = copy.samplePageviews(summary.pageviews);
   return (
     <div className="comic-product-group comic-site-insights" data-site-insights="">
       <div className="comic-subhead">
@@ -127,20 +160,23 @@ export const SiteTrafficInsights: React.FC<{ readonly insights: SiteUsageInsight
         <ComicBarChart items={trendItems} ariaLabel={copy.trendAriaLabel} />
       </div>
 
-      <div className="comic-product-columns comic-product-group">
-        <Breakdown title={copy.pages} metric="siteDimensionPages" rows={summary.pages} shortfall={summary.shortfalls?.pages} />
-        <Breakdown title={copy.sources} metric="siteDimensionSources" rows={summary.sources} shortfall={summary.shortfalls?.sources} />
-        <Breakdown title={copy.utmSources} metric="siteDimensionUtmSources" rows={summary.utmSources} shortfall={summary.shortfalls?.utmSources} />
-        <Breakdown title={copy.utmMediums} metric="siteDimensionUtmMediums" rows={summary.utmMediums} shortfall={summary.shortfalls?.utmMediums} />
-        <Breakdown title={copy.utmCampaigns} metric="siteDimensionUtmCampaigns" rows={summary.utmCampaigns} shortfall={summary.shortfalls?.utmCampaigns} />
+      <div className="comic-product-columns comic-site-charts comic-site-charts--overview comic-product-group">
+        <Breakdown title={copy.pages} metric="siteDimensionPages" chart="bar" rows={summary.pages} denominator={summary.pageviews} sampleText={pageviewSampleText} shortfall={summary.shortfalls?.pages} />
+        <Breakdown title={copy.sources} metric="siteDimensionSources" chart="pie" rows={summary.sources} denominator={summary.visits} sampleText={visitSampleText} shortfall={summary.shortfalls?.sources} />
       </div>
 
-      <div className="comic-product-columns comic-product-group">
-        <Breakdown title={copy.devices} metric="siteDimensionDevices" rows={summary.devices} shortfall={summary.shortfalls?.devices} />
-        <Breakdown title={copy.browsers} metric="siteDimensionBrowsers" rows={summary.browsers} shortfall={summary.shortfalls?.browsers} />
-        <Breakdown title={copy.os} metric="siteDimensionOs" rows={summary.os} shortfall={summary.shortfalls?.os} />
-        <Breakdown title={copy.screens} metric="siteDimensionScreens" rows={summary.screens} shortfall={summary.shortfalls?.screens} />
-        <Breakdown title={copy.languages} metric="siteDimensionLanguages" rows={summary.languages} shortfall={summary.shortfalls?.languages} />
+      <div className="comic-product-columns comic-site-charts comic-site-charts--utm comic-product-group">
+        <Breakdown title={copy.utmSources} metric="siteDimensionUtmSources" chart="bar" rows={summary.utmSources} denominator={summary.visits} sampleText={visitSampleText} shortfall={summary.shortfalls?.utmSources} />
+        <Breakdown title={copy.utmMediums} metric="siteDimensionUtmMediums" chart="bar" rows={summary.utmMediums} denominator={summary.visits} sampleText={visitSampleText} shortfall={summary.shortfalls?.utmMediums} />
+        <Breakdown title={copy.utmCampaigns} metric="siteDimensionUtmCampaigns" chart="bar" rows={summary.utmCampaigns} denominator={summary.visits} sampleText={visitSampleText} shortfall={summary.shortfalls?.utmCampaigns} />
+      </div>
+
+      <div className="comic-product-columns comic-site-charts comic-product-group">
+        <Breakdown title={copy.devices} metric="siteDimensionDevices" chart="pie" rows={summary.devices} denominator={summary.visits} sampleText={visitSampleText} shortfall={summary.shortfalls?.devices} />
+        <Breakdown title={copy.browsers} metric="siteDimensionBrowsers" chart="pie" rows={summary.browsers} denominator={summary.visits} sampleText={visitSampleText} shortfall={summary.shortfalls?.browsers} />
+        <Breakdown title={copy.os} metric="siteDimensionOs" chart="pie" rows={summary.os} denominator={summary.visits} sampleText={visitSampleText} shortfall={summary.shortfalls?.os} />
+        <Breakdown title={copy.screens} metric="siteDimensionScreens" chart="pie" rows={summary.screens} denominator={summary.visits} sampleText={visitSampleText} shortfall={summary.shortfalls?.screens} />
+        <Breakdown title={copy.languages} metric="siteDimensionLanguages" chart="pie" rows={summary.languages} denominator={summary.visits} sampleText={visitSampleText} shortfall={summary.shortfalls?.languages} />
       </div>
 
       <div className="comic-product-group">

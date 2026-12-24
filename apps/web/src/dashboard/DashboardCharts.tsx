@@ -42,18 +42,18 @@ function useChartTooltipPosition(
 }
 
 function pointerAnchor(
-  event: React.SyntheticEvent<HTMLElement>,
+  event: React.SyntheticEvent<Element>,
   wrap: HTMLElement,
 ): { x: number; y: number } {
   const wrapRect = wrap.getBoundingClientRect();
   if (event.type.startsWith('pointer')) {
-    const pointer = event as React.PointerEvent<HTMLElement>;
+    const pointer = event as React.PointerEvent<Element>;
     return {
       x: pointer.clientX - wrapRect.left,
       y: pointer.clientY - wrapRect.top,
     };
   }
-  const itemRect = event.currentTarget.getBoundingClientRect();
+  const itemRect = (event.currentTarget as Element).getBoundingClientRect();
   return {
     x: itemRect.left + itemRect.width / 2 - wrapRect.left,
     y: itemRect.top - wrapRect.top,
@@ -67,12 +67,13 @@ interface ComicLineChartProps {
   readonly defaultHoveredIndex?: number;
 }
 
-/** 黄黑漫画风累计趋势折线图：实线为累计访问，虚线为累计使用，悬停/聚焦显示明细。 */
+/** 累计趋势折线图：实线为累计访问，虚线为累计使用，悬停/聚焦显示明细。 */
 export const ComicLineChart: React.FC<ComicLineChartProps> = ({
   points, hint, defaultHoveredIndex,
 }) => {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(defaultHoveredIndex ?? null);
   const tooltipId = useId();
+  const areaGradientId = `dash-area-${useId().replace(/:/g, '')}`;
   if (points.length === 0) {
     return <p className="comic-chart-empty">{copy.chartNoData}</p>;
   }
@@ -163,6 +164,13 @@ export const ComicLineChart: React.FC<ComicLineChartProps> = ({
           aria-label={copy.trendCumulativeAriaLabel(ariaSummary)}
           className="comic-chart-svg"
         >
+          <defs>
+            <linearGradient id={areaGradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#34D399" stopOpacity="0.38" />
+              <stop offset="55%" stopColor="#34D399" stopOpacity="0.12" />
+              <stop offset="100%" stopColor="#34D399" stopOpacity="0" />
+            </linearGradient>
+          </defs>
           {[0, 0.25, 0.5, 0.75, 1].map(ratio => {
             const y = height - paddingY - ratio * plotHeight;
             return (
@@ -188,7 +196,7 @@ export const ComicLineChart: React.FC<ComicLineChartProps> = ({
               className="comic-chart-guide"
             />
           )}
-          <polygon points={visitedArea} className="comic-chart-area" />
+          <polygon points={visitedArea} fill={`url(#${areaGradientId})`} className="comic-chart-area" />
           <polyline points={visitedCoords.join(' ')} className="comic-chart-line comic-chart-line--visited" />
           <polyline points={usedCoords.join(' ')} className="comic-chart-line comic-chart-line--used" />
           {visible.length <= 31 && visible.map((point, index) => (
@@ -282,7 +290,7 @@ interface ComicBarChartProps {
   readonly defaultHoveredKey?: string;
 }
 
-/** 黄黑漫画风柱状图；悬停/聚焦显示明细，传入 onSelect 时每根柱子可点击切换周期。 */
+/** 柱状图；悬停/聚焦显示明细，传入 onSelect 时每根柱子可点击切换周期。 */
 export const ComicBarChart: React.FC<ComicBarChartProps> = ({
   items,
   ariaLabel,
@@ -420,16 +428,19 @@ export const ComicBarChart: React.FC<ComicBarChartProps> = ({
 interface ComicHorizontalBarChartProps {
   readonly items: readonly ComicBarItem[];
   readonly ariaLabel: string;
+  /** 条形图固定满格值（如占比图传 100）；未传时按最大分类缩放。 */
+  readonly axisMax?: number;
   readonly selectedKey?: string;
   readonly onSelect?: (key: string) => void;
   /** 仅测试用：初始高亮行 key。 */
   readonly defaultHoveredKey?: string;
 }
 
-/** 黄黑漫画风横向条形图：左侧为周期标签，避免长日期文案挤在 X 轴。 */
+/** 横向条形图：左侧为周期标签，避免长日期文案挤在 X 轴。 */
 export const ComicHorizontalBarChart: React.FC<ComicHorizontalBarChartProps> = ({
   items,
   ariaLabel,
+  axisMax,
   selectedKey,
   onSelect,
   defaultHoveredKey,
@@ -446,7 +457,7 @@ export const ComicHorizontalBarChart: React.FC<ComicHorizontalBarChartProps> = (
   }
   const maxValue = Math.max(
     1,
-    ...items.flatMap(item => item.values.map(value => value.value)),
+    axisMax ?? Math.max(...items.flatMap(item => item.values.map(value => value.value))),
   );
   const hoveredItem = hovered ? items.find(item => item.key === hovered.key) : undefined;
 
@@ -472,7 +483,7 @@ export const ComicHorizontalBarChart: React.FC<ComicHorizontalBarChartProps> = (
               <span className="comic-hbar-track">
                 {item.values.map((value, index) => {
                   const percent = value.value > 0
-                    ? Math.max(2, Math.round((value.value / maxValue) * 100))
+                    ? Math.min(100, Math.max(2, Math.round((value.value / maxValue) * 100)))
                     : 0;
                   return (
                     <span
@@ -534,6 +545,159 @@ export const ComicHorizontalBarChart: React.FC<ComicHorizontalBarChartProps> = (
           ref={tooltipRef}
           role="tooltip"
           className="comic-chart-tooltip comic-hbar-tooltip"
+          style={{ left: `${tooltipPosition.left}px`, top: `${tooltipPosition.top}px` }}
+        >
+          <strong>{hoveredItem.tooltip?.title ?? hoveredItem.label}</strong>
+          {(hoveredItem.tooltip?.lines ?? [hoveredItem.ariaLabel ?? hoveredItem.label]).map((line, index) => (
+            <span key={index}>{line}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const PIE_TONES = ['ink', 'gold', 'ink-soft', 'olive', 'gold-soft'] as const;
+
+export interface ComicPieItem {
+  readonly key: string;
+  readonly label: string;
+  readonly valueLabel: string;
+  /** 该分类占总样本的百分比（0–100）。 */
+  readonly share: number;
+  readonly ariaLabel?: string;
+  readonly tooltip?: ComicBarTooltip;
+}
+
+interface ComicPieChartProps {
+  readonly items: readonly ComicPieItem[];
+  readonly ariaLabel: string;
+  /** 仅测试用：初始高亮分类 key。 */
+  readonly defaultHoveredKey?: string;
+}
+
+function piePoint(radius: number, angle: number): { readonly x: number; readonly y: number } {
+  const radian = ((angle - 90) * Math.PI) / 180;
+  return {
+    x: 50 + radius * Math.cos(radian),
+    y: 50 + radius * Math.sin(radian),
+  };
+}
+
+/** 饼图：图例列出各分类次数与占比，悬停扇区或图例显示明细。 */
+export const ComicPieChart: React.FC<ComicPieChartProps> = ({
+  items,
+  ariaLabel,
+  defaultHoveredKey,
+}) => {
+  const [hovered, setHovered] = useState<ChartTooltipAnchor | null>(() => (
+    defaultHoveredKey ? { key: defaultHoveredKey, x: 4, y: 4 } : null
+  ));
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const tooltipPosition = useChartTooltipPosition(wrapRef, tooltipRef, hovered);
+  const tooltipId = useId();
+  if (items.length === 0) {
+    return <p className="comic-chart-empty">{copy.chartNoData}</p>;
+  }
+  const totalShare = items.reduce((sum, item) => sum + Math.max(0, item.share), 0);
+  const denominator = totalShare > 0 ? totalShare : 100;
+  let angle = 0;
+  const slices = items.map((item, index) => {
+    const sweep = (Math.max(0, item.share) / denominator) * 360;
+    const slice = {
+      item,
+      tone: PIE_TONES[index % PIE_TONES.length],
+      startAngle: angle,
+      sweep,
+    };
+    angle += sweep;
+    return slice;
+  }).filter(slice => slice.sweep > 0);
+  const hoveredItem = hovered ? items.find(item => item.key === hovered.key) : undefined;
+
+  const showTooltip = (event: React.SyntheticEvent<Element>, item: ComicPieItem) => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const anchor = pointerAnchor(event, wrap);
+    setHovered({ key: item.key, x: anchor.x, y: anchor.y });
+  };
+
+  return (
+    <div
+      className="comic-pie-wrap"
+      ref={wrapRef}
+      onContextMenu={(event) => event.preventDefault()}
+      role="group"
+      aria-label={ariaLabel}
+      data-comic-pie-chart=""
+    >
+      <div className="comic-pie-body">
+        <svg className="comic-pie-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+          {slices.length === 1 ? (
+            <circle
+              cx="50"
+              cy="50"
+              r="44"
+              className={`comic-pie-slice comic-pie-slice--${slices[0]!.tone}${hovered?.key === slices[0]!.item.key ? ' is-active' : ''}`}
+              onPointerEnter={(event) => showTooltip(event, slices[0]!.item)}
+              onPointerMove={(event) => showTooltip(event, slices[0]!.item)}
+              onPointerDown={(event) => showTooltip(event, slices[0]!.item)}
+              onPointerLeave={() => setHovered(null)}
+            />
+          ) : slices.map(slice => {
+            const start = piePoint(44, slice.startAngle);
+            const end = piePoint(44, slice.startAngle + slice.sweep);
+            const largeArc = slice.sweep > 180 ? 1 : 0;
+            const path = `M 50 50 L ${start.x.toFixed(3)} ${start.y.toFixed(3)} A 44 44 0 ${largeArc} 1 ${end.x.toFixed(3)} ${end.y.toFixed(3)} Z`;
+            return (
+              <path
+                key={slice.item.key}
+                d={path}
+                className={`comic-pie-slice comic-pie-slice--${slice.tone}${hovered?.key === slice.item.key ? ' is-active' : ''}`}
+                onPointerEnter={(event) => showTooltip(event, slice.item)}
+                onPointerMove={(event) => showTooltip(event, slice.item)}
+                onPointerDown={(event) => showTooltip(event, slice.item)}
+                onPointerLeave={() => setHovered(null)}
+              />
+            );
+          })}
+        </svg>
+        <ul className="comic-pie-legend">
+          {items.map((item, index) => {
+            const tone = PIE_TONES[index % PIE_TONES.length];
+            const active = hovered?.key === item.key;
+            const accessibleLabel = item.ariaLabel ?? `${item.label}：${item.valueLabel}`;
+            return (
+              <li key={item.key}>
+                <div
+                  role="img"
+                  tabIndex={0}
+                  className={`comic-pie-legend-row${active ? ' is-active' : ''}`}
+                  aria-label={accessibleLabel}
+                  aria-describedby={active ? tooltipId : undefined}
+                  onPointerEnter={(event) => showTooltip(event, item)}
+                  onPointerMove={(event) => showTooltip(event, item)}
+                  onPointerDown={(event) => showTooltip(event, item)}
+                  onPointerLeave={() => setHovered(null)}
+                  onFocus={(event) => showTooltip(event, item)}
+                  onBlur={() => setHovered(null)}
+                >
+                  <i className={`comic-pie-swatch comic-pie-swatch--${tone}`} aria-hidden="true" />
+                  <span className="comic-pie-label">{item.label}</span>
+                  <span className="comic-pie-value">{item.valueLabel}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {hovered && hoveredItem && (
+        <div
+          id={tooltipId}
+          ref={tooltipRef}
+          role="tooltip"
+          className="comic-chart-tooltip comic-pie-tooltip"
           style={{ left: `${tooltipPosition.left}px`, top: `${tooltipPosition.top}px` }}
         >
           <strong>{hoveredItem.tooltip?.title ?? hoveredItem.label}</strong>

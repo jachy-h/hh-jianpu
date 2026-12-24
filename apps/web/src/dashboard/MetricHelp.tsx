@@ -23,12 +23,14 @@ function MetricTooltipContent({
   id,
   info,
   shortfall,
+  sampleText,
   tooltipRef,
   position,
 }: {
   readonly id: string;
   readonly info: DashboardMetricInfo;
   readonly shortfall?: number | null;
+  readonly sampleText?: string;
   readonly tooltipRef: React.RefObject<HTMLDivElement>;
   readonly position: MetricTooltipPosition & { readonly ready: boolean };
 }) {
@@ -56,6 +58,12 @@ function MetricTooltipContent({
         <b>计算方式</b>
         <span>{info.calculation}</span>
       </div>
+      {sampleText && (
+        <div className="comic-metric-tooltip-section comic-metric-tooltip-sample">
+          <b>总样本</b>
+          <span>{sampleText}</span>
+        </div>
+      )}
       {shortfallText && (
         <div className="comic-metric-tooltip-section comic-metric-tooltip-shortfall">
           <b>样本缺口</b>
@@ -66,7 +74,11 @@ function MetricTooltipContent({
   );
 }
 
-function useMetricTooltip<T extends HTMLElement>(metric: string, shortfall?: number | null) {
+function useMetricTooltip<T extends HTMLElement>(
+  metric: string,
+  shortfall?: number | null,
+  sampleText?: string,
+) {
   const info = getDashboardMetricInfo(metric);
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<
@@ -190,6 +202,7 @@ function useMetricTooltip<T extends HTMLElement>(metric: string, shortfall?: num
         id={tooltipId}
         info={info}
         shortfall={shortfall}
+        sampleText={sampleText}
         tooltipRef={tooltipRef}
         position={position}
       />,
@@ -221,10 +234,11 @@ export const MetricHelp: React.FC<{
   readonly children: React.ReactNode;
   readonly className?: string;
   readonly shortfall?: number | null;
-}> = ({ metric, children, className, shortfall }) => {
+  readonly sampleText?: string;
+}> = ({ metric, children, className, shortfall, sampleText }) => {
   const { info, open, tooltipId, triggerRef, tooltip, handlers } = useMetricTooltip<
     HTMLButtonElement
-  >(metric, shortfall);
+  >(metric, shortfall, sampleText);
   const classes = ['comic-metric-help', className].filter(Boolean).join(' ');
   return (
     <>
@@ -234,6 +248,7 @@ export const MetricHelp: React.FC<{
         className={classes}
         data-metric-help={metric}
         data-metric-shortfall={formatSampleShortfall(shortfall) ? shortfall : undefined}
+        data-metric-sample={sampleText}
         data-metric-open={open ? 'true' : undefined}
         aria-label={info ? `${info.label}：查看解释与计算方式` : undefined}
         aria-describedby={open ? tooltipId : undefined}
@@ -253,10 +268,11 @@ export const MetricCard: React.FC<{
   readonly className?: string;
   readonly children: React.ReactNode;
   readonly shortfall?: number | null;
-}> = ({ metric, className, children, shortfall }) => {
+  readonly sampleText?: string;
+}> = ({ metric, className, children, shortfall, sampleText }) => {
   const { info, open, tooltipId, triggerRef, tooltip, handlers } = useMetricTooltip<
     HTMLDivElement
-  >(metric, shortfall);
+  >(metric, shortfall, sampleText);
   const classes = ['comic-metric-card', className].filter(Boolean).join(' ');
   return (
     <>
@@ -265,6 +281,7 @@ export const MetricCard: React.FC<{
         className={classes}
         data-metric-help={metric}
         data-metric-shortfall={formatSampleShortfall(shortfall) ? shortfall : undefined}
+        data-metric-sample={sampleText}
         data-metric-open={open ? 'true' : undefined}
         role="group"
         tabIndex={0}
