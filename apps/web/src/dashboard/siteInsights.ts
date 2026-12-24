@@ -38,6 +38,7 @@ export interface SiteUsageInsights {
     readonly os: readonly SiteInsightRow[] | null;
     readonly screens: readonly SiteInsightRow[] | null;
     readonly languages: readonly SiteInsightRow[] | null;
+    readonly shortfalls?: Readonly<Record<string, number>>;
   };
   readonly vitals: Readonly<Record<string, SiteVitalSummary>>;
 }
@@ -150,6 +151,19 @@ export function normalizeSiteUsageInsights(data: unknown): SiteUsageInsights {
   for (const field of ROW_FIELDS) {
     rows[field] = parseRows(summaryInput[field], `summary.${field}`);
   }
+  const shortfalls: Record<string, number> = {};
+  const shortfallsRaw = summaryInput.shortfalls;
+  if (shortfallsRaw !== undefined && shortfallsRaw !== null) {
+    if (typeof shortfallsRaw !== 'object' || Array.isArray(shortfallsRaw)) {
+      throw new ReportValidationError('必须是对象或空', 'summary.shortfalls');
+    }
+    const shortfallsInput = shortfallsRaw as Record<string, unknown>;
+    for (const field of ROW_FIELDS) {
+      const value = shortfallsInput[field];
+      if (value === undefined || value === null) continue;
+      shortfalls[field] = nonNegativeInteger(value, `summary.shortfalls.${field}`);
+    }
+  }
   return {
     version: 1,
     startDate,
@@ -174,6 +188,7 @@ export function normalizeSiteUsageInsights(data: unknown): SiteUsageInsights {
       os: rows.os ?? null,
       screens: rows.screens ?? null,
       languages: rows.languages ?? null,
+      shortfalls,
     },
     vitals: parseVitals(input.vitals),
   };

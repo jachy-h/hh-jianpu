@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { MetricCard, MetricHelp } from './MetricHelp.js';
+import { remainingSamples } from './dashboardShortfall.js';
 import { productAnalyticsLabel as label, productDashboardText as copy } from './productAnalyticsCopy';
 import {
   PUBLIC_PRODUCT_ANALYTICS_REPORT_RPC,
@@ -14,34 +16,47 @@ type Status = 'loading' | 'error' | 'ready';
 const numberFormat = new Intl.NumberFormat('zh-CN');
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'medium', timeStyle: 'short' });
 const rate = (part: number, total: number) => total > 0 ? `${(100 * part / total).toFixed(1)}%` : '—';
-const rateWithSample = (value: ProductRate) => `${rate(value.completed, value.total)}（${value.completed}/${value.total}）`;
+const rateWithSample = (value: ProductRate) => (
+  value.total > 0 ? `${rate(value.completed, value.total)}（${value.completed}/${value.total}）` : '—'
+);
 
 const ProductRows: React.FC<{
   readonly title: string;
+  readonly metric: string;
   readonly rows?: readonly ProductBreakdownRow[] | null;
   readonly funnel?: boolean;
-}> = ({ title, rows, funnel }) => {
+  readonly shortfall?: number | null;
+  readonly rowShortfalls?: Readonly<Record<string, number>> | null;
+}> = ({ title, metric, rows, funnel, shortfall, rowShortfalls }) => {
   const showCompleted = rows?.some(row => row.completed !== undefined);
   const showCoverage = rows?.some(row => row.coverage !== undefined);
   return (
     <div className="comic-product-table">
-      <h4>{title}</h4>
-      {!rows?.length ? <p>{rows === null ? copy.insufficient : '—'}</p> : (
+      <h4>
+        <MetricHelp metric={metric} shortfall={rows === null ? shortfall : undefined}>{title}</MetricHelp>
+      </h4>
+      {!rows?.length ? <p>{rows === null ? (
+        <MetricHelp metric={metric} shortfall={shortfall}>{copy.insufficient}</MetricHelp>
+      ) : '—'}</p> : (
         <table aria-label={title}>
           <thead>
             <tr>
-              <th scope="col">{title}</th>
-              <th scope="col">{copy.total}</th>
-              {funnel && <th scope="col">{copy.entered}</th>}
-              {showCompleted && <th scope="col">{copy.completed}</th>}
-              {showCoverage && <th scope="col">{copy.coverage}</th>}
+              <th scope="col">
+                <MetricHelp metric={metric} shortfall={rows === null ? shortfall : undefined}>{title}</MetricHelp>
+              </th>
+              <th scope="col"><MetricHelp metric="productTableTotal">{copy.total}</MetricHelp></th>
+              {funnel && <th scope="col"><MetricHelp metric="productTableEntered">{copy.entered}</MetricHelp></th>}
+              {showCompleted && <th scope="col"><MetricHelp metric="productTableCompleted">{copy.completed}</MetricHelp></th>}
+              {showCoverage && <th scope="col"><MetricHelp metric="productFeatureCoverage">{copy.coverage}</MetricHelp></th>}
             </tr>
           </thead>
           <tbody>
             {rows.map(row => (
               <tr key={row.key}>
                 <th scope="row">{label(row.key)}</th>
-                <td>{row.total === undefined ? copy.insufficient : numberFormat.format(row.total)}</td>
+                <td>{row.total === undefined ? (
+                  <MetricHelp metric={metric} shortfall={rowShortfalls?.[row.key]}>{copy.insufficient}</MetricHelp>
+                ) : numberFormat.format(row.total)}</td>
                 {funnel && <td>{row.entered ?? '—'}</td>}
                 {showCompleted && (
                   <td>{row.completed === undefined || row.total === undefined ? '—' : rateWithSample({ total: row.total, completed: row.completed })}</td>
@@ -58,8 +73,28 @@ const ProductRows: React.FC<{
 
 const SOURCE_ORDER = ['search', 'share', 'external', 'direct'] as const;
 
-const SourceSummary: React.FC<{ readonly rows?: readonly ProductBreakdownRow[] | null }> = ({ rows }) => {
-  if (rows === null) return <p className="comic-product-meta">{copy.insufficient}</p>;
+const SOURCE_METRIC_KEYS: Readonly<Record<string, string>> = {
+  search: 'productSourceSearch',
+  share: 'productSourceShare',
+  external: 'productSourceExternal',
+  direct: 'productSourceDirect',
+};
+const TASK_METRIC_KEYS: Readonly<Record<string, string>> = {
+  play: 'productTaskPlay',
+  save: 'productTaskSave',
+  recognition: 'productTaskRecognition',
+  export: 'productTaskExport',
+};
+
+const SourceSummary: React.FC<{
+  readonly rows?: readonly ProductBreakdownRow[] | null;
+  readonly shortfall?: number | null;
+}> = ({ rows, shortfall }) => {
+  if (rows === null) return (
+    <p className="comic-product-meta">
+      <MetricHelp metric="productSourceSummary" shortfall={shortfall}>{copy.insufficient}</MetricHelp>
+    </p>
+  );
   if (!rows?.length) return <p className="comic-product-meta">—</p>;
   const byKey = new Map(rows.map(row => [row.key, row]));
   const ordered = [
@@ -70,60 +105,114 @@ const SourceSummary: React.FC<{ readonly rows?: readonly ProductBreakdownRow[] |
   return (
     <dl className="comic-stats comic-product-stats comic-product-source">
       {ordered.map(row => (
-        <div key={row.key} className="comic-stat">
+        <MetricCard
+          key={row.key}
+          metric={SOURCE_METRIC_KEYS[row.key] ?? 'productSourceSummary'}
+          className="comic-stat"
+        >
           <dt>{label(row.key)}</dt>
           <dd>{numberFormat.format(row.total ?? 0)}</dd>
           <small>{total > 0 ? copy.sourceShare(rate(row.total ?? 0, total)) : '—'}</small>
-        </div>
+        </MetricCard>
       ))}
     </dl>
   );
 };
 
-export const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }> = ({ report }) => (
+export const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }> = ({ report }) => {
+  const shortfalls = report.shortfalls;
+  const earlyActivation = report.earlyActivation;
+  const earlyActivationReady = Boolean(!report.hasActivationWindow && earlyActivation && earlyActivation.total >= 20);
+  const earlyActivationShortfall = earlyActivation && earlyActivation.total > 0 && earlyActivation.total < 20
+    ? remainingSamples(earlyActivation.total)
+    : undefined;
+  const activationShortfall = report.hasActivationWindow
+    ? (report.activation ? undefined : shortfalls?.activation)
+    : earlyActivationShortfall;
+  const activationText = report.hasActivationWindow
+    ? report.activation ? rateWithSample(report.activation) : copy.insufficient
+    : earlyActivationReady && earlyActivation
+      ? rateWithSample(earlyActivation)
+      : earlyActivation && earlyActivation.total > 0
+        ? copy.insufficient
+        : '—';
+  const retentionText = report.retention ? rateWithSample(report.retention) : copy.insufficient;
+  return (
   <>
     {report.startDate ? <p className="comic-product-meta">{copy.firstObserved(report.startDate)}</p> : <p>{copy.empty}</p>}
     {report.startDate && (
       <>
         <dl className="comic-stats comic-product-stats">
-          <div className="comic-stat">
+          <MetricCard metric="productActive" className="comic-stat">
             <dt>{copy.active}</dt>
-            <dd>{report.hasFullWindow ? numberFormat.format(report.active.current) : copy.partial}</dd>
+            <dd>{numberFormat.format(report.active.current)}</dd>
             {report.hasPriorWindow && <small>{copy.previous(numberFormat.format(report.active.previous))}</small>}
-          </div>
-          <div className="comic-stat">
+          </MetricCard>
+          <MetricCard metric="productRetentionRate" className="comic-stat">
             <dt>{copy.retentionRate}</dt>
-            <dd>{!report.hasFullWindow ? copy.partial
-              : report.active.current > 0
-                ? rateWithSample({ total: report.active.current, completed: report.active.returning })
-                : '—'}</dd>
-            {report.hasFullWindow && <small>{copy.retentionRateHint}</small>}
-          </div>
-          <div className="comic-stat">
+            <dd>{report.active.current > 0
+              ? rateWithSample({ total: report.active.current, completed: report.active.returning })
+              : '—'}</dd>
+            <small>{copy.retentionRateHint}</small>
+          </MetricCard>
+          <MetricCard metric="productActivation" className="comic-stat" shortfall={activationShortfall}>
             <dt>{copy.activation}</dt>
-            <dd>{!report.hasActivationWindow ? copy.partial : report.activation ? rateWithSample(report.activation) : copy.insufficient}</dd>
+            <dd>{activationText}</dd>
+            {earlyActivationReady && <small>{copy.earlyActivationHint}</small>}
             {report.previous?.activation && report.previous.activation.total > 0 && <small>{copy.previous(rateWithSample(report.previous.activation))}</small>}
-          </div>
-          <div className="comic-stat">
+          </MetricCard>
+          <MetricCard
+            metric="productRetention"
+            className="comic-stat"
+            shortfall={!report.retention ? shortfalls?.retention : undefined}
+          >
             <dt>{copy.retention}</dt>
-            <dd>{!report.hasRetentionWindow ? copy.partial : report.retention ? rateWithSample(report.retention) : copy.insufficient}</dd>
+            <dd>{retentionText}</dd>
             {report.previous?.retention && report.previous.retention.total > 0 && <small>{copy.previous(rateWithSample(report.previous.retention))}</small>}
-          </div>
-          <div className="comic-stat">
+          </MetricCard>
+          <MetricCard metric="productReturning" className="comic-stat">
             <dt>{copy.returning}</dt>
-            <dd>{report.hasFullWindow ? numberFormat.format(report.active.returning) : copy.partial}</dd>
-          </div>
+            <dd>{numberFormat.format(report.active.returning)}</dd>
+          </MetricCard>
         </dl>
         <div className="comic-product-group">
-          <h3>{copy.sourceSummary}</h3>
-          <SourceSummary rows={report.acquisition.source} />
+          <h3>
+            <MetricHelp
+              metric="productSourceSummary"
+              shortfall={report.acquisition.source === null ? shortfalls?.acquisition?.source : undefined}
+            >
+              {copy.sourceSummary}
+            </MetricHelp>
+          </h3>
+          <SourceSummary
+            rows={report.acquisition.source}
+            shortfall={shortfalls?.acquisition?.source}
+          />
         </div>
         <div className="comic-product-group">
           <h3>{copy.acquisition}</h3>
           <div className="comic-product-columns">
-            <ProductRows title={copy.source} rows={report.acquisition.source} funnel />
-            <ProductRows title={copy.entry} rows={report.acquisition.entry} funnel />
-            <ProductRows title={copy.device} rows={report.acquisition.device} funnel />
+            <ProductRows
+              title={copy.source}
+              metric="productDimensionSource"
+              rows={report.acquisition.source}
+              shortfall={shortfalls?.acquisition?.source}
+              funnel
+            />
+            <ProductRows
+              title={copy.entry}
+              metric="productDimensionEntry"
+              rows={report.acquisition.entry}
+              shortfall={shortfalls?.acquisition?.entry}
+              funnel
+            />
+            <ProductRows
+              title={copy.device}
+              metric="productDimensionDevice"
+              rows={report.acquisition.device}
+              shortfall={shortfalls?.acquisition?.device}
+              funnel
+            />
           </div>
         </div>
         <div className="comic-product-group">
@@ -131,25 +220,54 @@ export const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }
           <div className="comic-product-columns">
             {report.tasks.map(task => {
               const prior = report.previous?.tasks.find(row => row.key === task.key);
+              const taskMetric = TASK_METRIC_KEYS[task.key];
+              const taskShortfall = task.total && task.completed !== undefined
+                ? undefined
+                : shortfalls?.tasks?.[task.key];
               return (
                 <details key={task.key} className="comic-product-task">
-                  <summary>{label(task.key)} <span>{task.total && task.completed !== undefined
-                    ? rateWithSample({ total: task.total, completed: task.completed }) : copy.insufficient}</span></summary>
+                  <summary>
+                    {taskMetric
+                      ? <MetricHelp metric={taskMetric} shortfall={taskShortfall}>{label(task.key)}</MetricHelp>
+                      : label(task.key)}
+                    {' '}
+                    <span>{task.total && task.completed !== undefined
+                      ? rateWithSample({ total: task.total, completed: task.completed })
+                      : taskMetric
+                        ? <MetricHelp metric={taskMetric} shortfall={taskShortfall}>{copy.insufficient}</MetricHelp>
+                        : copy.insufficient}</span>
+                  </summary>
                   {task.total && (
                     <>
                       <dl>
-                        <div><dt>{copy.failed}</dt><dd>{task.failed}</dd></div>
-                        <div><dt>{copy.cancelled}</dt><dd>{task.cancelled}</dd></div>
-                        <div><dt>{copy.missing}</dt><dd>{task.missing}</dd></div>
-                        {task.key === 'recognition' && <div><dt>{copy.applied}</dt><dd>{task.applied}</dd></div>}
-                        {task.key === 'export' && <div><dt>{copy.prints}</dt><dd>{task.print_opened}</dd></div>}
+                        <div><dt><MetricHelp metric="productTaskFailed">{copy.failed}</MetricHelp></dt><dd>{task.failed}</dd></div>
+                        <div><dt><MetricHelp metric="productTaskCancelled">{copy.cancelled}</MetricHelp></dt><dd>{task.cancelled}</dd></div>
+                        <div><dt><MetricHelp metric="productTaskMissing">{copy.missing}</MetricHelp></dt><dd>{task.missing}</dd></div>
+                        {task.key === 'recognition' && <div><dt><MetricHelp metric="productTaskApplied">{copy.applied}</MetricHelp></dt><dd>{task.applied}</dd></div>}
+                        {task.key === 'export' && <div><dt><MetricHelp metric="productTaskPrintOpened">{copy.prints}</MetricHelp></dt><dd>{task.print_opened}</dd></div>}
                       </dl>
                       {prior?.total && prior?.completed !== undefined &&
                         <p>{copy.previous(rateWithSample({ total: prior.total, completed: prior.completed }))}</p>}
-                      <ProductRows title={copy.device} rows={report.taskDevices[task.key]} />
-                      <ProductRows title={copy.failureReasons} rows={report.reasons[task.key]} />
+                      <ProductRows
+                        title={copy.device}
+                        metric="productDimensionDevice"
+                        rows={report.taskDevices[task.key]}
+                        shortfall={shortfalls?.taskDevices?.[task.key]}
+                      />
+                      <ProductRows
+                        title={copy.failureReasons}
+                        metric="productDimensionFailure"
+                        rows={report.reasons[task.key]}
+                        shortfall={shortfalls?.reasons?.[task.key]}
+                      />
                       {task.key === 'recognition' && Object.entries(report.durations).map(([key, rows]) => (
-                        <ProductRows key={key} title={`${copy.durations} · ${label(key)}`} rows={rows} />
+                        <ProductRows
+                          key={key}
+                          title={`${copy.durations} · ${label(key)}`}
+                          metric="productDimensionDuration"
+                          rows={rows}
+                          shortfall={shortfalls?.durations?.[key]}
+                        />
                       ))}
                     </>
                   )}
@@ -159,22 +277,39 @@ export const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }
           </div>
         </div>
         <div className="comic-product-columns comic-product-group">
-          <ProductRows title={copy.features} rows={report.features.map(row => ({
-            key: row.key,
-            total: row.total,
-            coverage: row.total === undefined ? undefined : rate(row.total, report.active.current),
-          }))} />
-          <ProductRows title={copy.firstTask} rows={report.firstTasks} />
-          <ProductRows title={copy.weeks} rows={report.retentionWeeks} />
+          <ProductRows
+            title={copy.features}
+            metric="productFeatures"
+            rows={report.features.map(row => ({
+              key: row.key,
+              total: row.total,
+              coverage: row.total === undefined ? undefined : rate(row.total, report.active.current),
+            }))}
+            rowShortfalls={shortfalls?.features}
+          />
+          <ProductRows
+            title={copy.firstTask}
+            metric="productFirstTask"
+            rows={report.firstTasks}
+            shortfall={shortfalls?.firstTasks}
+          />
+          <ProductRows
+            title={copy.weeks}
+            metric="productRetentionWeeks"
+            rows={report.retentionWeeks}
+            rowShortfalls={shortfalls?.retentionWeeks}
+          />
         </div>
       </>
     )}
   </>
-);
+  );
+};
 
 export const ProductAnalyticsSection: React.FC<{ readonly config: OnlineStatsConfig }> = ({ config }) => {
   const [status, setStatus] = useState<Status>('loading');
   const [report, setReport] = useState<ProductAnalyticsReport | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     let disposed = false;
@@ -218,16 +353,30 @@ export const ProductAnalyticsSection: React.FC<{ readonly config: OnlineStatsCon
 
   return (
     <section aria-labelledby="product-analytics-heading" className="comic-panel comic-panel--compact">
-      <div className="comic-panel-head">
-        <h2 id="product-analytics-heading" className="comic-panel-title">{copy.title}</h2>
-        {report && (
-          <p className="comic-panel-meta">
-            {copy.latest(report.endDate, dateFormat.format(new Date(report.generatedAt)))}
-          </p>
-        )}
+      <div className="comic-panel-head comic-product-panel-head">
+        <h2 id="product-analytics-heading" className="comic-panel-title">
+          <button
+            type="button"
+            className="comic-panel-toggle"
+            aria-expanded={expanded}
+            aria-controls="product-analytics-body"
+            onClick={() => setExpanded(previous => !previous)}
+          >
+            <span className="comic-panel-toggle-mark" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
+            {copy.title}
+          </button>
+        </h2>
+        <p className="comic-panel-meta comic-product-notice">
+          <span className="comic-tag comic-tag--debug">{copy.debugging}</span>
+          {report && (
+            <span>{copy.latest(report.endDate, dateFormat.format(new Date(report.generatedAt)))}</span>
+          )}
+        </p>
       </div>
-      {message && <p role="status" className="comic-copy">{message}</p>}
-      {report && <ProductReport report={report} />}
+      <div id="product-analytics-body" hidden={!expanded}>
+        {message && <p role="status" className="comic-copy">{message}</p>}
+        {report && <ProductReport report={report} />}
+      </div>
     </section>
   );
 };

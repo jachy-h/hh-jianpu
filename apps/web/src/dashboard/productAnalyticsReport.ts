@@ -21,6 +21,19 @@ export interface ProductTaskRow extends ProductBreakdownRow {
   readonly print_opened?: number;
 }
 
+export interface ProductAnalyticsShortfalls {
+  readonly activation?: number | null;
+  readonly retention?: number | null;
+  readonly acquisition?: Readonly<Record<string, number>> | null;
+  readonly tasks?: Readonly<Record<string, number>> | null;
+  readonly taskDevices?: Readonly<Record<string, number>> | null;
+  readonly reasons?: Readonly<Record<string, number>> | null;
+  readonly durations?: Readonly<Record<string, number>> | null;
+  readonly features?: Readonly<Record<string, number>> | null;
+  readonly firstTasks?: number | null;
+  readonly retentionWeeks?: Readonly<Record<string, number>> | null;
+}
+
 export interface ProductAnalyticsReport {
   readonly version: 1;
   readonly startDate: string | null;
@@ -33,6 +46,8 @@ export interface ProductAnalyticsReport {
   readonly active: { readonly current: number; readonly previous: number; readonly returning: number };
   readonly activation: ProductRate | null;
   readonly retention: ProductRate | null;
+  readonly earlyActivation?: ProductRate | null;
+  readonly shortfalls?: ProductAnalyticsShortfalls | null;
   readonly previous: {
     readonly activation: ProductRate | null;
     readonly retention: ProductRate | null;

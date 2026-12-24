@@ -111,8 +111,8 @@ export interface DashboardTocItem {
 }
 
 export const dashboardTocItems: readonly DashboardTocItem[] = [
-  { id: 'product-analytics-heading', label: '产品使用', requiresOnlineConfig: true },
   { id: 'developer-site-heading', label: '站点使用' },
+  { id: 'product-analytics-heading', label: '产品使用', requiresOnlineConfig: true },
   { id: 'developer-community-heading', label: '社区练习' },
 ];
 

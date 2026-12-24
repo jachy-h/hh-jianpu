@@ -1,6 +1,8 @@
 import React from 'react';
 import { formatWeekdayLabel } from '../practiceReport/dates.js';
 import { ComicBarChart } from './DashboardCharts.js';
+import { MetricCard, MetricHelp } from './MetricHelp.js';
+import { remainingSamples } from './dashboardShortfall.js';
 import { siteInsightLabel as label, siteInsightsText as copy } from './siteInsightsCopy.js';
 import type { SiteInsightRow, SiteUsageInsights } from './siteInsights.js';
 
@@ -26,16 +28,22 @@ function shortDate(dateKey: string): string {
 
 const Breakdown: React.FC<{
   readonly title: string;
+  readonly metric: string;
   readonly rows: readonly SiteInsightRow[] | null | undefined;
-}> = ({ title, rows }) => (
+  readonly shortfall?: number | null;
+}> = ({ title, metric, rows, shortfall }) => (
   <div className="comic-product-table">
-    <h4>{title}</h4>
-    {rows === null ? <p>{copy.insufficient}</p> : !rows?.length ? <p>—</p> : (
+    <h4>
+      <MetricHelp metric={metric} shortfall={rows === null ? shortfall : undefined}>{title}</MetricHelp>
+    </h4>
+    {rows === null ? (
+      <p><MetricHelp metric={metric} shortfall={shortfall}>{copy.insufficient}</MetricHelp></p>
+    ) : !rows?.length ? <p>—</p> : (
       <table aria-label={title}>
         <thead>
           <tr>
             <th scope="col">{copy.dimension}</th>
-            <th scope="col">{copy.count}</th>
+            <th scope="col"><MetricHelp metric="siteDimensionCount">{copy.count}</MetricHelp></th>
           </tr>
         </thead>
         <tbody>
@@ -58,11 +66,17 @@ export const SiteTrafficInsights: React.FC<{ readonly insights: SiteUsageInsight
     : summary.bounceRate
       ? `${((100 * summary.bounceRate.bounces) / summary.bounceRate.visits).toFixed(1)}%（${summary.bounceRate.bounces}/${summary.bounceRate.visits}）`
       : copy.insufficient;
+  const bounceShortfall = summary.visits > 0 && summary.visits < 20
+    ? remainingSamples(summary.visits)
+    : undefined;
   const durationText = summary.visits === 0
     ? '—'
     : summary.averageDurationSeconds === null
       ? copy.insufficient
       : formatDuration(summary.averageDurationSeconds);
+  const durationShortfall = summary.visits > 0 && summary.averageDurationSeconds === null
+    ? remainingSamples(summary.visits)
+    : undefined;
   const trendItems = insights.days.map(day => ({
     key: day.date,
     label: shortDate(day.date),
@@ -88,54 +102,61 @@ export const SiteTrafficInsights: React.FC<{ readonly insights: SiteUsageInsight
         <span>{copy.period(insights.startDate, insights.endDate)}</span>
       </div>
       <dl className="comic-stats comic-product-stats">
-        <div className="comic-stat">
+        <MetricCard metric="sitePageviews" className="comic-stat">
           <dt>{copy.pageviews}</dt>
           <dd>{numberFormat.format(summary.pageviews)}</dd>
-        </div>
-        <div className="comic-stat">
+        </MetricCard>
+        <MetricCard metric="siteVisits" className="comic-stat">
           <dt>{copy.visits}</dt>
           <dd>{numberFormat.format(summary.visits)}</dd>
-        </div>
-        <div className="comic-stat">
+        </MetricCard>
+        <MetricCard metric="siteBounceRate" className="comic-stat" shortfall={bounceShortfall}>
           <dt>{copy.bounceRate}</dt>
           <dd>{bounceText}</dd>
           <small>{copy.bounceHint}</small>
-        </div>
-        <div className="comic-stat">
+        </MetricCard>
+        <MetricCard metric="siteAverageDuration" className="comic-stat" shortfall={durationShortfall}>
           <dt>{copy.averageDuration}</dt>
           <dd>{durationText}</dd>
           <small>{copy.durationHint}</small>
-        </div>
+        </MetricCard>
       </dl>
 
       <div className="comic-product-group">
-        <h3>{copy.trendTitle}</h3>
+        <h3><MetricHelp metric="siteTrend">{copy.trendTitle}</MetricHelp></h3>
         <ComicBarChart items={trendItems} ariaLabel={copy.trendAriaLabel} />
       </div>
 
       <div className="comic-product-columns comic-product-group">
-        <Breakdown title={copy.pages} rows={summary.pages} />
-        <Breakdown title={copy.sources} rows={summary.sources} />
-        <Breakdown title={copy.utmSources} rows={summary.utmSources} />
-        <Breakdown title={copy.utmMediums} rows={summary.utmMediums} />
-        <Breakdown title={copy.utmCampaigns} rows={summary.utmCampaigns} />
+        <Breakdown title={copy.pages} metric="siteDimensionPages" rows={summary.pages} shortfall={summary.shortfalls?.pages} />
+        <Breakdown title={copy.sources} metric="siteDimensionSources" rows={summary.sources} shortfall={summary.shortfalls?.sources} />
+        <Breakdown title={copy.utmSources} metric="siteDimensionUtmSources" rows={summary.utmSources} shortfall={summary.shortfalls?.utmSources} />
+        <Breakdown title={copy.utmMediums} metric="siteDimensionUtmMediums" rows={summary.utmMediums} shortfall={summary.shortfalls?.utmMediums} />
+        <Breakdown title={copy.utmCampaigns} metric="siteDimensionUtmCampaigns" rows={summary.utmCampaigns} shortfall={summary.shortfalls?.utmCampaigns} />
       </div>
 
       <div className="comic-product-columns comic-product-group">
-        <Breakdown title={copy.devices} rows={summary.devices} />
-        <Breakdown title={copy.browsers} rows={summary.browsers} />
-        <Breakdown title={copy.os} rows={summary.os} />
-        <Breakdown title={copy.screens} rows={summary.screens} />
-        <Breakdown title={copy.languages} rows={summary.languages} />
+        <Breakdown title={copy.devices} metric="siteDimensionDevices" rows={summary.devices} shortfall={summary.shortfalls?.devices} />
+        <Breakdown title={copy.browsers} metric="siteDimensionBrowsers" rows={summary.browsers} shortfall={summary.shortfalls?.browsers} />
+        <Breakdown title={copy.os} metric="siteDimensionOs" rows={summary.os} shortfall={summary.shortfalls?.os} />
+        <Breakdown title={copy.screens} metric="siteDimensionScreens" rows={summary.screens} shortfall={summary.shortfalls?.screens} />
+        <Breakdown title={copy.languages} metric="siteDimensionLanguages" rows={summary.languages} shortfall={summary.shortfalls?.languages} />
       </div>
 
       <div className="comic-product-group">
-        <h3>{copy.vitalsTitle}</h3>
+        <h3><MetricHelp metric="siteVitals">{copy.vitalsTitle}</MetricHelp></h3>
         <dl className="comic-stats comic-product-stats" aria-label={copy.vitalsAriaLabel}>
           {['LCP', 'INP', 'CLS', 'FCP', 'TTFB'].map(metric => {
             const vital = insights.vitals[metric];
             return (
-              <div key={metric} className="comic-stat">
+              <MetricCard
+                key={metric}
+                metric={`siteVital${metric}`}
+                className="comic-stat"
+                shortfall={vital && vital.samples > 0 && vital.p75 === null
+                  ? remainingSamples(vital.samples)
+                  : undefined}
+              >
                 <dt>{metric}</dt>
                 <dd>{!vital || vital.samples === 0
                   ? copy.vitalEmpty
@@ -143,7 +164,7 @@ export const SiteTrafficInsights: React.FC<{ readonly insights: SiteUsageInsight
                     ? copy.insufficient
                     : formatVital(metric, vital.p75)}</dd>
                 {vital && vital.samples > 0 && <small>{copy.vitalSample(vital.samples)}</small>}
-              </div>
+              </MetricCard>
             );
           })}
         </dl>

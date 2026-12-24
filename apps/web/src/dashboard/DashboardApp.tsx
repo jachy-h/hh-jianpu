@@ -41,6 +41,7 @@ import {
 } from './onlineStats.js';
 import { dashboardText as copy, getDashboardTocItems } from './dashboardConfig.js';
 import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart } from './DashboardCharts.js';
+import { MetricCard, MetricHelp } from './MetricHelp.js';
 import { DashboardToc } from './DashboardToc.js';
 import { ProductAnalyticsSection } from './ProductAnalyticsSection.js';
 import { SiteTrafficInsights } from './SiteTrafficInsights.js';
@@ -151,34 +152,42 @@ const SiteUsageSection: React.FC<{
       <dl className="comic-stats">
         {([
           {
+            metric: 'siteVisited',
             label: copy.visitedBrowsers,
             value: metrics.visitedBrowsers,
             format: (value: number) => String(Math.round(value)),
           },
           {
+            metric: 'siteUsed',
             label: copy.usedBrowsers,
             value: metrics.usedBrowsers,
             format: (value: number) => String(Math.round(value)),
           },
           {
+            metric: 'siteUsedToday',
             label: copy.usedToday,
             value: metrics.usedToday,
             format: (value: number) => String(Math.round(value)),
           },
           {
+            metric: 'siteUsageRatio',
             label: copy.usageRatio,
             value: metrics.usageRatio,
             format: (value: number) => formatUsageRatio(value),
           },
         ] as const).map((item, index) => (
-          <div key={item.label} className={`comic-stat${index === 0 ? ' comic-stat--hot' : ''}`}>
+          <MetricCard
+            key={item.label}
+            metric={item.metric}
+            className={`comic-stat${index === 0 ? ' comic-stat--hot' : ''}`}
+          >
             <dt>{item.label}</dt>
             <dd>
               {item.value === null
                 ? '—'
                 : <AnimatedNumber value={item.value} format={item.format} />}
             </dd>
-          </div>
+          </MetricCard>
         ))}
       </dl>
       <p className="comic-hint">{copy.browserDedupNote}</p>
@@ -189,7 +198,7 @@ const SiteUsageSection: React.FC<{
       <div className="comic-charts-grid">
         <div className="comic-chart-block">
           <div className="comic-subhead">
-            <h3>{copy.trendCumulativeTitle}</h3>
+            <h3><MetricHelp metric="siteTrendCumulative">{copy.trendCumulativeTitle}</MetricHelp></h3>
             <span>{copy.trendCumulativeHint(chartPoints.length)}</span>
           </div>
           <ComicLineChart points={chartPoints} hint={copy.trendCumulativeHint(Math.min(chartPoints.length, 60))} />
@@ -197,7 +206,7 @@ const SiteUsageSection: React.FC<{
 
         <div className="comic-chart-block">
           <div className="comic-subhead">
-            <h3>{copy.trendDailyTitle}</h3>
+            <h3><MetricHelp metric="siteTrendDaily">{copy.trendDailyTitle}</MetricHelp></h3>
           </div>
           <ComicBarChart
             items={dailyItems}
@@ -206,8 +215,8 @@ const SiteUsageSection: React.FC<{
           <div className="comic-chart-caption">
             <span>{copy.trendDailyHint}</span>
             <span className="comic-chart-legend">
-              <span><i className="comic-legend-mark comic-legend-mark--visited" />{copy.dailyVisited}</span>
-              <span><i className="comic-legend-mark comic-legend-mark--used" />{copy.dailyUsed}</span>
+              <span><i className="comic-legend-mark comic-legend-mark--visited" /><MetricHelp metric="siteDailyVisited">{copy.dailyVisited}</MetricHelp></span>
+              <span><i className="comic-legend-mark comic-legend-mark--used" /><MetricHelp metric="siteDailyUsed">{copy.dailyUsed}</MetricHelp></span>
             </span>
           </div>
         </div>
@@ -222,17 +231,34 @@ interface DailyListProps {
   readonly reference: Date;
 }
 
+function milestoneMetricKey(milestoneId: string): string {
+  if (milestoneId.startsWith('multi-week-')) return 'communityMilestoneMultiWeek';
+  if (milestoneId.startsWith('month-practice-')) return 'communityMilestoneMonthPractice';
+  if (milestoneId.startsWith('month-days-')) return 'communityMilestoneMonthDays';
+  return 'communityMilestones';
+}
+
 const DailyList: React.FC<DailyListProps> = ({ report, reference }) => (
   <ul className="comic-daily-list">
     {report.days.map((day, index) => {
       const dateLabel = formatPracticeDateLabel(day.date, reference.getFullYear());
       const weekday = formatWeekdayLabel(day.date);
       const detail = day.recorded
-        ? `${day.participants} 人 · ${day.practiceCount} 遍 · ${
-          day.durationSeconds > 0
-            ? formatRecordedPracticeDuration(day.durationSeconds)
-            : copy.durationMissing
-        }`
+        ? (
+          <>
+            <MetricHelp metric="communityParticipants">{`${day.participants} 人`}</MetricHelp>
+            {' · '}
+            <MetricHelp metric="communityPracticeCount">{`${day.practiceCount} 遍`}</MetricHelp>
+            {' · '}
+            {day.durationSeconds > 0
+              ? (
+                <MetricHelp metric="communityDuration">
+                  {formatRecordedPracticeDuration(day.durationSeconds)}
+                </MetricHelp>
+              )
+              : copy.durationMissing}
+          </>
+        )
         : copy.dailyNoRecord;
       return (
         <li
@@ -481,6 +507,13 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
               {expanded ? copy.hideDaily : copy.viewDaily}
             </button>
           </div>
+          <p className="comic-metric-terms">
+            <span>指标口径：</span>
+            <MetricHelp metric="communityPracticeCount">练习遍数</MetricHelp>
+            <MetricHelp metric="communityRecordedDays">有记录天数</MetricHelp>
+            <MetricHelp metric="communityMultiDays">多人练习天数</MetricHelp>
+            <MetricHelp metric="communityDuration">已记录时长</MetricHelp>
+          </p>
           {latestRecordedDate && (
             <p className="comic-hint">
               {copy.latestRecorded}
@@ -498,7 +531,7 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
           )}
           <div className="comic-chart-block comic-chart-block--inline">
             <div className="comic-subhead">
-              <h3>{copy.reportDailyTitle}</h3>
+              <h3><MetricHelp metric="communityPracticeCount">{copy.reportDailyTitle}</MetricHelp></h3>
               <span>{report.rangeLabel}</span>
             </div>
             <ComicBarChart
@@ -514,7 +547,9 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
               <p className="comic-hint">{copy.stretchDaily}</p>
               {report.milestone && (
                 <p className="comic-milestone">
-                  {report.milestone.text}
+                  <MetricHelp metric={milestoneMetricKey(report.milestone.id)}>
+                    {report.milestone.text}
+                  </MetricHelp>
                   <span>
                     {copy.milestoneRange(
                       report.milestone.rangeStart,
@@ -534,7 +569,11 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
       <div className="comic-charts-grid">
         <div className="comic-chart-block">
           <div className="comic-subhead">
-            <h3>{kind === 'week' ? copy.trendWeek : copy.trendMonth}</h3>
+            <h3>
+              <MetricHelp metric="communityTrendPractice">
+                {kind === 'week' ? copy.trendWeek : copy.trendMonth}
+              </MetricHelp>
+            </h3>
             {trendItems.length > 0 && (
               <span>{copy.trendPeak(Math.max(...trendItems.map(item => item.values[0]?.value ?? 0)))}</span>
             )}
@@ -558,7 +597,7 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
 
         <div className="comic-chart-block">
           <div className="comic-subhead">
-            <h3>{copy.trendDaysTitle}</h3>
+            <h3><MetricHelp metric="communityTrendDays">{copy.trendDaysTitle}</MetricHelp></h3>
           </div>
           {trendDayItems.length === 0 ? (
             <p className="comic-copy">{copy.trendEmpty}</p>
@@ -572,8 +611,8 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
               />
               <div className="comic-chart-caption">
                 <span className="comic-chart-legend">
-                  <span><i className="comic-legend-mark comic-legend-mark--visited" />{copy.legendRecordedDays}</span>
-                  <span><i className="comic-legend-mark comic-legend-mark--used" />{copy.legendMultiDays}</span>
+                  <span><i className="comic-legend-mark comic-legend-mark--visited" /><MetricHelp metric="communityRecordedDays">{copy.legendRecordedDays}</MetricHelp></span>
+                  <span><i className="comic-legend-mark comic-legend-mark--used" /><MetricHelp metric="communityMultiDays">{copy.legendMultiDays}</MetricHelp></span>
                 </span>
               </div>
             </>
@@ -583,7 +622,7 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
 
       <div className="comic-milestones">
         <div className="comic-subhead">
-          <h3>{copy.milestoneHeading}</h3>
+          <h3><MetricHelp metric="communityMilestones">{copy.milestoneHeading}</MetricHelp></h3>
         </div>
         {milestones.length === 0 ? (
           <p className="comic-copy">{copy.milestoneEmpty}</p>
@@ -591,7 +630,11 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
           <ul className="comic-milestone-list">
             {milestones.map(milestone => (
               <li key={milestone.id} className="comic-milestone">
-                <p>{milestone.text}</p>
+                <p>
+                  <MetricHelp metric={milestoneMetricKey(milestone.id)}>
+                    {milestone.text}
+                  </MetricHelp>
+                </p>
                 <span>
                   {copy.milestoneRange(
                     milestone.rangeStart,
@@ -704,13 +747,13 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
           </div>
         </header>
 
-        {onlineConfig && <ProductAnalyticsSection config={onlineConfig} />}
-
         {showInitialSkeleton ? (
           <SiteUsageSkeleton />
         ) : (
           <SiteUsageSection snapshots={state.siteSnapshots} insights={state.siteInsights} />
         )}
+
+        {onlineConfig && <ProductAnalyticsSection config={onlineConfig} />}
 
         {showInitialSkeleton ? (
           <CommunityPracticeSkeleton />

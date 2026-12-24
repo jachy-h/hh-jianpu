@@ -5,9 +5,14 @@ import { describe, expect, it } from 'vitest';
 import DashboardApp from '../dashboard/DashboardApp';
 import { AnimatedNumber } from '../dashboard/AnimatedNumber';
 import { ProductReport } from '../dashboard/ProductAnalyticsSection';
+import { SiteTrafficInsights } from '../dashboard/SiteTrafficInsights';
 import type { ProductAnalyticsReport } from '../dashboard/productAnalyticsReport';
 import { buildCommunityReportPeriods } from '../dashboard/communityPeriods';
 import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart } from '../dashboard/DashboardCharts';
+import { MetricHelp } from '../dashboard/MetricHelp';
+import { placeMetricTooltip } from '../dashboard/metricTooltipPosition';
+import { dashboardMetricInfo } from '../dashboard/dashboardMetricInfo';
+import { formatSampleShortfall } from '../dashboard/dashboardShortfall';
 import { resolveActiveTocItem } from '../dashboard/dashboardTocModel';
 import { getDashboardTocItems } from '../dashboard/dashboardConfig';
 import { buildDailyUsageSeries, buildSiteChartPoints, placeChartTooltip } from '../dashboard/dashboardSeries';
@@ -142,7 +147,7 @@ describe('开发者看板界面', () => {
     expect(html).not.toContain('developer-online-heading');
     expect(html).toContain('正在读取产品统计…');
     expect(html).not.toContain('请先在主站');
-    expect(html.indexOf('product-analytics-heading')).toBeLessThan(html.indexOf('data-dashboard-loading-section="site"'));
+    expect(html.indexOf('developer-site-heading')).toBeLessThan(html.indexOf('product-analytics-heading'));
     expect(html).not.toContain('读取中…');
     expect(html).not.toContain('刷新数据');
     expect(html).not.toContain('清空视图');
@@ -150,6 +155,16 @@ describe('开发者看板界面', () => {
     expect(html).toContain('href="#product-analytics-heading"');
     expect(html).toContain('href="#developer-site-heading"');
     expect(html).toContain('href="#developer-community-heading"');
+  });
+
+  it('产品使用面板默认折叠并提示数据统计调试中', () => {
+    const html = renderToStaticMarkup(
+      <DashboardApp onlineConfig={{ url: 'https://example.supabase.co', key: 'public-key' }} />,
+    );
+    expect(html).toContain('数据统计调试中');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-controls="product-analytics-body"');
+    expect(html).toMatch(/<div id="product-analytics-body" hidden=""/);
   });
 
   it('产品使用概览展示留存率并移除底部数据状态区', () => {
@@ -422,6 +437,250 @@ describe('看板图表与开发者鼓励', () => {
 
 });
 
+describe('看板指标说明', () => {
+  const richReport: ProductAnalyticsReport = {
+    version: 1,
+    startDate: '2026-12-01',
+    endDate: '2026-12-20',
+    generatedAt: '2026-12-23T05:40:00.000Z',
+    hasFullWindow: true,
+    hasPriorWindow: true,
+    hasActivationWindow: true,
+    hasRetentionWindow: true,
+    active: { current: 40, previous: 30, returning: 10 },
+    activation: { total: 20, completed: 10 },
+    retention: { total: 20, completed: 5 },
+    previous: {
+      activation: { total: 20, completed: 8 },
+      retention: { total: 20, completed: 4 },
+      tasks: [],
+    },
+    retentionWeeks: [{ key: '2026-12-01', total: 20, completed: 10 }],
+    firstTasks: [{ key: 'play', total: 20, completed: 15 }],
+    acquisition: {
+      source: [{ key: 'search', total: 50, entered: 40, completed: 20 }],
+      entry: [{ key: 'editor', total: 30, entered: 30, completed: 15 }],
+      device: [{ key: 'mobile', total: 25, entered: 20, completed: 10 }],
+    },
+    tasks: [
+      { key: 'play', total: 25, completed: 20, failed: 2, cancelled: 1, missing: 2 },
+      { key: 'save', total: 25, completed: 20, failed: 2, cancelled: 1, missing: 2 },
+      { key: 'recognition', total: 25, completed: 20, failed: 2, cancelled: 1, missing: 2, applied: 8 },
+      { key: 'export', total: 25, completed: 20, failed: 2, cancelled: 1, missing: 2, print_opened: 5 },
+    ],
+    taskDevices: {
+      play: [{ key: 'mobile', total: 25, completed: 20 }],
+      export: [{ key: 'desktop', total: 25, completed: 20 }],
+    },
+    reasons: {
+      play: [{ key: 'audio', total: 25 }],
+      export: [{ key: 'generation', total: 25 }],
+    },
+    durations: {
+      warm: [{ key: 'lt2', total: 25 }],
+      cold: [{ key: '5to15', total: 25 }],
+    },
+    features: [{ key: 'play', total: 25 }],
+  };
+
+  it('所有指标都有非空的解释与计算方式', () => {
+    const entries = Object.entries(dashboardMetricInfo);
+    expect(entries.length).toBeGreaterThan(50);
+    for (const [key, info] of entries) {
+      expect(info.label.trim(), key).not.toBe('');
+      expect(info.explanation.trim(), key).not.toBe('');
+      expect(info.calculation.trim(), key).not.toBe('');
+      expect('source' in info, key).toBe(false);
+    }
+    expect(dashboardMetricInfo.productActive?.calculation).toContain('7 个自然日');
+    expect(dashboardMetricInfo.siteUsed?.calculation).toContain('主动成功播放或手动保存');
+    expect(dashboardMetricInfo.communityPracticeCount?.calculation).toContain('练习遍数之和');
+  });
+
+  it('看板渲染的所有指标说明 key 都已在注册表中定义', () => {
+    const html = renderToStaticMarkup(
+      <>
+        <DashboardApp initialState={POPULATED_STATE} onlineConfig={null} />
+        <ProductReport report={richReport} />
+      </>,
+    );
+    const keys = [...html.matchAll(/data-metric-help="([^"]+)"/g)].map(match => match[1]!);
+    expect(keys.length).toBeGreaterThan(25);
+    for (const key of keys) {
+      expect(dashboardMetricInfo[key], key).toBeDefined();
+    }
+    for (const expected of [
+      'productActive', 'productRetentionRate', 'productTaskRecognition', 'productFeatureCoverage',
+      'siteVisited', 'siteUsed', 'siteUsedToday', 'siteUsageRatio',
+      'sitePageviews', 'siteVisits', 'siteBounceRate', 'siteVitalLCP', 'siteDimensionLanguages',
+      'communityPracticeCount', 'communityRecordedDays', 'communityMultiDays', 'communityDuration',
+      'communityTrendPractice', 'communityTrendDays', 'communityMilestones',
+    ]) {
+      expect(keys, expected).toContain(expected);
+    }
+    expect(html).toContain('data-metric-help="siteVisited"');
+    expect(html).toContain('aria-label="累计访客：查看解释与计算方式"');
+    expect(html).toContain('aria-label="有效使用访客：查看解释与计算方式"');
+    expect(html).not.toContain('数据来源');
+  });
+
+  it('行内指标标签输出可聚焦按钮与提示标记', () => {
+    const html = renderToStaticMarkup(<MetricHelp metric="siteUsed">有效使用访客</MetricHelp>);
+    expect(html).toContain('<button');
+    expect(html).toContain('data-metric-help="siteUsed"');
+    expect(html).toContain('type="button"');
+    expect(html).toContain('comic-metric-help-mark');
+    expect(html).toContain('有效使用访客');
+  });
+
+  it('产品统计未满 7 天时显示早期首次使用率与提示', () => {
+    const base: ProductAnalyticsReport = {
+      ...richReport,
+      hasActivationWindow: false,
+      earlyActivation: { total: 25, completed: 10 },
+    };
+    const ready = renderToStaticMarkup(<ProductReport report={base} />);
+    expect(ready).toContain('40.0%（10/25）');
+    expect(ready).toContain('早期数据 · 观察未满 7 天');
+
+    const insufficient = renderToStaticMarkup(
+      <ProductReport report={{ ...base, earlyActivation: { total: 10, completed: 3 } }} />,
+    );
+    expect(insufficient).toMatch(/data-metric-help="productActivation"[^>]*data-metric-shortfall="10"/);
+    expect(insufficient).toContain('<dd>样本不足</dd>');
+    expect(insufficient).not.toContain('还差 10 个');
+
+    const empty = renderToStaticMarkup(
+      <ProductReport report={{ ...base, earlyActivation: { total: 0, completed: 0 } }} />,
+    );
+    expect(empty).not.toContain('采集中');
+    expect(empty).toContain('<dd>—</dd>');
+  });
+
+  it('产品统计未满 7 天按缺失为 0 显示且不出现采集中', () => {
+    const zeroReport: ProductAnalyticsReport = {
+      ...richReport,
+      startDate: '2026-12-23',
+      endDate: '2026-12-21',
+      hasFullWindow: false,
+      hasPriorWindow: false,
+      hasActivationWindow: false,
+      hasRetentionWindow: false,
+      active: { current: 0, previous: 0, returning: 0 },
+      activation: { total: 0, completed: 0 },
+      retention: { total: 0, completed: 0 },
+      earlyActivation: { total: 0, completed: 0 },
+      previous: null,
+    };
+    const html = renderToStaticMarkup(<ProductReport report={zeroReport} />);
+    expect(html).not.toContain('采集中');
+    expect(html).toContain('<dt>近 7 日有效使用访客</dt><dd>0</dd>');
+    expect(html).toContain('<dt>回访访客</dt><dd>0</dd>');
+    expect(html).toContain('<dt>留存率</dt><dd>—</dd>');
+    expect(html).toContain('<dt>次周留存率</dt><dd>—</dd>');
+    expect(html).not.toContain('—（0/0）');
+  });
+
+  it('产品使用样本不足时显示还差多少样本', () => {
+    const report: ProductAnalyticsReport = {
+      ...richReport,
+      activation: null,
+      retention: null,
+      firstTasks: null,
+      acquisition: { ...richReport.acquisition, source: null },
+      tasks: [{ key: 'play' }, { key: 'recognition', total: 25, completed: 20 }],
+      taskDevices: { recognition: null },
+      reasons: { recognition: null },
+      durations: { warm: null },
+      features: [{ key: 'play' }],
+      retentionWeeks: [{ key: '2026-12-01' }],
+      shortfalls: {
+        activation: 5,
+        retention: 7,
+        acquisition: { source: 6 },
+        tasks: { play: 8 },
+        taskDevices: { recognition: 9 },
+        reasons: { recognition: 10 },
+        durations: { warm: 11 },
+        features: { play: 12 },
+        firstTasks: 13,
+        retentionWeeks: { '2026-12-01': 14 },
+      },
+    };
+    const html = renderToStaticMarkup(<ProductReport report={report} />);
+    for (const remaining of [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]) {
+      expect(html, `还差 ${remaining} 个`).toContain(`data-metric-shortfall="${remaining}"`);
+    }
+    expect(html).toContain('<dd>样本不足</dd>');
+    expect(html).not.toContain('还差 ');
+    const legacy = renderToStaticMarkup(
+      <ProductReport report={{ ...report, shortfalls: undefined }} />,
+    );
+    expect(legacy).toContain('样本不足');
+    expect(legacy).not.toContain('data-metric-shortfall');
+  });
+
+  it('样本缺口文案用于悬停浮层', () => {
+    expect(formatSampleShortfall(5)).toBe('还差 5 个');
+    expect(formatSampleShortfall(0)).toBeUndefined();
+    expect(formatSampleShortfall(undefined)).toBeUndefined();
+  });
+
+  it('站点访问概览样本不足时显示缺口，旧数据回退原提示', () => {
+    const insights: SiteUsageInsights = {
+      ...SITE_INSIGHTS,
+      summary: {
+        ...SITE_INSIGHTS.summary,
+        visits: 12,
+        bounceRate: null,
+        averageDurationSeconds: null,
+        pages: null,
+        shortfalls: { pages: 3 },
+      },
+      vitals: {
+        ...SITE_INSIGHTS.vitals,
+        LCP: { samples: 7, p75: null },
+      },
+    };
+    const html = renderToStaticMarkup(<SiteTrafficInsights insights={insights} />);
+    expect(html).toContain('data-metric-shortfall="8"');
+    expect(html).toContain('data-metric-shortfall="3"');
+    expect(html).toContain('data-metric-shortfall="13"');
+    expect(html).toContain('<dd>样本不足</dd>');
+    expect(html).not.toContain('还差 ');
+    const legacy = renderToStaticMarkup(
+      <SiteTrafficInsights
+        insights={{ ...insights, summary: { ...insights.summary, shortfalls: undefined } }}
+      />,
+    );
+    expect(legacy).toContain('样本不足');
+    expect(legacy).not.toContain('data-metric-shortfall="3"');
+  });
+
+  it('指标浮层按触发元素定位并在视口边缘内避让', () => {
+    expect(placeMetricTooltip(
+      { left: 100, top: 100, width: 80, height: 24 },
+      { width: 200, height: 120 },
+      { width: 800, height: 600 },
+    )).toEqual({ left: 40, top: 132, placement: 'bottom' });
+    expect(placeMetricTooltip(
+      { left: 700, top: 100, width: 80, height: 24 },
+      { width: 200, height: 120 },
+      { width: 800, height: 600 },
+    )).toEqual({ left: 592, top: 132, placement: 'bottom' });
+    expect(placeMetricTooltip(
+      { left: 100, top: 550, width: 80, height: 24 },
+      { width: 200, height: 120 },
+      { width: 800, height: 600 },
+    )).toEqual({ left: 40, top: 422, placement: 'top' });
+    expect(placeMetricTooltip(
+      { left: 10, top: 10, width: 60, height: 24 },
+      { width: 500, height: 400 },
+      { width: 390, height: 300 },
+    )).toEqual({ left: 8, top: 8, placement: 'bottom' });
+  });
+});
+
 describe('看板悬浮目录', () => {
   it('按是否配置在线统计过滤目录项', () => {
     expect(getDashboardTocItems(false).map(item => item.id)).toEqual([
@@ -429,8 +688,8 @@ describe('看板悬浮目录', () => {
       'developer-community-heading',
     ]);
     expect(getDashboardTocItems(true).map(item => item.id)).toEqual([
-      'product-analytics-heading',
       'developer-site-heading',
+      'product-analytics-heading',
       'developer-community-heading',
     ]);
   });

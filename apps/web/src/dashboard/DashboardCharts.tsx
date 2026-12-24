@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { formatWeekdayLabel } from '../practiceReport/dates.js';
 import { formatUsageRatio } from '../practiceReport/siteUsage.js';
 import { dashboardText as copy } from './dashboardConfig.js';
+import { MetricHelp } from './MetricHelp.js';
 import { placeChartTooltip, type SiteChartPoint } from './dashboardSeries.js';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -243,8 +244,8 @@ export const ComicLineChart: React.FC<ComicLineChartProps> = ({
       <figcaption className="comic-chart-caption">
         <span>{hint}</span>
         <span className="comic-chart-legend">
-          <span><i className="comic-legend-mark comic-legend-mark--visited" />{copy.legendVisited}</span>
-          <span><i className="comic-legend-mark comic-legend-mark--used" />{copy.legendUsed}</span>
+          <span><i className="comic-legend-mark comic-legend-mark--visited" /><MetricHelp metric="siteVisited">{copy.legendVisited}</MetricHelp></span>
+          <span><i className="comic-legend-mark comic-legend-mark--used" /><MetricHelp metric="siteUsed">{copy.legendUsed}</MetricHelp></span>
         </span>
       </figcaption>
     </figure>

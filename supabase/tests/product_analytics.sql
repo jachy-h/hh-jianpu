@@ -58,6 +58,27 @@ reset role;
 
 do $$
 declare
+  today_cn date := (now() at time zone 'Asia/Shanghai')::date;
+  used_at timestamptz := now();
+  unused_at timestamptz := now() - interval '1 day';
+  used_key bytea := product_analytics.browser_key(gen_random_uuid());
+  unused_key bytea := product_analytics.browser_key(gen_random_uuid());
+  early jsonb;
+begin
+  assert today_cn is not null, '当前北京日期计算失败';
+  insert into product_analytics.browsers (id, first_at, first_use, first_feature, last_at)
+  values
+    (used_key, used_at, used_at, 'play', used_at),
+    (unused_key, unused_at, null, null, used_at);
+  early := product_analytics.early_activation();
+  assert (early #>> '{total}')::integer = 2, '早期观察分母错误';
+  assert (early #>> '{completed}')::integer = 1, '早期观察分子错误';
+  delete from product_analytics.browsers where id in (used_key, unused_key);
+end;
+$$;
+
+do $$
+declare
   browser_key bytea := product_analytics.browser_key('5be4046d-ad6f-4bd9-805c-d45b79890d02');
   day constant date := '2039-11-18';
   base_at timestamptz := (day - 14 + time '17:00') at time zone 'Asia/Shanghai';
@@ -98,6 +119,7 @@ begin
   assert (result #>> '{tasks,0,missing}')::integer = 1, '未收到终态的尝试漏计';
   assert (result #>> '{acquisition,source,0,completed}')::integer = 20, '同次到访承接错误';
   assert (result #> '{acquisition,device}') = 'null'::jsonb, '可用合计反推设备小样本';
+  assert (result #>> '{shortfalls,acquisition,device}') = '19', '设备分组样本缺口错误';
 
   result := product_analytics.build_report(day - 4);
   assert (result #>> '{activation,total}')::integer = 20, '首用分母批次错误';
@@ -119,6 +141,8 @@ begin
   assert report->>'generatedAt' is not null, '公开快照缺少聚合时间';
   assert report->'previous' is not null, '公开快照缺少上一周期对比';
   assert report #> '{acquisition,device}' = 'null'::jsonb, '公开快照泄露了小样本细分';
+  assert report #>> '{shortfalls,acquisition,device}' = '19', '公开快照缺少样本缺口';
+  assert report ? 'earlyActivation' and (report #>> '{earlyActivation,total}')::integer >= 0, '公开快照缺少早期观察值';
   assert report #>> '{active,current}' = '20', '公开快照有效使用人数错误';
   assert not has_schema_privilege('anon', 'product_analytics', 'USAGE'), '访客可访问私有 schema';
   begin

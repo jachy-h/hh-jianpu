@@ -209,12 +209,23 @@ describe('看板在线统计配置与校验', () => {
   });
 
   it('校验站点访问洞察结构，拒绝缺失或非法字段', () => {
-    expect(normalizeSiteUsageInsights(SITE_INSIGHTS).days).toHaveLength(7);
+    const normalized = normalizeSiteUsageInsights(SITE_INSIGHTS);
+    expect(normalized.days).toHaveLength(7);
+    expect(normalized.summary.shortfalls).toEqual({});
+    const withShortfalls = normalizeSiteUsageInsights({
+      ...SITE_INSIGHTS,
+      summary: { ...SITE_INSIGHTS.summary, shortfalls: { pages: 3, utmMediums: null } },
+    });
+    expect(withShortfalls.summary.shortfalls).toEqual({ pages: 3 });
     expect(() => normalizeSiteUsageInsights({ ...SITE_INSIGHTS, version: 2 })).toThrow(/version/);
     expect(() => normalizeSiteUsageInsights({
       ...SITE_INSIGHTS,
       summary: { ...SITE_INSIGHTS.summary, pages: [{ key: 'home', total: -1 }] },
     })).toThrow(/pages/);
+    expect(() => normalizeSiteUsageInsights({
+      ...SITE_INSIGHTS,
+      summary: { ...SITE_INSIGHTS.summary, shortfalls: { pages: -1 } },
+    })).toThrow(/summary\.shortfalls/);
     expect(() => normalizeSiteUsageInsights({
       ...SITE_INSIGHTS,
       vitals: { LCP: { samples: 1, p75: 'slow' } },
@@ -229,6 +240,8 @@ describe('看板在线统计配置与校验', () => {
       tasks: [],
       features: [],
       active: { current: 20, previous: 12, returning: 8 },
+      earlyActivation: { total: 12, completed: 5 },
+      shortfalls: { acquisition: { source: 4 }, tasks: { play: 6 } },
     };
     const calls: { url: string; init: RequestInit }[] = [];
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

@@ -1,9 +1,10 @@
 export const productDashboardText = {
   title: '产品使用',
+  debugging: '数据统计调试中',
   loading: '正在读取产品统计…',
   empty: '尚未采集到完整的产品使用数据。',
-  partial: '采集中',
   insufficient: '样本不足',
+  earlyActivationHint: '早期数据 · 观察未满 7 天',
   failure: '产品统计读取失败。',
   stale: '数据已过期，保留上次成功读取的结果。',
   firstObserved: (date: string) => `首次观测 ${date}`,

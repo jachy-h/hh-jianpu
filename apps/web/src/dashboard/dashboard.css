@@ -659,7 +659,7 @@ input {
   letter-spacing: 0.02em;
 }
 
-.comic-subhead span {
+.comic-subhead > span {
   color: var(--comic-ink-soft);
   font-size: 12px;
   font-weight: 700;
@@ -1263,7 +1263,7 @@ input {
   line-height: 1.5;
 }
 
-.comic-milestone span {
+.comic-milestone > span {
   display: block;
   margin-top: 1px;
   color: var(--comic-ink-soft);
@@ -1402,7 +1402,7 @@ input {
   font-weight: 900;
 }
 
-.comic-product-task > summary span {
+.comic-product-task > summary > span {
   float: right;
   font-size: 0.82rem;
 }
@@ -1585,4 +1585,205 @@ input {
   .comic-toc.is-open .comic-toc-panel {
     display: block;
   }
+}
+
+/* ===== 指标悬停说明 ===== */
+.comic-metric-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: help;
+  vertical-align: baseline;
+}
+
+.comic-metric-help-text {
+  min-width: 0;
+  border-bottom: 1px dotted currentColor;
+  overflow-wrap: anywhere;
+}
+
+.comic-metric-help-mark,
+.comic-metric-card-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--comic-ink-soft);
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  opacity: 0.62;
+  transition: opacity 120ms ease-out, background-color 120ms ease-out, color 120ms ease-out;
+}
+
+.comic-metric-help:hover .comic-metric-help-mark,
+.comic-metric-help:focus-visible .comic-metric-help-mark,
+.comic-metric-help[data-metric-open='true'] .comic-metric-help-mark,
+.comic-metric-card:hover .comic-metric-card-mark,
+.comic-metric-card:focus-visible .comic-metric-card-mark,
+.comic-metric-card[data-metric-open='true'] .comic-metric-card-mark {
+  opacity: 1;
+  background: var(--comic-yellow);
+  color: var(--comic-ink);
+}
+
+.comic-metric-help:focus-visible {
+  outline: 2px solid var(--comic-ink);
+  outline-offset: 2px;
+}
+
+.comic-metric-card {
+  position: relative;
+  cursor: help;
+}
+
+.comic-metric-card:focus-visible {
+  outline: 3px solid var(--comic-ink);
+  outline-offset: 3px;
+}
+
+.comic-metric-card > dt {
+  padding-right: 17px;
+}
+
+.comic-metric-card-mark {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+}
+
+.comic-metric-terms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 10px;
+  margin: 4px 0 0;
+  color: var(--comic-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.comic-metric-terms .comic-metric-help {
+  color: var(--comic-ink);
+}
+
+.comic-metric-tooltip {
+  position: fixed;
+  z-index: 100;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 16px));
+  padding: 8px 10px;
+  border: 2px solid var(--comic-ink);
+  background: var(--comic-paper);
+  box-shadow: 3px 3px 0 var(--comic-ink);
+  color: var(--comic-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.55;
+  pointer-events: none;
+  animation: comic-fade 120ms ease-out both;
+}
+
+.comic-metric-tooltip strong {
+  display: block;
+  margin-bottom: 5px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--comic-ink);
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.4;
+}
+
+.comic-metric-tooltip-section {
+  display: grid;
+  gap: 1px;
+  margin-top: 5px;
+}
+
+.comic-metric-tooltip-section:first-of-type {
+  margin-top: 0;
+}
+
+.comic-metric-tooltip-section b {
+  color: var(--comic-ink-soft);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+}
+
+.comic-metric-tooltip-section span {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.comic-metric-tooltip-shortfall {
+  padding: 4px 6px;
+  border: 1px solid var(--comic-ink);
+  background: var(--comic-yellow-soft);
+}
+
+
+/* ===== 产品使用面板折叠 ===== */
+.comic-product-panel-head {
+  align-items: flex-start;
+}
+
+.comic-panel-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.comic-panel-toggle:focus-visible {
+  outline: 2px solid var(--comic-ink);
+  outline-offset: 2px;
+}
+
+.comic-panel-toggle-mark {
+  display: inline-block;
+  width: 10px;
+  font-size: 12px;
+  line-height: 1;
+  text-align: center;
+}
+
+.comic-product-notice {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 8px;
+  text-align: right;
+}
+
+.comic-tag--debug {
+  background: var(--comic-yellow-soft);
 }
