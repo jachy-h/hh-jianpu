@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-24
+
 ### Added
 - 开发者看板所有指标卡片、表头、图例、Web Vitals 与里程碑支持悬停/聚焦/点按说明浮层，仅展示简短的解释与计算方式，并自动避让视口边缘。
 - 开发者看板「样本不足」指标支持缺口提示：公开产品快照与站点访问洞察返回隐藏样本缺口，主界面显示「样本不足」，悬停浮层显示「还差 N 个」。
