@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.39.6] - 2026-12-24
+
 ### Added
 - 新增「冲突对比」实验室：只读加载本地曲谱，自动配对冲突副本，也可在全部本地曲谱中手动选择左右两份；提供标题与谱文差异摘要、逐行与字符级高亮、折叠相同行与只看差异，并支持在卡片内直接编辑标题与谱文后保存回本地谱库。
 
