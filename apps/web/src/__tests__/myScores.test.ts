@@ -464,6 +464,53 @@ describe('目录备份与恢复', () => {
   });
 });
 
+describe('实验室预览保存', () => {
+  it('更新已有本地曲谱并保留练习等活动字段', async () => {
+    const service = await import('../services/myScores');
+    const created = service.createMyScore('1 2 3 4', '原标题');
+    service.recordScorePractice(created.id, 1000);
+    const before = service.findMyScore(created.id)!;
+    const saved = service.savePreviewScore(before, { title: '新标题', source: '5 6 7 1' });
+    expect(saved).toMatchObject({
+      id: created.id,
+      title: '新标题',
+      source: '5 6 7 1',
+      createdAt: before.createdAt,
+    });
+    expect(saved.updatedAt).toBeGreaterThanOrEqual(before.updatedAt);
+    expect(service.findMyScore(created.id)).toMatchObject({
+      title: '新标题',
+      source: '5 6 7 1',
+      practiceCount: before.practiceCount,
+    });
+  });
+
+  it('目录预览中尚未缓存的曲谱按原 ID 写入浏览器谱库并同步到文件夹', async () => {
+    const directory = new TestDirectory();
+    const subdirectory = await directory.getDirectoryHandle('曲谱', { create: true });
+    const remote = { ...score('m_preview', '1 2 3 4', 5), title: '目录曲谱', createdAt: 3 };
+    subdirectory.files.set('m_preview.jsonc', JSON.stringify(remote));
+    location.type = 'fileSystem';
+    location.handle = directory;
+    const service = await import('../services/myScores');
+    const preview = await service.loadMyScoresForPreview();
+    expect(preview.scores.map(item => item.id)).toEqual(['m_preview']);
+    expect(service.findMyScore('m_preview')).toBeNull();
+
+    const saved = service.savePreviewScore(preview.scores[0], { title: '目录新标题', source: '5 6 7 1' });
+    expect(saved).toMatchObject({
+      id: 'm_preview',
+      title: '目录新标题',
+      source: '5 6 7 1',
+      createdAt: 3,
+    });
+    expect(service.findMyScore('m_preview')?.source).toBe('5 6 7 1');
+    await service.retryFilesystemSync();
+    expect(scoresDir(directory).files.get('m_preview.jsonc')).toContain('目录新标题');
+    expect(scoresDir(directory).files.get('m_preview.jsonc')).toContain('5 6 7 1');
+  });
+});
+
 describe('完全相同的曲谱检测', () => {
   it('按源码逐字匹配，并统一换行符', async () => {
     const service = await import('../services/myScores');

@@ -33,6 +33,7 @@ interface Classified {
   barlines: Component[]; // 小节线（高瘦竖条）
   hlines: Component[];   // 独立横线（增时线 '-' / 分隔线）
   dots: Component[];     // 小点（八度点/附点）
+  dotSources: Map<Rect, Rect>; // 拆出的点 → 原连通块，供歌词定位排除
   clean: boolean;        // 干净谱面（isCleanPage）：几条专治翻拍件毛病的判据在这种页上不开
 }
 
@@ -46,7 +47,8 @@ function splitMergedOctaveDot(
 ): { dot: Component; digit: Component } | null {
   // 仅"过高、但仍有真实笔宽的窄竖块"才可能是点+数字笔：真小节线常细至 1~2px（下限剔之），
   // 数字笔即便是最窄的 "1" 也有可观宽度（≈0.3~0.55字号）。
-  if (b.h <= numH * 1.05 || b.w < numH * 0.3 || b.w > numH * 0.6) return null;
+  const widerDigit = strict && b.w > numH * 0.6;
+  if (b.h <= numH * (widerDigit ? 1.2 : 1.05) || b.w < numH * 0.3 || b.w > numH * (strict ? 0.73 : 0.6)) return null;
   const ink = rowInk(bin, b);
   const strokeInk = median(ink.filter((v) => v > 0)) || 1;
   const mk = (y0: number, y1: number): Component | null => {
@@ -69,11 +71,30 @@ function splitMergedOctaveDot(
     if (dgh < numH * 0.55 || dgh > numH * 1.7 || digSeg.bbox.w > numH * 0.7 || digSeg.bbox.w < numH * 0.28) return null;
     // 严格：点近乎方形、且明显窄于数字——3、5 的顶横扁而与数字等宽，过不了。
     if (strict && (dotSeg.bbox.w > dh * 1.7 || dh > dotSeg.bbox.w * 1.7 || dotSeg.bbox.w > digSeg.bbox.w * 0.8)) return null;
+    if (widerDigit && (dgh < numH * 0.8 || Math.abs(dotSeg.cx - digSeg.cx) > numH * 0.16)) return null;
     probe("splitMergedOctaveDot");
     return { dot: dotSeg, digit: digSeg };
   };
   return tryCut(Math.round(numH * 0.12), Math.round(numH * 0.6), true) ??
-    tryCut(b.h - Math.round(numH * 0.6), b.h - Math.round(numH * 0.12), false);
+    (widerDigit ? null : tryCut(b.h - Math.round(numH * 0.6), b.h - Math.round(numH * 0.12), false));
+}
+
+/** 两个垂直相叠的圆点仅由细腰连接时，恢复两个八度点。 */
+function splitStackedDots(bin: Binary, b: Rect, numH: number): Component[] | null {
+  if (b.w < numH * 0.17 || b.w > numH * 0.34 || b.h > numH * 0.65 || b.h < b.w * 1.65) return null;
+  const ink = rowInk(bin, b);
+  const middle = Math.floor(b.h / 2);
+  const cut = ink[middle - 1] < ink[middle] ? middle - 1 : middle;
+  if (ink[cut] > b.w * 0.4) return null;
+  const upper = tightBox(bin, b, 0, b.w, 0, cut);
+  const lower = tightBox(bin, b, 0, b.w, cut + 1, b.h);
+  if (!upper || !lower || Math.abs(rcx(upper) - rcx(lower)) > b.w * 0.3) return null;
+  for (const dot of [upper, lower]) {
+    if (dot.w < b.w * 0.7 || dot.h < dot.w * 0.65 || dot.h > dot.w * 1.4 || inkFill(bin, dot) < 0.65) return null;
+  }
+  return [upper, lower].map((bbox) => ({
+    id: -1, bbox, area: Math.round(inkFill(bin, bbox) * bbox.w * bbox.h), cx: rcx(bbox), cy: rcy(bbox),
+  }));
 }
 
 /** 本页减时线的**统计线粗**：够宽够扁的横线的高度中位数（同伴 3px、切慕 2px）。
@@ -625,7 +646,7 @@ function classify(comps: Component[], bin: Binary): { c: Classified; numH: numbe
   // 只有干净页才做下面的「减时线+八度点」粘连切分：脏页上碎渣挂在减时线下沿时长得跟八度点
   // 一模一样，切开就是凭空多一个八度。
   const pageClean = isCleanPage(comps, numH);
-  const c: Classified = { blocks: [], barlines: [], hlines: [], dots: [], clean: pageClean };
+  const c: Classified = { blocks: [], barlines: [], hlines: [], dots: [], dotSources: new Map(), clean: pageClean };
   const lineH = pageClean ? strokeLineH(comps, numH) : 0;
   // 高瘦竖块可能是"八度点 + 窄数字"粘连体（数字不含点）：优先切开、把点与数字笔各归其类，
   // 否则会被下面的小节线判据整块吞掉而丢音（实测高八度 "1̇" 在单行简谱里 h 恰同真小节线）。
@@ -637,9 +658,19 @@ function classify(comps: Component[], bin: Binary): { c: Classified; numH: numbe
   for (const k of comps) {
     const { w, h } = k.bbox;
     const cand = barCand(w, h);
-    if (cand || (w <= numH * 0.6 && h > numH * 1.05)) {
+    if (cand || (w <= numH * 0.73 && h > numH * 1.05)) {
       const sp = splitMergedOctaveDot(bin, k.bbox, numH, !cand);
-      if (sp) { c.dots.push(sp.dot); c.blocks.push(sp.digit); continue; }
+      if (sp) {
+        c.dots.push(sp.dot);
+        c.blocks.push(sp.digit);
+        continue;
+      }
+    }
+    const stacked = splitStackedDots(bin, k.bbox, numH);
+    if (stacked) {
+      c.dots.push(...stacked);
+      for (const dot of stacked) c.dotSources.set(dot.bbox, k.bbox);
+      continue;
     }
     // 小节线：细高竖条（高 ≳ 字号，宽很窄），但**高不过一个谱行**——真线实测 1.5~2.2 字号
     // （1801《活水的江河》h48/numH31 = 1.55，基督更美 h118/数字 h55 = 2.15），故上限取 4 字号，
@@ -681,7 +712,9 @@ function classify(comps: Component[], bin: Binary): { c: Classified; numH: numbe
     // 只有 0.33 字号宽），尺寸落进下面「小点」那道门，被读成附点——`3 - -` 成了 `3.`。同页真附点 5×4。
     // 两者分在**扁度**：附点近圆（宽/平均墨厚 ≈1.25），短横 2 倍；门开在 1.8、宽另要 ≥0.28 字号、
     // 高 ≤0.2 字号（附点再扁也不会只有这么薄）。
-    if (w >= numH * 0.28 && w >= (k.area / w) * 1.8 && h <= numH * 0.2) {
+    const shortDash = w >= numH * 0.28 && w >= (k.area / w) * 1.8 && h <= numH * 0.2;
+    const thickDash = w >= numH * 0.45 && w >= (k.area / w) * 2.35 && h <= numH * 0.28;
+    if (shortDash || thickDash) {
       probe("hline.shortDash"); c.hlines.push(k); continue;
     }
     // 小点：八度点/附点
@@ -946,7 +979,7 @@ function inkBelow(bin: Binary, r: Rect, numH: number): number {
 
 function buildJpNums(
   bin: Binary, rowCores: DigitCore[], numH: number, cls: Classified, ocrDigit: (b: Rect) => number,
-  arcs: Component[], barlineXs: number[], dotSizes: number[],
+  arcs: Component[], barlineXs: number[], dotSizes: number[], notation: Set<Rect>,
 ): JpNum[] {
   const out: JpNum[] = [];
   // 八度点是**实心**圆点，包围盒里的墨迹填充率高；房号「2.」这类小字即便糊成一团（二值化把笔画泡粗、
@@ -1017,7 +1050,12 @@ function buildJpNums(
       const overDigit = rowCores.some((c) => Math.abs(rcx(c.bbox) - rcx(kb)) < numH * 0.3);
       if (rcx(kb) > rright(d) && rcx(kb) < dotMaxX && !overDigit &&
           kb.w >= numH * 0.15 && kb.h >= numH * 0.15 &&
-          Math.abs(rcy(kb) - dcy) < numH * 0.35) { dot++; dotSizes.push((kb.w + kb.h) / 2); continue; }
+          Math.abs(rcy(kb) - dcy) < numH * 0.35) {
+        dot++;
+        dotSizes.push((kb.w + kb.h) / 2);
+        notation.add(cls.dotSources.get(kb) ?? kb);
+        continue;
+      }
       // 八度点：须足够大(排除噪点小斑)、水平居中于数字、且紧贴上/下方（间隙 < 0.8×字号）。
       // 阈值据实测分布定（真八度点 w/h≈0.21~0.30×numH、|dx|≤0.14；噪点误判那个是 0.09×0.11、dx=0.45）：
       // 尺寸下限 0.15、居中收到 0.4，两道独立门都能剔除噪点，且对真点留足余量。
@@ -1089,6 +1127,7 @@ function buildJpNums(
           if (gap < -1 || gap > diam * 1.6) break;                              // 与前一个点不相邻
         }
         n++; prev = kb; dotSizes.push(diam);
+        notation.add(cls.dotSources.get(kb) ?? kb);
       }
       return n;
     };
@@ -1112,7 +1151,12 @@ function buildJpNums(
       const centered = Math.abs(rcy(kb) - rcy(d)) <= numH * 0.25;
       if (kb.x >= rright(d) - 1 && kb.x < augR && yOverlap && centered &&
           !stackedHline(cls.hlines, kb, numH) &&
-          overlapX(kb, d) < kb.w * 0.4) { augment++; augmentRects.push(kb); continue; }
+          overlapX(kb, d) < kb.w * 0.4) {
+        augment++;
+        augmentRects.push(kb);
+        notation.add(kb);
+        continue;
+      }
       // 减时线(下划线)：横线在数字**正下方**、与数字**横向重叠**（与上面的增时线对偶）；
       // 多条上下堆叠 → div 多层。
       const below = kb.y - rbottom(d);
@@ -1139,6 +1183,7 @@ function buildJpNums(
       }
       div++;
       prev = kb;
+      notation.add(kb);
     }
     out.push({ digit, bbox: d, dot, octave, div, augment, augmentRects });
   }
@@ -1310,10 +1355,13 @@ export async function recognizeJianpu(
     // 高度也要**跟本行一般高**（≤4 倍行高）：下面的 maxH 是行内相对门，一根异常高的候选就能
     // 把整行真线剔光（1801 那张图的页面边框列实测 h1977、行高 31，全曲小节线因此一根不剩）。
     // classify 里已按字号挡过一道，这里再按行高挡一道——两处口径一致、互不依赖。
-    const spanning = c.barlines.filter(
-      (b) => b.bbox.h <= rowH * 4 &&
-        Math.min(rbottom(b.bbox), botY) - Math.max(b.bbox.y, topY) >= rowH * 0.7,
-    );
+    const firstX = rd[0].bbox.x;
+    const spanning = c.barlines.filter((b) => {
+      const x = rcx(b.bbox);
+      const marginStroke = x < bin.w * 0.05 && firstX - x > numH * 3;
+      return !marginStroke && b.bbox.h <= rowH * 4
+        && Math.min(rbottom(b.bbox), botY) - Math.max(b.bbox.y, topY) >= rowH * 0.7;
+    });
     // 真小节线是贯穿整个谱行的高竖线（实测远高于数字行：基督更美 h118 vs 数字 h55）；而数字 "1"
     // 的竖笔、扫描里的细竖纹等"伪小节线"仅约一个字高、且常仅 1px 宽，会撞上面的贯穿判据。它们与真线
     // 同 x 反复出现 → 凭单条 overlap 难剔。但**同一谱行内真小节线高度集中成簇且明显最高**：按本行候选
@@ -1860,8 +1908,10 @@ export async function recognizeJianpu(
   if (accentComps.size) c.dots = c.dots.filter((o) => !accentComps.has(o));
 
 
+  const notation = new Set<Rect>();
   const allRows: StaffRow[] = staff.map((m) => {
-    const nums = buildJpNums(bin, m.rd, numH, c, ocrDigit, arcCands, m.barlineXs, dotSizes);
+    for (const bar of m.bars) notation.add(bar.bbox);
+    const nums = buildJpNums(bin, m.rd, numH, c, ocrDigit, arcCands, m.barlineXs, dotSizes, notation);
     // buildJpNums 与 rd 一一对应，故按下标把摘出来的变音记号挂回它所修饰的那个音符。
     m.rd.forEach((k, j) => {
       const a = accidentals.get(k); if (a && nums[j]) nums[j].accidental = a;
@@ -1974,7 +2024,8 @@ export async function recognizeJianpu(
   // comps 之外再补上与数字粘连切出的弧帽（arcComps）。与小节线粘连的弧已在 untangleBridged
   // 去连通阶段还原为 comps 里的独立连通块，这里天然一并检测。
   report(0.28, '正在检查圆滑线');
-  const slurRefits = detectSlurs(bin, [...comps, ...arcComps].filter((k) => !tupComps.has(k)), useRows, numH);
+  const notationArcs = new Set(fermataArcs);
+  const slurRefits = detectSlurs(bin, [...comps, ...arcComps].filter((k) => !tupComps.has(k)), useRows, numH, notationArcs);
   report(0.32, '谱面结构检查完成');
 
   // 页眉：标题/作词/作曲/调号/速度（同样仅 PaddleOCR 后端）。
@@ -2007,7 +2058,7 @@ export async function recognizeJianpu(
   let chordRegions: RecognizedScore["chordRegions"];
   let stanzaRegions: RecognizedScore["stanzaRegions"];
   if (ocr.recognizeTexts) {
-    const lyricComps = fermataArcs.size ? comps.filter((k) => !fermataArcs.has(k)) : comps;
+    const lyricComps = comps.filter((k) => !notation.has(k.bbox) && !notationArcs.has(k) && !tupComps.has(k));
     const lr = await recognizeLyrics(bin, lyricComps, useRows, numH, ocr, headerRegions,
       (fraction, label) => report(0.42 + fraction * 0.28, label));
     lyricRegions = lr.lyrics.length ? lr.lyrics : undefined;
@@ -2031,16 +2082,15 @@ export async function recognizeJianpu(
   // 房下只印一行词就留在 W1（沧海一声笑 `[4`「一襟晚照」、1811《心愿》同行的 `[2`）；
   // 「第几遍唱哪行词」交给演唱顺序层（`score/playorder.ts`）去推。
 
-  // digit=0 误判复原（取数字候选排序里首个非零值）。两条独立线索，任一命中即复原：
-  //  ① 休止符不带歌词，故「digit=0 却对齐到歌词」几乎必是退化字形被 CTC 误判成空白→默认 0；
-  //  ② 简谱 "0" 是空心环、从不带斜线；「digit=0 却中央横带占满」= 糊死的 "3" 等被读成"内含斜线的 0"。
+  // digit=0 误判复原（取数字候选排序里首个非零值）。空心字形优先保留；
+  // 没有内孔时，歌词对齐或中央横带占满才作为复原线索。
   if (ocr.rankDigits) {
     const bad: JpNum[] = [];
     for (const r of useRows) for (const n of r.nums) {
       if (n.digit !== 0) continue;
+      if (midbandHole(bin, n.bbox)) continue; // 空心休止符有直接字形证据，优先于歌词对齐。
       const alignedToLyric = n.lyrics?.some((s) => s && s.trim());
-      const notHollowRing = midbandInk(bin, n.bbox) >= 0.65 && !midbandHole(bin, n.bbox);
-      if (alignedToLyric || notHollowRing) bad.push(n);
+      if (alignedToLyric || midbandInk(bin, n.bbox) >= 0.65) bad.push(n);
     }
     if (bad.length) {
       const ranks = await ocr.rankDigits(bin, bad.map((n) => n.bbox));

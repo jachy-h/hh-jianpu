@@ -15,6 +15,7 @@ import { listenForProductAnalytics, setProductAnalyticsRoute } from './services/
 import { listenForSiteAnalytics, recordSitePageView, retryPendingSiteAnalytics } from './services/siteAnalytics';
 import { SOLFEGE_LAB_COPY, SOLFEGE_LAB_PATH } from './features/solfege-lab/config';
 import { SINGING_COPY, SINGING_LAB_PATH } from './features/singing-lab/config';
+import { CONFLICT_LAB_COPY, CONFLICT_LAB_PATH } from './features/conflict-lab/config';
 
 const EditorPage = lazy(() => import('./pages/EditorPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
@@ -34,6 +35,7 @@ const MusicSymbolLabPage = lazy(() => import('./pages/MusicSymbolLabPage'));
 const StaffLabPage = lazy(() => import('./pages/StaffLabPage'));
 const SolfegeLabPage = lazy(() => import('./pages/SolfegeLabPage'));
 const SingingLabPage = lazy(() => import('./pages/SingingLabPage'));
+const ConflictLabPage = lazy(() => import('./pages/ConflictLabPage'));
 const editorRoute = (
   <Suspense fallback={<LoadingState label="正在打开曲谱…" overlay />}>
     <EditorPage />
@@ -124,6 +126,7 @@ const App: React.FC = () => {
         <Route path="/labs/staff" element={<Suspense fallback={<LoadingState label="正在打开五线谱…" />}><StaffLabPage /></Suspense>} />
         <Route path={SOLFEGE_LAB_PATH} element={<Suspense fallback={<LoadingState label={SOLFEGE_LAB_COPY.loading} />}><SolfegeLabPage /></Suspense>} />
         <Route path={SINGING_LAB_PATH} element={<Suspense fallback={<LoadingState label={SINGING_COPY.loading} />}><SingingLabPage /></Suspense>} />
+        <Route path={CONFLICT_LAB_PATH} element={<Suspense fallback={<LoadingState label={CONFLICT_LAB_COPY.loading} />}><ConflictLabPage /></Suspense>} />
         <Route path="/labs/folk" element={<Suspense fallback={<LoadingState label="正在打开民乐符号…" />}><FolkLabPage /></Suspense>} />
         <Route path="/labs/timbres" element={<Suspense fallback={<div>加载中…</div>}><TimbreLabPage /></Suspense>} />
         <Route path="/labs/recognition" element={<Suspense fallback={<div>加载中…</div>}><RecognitionLabPage /></Suspense>} />

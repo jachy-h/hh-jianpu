@@ -61,7 +61,7 @@ describe('练习结算明信片', () => {
     }
   });
 
-  it('桌面长谱在固定 15:8 画幅内节选，小节边界保持对齐', () => {
+  it('桌面长谱在固定 15:8 画幅内节选，每行按实际内容最多四小节', () => {
     const score = parseScore(`Q ${FOUR_MEASURES.repeat(20)}1 2 3 4 |`);
     const desktop = createPostcardScore(score, 20, true);
     expect(desktop).toMatchObject({ start: 5, total: 81 });
@@ -71,9 +71,29 @@ describe('练习结算明信片', () => {
     expect([(POSTCARD_WIDTH + POSTCARD_POSTER_WIDTH) * POSTCARD_EXPORT_SCALE, POSTCARD_HEIGHT * POSTCARD_EXPORT_SCALE])
       .toEqual([3240, 1728]);
     expect(desktop!.layout.height * desktop!.scale).toBeLessThanOrEqual(POSTCARD_HEIGHT - POSTCARD_SCORE_TOP - POSTCARD_FOOTER_HEIGHT);
-    const lines = desktop!.layout.lines.map(line => line.measures.map(measure => measure.x + measure.width));
-    expect(lines.length).toBeGreaterThan(1);
-    expect(lines.every(boundaries => boundaries.every((x, index) => x === lines[0][index]))).toBe(true);
+    const lines = desktop!.layout.lines;
+    expect(lines.every(line => line.measures.length <= 4)).toBe(true);
+    expect(lines.flatMap(line => line.measures).every(measure => measure.x >= 0 && measure.x + measure.width <= POSTCARD_WIDTH)).toBe(true);
+  });
+
+  it('桌面密集短音符按实际小节宽度换行，非末行可少于设置列数', () => {
+    const dense = '1//2//3//4// 5//6//7//1// |';
+    const score = parseScore([
+      '---', '标题：密集双声部', '拍号：2/4', '---',
+      `Q[upper] ${dense} ${Array(10).fill('1 2 |').join(' ')}`,
+      `Q[lower] ${Array(11).fill('1 2 |').join(' ')}`,
+    ].join('\n'));
+    const excerpt = createPostcardScore(score, undefined, true)!;
+    expect(excerpt).toMatchObject({ start: 0, count: 11, total: 11 });
+    const counts = excerpt.layout.lines.map(line => line.measures.length);
+    expect(counts).toEqual([3, 4, 4]);
+    expect(counts[0]).toBeLessThan(4);
+    const [denseMeasure, sparseMeasure] = excerpt.layout.lines[0].measures;
+    expect(denseMeasure.width).toBeGreaterThan(sparseMeasure.width);
+    expect(excerpt.layout.lines.flatMap(line => line.measures).map(measure => measure.measure.number))
+      .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(excerpt.layout.lines.flatMap(line => [...line.measures, ...(line.secondaryMeasures ?? [])])
+      .every(measure => measure.x >= 0 && measure.x + measure.width <= POSTCARD_WIDTH)).toBe(true);
   });
 
   it('让窄谱适度展开并整块居中，同时限制长音的间距增量', () => {

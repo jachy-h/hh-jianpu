@@ -9,6 +9,7 @@ export const APP_SHELL_ROUTES: readonly string[] = [
   '/labs/staff',
   '/labs/solfege',
   '/labs/sing-score',
+  '/labs/conflicts',
   '/labs/folk',
   '/labs/timbres',
   '/labs/recognition',

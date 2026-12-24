@@ -50,7 +50,7 @@ describe('旧 HashRouter 地址迁移', () => {
 describe('主应用静态壳', () => {
   it('覆盖已知顶层路由、已公开曲库路径与回退页', () => {
     expect(APP_SHELL_ROUTES).toEqual(expect.arrayContaining([
-      '/score', '/edit', '/labs', '/labs/recognition', '/labs/instruments',
+      '/score', '/edit', '/labs', '/labs/recognition', '/labs/instruments', '/labs/conflicts',
       '/help', '/changelog',
     ]));
     expect(new Set(APP_SHELL_ROUTES).size).toBe(APP_SHELL_ROUTES.length);

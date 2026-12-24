@@ -1,0 +1,92 @@
+export const CONFLICT_LAB_PATH = '/labs/conflicts';
+export const CONFLICT_LAB_TITLE = '冲突对比';
+export const CONFLICT_LAB_DESCRIPTION = '并排比较本地曲谱的原版与冲突副本，核对标题和谱文差异。';
+export const CONFLICT_COPY_SUFFIX = '（冲突副本）';
+
+export const CONFLICT_LAB_COPY = {
+  loading: '正在打开冲突对比…',
+  refresh: '刷新',
+  refreshing: '读取中…',
+  readingLocal: '正在读取本地曲谱…',
+  localEmpty: '本地还没有曲谱，先去「我的谱子」创建或导入一份。',
+  checkStorage: '检查存储位置',
+  overviewLabel: '本地冲突副本概况',
+  localCount: '本地曲谱',
+  copyCount: '冲突副本',
+  matchedCount: '已自动配对',
+  noConflicts: '没有发现「（冲突副本）」曲谱，仍可在下方手动选择两份本地曲谱进行对比。',
+  copyListLabel: '选择要对比的冲突副本',
+  edit: '编辑',
+  editingBadge: '编辑中',
+  titleField: '标题',
+  sourceField: '谱文',
+  save: '保存',
+  cancel: '取消',
+  titleRequired: '标题不能为空。',
+  saveFailed: '保存失败，请检查本地存储后重试。',
+  saveHint: '保存会更新「我的谱子」并同步到本地文件夹备份。',
+  savedNotice: (title: string) => `已保存「${title}」`,
+  matchedTo: '原版：',
+  unmatched: '未找到同名原版，请在左侧手动选择',
+  pickerLabel: '选择要对比的两份曲谱',
+  leftLabel: '左侧曲谱',
+  rightLabel: '右侧曲谱',
+  leftPlaceholder: '选择左侧曲谱',
+  rightPlaceholder: '选择右侧曲谱',
+  swap: '交换左右',
+  copyGroup: '冲突副本',
+  otherGroup: '其他本地曲谱',
+  untitled: '未命名曲谱',
+  needTwo: '至少需要两份本地曲谱才能对比。',
+  selectTwo: '请先选择左右两份曲谱。',
+  compareLabel: '曲谱差异对比',
+  copyBadge: '冲突副本',
+  leftSide: '左侧曲谱',
+  rightSide: '右侧曲谱',
+  updatedAt: '更新于',
+  createdAt: '创建于',
+  scoreSize: '谱文',
+  lines: '行',
+  characters: '字',
+  parseStatus: '解析诊断',
+  parsePassed: '通过',
+  openInEditor: '在编辑器中打开',
+  titleSame: '标题一致',
+  titleDifferent: '标题不同',
+  sourceIdentical: '谱文一致',
+  sourceLineEndings: '仅换行符不同',
+  sourceWhitespace: '仅空白差异',
+  sourceDifferent: '谱文有差异',
+  summaryTitleSame: '标题一致，',
+  summaryTitleDifferent: '标题不同，',
+  summaryIdentical: '标题和谱文完全一致。',
+  summaryTitleOnly: '谱文完全一致，仅标题不同。',
+  summarySourceIdentical: '谱文完全一致。',
+  summaryLineEndings: '谱文仅有换行符（CRLF / LF）不同，内容没有实质变化。',
+  summaryWhitespace: '谱文仅有行尾空白差异，内容没有实质变化。',
+  statsAddedLabel: '新增',
+  statsRemovedLabel: '删除',
+  statsModifiedLabel: '修改',
+  statsLinesUnit: '行',
+  viewModeLabel: '差异显示方式',
+  modeCollapsed: '折叠相同',
+  modeAll: '全部',
+  modeDifferences: '只看差异',
+  legendRemoved: '左侧独有或旧内容',
+  legendAdded: '右侧独有或新内容',
+  leftShort: '左',
+  rightShort: '右',
+  noDifferences: '当前显示方式下没有差异行。',
+  collapsedLines: (count: number) => `省略 ${count} 行相同内容`,
+  parseIssues: (count: number) => `${count} 条诊断`,
+} as const;
+
+export interface ConflictChangeCounts {
+  readonly added: number;
+  readonly removed: number;
+  readonly modified: number;
+}
+
+export function conflictChangeSummary(counts: ConflictChangeCounts): string {
+  return `谱文差异：新增 ${counts.added} 行，删除 ${counts.removed} 行，修改 ${counts.modified} 行。`;
+}

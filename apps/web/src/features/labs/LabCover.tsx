@@ -15,7 +15,8 @@ export type LabCoverKind =
   | 'layout'
   | 'beat'
   | 'symbol'
-  | 'classroom';
+  | 'classroom'
+  | 'conflicts';
 
 interface LabCoverProps {
   readonly kind: LabCoverKind;
@@ -79,6 +80,8 @@ function renderArtwork(kind: LabCoverKind): React.ReactNode {
       return <SymbolCover />;
     case 'classroom':
       return <ClassroomCover />;
+    case 'conflicts':
+      return <ConflictsCover />;
   }
 }
 
@@ -468,6 +471,37 @@ const SymbolCover: React.FC = () => (
     </g>
     <circle cx="318" cy="82" r="4" fill="var(--hh-accent-warm)" />
     <circle cx="92" cy="112" r="2.5" fill="var(--hh-text-secondary)" opacity="0.55" />
+  </>
+);
+
+const ConflictsCover: React.FC = () => (
+  <>
+    <rect x="46" y="40" width="308" height="170" rx="12" fill="var(--hh-surface)" stroke="var(--hh-border)" />
+    <line x1="200" y1="40" x2="200" y2="210" stroke="var(--hh-border)" strokeWidth="1.5" />
+    <g fill="var(--hh-text-primary)" opacity="0.16">
+      <rect x="64" y="60" width="104" height="13" rx="4" />
+      <rect x="64" y="86" width="118" height="13" rx="4" />
+      <rect x="64" y="138" width="98" height="13" rx="4" />
+      <rect x="64" y="164" width="110" height="13" rx="4" />
+      <rect x="218" y="60" width="104" height="13" rx="4" />
+      <rect x="218" y="86" width="112" height="13" rx="4" />
+      <rect x="218" y="138" width="102" height="13" rx="4" />
+      <rect x="218" y="164" width="110" height="13" rx="4" />
+    </g>
+    <rect x="60" y="110" width="126" height="19" rx="5" fill="var(--hh-error-soft)" stroke="var(--hh-error-text)" strokeWidth="1" />
+    <rect x="210" y="112" width="132" height="19" rx="5" fill="var(--hh-success-soft)" stroke="var(--hh-success-text)" strokeWidth="1" />
+    <g stroke="var(--hh-error-text)" strokeWidth="3" strokeLinecap="round">
+      <line x1="74" y1="119.5" x2="92" y2="119.5" />
+      <line x1="104" y1="119.5" x2="120" y2="119.5" />
+      <line x1="132" y1="119.5" x2="162" y2="119.5" />
+    </g>
+    <g stroke="var(--hh-success-text)" strokeWidth="3" strokeLinecap="round">
+      <line x1="224" y1="121.5" x2="244" y2="121.5" />
+      <line x1="252" y1="121.5" x2="282" y2="121.5" />
+      <line x1="292" y1="121.5" x2="324" y2="121.5" />
+    </g>
+    <circle cx="200" cy="120" r="13" fill="var(--hh-link)" />
+    <path d="M193 120h14 M200 113v14" stroke="var(--hh-surface)" strokeWidth="2" strokeLinecap="round" />
   </>
 );
 

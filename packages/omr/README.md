@@ -37,7 +37,7 @@ const { source, rows, issues, timings } = await recognizeDocument(bytes, "image/
 
 ## 上游与同步
 
-`src/engine/` 是从 [jpeditor](https://github.com/lodebar2026/jpeditor)（MIT）固定 commit `4147f58f3a09e7d8656bb14e028d0daa4e51620a` 的 `src/omr/` 抽取的子集：21 个原样文件，加上 `runtime.browser.ts` 与 `decode.browser.ts` 两个由本包维护的平台文件（可配置资产地址、不静态引入 pdf.js）。
+`src/engine/` 从 [jpeditor](https://github.com/lodebar2026/jpeditor)（MIT）固定 commit `4147f58f3a09e7d8656bb14e028d0daa4e51620a` 抽取。同步脚本覆盖原样保留的文件。本地维护的识别规则和平台适配见 [NOTICE](NOTICE.md)。
 
 同步上游：
 

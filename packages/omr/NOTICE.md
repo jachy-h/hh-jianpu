@@ -7,7 +7,9 @@
 - 项目：https://github.com/lodebar2026/jpeditor
 - 许可证：MIT（见上游仓库 LICENSE）
 - 固定版本：`4147f58f3a09e7d8656bb14e028d0daa4e51620a`
-- 抽取范围：`src/omr/` 中识别主链的 21 个文件（`accidental` … `types`），按上游原样保留。
+- 抽取范围：`src/omr/` 中识别主链的 21 个文件（`accidental` … `types`）。
+
+本包维护 `engine/jianpu.ts`、`engine/lyrics.ts` 和 `engine/slur.ts` 中的短延长线、八度点、休止符、弧线及歌词定位规则。升级上游时手动合并这三个文件并重跑识别回归。
 
 本包另外维护两个平台文件（不在同步列表内）：
 

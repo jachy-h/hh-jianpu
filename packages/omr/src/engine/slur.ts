@@ -262,7 +262,9 @@ export function resolveSlurRefits(refits: SlurRefit[]): void {
   }
 }
 
-export function detectSlurs(bin: Binary, comps: Component[], rows: StaffRow[], numH: number): SlurRefit[] {
+export function detectSlurs(
+  bin: Binary, comps: Component[], rows: StaffRow[], numH: number, notationArcs?: Set<Component>,
+): SlurRefit[] {
   const refits: SlurRefit[] = [];
   const arcsOf = (row: StaffRow): Component[] => {
     // 用数字顶边的**中位数**（而非 min）作行顶基准：个别音符 bbox 顶边偏高（拆块/噪声）
@@ -304,8 +306,10 @@ export function detectSlurs(bin: Binary, comps: Component[], rows: StaffRow[], n
       // 29×13、字号 36），正落在本行弧带里罩住两个音，凭空多一条 tie。真弧**正上方是空的**，汉字部件头上
       // 却紧贴着同一个字的其余部分——一块字号大小、近方形的墨（拱得高的长外弧扁而宽，不算），横向罩住它大半、
       // 底边压到或贴近它的顶。
-      const hanzi = comps.some((o) => o !== c && o.bbox.h >= numH * 0.5 && o.bbox.w < o.bbox.h * 1.8 && o.bbox.y < b.y &&
-        rbottom(o.bbox) >= b.y - numH * 0.2 && overlapX(o.bbox, b) >= b.w * 0.5);
+      const hanzi = comps.some((o) => o !== c && o.bbox.h >= numH * 0.5 && o.bbox.h <= numH * 2
+        && o.bbox.w < o.bbox.h * 1.8 && o.bbox.y < b.y
+        && between(rbottom(o.bbox), b.y - numH * 0.2, b.y + b.h * 0.5)
+        && overlapX(o.bbox, b) >= b.w * 0.5);
       if (hanzi) probe("arc.hanziReject");
       return !hanzi;
     });
@@ -331,15 +335,40 @@ export function detectSlurs(bin: Binary, comps: Component[], rows: StaffRow[], n
     if (!row.nums.length || !next.nums.length) continue;
     const rowRight = Math.max(...row.barlineXs, ...row.nums.map((n) => rright(n.bbox)));
     const open = perRow[i].find((c) => rright(c.bbox) >= rowRight - numH * 0.3 && coveredBy(row, c.bbox).length);
-    const head = perRow[i + 1].find((c) => c.bbox.x <= next.nums[0].bbox.x && coveredBy(next, c.bbox).length);
-    if (!open || !head) continue;
+    if (!open) continue;
     const start = coveredBy(row, open.bbox)[0];
+    const first = next.nums[0];
+    let head = perRow[i + 1].find((c) => c.bbox.x <= first.bbox.x && coveredBy(next, c.bbox).length);
+    // 续弧收在行首一个音上时，常比普通弧更短、更陡。只有前一行确有开口，
+    // 且接续的是同音长音时，才用这类小弧，避免把行首括号或八度点当成续弧。
+    if (!head && start === row.nums[row.nums.length - 1] && start.augment && start.digit > 0
+        && start.digit === first.digit && start.octave === first.octave && start.accidental === first.accidental) {
+      head = comps.find((c) => {
+        const b = c.bbox;
+        if (!between(b.w, numH * 0.45, numH) || !between(b.h, numH * 0.35, numH)
+            || b.x >= first.bbox.x || Math.abs(rright(b) - rcx(first.bbox)) > numH * 0.3
+            || !between(first.bbox.y - rbottom(b), 0, numH * 0.9)
+            || c.area >= b.w * b.h * 0.45) return false;
+        // 收口弧从左上向右下弯，两端在这两个角。
+        const size = Math.ceil(Math.min(b.w, b.h) / 3);
+        const hasInk = (x0: number, y0: number) => {
+          for (let y = y0; y < y0 + size; y++) {
+            for (let x = x0; x < x0 + size; x++) if (bin.data[y * bin.w + x]) return true;
+          }
+          return false;
+        };
+        return hasInk(b.x, b.y) && hasInk(rright(b) - size, rbottom(b) - size);
+      });
+    }
+    if (!head) continue;
     const stopList = coveredBy(next, head.bbox);
     probe("slur.crossRow");
     start.slurStart = (start.slurStart ?? 0) + 1;
     const stop = stopList[stopList.length - 1];
     stop.slurStop = (stop.slurStop ?? 0) + 1;
     crossed.add(open); crossed.add(head);
+    notationArcs?.add(open);
+    notationArcs?.add(head);
   }
 
   rows.forEach((row, ri) => {
@@ -354,18 +383,19 @@ export function detectSlurs(bin: Binary, comps: Component[], rows: StaffRow[], n
     // 交脚正压在点上，点那一坨让「下面那一段」又厚又跳，整块拆不开。
     const dotsIn = (b: Rect) => comps.filter((o) => o.bbox.w <= numH * 0.45 && o.bbox.h <= numH * 0.45 &&
       o.bbox.x >= b.x && rright(o.bbox) <= rright(b) && o.bbox.y >= b.y && rbottom(o.bbox) <= rbottom(b)).map((o) => o.bbox);
-    for (const a of perRow[ri].filter((c) => !crossed.has(c)).flatMap((c) => splitNestedArcs(bin, c.bbox, numH, dotsIn(c.bbox)))) {
-      // 找弧线横向覆盖的音符（质心落在弧线 x 跨度内，左右各放宽 0.5 字号容端点偏移）。
-      // 弧线常画在两音"符头之间"而非正压音符质心，左缘可比首音质心偏右半个字号
-      //（实测基督更美行5 `(3_5_)`：弧 x129、首音 3 质心 114，差 15px≈0.3字号，0.3 容差差 0.6px 漏掉）。
-      const covered = row.nums.filter((n) => between(rcx(n.bbox), a.x - numH * 0.5, rright(a) + numH * 0.5));
-      // 另按两端配一遍；两种读法的起止音不同，记下来等歌词裁决（resolveSlurRefits），此处仍按质心法。
-      const fit = fitEnds(row.nums, a, numH);
-      if (fit && (fit[0] !== covered[0] || fit[fit.length - 1] !== covered[covered.length - 1])) {
-        refits.push({ nums: row.nums, covered, fit });
+    for (const component of perRow[ri]) {
+      if (crossed.has(component)) continue;
+      for (const a of splitNestedArcs(bin, component.bbox, numH, dotsIn(component.bbox))) {
+        // 弧线常画在两音符头之间，按质心与端点匹配两遍。分歧交给歌词位置裁决。
+        const covered = coveredBy(row, a);
+        const fit = fitEnds(row.nums, a, numH);
+        if (fit && (fit[0] !== covered[0] || fit[fit.length - 1] !== covered[covered.length - 1])) {
+          refits.push({ nums: row.nums, covered, fit });
+        }
+        if (covered.length < 2) continue;
+        markArc(row.nums, covered, 1);
+        notationArcs?.add(component);
       }
-      if (covered.length < 2) continue;
-      markArc(row.nums, covered, 1);
     }
   });
   return refits;

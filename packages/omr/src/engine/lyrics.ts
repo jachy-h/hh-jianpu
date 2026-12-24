@@ -485,7 +485,16 @@ export async function recognizeLyrics(
         : rowPitch > 0 ? dTop(row.nums) + rowPitch - numH * 0.15 : Infinity;
     if (yBot - yTop < charMin) continue;
 
-    const inBand = (c: Component) => { const y = dcy(c); return y >= yTop && y <= yBot; };
+    const noteX0 = Math.min(...row.nums.map((n) => n.bbox.x));
+    const noteX1 = Math.max(...row.nums.map((n) => rright(n.bbox)));
+    const inBand = (c: Component) => {
+      const b = c.bbox;
+      const drift = k * rcx(b);
+      // 只投影歌词带内的墨迹块。跨越谱行的边框会把整片音符、减时线一起卷入字格。
+      return rright(b) >= noteX0 - numH * 3 && b.x <= noteX1 + numH * 3
+        && b.h <= numH * 2.5 && b.y - drift >= yTop - numH * 0.15
+        && rbottom(b) - drift <= yBot + numH * 0.15;
+    };
     const band = comps.filter((c) => { const b = c.bbox; return inBand(c) && b.h >= charMin && b.w >= charMin * 0.4; });
     if (!band.length) continue;
 
@@ -536,8 +545,6 @@ export async function recognizeLyrics(
     if (TR) TR.charW = charW;
 
     // S4 注记过滤：真歌词行横向铺满谱行；"(副歌)"/"徐震宇译"/CCLI 版权等注记只占局部。
-    const noteX0 = Math.min(...row.nums.map((n) => n.bbox.x));
-    const noteX1 = Math.max(...row.nums.map((n) => rright(n.bbox)));
     const noteSpan = Math.max(1, noteX1 - noteX0);
     // 房（一/二房）内的第 2、3… 段词只覆盖本房，按整行宽算 cov 天生低（沧海一声笑一房里的
     // 「天知晓。」只占 0.2）会被当注记丢掉，那几遍就没词唱。故 cov 取"对整行"与"对各房"的

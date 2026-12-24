@@ -37,6 +37,7 @@
 .labs-cover--beat { background:var(--hh-text-primary); }
 .labs-cover--symbol { background:var(--hh-accent-soft); }
 .labs-cover--classroom { background:var(--hh-accent-soft); }
+.labs-cover--conflicts { background:var(--hh-primary-soft); }
 
 .labs-item-body { display:flex; flex:1; flex-direction:column; gap:6px; padding:12px 14px 14px; }
 .labs-item-meta { display:flex; align-items:center; justify-content:space-between; gap:10px; font:10px/1.4 sans-serif; letter-spacing:.12em; color:var(--hh-text-secondary); }

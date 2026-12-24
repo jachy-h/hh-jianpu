@@ -42,7 +42,6 @@ const DEFAULT_FORMAT = { ...DEFAULT_POSTCARD_SCORE_OPTIONS, paper: DEFAULT_POSTC
 
 interface PostcardFormat extends PostcardScoreOptions {
   readonly layoutWidth: number;
-  readonly aligned: boolean;
 }
 
 export interface PostcardScore {
@@ -95,7 +94,7 @@ function layoutExcerpt(score: Score, start: number, count: number, format: Postc
   const excerpt = cropExcerpt(score, start, count, format.showLyrics);
   const baseLayout = createLayout(excerpt, {
     width: format.layoutWidth,
-    layoutMode: format.aligned ? 'aligned' : 'natural',
+    layoutMode: 'natural',
     marginLeft: 8,
     marginTop: 1,
     noteFontSize: format.noteSize,
@@ -109,12 +108,11 @@ function layoutExcerpt(score: Score, start: number, count: number, format: Postc
   const maxScoreHeight = format.paper.height - (POSTCARD_SCORE_TOP + POSTCARD_FOOTER_HEIGHT) * getPostcardPaperScale(format.paper);
   const lines = [];
   let shown = 0;
-  for (const [index, line] of layout.lines.entries()) {
+  for (const line of layout.lines) {
     const measures = [...line.measures, ...(line.secondaryMeasures ?? [])];
     const fitsWidth = measures.every(measure => measure.x + measure.width <= format.layoutWidth - 7.99);
     const fitsHeight = (line.y + line.height) * scale <= maxScoreHeight;
-    const finalLine = index === layout.lines.length - 1;
-    if (!fitsWidth || !fitsHeight || (format.aligned && !finalLine && line.measures.length !== columns)) break;
+    if (!fitsWidth || !fitsHeight) break;
     lines.push(line);
     shown += line.measures.length;
   }
@@ -137,13 +135,8 @@ function layoutExcerpt(score: Score, start: number, count: number, format: Postc
 
 function fitScore(score: Score, start: number, format: PostcardFormat) {
   const limit = Math.min(score.measures.length - start, MAX_MEASURES);
-  let best: PostcardScore | null = null;
-  for (let columns = format.columns; columns >= (format.aligned ? 1 : format.columns); columns--) {
-    const candidate = layoutExcerpt(score, start, limit, format, columns);
-    if (candidate && (!best || candidate.count > best.count)) best = candidate;
-    if (best?.count === limit) break;
-  }
-  return best ?? (limit > 1 ? layoutExcerpt(score, start, 1, format, 1) : null);
+  const candidate = layoutExcerpt(score, start, limit, format, format.columns);
+  return candidate ?? (limit > 1 ? layoutExcerpt(score, start, 1, format, 1) : null);
 }
 
 export function getPracticedMeasureIndex(score: Score, firstPracticedNote?: number): number {
@@ -160,7 +153,6 @@ export function createPostcardScore(score: Score, firstPracticedNote?: number, d
   if (!total || !score.measures.some(measure => measure.notes.length)) return null;
   const format: PostcardFormat = {
     ...options,
-    aligned: desktop,
     layoutWidth: desktop ? options.paper.width : Math.round(options.paper.width * 600 / POSTCARD_WIDTH),
   };
   if (selectedMeasure !== undefined) {
@@ -246,7 +238,6 @@ export function createPracticePostcardPages(
   if (!total || !score.measures.some(measure => measure.notes.length)) return [];
   const format: PostcardFormat = {
     ...options,
-    aligned: false,
     layoutWidth: options.paper.width,
   };
   const headerScale = getPostcardPaperScale(options.paper);

@@ -185,7 +185,7 @@ export async function recognizeDocument(
     source: serialized.source,
     rows: documentRows,
     issues: serialized.issues,
-    engine: { omr: "jpeditor@4147f58", rules: "browser-p2", geometry: true, model: null },
+    engine: { omr: "jpeditor@4147f58", rules: "browser-p3", geometry: true, model: null },
     timings,
   };
 }

@@ -719,6 +719,25 @@ export function updateMyScore(
   return scores[index];
 }
 
+/**
+ * 保存实验室预览中的曲谱修改：浏览器谱库已有同 ID 时直接更新；
+ * 仅来自目录预览、尚未缓存到浏览器时按原 ID 补写，再走既有文件夹同步。
+ */
+export function savePreviewScore(
+  score: MyScore,
+  updates: Partial<Pick<MyScore, 'source' | 'title'>>
+): MyScore {
+  const resolved = resolveScoreId(score.id);
+  const scores = readWritableScoreLibrary();
+  const index = scores.findIndex((item) => item.id === resolved || item.id === score.id);
+  const base = index === -1 ? normalizeStoredScore(score) : scores[index];
+  const saved: MyScore = { ...base, ...updates, updatedAt: Date.now() };
+  if (index === -1) scores.unshift(saved);
+  else scores[index] = saved;
+  persistMyScores(scores);
+  return saved;
+}
+
 /** 记录一次打开；只更新 lastOpenedAt，不改变曲谱“更新于”。 */
 export function markScoreOpened(id: string, openedAt = Date.now()): MyScore | null {
   const resolved = resolveScoreId(id);
