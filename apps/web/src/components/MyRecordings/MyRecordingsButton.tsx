@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import TopBarActionButton from '../Layout/TopBarActionButton';
 import MyRecordingsModal from './MyRecordingsModal';
+import { PRACTICE_HISTORY_COPY } from '../../practiceHistoryConfig';
 
-/** 顶栏「我的练习」入口：打开跨曲谱的练习统计与录音弹窗。 */
+/** 顶栏「我的练习」入口：打开跨曲谱的练习统计与练习记录弹窗。 */
 const MyRecordingsButton: React.FC = () => {
   const [open, setOpen] = useState(false);
 
@@ -18,7 +19,7 @@ const MyRecordingsButton: React.FC = () => {
         )}
         label="我的练习"
         shortLabel="练习"
-        tip="查看练习统计与录音"
+        tip={PRACTICE_HISTORY_COPY.buttonTip}
         active={open}
         onClick={() => setOpen(true)}
       />
