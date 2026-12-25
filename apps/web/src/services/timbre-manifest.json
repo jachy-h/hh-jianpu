@@ -1,5 +1,5 @@
 {
-  "version": "4d679191c08f370c",
+  "version": "165a0e7bd14e6d79",
   "instruments": {
     "natural-piano": {
       "baseUrl": "audio/piano/",
@@ -604,6 +604,101 @@
           "sha256": "8db32369105f2862557759eea1873f0d0abbd69947e8328e57b589284da52c41",
           "loopStart": 0.09478125,
           "loopEnd": 0.33209375
+        }
+      }
+    },
+    "guqin": {
+      "baseUrl": "labs/timbres/",
+      "samples": {
+        "A2": {
+          "url": "guqin/A2.wav",
+          "bytes": 122442,
+          "sha256": "cd3f15729b7a56816c9494d3477e5f143d8405ec1cf3f771fd2169fb1657bc5e"
+        },
+        "C2": {
+          "url": "guqin/C2.wav",
+          "bytes": 122442,
+          "sha256": "08d0c6e2176caa3ecc00a106340b20025ac1853ad4ffb1349268afd904570eb9"
+        },
+        "C3": {
+          "url": "guqin/C3.wav",
+          "bytes": 122442,
+          "sha256": "a05dbcdc3c58a26a80d99b44d1d752b2db3993e4eee398683a29021c0d7578c3"
+        },
+        "D2": {
+          "url": "guqin/D2.wav",
+          "bytes": 122442,
+          "sha256": "005b6deeffa8f8711bb8f564fcc51a98eac83b2bc9ac5f38a71a5486d895789e"
+        },
+        "D3": {
+          "url": "guqin/D3.wav",
+          "bytes": 122442,
+          "sha256": "c94fd38e1ad00fcac64738587ff3e3af7187989bad9f5bcebcdd3f97a5418639"
+        },
+        "F2": {
+          "url": "guqin/F2.wav",
+          "bytes": 122442,
+          "sha256": "1ca18543e35e7735ee620a654e56ca1e7e890338ed79200acddbfb27495d7c46"
+        },
+        "G2": {
+          "url": "guqin/G2.wav",
+          "bytes": 122442,
+          "sha256": "b8e711bbae2161f6d28a57a0d1e6e77c6b711b4c13f87f292970b687f047dc38"
+        }
+      }
+    },
+    "guzheng": {
+      "baseUrl": "labs/timbres/",
+      "samples": {
+        "A3": {
+          "url": "guzheng/A3.wav",
+          "bytes": 142950,
+          "sha256": "935edd7d6d64715069123f510e2cd71e97b36e07e294888160d43b2831316f9e"
+        },
+        "A4": {
+          "url": "guzheng/A4.wav",
+          "bytes": 123034,
+          "sha256": "67e42786e7102ddb861491054c080ca7b4d721fd63d1de8030e7a0e12d712b54"
+        },
+        "C4": {
+          "url": "guzheng/C4.wav",
+          "bytes": 126640,
+          "sha256": "3576ea215d035a9e69364577e37703168f0e2df07c80f0b9a5bd1994613dd9ac"
+        },
+        "C5": {
+          "url": "guzheng/C5.wav",
+          "bytes": 84082,
+          "sha256": "73793d5932125bd1aadbabe3e08cbca428e4ef32267eca9dea6544ff2389c294"
+        },
+        "D3": {
+          "url": "guzheng/D3.wav",
+          "bytes": 87358,
+          "sha256": "a49431acb808003f1332cfa9e4771874758bd1c21b6110d65fb07781579b62b1"
+        },
+        "D4": {
+          "url": "guzheng/D4.wav",
+          "bytes": 122750,
+          "sha256": "8d5dc8f218ff3386d6ec371f3f59bd58b8efd87f0220eb3e0507789d373b4fbf"
+        },
+        "F3": {
+          "url": "guzheng/F3.wav",
+          "bytes": 128310,
+          "sha256": "495a4a8443669fbf61126b6dabd0c5ffa75c327e9f9c5c62d42fb25bf1dae1b8"
+        },
+        "F4": {
+          "url": "guzheng/F4.wav",
+          "bytes": 129262,
+          "sha256": "89e37276aeeb29921ea24d16f1fb0a628b78fcc5f80e134f81ce3b9b35a3ef69"
+        },
+        "G3": {
+          "url": "guzheng/G3.wav",
+          "bytes": 133038,
+          "sha256": "fc61c35054107449aa0db1e2e8773413ba2ada454177800bd631455e347ad9f0"
+        },
+        "G4": {
+          "url": "guzheng/G4.wav",
+          "bytes": 103126,
+          "sha256": "7cf4a500ec100f6e5ed3016f86e5e9e3acd7bbf2638fa4aa14ee59e7c0c3bac1"
         }
       }
     }

@@ -26,7 +26,7 @@ function sampleDefinitions(instrumentId: string): Record<string, SampleDefinitio
 }
 
 /** 正式播放与 Labs 试听共用的缓存音色；只有真正加载时才读取/写入缓存。 */
-function cachedInstrument(instrumentId: string, label: string, options: CachedInstrumentOptions) {
+export function cachedInstrument(instrumentId: string, label: string, options: CachedInstrumentOptions) {
   const instrument = TIMBRE_MANIFEST.instruments[instrumentId];
   if (!instrument) throw new Error(`音色清单缺少 ${instrumentId}`);
   return createSampleInstrument({
@@ -50,7 +50,7 @@ export const PIANO = cachedInstrument('natural-piano', '钢琴', {
 
 const RECORDED_OPTIONS = { volume: -4, release: 0.14, staccatoRelease: 0.04 };
 
-const HARMONICA = createSynthInstrument({
+export const HARMONICA = createSynthInstrument({
   id: 'harmonica', label: '口琴', volume: -13,
   partials: [1, 0.36, 0.48, 0.22, 0.32, 0.12, 0.16, 0.08],
   attack: 0.022, decay: 0.09, sustain: 0.72, release: 0.085,

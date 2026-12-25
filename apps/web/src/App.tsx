@@ -16,10 +16,12 @@ import { listenForSiteAnalytics, recordSitePageView, retryPendingSiteAnalytics }
 import { SOLFEGE_LAB_COPY, SOLFEGE_LAB_PATH } from './features/solfege-lab/config';
 import { SINGING_COPY, SINGING_LAB_PATH } from './features/singing-lab/config';
 import { CONFLICT_LAB_COPY, CONFLICT_LAB_PATH } from './features/conflict-lab/config';
+import { ACCOMPANIMENT_PATH } from './features/accompaniment/config';
 
 const EditorPage = lazy(() => import('./pages/EditorPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
 const ChangelogPage = lazy(() => import('./pages/ChangelogPage'));
+const AccompanimentLabPage = lazy(() => import('./pages/AccompanimentLabPage'));
 const LabsPage = lazy(() => import('./pages/LabsPage'));
 const ComponentsLabPage = lazy(() => import('./pages/ComponentsLabPage'));
 const RecognitionLabPage = lazy(() => import('./pages/RecognitionLabPage'));
@@ -123,6 +125,7 @@ const App: React.FC = () => {
         <Route path="/edit/*" element={<LegacyEditRedirect />} />
 
         <Route path="/labs" element={<Suspense fallback={<div role="status">加载中…</div>}><LabsPage /></Suspense>} />
+        <Route path={ACCOMPANIMENT_PATH} element={<Suspense fallback={<LoadingState label="正在打开一键伴奏…" />}><AccompanimentLabPage /></Suspense>} />
         <Route path="/labs/staff" element={<Suspense fallback={<LoadingState label="正在打开五线谱…" />}><StaffLabPage /></Suspense>} />
         <Route path={SOLFEGE_LAB_PATH} element={<Suspense fallback={<LoadingState label={SOLFEGE_LAB_COPY.loading} />}><SolfegeLabPage /></Suspense>} />
         <Route path={SINGING_LAB_PATH} element={<Suspense fallback={<LoadingState label={SINGING_COPY.loading} />}><SingingLabPage /></Suspense>} />

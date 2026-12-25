@@ -14,6 +14,7 @@ import {
   COMPONENTS_LAB_TITLE,
 } from '../features/components-lab/config';
 import { LabCover, type LabCoverKind } from '../features/labs/LabCover';
+import { ACCOMPANIMENT_DESCRIPTION, ACCOMPANIMENT_PATH, ACCOMPANIMENT_TITLE } from '../features/accompaniment/config';
 import './labs.css';
 
 interface Experiment {
@@ -28,6 +29,7 @@ interface Experiment {
 
 const experiments: readonly Experiment[] = [
   { path: '/classroom/', title: '简谱教室', description: '零基础学简谱、简谱符号大全、时值与五线谱对照，以及口琴、洞箫教室，示例可直接试听。', tag: 'LEARN', cover: 'classroom', external: true },
+  { path: ACCOMPANIMENT_PATH, title: ACCOMPANIMENT_TITLE, description: ACCOMPANIMENT_DESCRIPTION, tag: 'MUSIC', cover: 'accompaniment' },
   { path: CONFLICT_LAB_PATH, title: CONFLICT_LAB_TITLE, description: CONFLICT_LAB_DESCRIPTION, tag: 'LIBRARY', cover: 'conflicts' },
   { path: SINGING_LAB_PATH, title: SINGING_LAB_TITLE, description: SINGING_LAB_DESCRIPTION, tag: 'MUSIC', cover: 'singing' },
   { path: SOLFEGE_LAB_PATH, title: SOLFEGE_LAB_TITLE, description: SOLFEGE_LAB_DESCRIPTION, tag: 'NOTATION', cover: 'solfege' },

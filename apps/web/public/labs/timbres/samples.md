@@ -10,3 +10,9 @@
 - 小提琴：[VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)，Strings/Solo Violin/Arco Vib 的弱奏采样（CC0）。
 
 钢琴复用项目的自然钢琴音色。
+
+## 一键伴奏实验室
+
+- 古筝（guzheng）来自 Pufermufin 的 [LOVELY CHINESE GUZHENG PLUCKED.wav](https://freesound.org/people/Pufermufin/sounds/396868/)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。选取 D3、F3、G3、A3、C4、D4、F4、G4、A4、C5 十个拨弦音。
+- 古琴（guqin）来自 RafaelCaro 的 [Guqin-open-strings.wav](https://freesound.org/people/RafaelCaro/sounds/176266/)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。选取 C2、D2、F2、G2、A2、C3、D3 七个散音。
+- 两套采样取自 Freesound 的公开高质量 MP3 预览。按起音切分，衰减相邻弦余音及低频杂音，依谐波估算基频并校准至 A4 = 440 Hz，平衡响度并淡出，转为单声道 24 kHz、16 bit WAV。古筝保留原录音的自然衰减。古琴保留真实拨弦起音，从每根弦淡出前的录音提取泛音频率、振幅与相位，交叉淡入逐渐衰减的共鸣，补足至 2.55 秒。两套音源均不循环延音。

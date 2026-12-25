@@ -301,5 +301,60 @@
       "loopStart": 0.12,
       "loopEnd": 0.6765625
     }
+  },
+  "guqin": {
+    "C2": {
+      "url": "guqin/C2.wav"
+    },
+    "D2": {
+      "url": "guqin/D2.wav"
+    },
+    "F2": {
+      "url": "guqin/F2.wav"
+    },
+    "G2": {
+      "url": "guqin/G2.wav"
+    },
+    "A2": {
+      "url": "guqin/A2.wav"
+    },
+    "C3": {
+      "url": "guqin/C3.wav"
+    },
+    "D3": {
+      "url": "guqin/D3.wav"
+    }
+  },
+  "guzheng": {
+    "D3": {
+      "url": "guzheng/D3.wav"
+    },
+    "F3": {
+      "url": "guzheng/F3.wav"
+    },
+    "G3": {
+      "url": "guzheng/G3.wav"
+    },
+    "A3": {
+      "url": "guzheng/A3.wav"
+    },
+    "C4": {
+      "url": "guzheng/C4.wav"
+    },
+    "D4": {
+      "url": "guzheng/D4.wav"
+    },
+    "F4": {
+      "url": "guzheng/F4.wav"
+    },
+    "G4": {
+      "url": "guzheng/G4.wav"
+    },
+    "A4": {
+      "url": "guzheng/A4.wav"
+    },
+    "C5": {
+      "url": "guzheng/C5.wav"
+    }
   }
 }

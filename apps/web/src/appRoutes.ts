@@ -6,6 +6,7 @@ export const APP_SHELL_ROUTES: readonly string[] = [
   '/score',
   '/edit',
   '/labs',
+  '/labs/accompaniment',
   '/labs/staff',
   '/labs/solfege',
   '/labs/sing-score',

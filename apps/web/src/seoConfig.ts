@@ -47,6 +47,10 @@ export const ROUTE_SEO: Readonly<Record<string, RouteSeo>> = {
     title: '实验室 - 简谱工具与练习实验 | 哈哈简谱',
     description: '简谱实验室：图片识谱、乐器跟谱、唱名与节奏、五线谱对照、音色试听等练习与制谱工具。',
   },
+  '/labs/accompaniment': {
+    title: '一键伴奏 - 古筝、古琴、钢琴与古典吉他 | 哈哈简谱',
+    description: '输入单声部简谱，在浏览器内生成伴奏。切换四种乐器，慢放或循环练习。',
+  },
   '/labs/recognition': {
     title: '图片识谱 - 简谱截图/照片转简谱 | 哈哈简谱',
     description: '粘贴或拖入简谱图片，在浏览器内识别成可编辑简谱；图片不上传，识别后可试听、修改和保存。',

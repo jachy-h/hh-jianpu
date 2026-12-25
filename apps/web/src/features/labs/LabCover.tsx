@@ -1,6 +1,7 @@
 import React from 'react';
 
 export type LabCoverKind =
+  | 'accompaniment'
   | 'components'
   | 'solfege'
   | 'singing'
@@ -36,6 +37,18 @@ export const LabCover: React.FC<LabCoverProps> = ({ kind }) => (
 
 function renderArtwork(kind: LabCoverKind): React.ReactNode {
   switch (kind) {
+    case 'accompaniment':
+      return <g transform="translate(200 125) rotate(-12)">
+        {Array.from({ length: 12 }, (_, i) => {
+          const x = Math.sin(i * .55) * 66;
+          const y = (i - 5.5) * 12;
+          return <g key={i} transform={`translate(0 ${y})`}>
+            <path d="M-240 0H240" stroke="var(--hh-border)" strokeWidth="1.5" />
+            <path d={`M${x} 0h${26 + i * 3}`} stroke="var(--hh-link)" strokeWidth="4" strokeLinecap="round" />
+            <circle cx={x} r="4" fill="var(--hh-text-primary)" />
+          </g>;
+        })}
+      </g>;
     case 'solfege':
       return <SolfegeCover />;
     case 'singing':

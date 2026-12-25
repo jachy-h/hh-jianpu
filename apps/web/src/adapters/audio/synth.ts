@@ -56,7 +56,8 @@ interface OutputHooks {
   readonly onOutputDisposed?: () => void;
 }
 
-async function createToneRuntime(instruments: readonly InstrumentDefinition[], hooks: OutputHooks = {}): Promise<PlaybackRuntime> {
+/** 提供共享播放时钟与混音保护，供独立实验室使用。 */
+export async function createToneRuntime(instruments: readonly InstrumentDefinition[], hooks: OutputHooks = {}): Promise<PlaybackRuntime> {
   const tone = await import('tone');
   const source = tone.getTransport();
   const token = Symbol('web-playback');

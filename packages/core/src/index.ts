@@ -52,3 +52,6 @@ export type {
   ExtractedDifficulty,
   ExtractedDifficultyDimension,
 } from './difficulty/index.js';
+export { generateAccompaniment } from './player/accompaniment.js';
+export type { AccompanimentNote, AccompanimentStyle } from './player/accompaniment.js';
+export { createPlaybackMeasures, resolvePlaybackPosition } from './player/position.js';
