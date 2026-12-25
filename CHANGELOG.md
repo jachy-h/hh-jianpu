@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.41.1] - 2026-12-25
+
 ### Changed
 - 移除首页「产品使用统计」折叠框和参与开关，产品使用统计改为默认自动参与；统计仅包含随机浏览器标识、入口与来源类别、任务结果等分类信息，不涉及曲谱内容、图片、录音或用户隐私信息，旧版退出记录不再生效。
 
