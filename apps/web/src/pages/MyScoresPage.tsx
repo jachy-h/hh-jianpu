@@ -18,7 +18,6 @@ import PracticeTrend from '../components/MyScores/PracticeTrend';
 import MyScoresPracticePanel from '../components/MyScores/MyScoresPracticePanel';
 import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from '../components/CommunityScores/CommunityScoreSkeleton';
 import SiteViewCount from '../components/SiteViews/SiteViewCount';
-import { ProductAnalyticsPreference } from '../components/ProductAnalytics/ProductAnalyticsPreference';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 import { buildPracticeHeatmap, clearPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
@@ -1082,7 +1081,6 @@ const MyScoresPage: React.FC = () => {
 
             {/* 站点累计浏览：只在社区分享分类下展示，接口失败时只保留占位 */}
             {shouldShowCommunityPracticeCalendar(libraryTab, isSearching) && <SiteViewCount />}
-            <ProductAnalyticsPreference />
           </div>
         </div>
       </main>

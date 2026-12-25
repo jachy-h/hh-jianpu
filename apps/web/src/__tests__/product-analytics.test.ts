@@ -39,16 +39,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('可选产品统计', () => {
-  it('默认停报，开启后只发送分类值和一次有效起播', async () => {
+describe('默认参与的产品统计', () => {
+  it('默认自动参与，只发送分类值和一次有效起播', async () => {
     const stats = await import('../services/productAnalytics');
     stats.setProductAnalyticsRoute('/score/community/sensitive-id');
-    expect(stats.beginProductTask('play')).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(request).not.toHaveBeenCalled();
-    expect(storage.length).toBe(0);
-
-    expect(await stats.setProductAnalyticsPreference(true)).toBe(true);
+    expect(storage.getItem(prefix + 'consent')).toBeTruthy();
     const attempt = stats.beginProductTask('play');
     stats.finishProductTask(attempt, 'success');
     stats.finishProductTask(attempt, 'success');
@@ -68,34 +63,43 @@ describe('可选产品统计', () => {
     ]);
   });
 
-  it('离线保留队列，退出后只补发撤回凭据', async () => {
+  it('旧版退出记录不再生效，重新生成匿名标识并参与统计', async () => {
+    storage.setItem(prefix + 'revoke', '11111111-1111-4111-8111-111111111111');
+    const stats = await import('../services/productAnalytics');
+    stats.setProductAnalyticsRoute('/score');
+    stats.finishProductTask(stats.beginProductTask('save'), 'success');
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(storage.getItem(prefix + 'revoke')).toBeNull();
+    expect(storage.getItem(prefix + 'consent')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith(expect.stringContaining('/record_product_analytics'), expect.any(Object));
+    expect(request).not.toHaveBeenCalledWith(expect.stringContaining('/revoke_product_analytics'), expect.any(Object));
+  });
+
+  it('离线保留队列，恢复网络后批量补报', async () => {
     const stats = await import('../services/productAnalytics');
     const stop = stats.listenForProductAnalytics();
     online.onLine = false;
     stats.setProductAnalyticsRoute('/score');
-    await stats.setProductAnalyticsPreference(true);
     stats.finishProductTask(stats.beginProductTask('save'), 'success');
     await vi.advanceTimersByTimeAsync(60_000);
     expect(request).not.toHaveBeenCalled();
     expect(storage.getItem(prefix + 'queue')).toContain('save');
-    await stats.setProductAnalyticsPreference(false);
-    expect(storage.getItem(prefix + 'queue')).toBeNull();
-    expect(storage.getItem(prefix + 'consent')).toBeNull();
-    expect(stats.getProductAnalyticsPreference()).toBe('withdrawing');
 
     online.onLine = true;
     events.dispatchEvent(new Event('online'));
     await vi.advanceTimersByTimeAsync(0);
     expect(request).toHaveBeenCalledTimes(1);
-    expect(request).toHaveBeenCalledWith(expect.stringContaining('/revoke_product_analytics'), expect.any(Object));
-    expect(stats.getProductAnalyticsPreference()).toBe('off');
+    expect(request).toHaveBeenCalledWith(expect.stringContaining('/record_product_analytics'), expect.any(Object));
+    expect(storage.getItem(prefix + 'queue')).not.toContain('save');
     stop();
   });
 
   it('离线重试复用事件编号，并排除实验室入口', async () => {
     const stats = await import('../services/productAnalytics');
     stats.setProductAnalyticsRoute('/labs/instruments');
-    await stats.setProductAnalyticsPreference(true);
+    expect(storage.getItem(prefix + 'consent')).toBeNull();
     expect(stats.beginProductTask('play')).toBeUndefined();
     stats.setProductAnalyticsRoute('/classroom/basics/');
     request.mockResolvedValueOnce({ ok: false });

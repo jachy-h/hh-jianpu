@@ -12,7 +12,7 @@ const SITE_URL = import.meta.env.VITE_SUPABASE_URL?.trim();
 const PUBLIC_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
 const PREFIX = 'hh-jianpu:product-analytics:';
 const CONSENT = PREFIX + 'consent';
-const REVOKE = PREFIX + 'revoke';
+const LEGACY_REVOKE = PREFIX + 'revoke';
 const QUEUE = PREFIX + 'queue';
 const SENT_AT = PREFIX + 'sent-at';
 const VISIT = PREFIX + 'visit';
@@ -65,7 +65,6 @@ let activeVisit: Visit | null = null;
 let hasVisited = false;
 let timer: number | undefined;
 let inFlight: AbortController | undefined;
-const preferenceListeners = new Set<() => void>();
 
 function getValue(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -77,9 +76,24 @@ function canCollect(): boolean {
     && typeof globalThis.crypto?.randomUUID === 'function';
 }
 
-function consent(): string | null {
+function storedConsent(): string | null {
   const id = canCollect() ? getValue(CONSENT) : null;
-  return id && UUID.test(id) && !revokedIds().includes(id) ? id : null;
+  return id && UUID.test(id) ? id : null;
+}
+
+function consent(): string | null {
+  const existing = storedConsent();
+  if (existing) return existing;
+  if (!canCollect()) return null;
+  try {
+    const id = crypto.randomUUID();
+    localStorage.setItem(CONSENT, id);
+    // 旧版本退出统计时留下的撤回记录不再生效。
+    localStorage.removeItem(LEGACY_REVOKE);
+    return id;
+  } catch {
+    return null;
+  }
 }
 
 function readQueue(): AnalyticsEvent[] {
@@ -91,52 +105,6 @@ function readQueue(): AnalyticsEvent[] {
   } catch {
     return [];
   }
-}
-
-function revokedIds(): string[] {
-  return (getValue(REVOKE) ?? '').split(',').filter(id => UUID.test(id));
-}
-
-export function getProductAnalyticsPreference(): 'on' | 'off' | 'withdrawing' | 'unavailable' {
-  if (!canCollect()) return 'unavailable';
-  if (consent()) return 'on';
-  return revokedIds().length ? 'withdrawing' : 'off';
-}
-
-export function subscribeProductAnalyticsPreference(listener: () => void): () => void {
-  preferenceListeners.add(listener);
-  return () => { preferenceListeners.delete(listener); };
-}
-
-function notifyPreference(): void {
-  for (const listener of preferenceListeners) listener();
-}
-
-export async function setProductAnalyticsPreference(enabled: boolean): Promise<boolean> {
-  if (!canCollect()) return false;
-  try {
-    await withBrowserLock('product-analytics-data', async () => {
-      const id = consent();
-      if (enabled && !id) {
-        localStorage.setItem(CONSENT, crypto.randomUUID());
-        activeVisit = null;
-      } else if (!enabled && id) {
-        localStorage.setItem(REVOKE, [...revokedIds(), id].join(','));
-        localStorage.removeItem(CONSENT);
-        localStorage.removeItem(QUEUE);
-        localStorage.removeItem(SENT_AT);
-        clearStoredVisit();
-        activeVisit = null;
-        inFlight?.abort();
-      }
-    });
-  } catch {
-    return false;
-  }
-  notifyPreference();
-  if (enabled) observeVisit();
-  if (revokedIds().length) void flush();
-  return true;
 }
 
 export function classifyProductEntry(path: string): Entry | null {
@@ -186,8 +154,9 @@ function clearStoredVisit(): void {
 }
 
 function observeVisit(inlineTool = false): Visit | null {
+  if (!route) return null;
   const owner = consent();
-  if (!route || !owner) return null;
+  if (!owner) return null;
   const at = Date.now();
   let visit = activeVisit ?? readStoredVisit(owner);
   if (visit) hasVisited = true;
@@ -243,7 +212,7 @@ export function recordProductRecognitionApplied(attempt: ProductAttempt | undefi
 }
 
 function scheduleFlush(): void {
-  if (timer !== undefined || !canCollect() || (!consent() && !revokedIds().length)) return;
+  if (timer !== undefined || !canCollect()) return;
   timer = window.setTimeout(() => {
     timer = undefined;
     void flush();
@@ -269,17 +238,7 @@ async function flush(onLeave = false): Promise<void> {
   if (!canCollect() || !navigator.onLine) return;
   try {
     await withBrowserLock('product-analytics-upload', async () => {
-      for (const id of revokedIds()) {
-        if (!await postRpc('revoke_product_analytics', { p_browser: id }, AbortSignal.timeout(12_000), onLeave)) break;
-        await withBrowserLock('product-analytics-data', async () => {
-          const rest = revokedIds().filter(value => value !== id);
-          if (rest.length) localStorage.setItem(REVOKE, rest.join(','));
-          else localStorage.removeItem(REVOKE);
-        });
-        notifyPreference();
-        if (onLeave) return;
-      }
-      const owner = consent();
+      const owner = storedConsent();
       if (!owner || (!onLeave && Date.now() - Number(getValue(SENT_AT)) < INTERVAL)) return;
       const events = readQueue().slice(0, BATCH_SIZE);
       if (!events.length) return;
@@ -290,7 +249,7 @@ async function flush(onLeave = false): Promise<void> {
         localStorage.setItem(SENT_AT, String(Date.now()));
         if (!await postRpc('record_product_analytics', { p_browser: owner, p_events: events }, controller.signal, onLeave)) return;
         await withBrowserLock('product-analytics-data', async () => {
-          if (consent() !== owner) return;
+          if (storedConsent() !== owner) return;
           const sent = new Set(events.map(event => event.id));
           localStorage.setItem(QUEUE, JSON.stringify(readQueue().filter(event => !sent.has(event.id))));
         });
@@ -302,7 +261,7 @@ async function flush(onLeave = false): Promise<void> {
   } catch {
     // 统计失败不得影响工具操作。
   } finally {
-    if (!onLeave && (readQueue().length || revokedIds().length)) scheduleFlush();
+    if (!onLeave && readQueue().length) scheduleFlush();
   }
 }
 
@@ -311,19 +270,15 @@ export function listenForProductAnalytics(): () => void {
   const onOnline = () => { void flush(); };
   const onPageHide = () => { void flush(true); };
   const onStorage = (event: StorageEvent) => {
-    if (event.key !== null && event.key !== CONSENT && event.key !== REVOKE) return;
-    if (!consent()) {
-      inFlight?.abort();
-      activeVisit = null;
-      clearStoredVisit();
-    }
-    notifyPreference();
-    if (revokedIds().length) scheduleFlush();
+    if (event.key !== null && event.key !== CONSENT) return;
+    inFlight?.abort();
+    activeVisit = null;
+    clearStoredVisit();
   };
   window.addEventListener('online', onOnline);
   window.addEventListener('pagehide', onPageHide);
   window.addEventListener('storage', onStorage);
-  if (revokedIds().length || (consent() && readQueue().length)) scheduleFlush();
+  if (readQueue().length) scheduleFlush();
   return () => {
     window.removeEventListener('online', onOnline);
     window.removeEventListener('pagehide', onPageHide);
