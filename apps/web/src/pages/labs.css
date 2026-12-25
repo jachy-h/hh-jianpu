@@ -80,3 +80,19 @@
   .labs-item, .labs-cover svg, .labs-arrow { transition:none; }
   .labs-item:hover, .labs-item:active, .labs-item:hover .labs-cover svg, .labs-item:hover .labs-arrow { transform:none; }
 }
+
+.labs-tools, .labs-filters { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.labs-tools { color:var(--hh-text-secondary); font-size:14px; }
+.labs-filters { flex:1 1 660px; }
+.labs-tools input, .labs-filters button {
+  background:transparent; color:var(--hh-text-primary); border:1px solid var(--hh-border);
+  border-radius:20px; padding:8px 13px; font:inherit;
+}
+.labs-tools input { flex:1 1 200px; min-width:0; }
+.labs-tools [role=status] { min-width:4ch; text-align:right; }
+.labs-filters button:hover, .labs-tools input:focus { border-color:var(--hh-link); }
+.labs-filters button[aria-pressed=true] {
+  background:var(--hh-text-primary); color:var(--hh-background); border-color:transparent;
+}
+.labs-empty { padding:64px 0; text-align:center; }
+.labs-empty button { margin-top:12px; color:var(--hh-link); text-decoration:underline; }
