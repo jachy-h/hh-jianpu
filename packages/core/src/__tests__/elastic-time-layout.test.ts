@@ -138,6 +138,17 @@ describe('时值排版 v2 的全曲匀速', () => {
     expect(layout.lines[1].measures[0].timeGeometry!.pixelsPerBeat).toBe(first.measures[0].timeGeometry!.pixelsPerBeat);
   });
 
+  it('单行唱名保留净距，普通小节线平分相邻数字间距', () => {
+    const layout = layoutOf('Q 1/ 2/ 3 4 5 | 6 7 1 2 |', {
+      ...compact, width: 1200, timeNoteLabelWidth: () => 27, timeLabelGap: 3,
+    });
+    const [a, b] = layout.lines[0].measures;
+    expect(a.notes[1].x - a.notes[0].x).toBeGreaterThanOrEqual(30);
+    expect(a.notes.every(n => !n.compact!.raisedLabel)).toBe(true);
+    expect(b.x - a.notes[a.notes.length - 1].x).toBeCloseTo(b.notes[0].x - b.x);
+    expect(a.x + a.width).toBeCloseTo(b.x);
+  });
+
   it('唱名可错层，相同高度的唱名保留间距', () => {
     const layout = layoutOf('Q 1/ 2/ 3 4 5 |', { ...compact, timeNoteLabelWidth: () => 27 });
     const notes = layout.lines[0].measures[0].notes;
