@@ -8,6 +8,7 @@ vi.mock('react-router-dom', () => ({
   ),
 }));
 
+import { filterExperiments } from '../features/labs/catalog';
 import LabsPage from '../pages/LabsPage';
 
 describe('实验室画廊', () => {
@@ -32,5 +33,18 @@ describe('实验室画廊', () => {
     expect(html).not.toContain('href="/classroom/harmonica/"');
     expect(html).not.toContain('href="/classroom/xiao/"');
     expect(html).toContain('打开外部实验');
+  });
+});
+
+describe('实验室筛选', () => {
+  it('按分类和关键词取交集，忽略大小写及多余空格', () => {
+    expect(filterExperiments('NOTATION', '  图片  docker ').map(item => item.path)).toEqual(['/labs/recognition']);
+    expect(filterExperiments('MUSIC', '图片识谱')).toHaveLength(0);
+  });
+
+  it('支持中文分类搜索和清空条件', () => {
+    expect(filterExperiments('', '音乐与演奏')).toEqual(filterExperiments('MUSIC', ''));
+    expect(filterExperiments('MUSIC', '').length).toBeGreaterThan(0);
+    expect(filterExperiments('', '  ')).toHaveLength(17);
   });
 });
