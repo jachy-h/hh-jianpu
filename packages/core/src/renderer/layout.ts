@@ -35,6 +35,8 @@ export interface LayoutConfig {
   timeSpacing?: 'elastic' | 'uniform-compact';
   /** 时值排版的音符上方标签宽度。 */
   timeNoteLabelWidth?: (note: NoteElement) => number;
+  /** 紧凑时值排版按单行唱名所需的最小净距计算拍宽。 */
+  timeLabelGap?: number;
   /** 音符间距（px） */
   noteSpacing: number;
   /** 音符字号（px） */
