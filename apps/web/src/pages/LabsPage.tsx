@@ -1,5 +1,4 @@
 import { LabHeader } from '../components/Labs/LabHeader';
-import { Badge } from '../components/ui/shadcn';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { LabCover } from '../features/labs/LabCover';
@@ -12,7 +11,7 @@ const ExperimentItem: React.FC<{ experiment: Experiment }> = ({ experiment }) =>
       <LabCover kind={experiment.cover} />
       <span className="labs-item-body">
         <span className="labs-item-meta">
-          <Badge>{experiment.tag}</Badge>
+          <span className="labs-tag">{categories[experiment.tag]}</span>
         </span>
         <span className="labs-title">{experiment.title}</span>
         <span className="labs-description">{experiment.description}</span>
@@ -22,30 +21,15 @@ const ExperimentItem: React.FC<{ experiment: Experiment }> = ({ experiment }) =>
           </span>
         ) : null}
         <span className="labs-item-footer">
-          <span>{experiment.external ? '打开外部实验' : '进入实验'}</span>
+          <span>进入实验</span>
           <span className="labs-arrow" aria-hidden="true">↗</span>
         </span>
       </span>
     </>
   );
 
-  if (experiment.external) {
-    return (
-      <a
-        className="labs-item"
-        href={experiment.path}
-        target="_blank"
-        rel="noopener noreferrer"
-        key={experiment.path}
-        aria-label={`${experiment.title}（在新标签页打开）`}
-      >
-        {content}
-      </a>
-    );
-  }
-
   return (
-    <Link className="labs-item" to={experiment.path} key={experiment.path}>
+    <Link className="labs-item" to={experiment.path} reloadDocument={experiment.standalone}>
       {content}
     </Link>
   );

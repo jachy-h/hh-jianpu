@@ -30,11 +30,11 @@ export interface Experiment {
   readonly tag: keyof typeof categories;
   readonly cover: LabCoverKind;
   readonly capabilities?: readonly string[];
-  readonly external?: boolean;
+  readonly standalone?: boolean;
 }
 
 const experiments: readonly Experiment[] = [
-  { path: '/classroom/', title: '简谱教室', description: '零基础学简谱、简谱符号大全、时值与五线谱对照，以及口琴、洞箫教室，示例可直接试听。', tag: 'LEARN', cover: 'classroom', external: true },
+  { path: '/classroom/', title: '简谱教室', description: '零基础学简谱、简谱符号大全、时值与五线谱对照，以及口琴、洞箫教室，示例可直接试听。', tag: 'LEARN', cover: 'classroom', standalone: true },
   { path: ACCOMPANIMENT_PATH, title: ACCOMPANIMENT_TITLE, description: ACCOMPANIMENT_DESCRIPTION, tag: 'MUSIC', cover: 'accompaniment' },
   { path: CONFLICT_LAB_PATH, title: CONFLICT_LAB_TITLE, description: CONFLICT_LAB_DESCRIPTION, tag: 'LIBRARY', cover: 'conflicts' },
   { path: SINGING_LAB_PATH, title: SINGING_LAB_TITLE, description: SINGING_LAB_DESCRIPTION, tag: 'MUSIC', cover: 'singing' },
