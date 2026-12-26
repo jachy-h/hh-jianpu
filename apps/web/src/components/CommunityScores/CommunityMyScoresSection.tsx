@@ -1,3 +1,4 @@
+import LoadingState from '../ui/LoadingState';
 import { Button } from '../ui/shadcn';
 import React, { useState } from 'react';
 import type { MyCommunityScoreSummary } from '../../services/communityScores';
@@ -115,7 +116,7 @@ const CommunityMyScoresSection: React.FC<CommunityMyScoresSectionProps> = ({
   return (
   <section aria-labelledby="community-my-scores-title" className={`space-y-2 border-t border-divider pt-4 ${className}`.trim()}>
     <h3 id="community-my-scores-title" className="text-sm font-semibold">{copy.myScoresTitle}</h3>
-    {loading && <p role="status" className="text-sm text-secondary">{copy.myScoresLoading}</p>}
+    {loading && <LoadingState compact label={copy.myScoresLoading} />}
     {!loading && error && (
       <div className="flex flex-wrap items-center gap-2">
         <p role="alert" className="text-sm text-error">{error}</p>

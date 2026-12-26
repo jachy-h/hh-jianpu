@@ -1,3 +1,4 @@
+import LoadingState from '../ui/LoadingState';
 import { Button } from '../ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -284,7 +285,7 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
                       {communityBlocked}
                     </p>
                   ) : busy ? (
-                    <p role="status" className="text-sm text-secondary">{copy.loadingAccount}</p>
+                    <LoadingState compact label={copy.loadingAccount} />
                   ) : (
                     message && <div className="flex flex-wrap items-center gap-2">
                       <p role="alert" className="text-sm text-error">{message}</p>

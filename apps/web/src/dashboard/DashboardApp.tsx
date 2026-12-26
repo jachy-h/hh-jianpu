@@ -21,7 +21,7 @@ import {
 } from '../practiceReport/dates.js';
 import { buildCommunityReportPeriods } from './communityPeriods.js';
 import { AnimatedNumber } from './AnimatedNumber.js';
-import { CommunityPracticeSkeleton, SiteUsageSkeleton } from './DashboardSkeletons.js';
+import { CommunityPracticeSkeleton, LoadingTag, SiteUsageSkeleton } from './DashboardSkeletons.js';
 import {
   buildSiteUsageHistory,
   formatUsageRatio,
@@ -716,7 +716,7 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
   }, [loadOnlineStats, onlineConfig]);
 
   const onlineMessage = onlineStatus === 'loading'
-    ? copy.onlineLoading
+    ? <LoadingTag />
     : onlineStatus === 'unavailable'
       ? copy.onlineUnavailable
       : onlineStatus === 'error'

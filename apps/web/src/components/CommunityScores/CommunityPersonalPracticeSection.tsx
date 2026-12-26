@@ -1,3 +1,4 @@
+import LoadingState from '../ui/LoadingState';
 import React from 'react';
 import type { PersonalPracticeState } from '../../services/practicePersonal';
 import {
@@ -23,7 +24,7 @@ const CommunityPersonalPracticeSection: React.FC<CommunityPersonalPracticeSectio
     <h3 className="text-sm font-semibold">{copy.personalPracticeTitle}</h3>
     <p className="text-xs leading-5 text-secondary">{copy.personalPracticeScopeNotice}</p>
     {state.status === 'loading' && (
-      <p role="status" className="text-xs text-secondary">{copy.personalPracticeLoading}</p>
+      <LoadingState compact label={copy.personalPracticeLoading} />
     )}
     {state.status === 'ready' && state.syncing && (
       <p role="status" className="text-xs text-secondary">{copy.personalPracticeSyncing}</p>

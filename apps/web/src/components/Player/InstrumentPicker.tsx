@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, X } from 'lucide-react';
+import { GripVertical, X } from 'lucide-react';
 import { families, presets } from '../../services/labTimbres';
 import { PLAYBACK_INSTRUMENTS, SILENT_INSTRUMENT } from '../../services/timbres';
+import { Reorder } from 'motion/react';
 import Modal from '../ui/Modal';
 import Select from '../ui/Select';
 import { Button, Input } from '../ui/shadcn';
@@ -75,24 +76,29 @@ export function InstrumentPicker({ value, change }: { value: string; change?: (i
         <div className="grid h-[62dvh] min-h-0 grid-rows-[2fr_3fr] sm:grid-cols-[17rem_1fr] sm:grid-rows-1">
           <section className="flex min-h-0 flex-col gap-2 border-b border-divider bg-canvas p-3 sm:border-b-0 sm:border-r">
             <h4 className="text-sm font-semibold">下拉显示 · {draft.length}</h4>
-            <div className="min-h-0 space-y-1 overflow-y-auto">
+            <Reorder.Group axis="y" values={draft} onReorder={setDraft} layoutScroll className="min-h-0 space-y-1 overflow-y-auto">
               {draft.map((id, i) => (
-                <div key={id} className="flex items-center rounded-lg bg-paper pl-2 text-sm">
-                  <span className="min-w-0 flex-1">{labelOf(id)}<small className="ml-1 text-secondary">{hintOf(id)}</small></span>
-                  {[-1, 1].map(offset => (
-                    <Button type="button" key={offset} variant="unstyled" size={null}
-                      aria-label={(offset < 0 ? '上移' : '下移') + labelOf(id)}
-                      disabled={!draft[i + offset]} onClick={() => move(i, offset)}
-                      className="rounded p-2 text-secondary hover:bg-selection disabled:opacity-25">
-                      {offset < 0 ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
-                    </Button>
-                  ))}
-                  <Button type="button" variant="unstyled" size={null} aria-label={'隐藏' + labelOf(id)}
+                <Reorder.Item key={id} value={id} className="relative flex items-center rounded-lg bg-paper text-sm"
+                  whileDrag={{ boxShadow: '0 2px 8px rgb(0 0 0 / 15%)' }}>
+                  <Button type="button" variant="unstyled" size={null}
+                    className="flex min-w-0 flex-1 cursor-grab touch-none select-none items-center gap-2 rounded p-2 text-left active:cursor-grabbing"
+                    aria-label={'拖动排序：' + labelOf(id) + '，可用上下方向键移动'}
+                    onKeyDown={event => {
+                      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                      event.preventDefault();
+                      const offset = event.key === 'ArrowUp' ? -1 : 1;
+                      if (draft[i + offset]) move(i, offset);
+                    }}>
+                    <GripVertical size={16} className="shrink-0 text-secondary" />
+                    <span className="truncate">{labelOf(id)}<small className="ml-1 text-secondary">{hintOf(id)}</small></span>
+                  </Button>
+                  <Button type="button" variant="unstyled" size={null} onPointerDown={event => event.stopPropagation()}
+                    aria-label={'隐藏' + labelOf(id)}
                     className="rounded p-2 text-secondary hover:bg-selection disabled:opacity-25"
                     disabled={draft.length === 1} onClick={() => toggle(id)}><X size={16} /></Button>
-                </div>
+                </Reorder.Item>
               ))}
-            </div>
+            </Reorder.Group>
           </section>
           <section className="flex min-h-0 flex-col gap-3 p-3">
             <Input type="search" className="shrink-0" aria-label="搜索声音" placeholder="搜索名称或类别" value={query} onChange={e => setQuery(e.target.value)} />

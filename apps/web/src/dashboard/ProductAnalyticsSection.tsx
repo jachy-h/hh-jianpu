@@ -1,3 +1,4 @@
+import { LoadingTag } from './DashboardSkeletons.js';
 import React, { useEffect, useState } from 'react';
 import { MetricCard, MetricHelp } from './MetricHelp.js';
 import { remainingSamples } from './dashboardShortfall.js';
@@ -346,7 +347,7 @@ export const ProductAnalyticsSection: React.FC<{ readonly config: OnlineStatsCon
     };
   }, [config]);
 
-  const message = status === 'loading' ? copy.loading
+  const message = status === 'loading' ? <LoadingTag />
     : status === 'error' ? report ? copy.stale : copy.failure
       : !report ? copy.empty
         : Date.now() - Date.parse(report.generatedAt) > 2 * 60 * 60 * 1000 ? copy.stale : null;

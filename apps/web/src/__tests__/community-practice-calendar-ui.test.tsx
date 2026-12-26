@@ -79,6 +79,8 @@ describe('社区练习记录卡片', () => {
     expect(html).toContain('aria-valuenow="');
     expect(html).toContain('aria-valuemax="');
     expect(html).toContain(`aria-label="${copy.prevDay}"`);
+    expect(html).toContain('lucide-chevron-left');
+    expect(html).toContain('lucide-chevron-right');
     expect(html).toContain(`aria-label="${copy.nextDay}"`);
     expect(html.match(/data-date-key="/g)).toHaveLength(53 * 7);
     expect(html).toContain(copy.scope);

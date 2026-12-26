@@ -1,3 +1,4 @@
+import LoadingState from '../components/ui/LoadingState';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/Tabs';
 import { Button, Input } from '../components/ui/shadcn';
 import React, { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
@@ -17,7 +18,6 @@ import Modal from '../components/ui/Modal';
 import PracticeTrend from '../components/MyScores/PracticeTrend';
 import MyScoresPracticePanel from '../components/MyScores/MyScoresPracticePanel';
 import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from '../components/CommunityScores/CommunityScoreSkeleton';
-import SiteViewCount from '../components/SiteViews/SiteViewCount';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 import { buildPracticeHeatmap, clearPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
@@ -31,7 +31,7 @@ import { usePersonalPracticeState } from '../hooks/usePersonalPracticeState';
 import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
 import { searchScoreCatalog } from '../services/scoreCatalogSearch';
 import type { MyScore } from '../services/myScores';
-import { COMMUNITY_TAB_ID, communityText, shouldShowCommunityPracticeCalendar } from '../communityScoresConfig';
+import { COMMUNITY_TAB_ID, communityText } from '../communityScoresConfig';
 import { communityConfigured, countCommunityScores } from '../services/communityScores';
 import { communityScorePath, libraryScorePath, myScorePath, scoreNewPath } from '../services/scoreRoutes';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
@@ -572,7 +572,7 @@ const MyScoresPage: React.FC = () => {
                   <Button variant="unstyled" size={null}
                     type="button"
                     onClick={() => navigate('/help')}
-                    className="rounded-lg border border-divider bg-control px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-link/40 hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                    className="rounded-md border border-divider bg-control px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-link/40 hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
                   >
                     看帮助
                   </Button>
@@ -755,7 +755,7 @@ const MyScoresPage: React.FC = () => {
               {!isSearching && libraryTab === COMMUNITY_TAB_ID && (
                 <Suspense fallback={(
                   <div>
-                    <span className="sr-only" role="status">{communityText.loading}</span>
+                    <LoadingState compact label={communityText.loading} />
                     <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
                       {Array.from({ length: COMMUNITY_SKELETON_COUNT }, (_, index) => (
                         <CommunityScoreSkeletonItem key={index} index={index} />
@@ -1078,9 +1078,6 @@ const MyScoresPage: React.FC = () => {
               onRetryPersonal={() => { void import('../services/practicePersonal').then(module => module.syncPersonalPracticeNow()).catch(() => undefined); }}
               communityRefreshKey={communityPracticeRefreshKey}
             />
-
-            {/* 站点累计浏览：只在社区分享分类下展示，接口失败时只保留占位 */}
-            {shouldShowCommunityPracticeCalendar(libraryTab, isSearching) && <SiteViewCount />}
           </div>
         </div>
       </main>
