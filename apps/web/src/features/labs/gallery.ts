@@ -31,6 +31,7 @@ export const LAB_EXPERIMENTS: readonly LabExperiment[] = [
   { path: '/labs/sing-score', title: '唱谱', description: '选择真人采样或合成人声，按原谱音高和节奏唱出 do、re、mi。', tag: 'MUSIC', cover: 'singing' },
   { path: '/labs/solfege', title: '唱名与节奏', description: '看着唱名识谱，沿着节奏线数拍。', tag: 'NOTATION', cover: 'solfege' },
   { path: '/labs/components', title: '全局组件', description: '集中预览 Tooltip、弹窗、下拉选择、标签输入与加载状态等通用组件。', tag: 'UI', cover: 'components' },
+  { path: '/labs/reading', title: '五线谱视谱练习', description: '看谱认音，点击琴键作答，练习高音和低音谱表。', tag: 'MUSIC', cover: 'reading' },
   { path: '/labs/staff', title: '五线谱', description: '把单声部简谱显示为五线谱，试听旋律并对照音级。', tag: 'NOTATION', cover: 'staff' },
   { path: '/labs/artwork-studio', title: '插画工坊', description: '低成本生成风格预览、确认、高清放大，并导入结算页箫插画池。', tag: 'DESIGN', cover: 'artwork' },
   { path: '/labs/recording-result', title: '结算展示', description: '试排练习明信片，调整布局、插画和谱面，并下载实际效果。', tag: 'LAYOUT', cover: 'result' },

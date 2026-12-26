@@ -1,0 +1,53 @@
+.reading {
+  --lab-content-width: 44rem;
+  min-height: 100dvh;
+  background: var(--hh-background);
+  font-family: var(--ui-font);
+  color: var(--hh-text-primary);
+  padding: clamp(14px, 3vw, 32px) 16px;
+}
+.reading-tools,.reading-score,.reading-keys { display:flex; gap:6px }
+.reading button { cursor:pointer; touch-action:manipulation }
+.reading button:focus-visible { outline:3px solid var(--hh-link); outline-offset:2px }
+.reading-tools button {
+  display:flex; align-items:center; gap:5px; justify-content:center;
+  min-width:40px; height:40px; padding:0 10px; font-size:14px;
+  border:1px solid var(--hh-border); border-radius:10px;
+}
+.reading-tools button:hover,.reading-tools button[aria-pressed=true] {
+  background:var(--hh-primary-soft); color:var(--hh-link); border-color:currentColor;
+}
+.reading-session { margin:auto; max-width:38rem; text-align:center }
+.reading-score { justify-content:center; gap:clamp(6px,2vw,16px); margin-bottom:16px }
+.reading-score span {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  border-radius:12px; padding:6px clamp(9px,3vw,22px); font-size:14px;
+  background:#eef2ff; color:#315ca9;
+}
+.reading-score b { font:600 22px/1.4 system-ui; font-variant-numeric:tabular-nums }
+.reading-score span:nth-child(2) { background:#e1f6ef; color:#117458 }
+.reading-score span:last-child { background:#ffebef; color:#b02f54 }
+.reading-session svg {
+  width:100%; height:clamp(170px,32dvh,310px); background:var(--hh-surface);
+  border:1px solid var(--hh-border); border-radius:18px;
+}
+.reading-session p { margin:16px 0; font-size:15px }
+.reading-keys {
+  position:relative; gap:1px; background:#afb3bf; padding:4px 1px 1px;
+  border-radius:5px 5px 12px 12px; height:clamp(146px,26dvh,234px);
+  box-shadow:0 8px 16px #18284212;
+}
+.reading-keys button {
+  flex:1; display:flex; align-items:end; justify-content:center;
+  background:linear-gradient(white 65%,#f4f5fa); border-radius:0 0 10px 10px;
+  padding-bottom:5%; color:#50586a; font:500 clamp(19px,4vw,28px)/1 system-ui;
+  box-shadow:inset 0 -5px #0001;
+}
+.reading-keys i {
+  position:absolute; transform:translateX(-50%); width:8%; height:58%;
+  background:linear-gradient(100deg,#121520,#282b36 50%,#161a25);
+  border-radius:0 0 5px 5px; box-shadow:0 4px 6px #10162440,inset 0 -6px #10121b;
+}
+.reading-keys button:hover { background:#edf3ff }
+.reading-keys button.right { background:#b3efda; color:#104f39 }
+.reading-keys button.wrong { background:#ffcbd8; color:#922540 }
