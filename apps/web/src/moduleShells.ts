@@ -12,9 +12,11 @@ export function escapeHtml(text: string): string {
 /** 通用启动壳：JS 加载前给用户一个稳定的占位，不渲染任何用户本地数据。 */
 export function createBootShell(): string {
   return [
-    '<div class="static-boot-shell" style="min-height:100vh;display:grid;place-items:center;padding:24px;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#3f3a34;background:#faf8f4">',
-    '<div role="status" aria-live="polite" style="text-align:center">',
-    '<p style="margin:0;font-size:14px">正在加载…</p>',
+    '<div class="static-boot-shell" style="box-sizing:border-box;min-height:100vh;display:grid;place-items:center;padding:24px;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#303848;background:#eff1f5">',
+    '<div role="status" aria-live="polite" style="display:grid;justify-items:center;gap:12px;min-width:96px;padding:20px 24px;border:1px solid #dce2ec;border-radius:16px;background:white;box-shadow:0 1px 2px #0001">',
+    '<style>@keyframes boot-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:no-preference){.boot-ring{animation:boot-spin 1s linear infinite}}</style>',
+    '<span aria-hidden="true" style="position:relative;display:grid;place-items:center;width:40px;height:40px;color:#295cff"><span class="boot-ring" style="position:absolute;inset:0;border:2px solid #dce2ec;border-top-color:currentColor;border-radius:50%"></span>♪</span>',
+    '<p style="margin:0;font-size:14px;font-weight:500">加载中</p>',
     '</div>',
     '</div>',
   ].join('');

@@ -1,3 +1,4 @@
+import LoadingState from '../ui/LoadingState';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -287,7 +288,7 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
             role={status === 'error' ? 'alert' : 'status'}
             className="flex min-h-[122px] flex-col items-center justify-center gap-2 text-center text-[13px] text-secondary"
           >
-            <p>{noticeText}</p>
+            {status === 'loading' ? <LoadingState compact /> : <p>{noticeText}</p>}
             {status === 'error' && (
               <ButtonTip
                 type="button"

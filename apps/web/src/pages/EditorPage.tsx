@@ -511,7 +511,7 @@ const EditorPage: React.FC = () => {
   };
 
   const editorContent = (
-    <Suspense fallback={<LoadingState label="正在加载编辑器…" />}>
+    <Suspense fallback={<LoadingState />}>
       <Editor
         value={source}
         onChange={setSource}
@@ -736,7 +736,7 @@ const EditorPage: React.FC = () => {
         <TopBar warm backTo="/" backLabel="我的谱子" />
         <main className="flex flex-1 items-center justify-center px-4">
           {routeStatus.phase === 'loading' ? (
-            <LoadingState label={scoreRouteText.loading} />
+            <LoadingState />
           ) : (
             <section role="alert" className="w-full max-w-sm rounded-lg border border-divider bg-score-paper px-5 py-5 text-center">
               <p className="text-sm text-ink">{routeStatus.message}</p>

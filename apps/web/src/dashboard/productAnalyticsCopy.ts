@@ -1,7 +1,7 @@
 export const productDashboardText = {
   title: '产品使用',
   debugging: '数据统计调试中',
-  loading: '正在读取产品统计…',
+  loading: '加载中',
   empty: '尚未采集到完整的产品使用数据。',
   insufficient: '样本不足',
   earlyActivationHint: '早期数据 · 观察未满 7 天',

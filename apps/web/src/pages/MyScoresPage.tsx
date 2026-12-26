@@ -1,3 +1,4 @@
+import LoadingState from '../components/ui/LoadingState';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/Tabs';
 import { Button, Input } from '../components/ui/shadcn';
 import React, { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
@@ -755,7 +756,7 @@ const MyScoresPage: React.FC = () => {
               {!isSearching && libraryTab === COMMUNITY_TAB_ID && (
                 <Suspense fallback={(
                   <div>
-                    <span className="sr-only" role="status">{communityText.loading}</span>
+                    <LoadingState compact label={communityText.loading} />
                     <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
                       {Array.from({ length: COMMUNITY_SKELETON_COUNT }, (_, index) => (
                         <CommunityScoreSkeletonItem key={index} index={index} />

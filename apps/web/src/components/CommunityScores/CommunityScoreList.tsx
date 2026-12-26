@@ -1,3 +1,4 @@
+import LoadingState from '../ui/LoadingState';
 import { Button } from '../ui/shadcn';
 import React, { useEffect, useState } from 'react';
 import {
@@ -210,7 +211,7 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
             ),
           )}
         </ul>
-        {loading && <span className="sr-only" role="status">{copy.loading}</span>}
+        {loading && <LoadingState compact label={copy.loading} />}
         {!loading && !failed && entries.length === 0 && (
           <p className="text-sm text-secondary">{activeTag ? copy.tagFilterEmpty : copy.empty}</p>
         )}

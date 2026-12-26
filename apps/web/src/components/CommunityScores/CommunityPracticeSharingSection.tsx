@@ -1,3 +1,4 @@
+import LoadingState from '../ui/LoadingState';
 import React from 'react';
 import type { CommunityPracticeSharing } from '../../services/communityScores';
 import type { LocalPracticeSharingSummary } from '../../services/practiceSharing';
@@ -21,7 +22,7 @@ const CommunityPracticeSharingSection: React.FC<CommunityPracticeSharingSectionP
   sharing, localSummary, loading, error, onRetry,
 }) => (
   <section aria-label={copy.accountSharePreviewTitle} className="space-y-2 border-t border-divider pt-4">
-    {loading && <p role="status" className="text-sm text-secondary">{copy.loadingPracticeSharing}</p>}
+    {loading && <LoadingState compact label={copy.loadingPracticeSharing} />}
     {!loading && !sharing && error && (
       <div className="flex flex-wrap items-center gap-2">
         <p role="alert" className="text-sm text-error">{error}</p>

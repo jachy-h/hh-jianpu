@@ -27,7 +27,7 @@ describe('全局组件实验室', () => {
     expect(html).toContain('role="combobox"');
     expect(html).toContain('aria-haspopup="listbox"');
     expect(html).toContain('曲谱标签');
-    expect(html).toContain('正在加载曲谱…');
+    expect(html).toContain('加载中');
     expect(html).toContain('打开 dialog 弹窗');
     expect(html).toContain('打开 overlay 弹窗');
     expect(html).not.toContain('role="dialog"');

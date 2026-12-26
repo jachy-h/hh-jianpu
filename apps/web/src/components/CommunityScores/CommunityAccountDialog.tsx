@@ -1,3 +1,4 @@
+import LoadingState from '../ui/LoadingState';
 import { Button, Input } from '../ui/shadcn';
 import React, { useEffect, useRef, useState } from 'react';
 import { communityText as copy, isCommunityNicknameErrorMessage } from '../../communityScoresConfig';
@@ -352,7 +353,7 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
             </Button>
           </Tooltip>
         </div>
-        {!loaded && !loadError && <p role="status" className="text-sm">{copy.loadingAccount}</p>}
+        {!loaded && !loadError && <LoadingState compact label={copy.loadingAccount} />}
         {!loaded && loadError && (
           <div className="flex flex-wrap items-center gap-2">
             <p role="alert" className="text-sm text-error">{loadError}</p>

@@ -71,7 +71,7 @@ export function formatCommunityPracticeParticipantNickname(
 
 export const communityPracticeCalendarText = {
   heading: '社区练习记录',
-  loading: '正在加载社区练习记录…',
+  loading: '加载中',
   loadError: '社区练习记录加载失败',
   retry: '重试',
   empty: '这段时间还没有可公开的练习记录',

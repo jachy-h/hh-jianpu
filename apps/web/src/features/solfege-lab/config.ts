@@ -55,5 +55,5 @@ export const SOLFEGE_LAB_COPY = {
   checking: '正在解析曲谱…',
   preparing: '正在准备音频…',
   audioError: '播放失败，请重试。',
-  loading: '正在打开唱名与节奏…',
+  loading: '加载中',
 };
