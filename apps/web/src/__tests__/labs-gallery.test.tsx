@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-router-dom', () => ({
-  Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode } & Record<string, unknown>) => (
-    <a href={to} {...rest}>{children}</a>
+  Link: ({ to, children, reloadDocument, ...rest }: { to: string; children?: React.ReactNode } & Record<string, unknown>) => (
+    <a href={to} data-reload={reloadDocument || undefined} {...rest}>{children}</a>
   ),
 }));
 
@@ -16,8 +16,8 @@ describe('实验室画廊', () => {
     const html = renderToStaticMarkup(<LabsPage />);
     expect(html).toContain('labs-gallery-page');
     expect(html).toContain('class="labs-list labs-gallery"');
-    expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(17);
-    expect((html.match(/class="labs-cover labs-cover--/g) ?? [])).toHaveLength(17);
+    expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(18);
+    expect((html.match(/class="labs-cover labs-cover--/g) ?? [])).toHaveLength(18);
     expect(html).not.toContain('href="/labs/difficulty"');
     expect(html).not.toContain('href="/labs/magnetic-arc-menu"');
     expect(html).not.toContain('磁吸弧形菜单');
@@ -26,13 +26,18 @@ describe('实验室画廊', () => {
     expect(html).toContain('冲突对比');
     expect(html).toContain('href="/labs/accompaniment"');
     expect(html).toContain('href="/labs/folk"');
+    expect(html).toContain('href="/labs/reading"');
     expect(html).toContain('href="/labs/staff"');
     expect(html).toContain('href="/labs/solfege"');
     expect(html).toContain('href="/labs/sing-score"');
-    expect(html).toContain('href="/classroom/"');
+    expect(html).toContain('href="/classroom/" data-reload="true"');
+    expect(html).not.toContain('target="_blank"');
+    expect(html.match(/class="labs-tag"/g)).toHaveLength(18);
+    expect(html).toContain('class="labs-tag">音乐与演奏</span>');
+    expect(html).toContain('class="labs-tag">学习</span>');
     expect(html).not.toContain('href="/classroom/harmonica/"');
     expect(html).not.toContain('href="/classroom/xiao/"');
-    expect(html).toContain('打开外部实验');
+    expect(html).not.toContain('打开外部实验');
     expect(html).toContain('labs-experiment-note');
     expect(html).toContain('BETA');
     expect(html).toContain('这里收录的都是仍在探索中的实验性功能');
@@ -48,6 +53,6 @@ describe('实验室筛选', () => {
   it('支持中文分类搜索和清空条件', () => {
     expect(filterExperiments('', '音乐与演奏')).toEqual(filterExperiments('MUSIC', ''));
     expect(filterExperiments('MUSIC', '').length).toBeGreaterThan(0);
-    expect(filterExperiments('', '  ')).toHaveLength(17);
+    expect(filterExperiments('', '  ')).toHaveLength(18);
   });
 });

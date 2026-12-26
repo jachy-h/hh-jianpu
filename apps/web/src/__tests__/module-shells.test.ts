@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -17,7 +18,7 @@ import {
 import { renderSiteSitemapXml } from '../scores/render';
 import { SITE_URL } from '../seoConfig';
 
-const webFile = (relativePath: string): string => new URL(`../../${relativePath}`, import.meta.url).pathname;
+const webFile = (relativePath: string): string => fileURLToPath(new URL(`../../${relativePath}`, import.meta.url));
 
 describe('Web 模块路由清单', () => {
   it('主应用与实验室入口各自归属唯一模块', () => {
@@ -50,7 +51,8 @@ describe('模块静态壳内容', () => {
   it('实验室画廊静态内容覆盖全部实验与入口链接', () => {
     const html = renderLabsGalleryShell();
     expect(html).toContain('<h1>实验室</h1>');
-    expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(17);
+    expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(18);
+    expect(html).toContain('href="/labs/reading"');
     expect(html).toContain('href="/classroom/"');
     expect(html).toContain('href="/labs/instruments"');
     expect(html).toContain('BETA');

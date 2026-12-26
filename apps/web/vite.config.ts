@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { defineConfig } from 'vite';
+import { defineConfig, normalizePath } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -108,11 +108,11 @@ export default defineConfig(({ command }) => ({
           const slug = match[1] ?? '';
           const root = server.config.root;
           const styleHrefs = [
-            `/@fs${resolve(root, '../../packages/score-view/dist/colors.css')}`,
+            `/@fs/${normalizePath(resolve(root, '../../packages/score-view/dist/colors.css'))}`,
             '/src/index.css',
             '/src/pages/labs.css',
             '/src/pages/instrument-follow.css',
-            `/@fs${resolve(root, '../../packages/score-view/dist/style.css')}`,
+            `/@fs/${normalizePath(resolve(root, '../../packages/score-view/dist/style.css'))}`,
             '/src/classroom/classroom.css',
           ];
           void server.ssrLoadModule('/src/classroom/render.tsx').then(module => {
