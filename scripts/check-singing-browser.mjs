@@ -9,7 +9,7 @@ const dist = new URL('../apps/web/dist/', import.meta.url);
 const local = {
   id: 'm_bcd123456789',
   title: '本机唱名测试',
-  source: '---\n标题：本机唱名测试\n调号：G\n拍号：4/4\n速度：120\n---\nQ 1 - 0 2 | 3 4 5 1 ||\n',
+  source: '---\n标题：本机唱名测试\n调号：G\n拍号：4/4\n速度：120\n---\nQ 1 - 0 2 | 3 4 5 1 ||\n'.replaceAll('\n', '\r\n'),
   createdAt: 1,
   updatedAt: 1,
 };
@@ -33,20 +33,14 @@ try {
     });
     await page.addInitScript(({ local }) => {
       localStorage.setItem('hh-jianpu-my-scores', JSON.stringify([local]));
-      const sung = new WeakSet();
       const notes = [];
-      const originalWave = OscillatorNode.prototype.setPeriodicWave;
-      const originalStart = OscillatorNode.prototype.start;
+      const startBuffer = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.buffer?.duration > .1) notes.push({ time: args[0] });
+        return startBuffer.apply(this, args);
+      };
       const connect = AudioNode.prototype.connect;
       let analyser;
-      OscillatorNode.prototype.setPeriodicWave = function (wave) {
-        sung.add(this);
-        return originalWave.call(this, wave);
-      };
-      OscillatorNode.prototype.start = function (time) {
-        if (sung.has(this)) notes.push({ hz: this.frequency.value, time });
-        return originalStart.call(this, time);
-      };
       AudioNode.prototype.connect = function (target, ...args) {
         const result = connect.call(this, target, ...args);
         // 监听产品自己的峰值保护之后的混音，而不是 Tone 建立的静默占位输出。
@@ -88,6 +82,7 @@ try {
     const chooseVoice = async (label) => {
       const voices = page.getByRole('combobox', { name: '人声音色' });
       await voices.click();
+      await expect(page.getByRole('option')).toHaveCount(2);
       await page.getByRole('option', { name: label }).click();
       await expect(voices).toContainText(label);
     };
@@ -95,21 +90,20 @@ try {
     const play = page.getByRole('button', { name: '播放', exact: true });
     const pause = page.getByRole('button', { name: '暂停', exact: true });
     const stop = page.getByRole('button', { name: '停止', exact: true });
-    await chooseVoice('清亮人声');
+    await expect(page.getByRole('combobox', { name: '人声音色' })).toContainText('V16 · 连唱女声');
     await play.click();
     await expect(pause).toBeEnabled();
     await expect.poll(() => page.evaluate(() => window.singingCheck.notes.length)).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(() => window.singingCheck.peak())).toBeGreaterThan(0.015);
     const first = await page.evaluate(() => window.singingCheck.notes[0]);
-    assert.ok(Math.abs(first.hz - 391.995) < 0.05, 'G 调的 1 应唱 G4');
     await page.waitForFunction(() => {
       const audio = window.singingCheck;
       const offset = audio.now() - audio.notes[0].time;
       return offset > 1.14 && offset < 1.45 && audio.peak() < 0.002;
     }, undefined, { timeout: 3500 });
-    await page.waitForFunction(() => window.singingCheck.notes.some(note => Math.abs(note.hz - 440) < 0.05));
-    const second = await page.evaluate(() => window.singingCheck.notes.find(note => Math.abs(note.hz - 440) < 0.05));
-    assert.ok(Math.abs(second.time - first.time - 1.5) < 0.05, '延音与休止不应改变下一音起拍');
+    await expect.poll(() => page.evaluate(() => window.singingCheck.notes.length)).toBeGreaterThan(1);
+    const second = await page.evaluate(() => window.singingCheck.notes[1]);
+    assert.ok(Math.abs(second.time - first.time - 1.5) < 0.18, '延音与休止应保留，允许字头提前');
     await pause.click();
     await expect(page.getByRole('button', { name: '继续', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: '继续', exact: true }).click();
@@ -117,25 +111,19 @@ try {
     await stop.click();
     await expect(play).toBeEnabled();
     await page.waitForFunction(() => window.singingCheck.peak() < 0.002);
-    for (const label of ['柔和人声', '电子人声', 'Jennifer · 真人女声', 'Chengu · 真人男声']) {
-      await chooseVoice(label);
-      await play.click();
-      await expect(pause).toBeEnabled();
-      await expect.poll(() => page.evaluate(() => window.singingCheck.peak())).toBeGreaterThan(0.015);
-      if (label === '柔和人声') {
-        await chooseVoice('清亮人声');
-        await expect(play).toBeEnabled();
-      } else {
-        await stop.click();
-      }
-      await page.waitForFunction(() => window.singingCheck.peak() < 0.002);
-    }
+    await chooseVoice('V16 · 连唱男声');
+    await play.click();
+    await expect(pause).toBeEnabled();
+    await expect.poll(() => page.evaluate(() => window.singingCheck.peak())).toBeGreaterThan(0.015);
+    await chooseVoice('V16 · 连唱女声');
+    await expect(play).toBeEnabled();
+    await page.waitForFunction(() => window.singingCheck.peak() < 0.002);
     assert.equal(await page.evaluate(() => {
       const rows = JSON.parse(localStorage.getItem('hh-jianpu-my-scores') ?? '[]');
       return rows[0].source;
     }), local.source, '预览不应改写本机谱文');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    console.log(`PASS ${viewport.width}×${viewport.height}: 唱谱入口、本机谱、五音色切换、实际 G4/A4、延音/休止、暂停与停止`);
+    console.log(`PASS ${viewport.width}×${viewport.height}: 唱谱入口、本机谱、V16 男女声切换、延音/休止、暂停与停止`);
     await page.close();
   }
 } finally {

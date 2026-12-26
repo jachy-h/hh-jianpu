@@ -5,7 +5,7 @@ import { folkVelocity } from '../folk.js';
 // Parser/Scheduler/状态计算不依赖任何应用或音频库。
 
 import type { Score, PlaybackStatus, VoiceId } from '../types/index.js';
-import { scheduleNotes, selectMeasureSegment, type MeasureLoopRange, type ScheduledNote } from './scheduler.js';
+import { connectSingingNotes, scheduleNotes, selectMeasureSegment, type MeasureLoopRange, type ScheduledNote, type SingingScheduledNote } from './scheduler.js';
 import type { PlaybackRuntime, InstrumentInfo } from './contracts.js';
 import { activeNoteIndices, sustainingNotes } from './session.js';
 import type { InstrumentBank, PlaybackInstrument } from './instrument.js';
@@ -240,17 +240,26 @@ export class Player {
     }
   }
 
-  private startNote(event: ScheduledNote, time: number, resumed = false): void {
+  private startNote(event: SingingScheduledNote, time: number, resumed = false): void {
     if (event.frequency === null) return;
     const voice = this.getInstrumentForEvent(event);
     if (!voice) return;
     const previous = this.soundingNotes.get(event);
     previous?.voice.noteOff(previous.id, time);
     const id = `${this.playbackGeneration}:${++this.noteSequence}`;
+    const secondsPerBeat = 60 / this._tempo;
+    const previousSingingDuration = event.previousSingingDurationBeats;
     voice.noteOn({ id, frequency: event.frequency, resumed: resumed || event.continuationFrequency !== undefined,
       scaleDegree: event.note.type === 'note' ? event.note.pitch : event.continuationScaleDegree,
       ...(event.note.type === 'note' && event.note.folk ? { velocity: folkVelocity(event.note) } : {}),
-      staccato: event.note.type === 'note' && event.note.articulation === 'staccatissimo' }, time);
+      staccato: event.note.type === 'note' && event.note.articulation === 'staccatissimo',
+      ...(previousSingingDuration === undefined ? {} : {
+        singingTiming: {
+          duration: (event.soundingDurationBeats ?? event.durationBeats) * secondsPerBeat,
+          previousDuration: previousSingingDuration * secondsPerBeat,
+        },
+      }),
+    }, time);
     this.soundingNotes.set(event, { id, voice });
   }
 
@@ -476,7 +485,9 @@ export class Player {
     const range = this._loopRange;
     const segment = range ? selectMeasureSegment(this.scheduledNotes, range) : null;
     if (range && !segment) return;
-    const selectedNotes = segment?.events ?? this.scheduledNotes;
+    const events = segment?.events ?? this.scheduledNotes;
+    const selectedNotes = this.instrumentBanks.get(instrumentId)?.connectSingingNotes
+      ? connectSingingNotes(events) : events;
     const loopDurationBeats = segment?.durationBeats ?? 0;
     this.activePlaybackNotes = selectedNotes;
     this.playbackMeasures = this._score ? createPlaybackMeasures(this._score, range, segment?.startBeat ?? 0) : [];

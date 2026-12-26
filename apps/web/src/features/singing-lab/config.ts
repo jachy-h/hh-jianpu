@@ -1,6 +1,6 @@
 export const SINGING_LAB_PATH = '/labs/sing-score';
 export const SINGING_LAB_TITLE = '唱谱';
-export const SINGING_LAB_DESCRIPTION = '选择真人采样或合成人声，按原谱音高和节奏唱出 do、re、mi。';
+export const SINGING_LAB_DESCRIPTION = '选择 V16 女声或男声，按原谱音高和节奏唱出 do、re、mi。';
 
 export const SINGING_SAMPLE = {
   id: 'sample:scale',
@@ -26,7 +26,7 @@ export const SINGING_COPY = {
   guide: '按首调唱名演唱：1 = do，2 = re，依此类推。调号、升降号和八度改变音高，不改变唱名；休止不发声。',
   localEmpty: '还没有本地曲谱，可以先播放内置曲谱。',
   noNotes: '这份曲谱没有可唱的音符。',
-  audioError: '人声播放失败，请重试或切换到清亮人声。',
+  audioError: '人声播放失败，请检查网络后重试。',
   preparing: '正在准备人声…',
   play: '播放',
   pause: '暂停',
