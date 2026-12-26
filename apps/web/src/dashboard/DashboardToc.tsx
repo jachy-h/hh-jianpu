@@ -1,3 +1,4 @@
+import { Button } from '../components/ui/shadcn';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { dashboardText as copy, type DashboardTocItem } from './dashboardConfig.js';
 import { resolveActiveTocItem, type TocPosition } from './dashboardTocModel.js';
@@ -93,7 +94,7 @@ export const DashboardToc: React.FC<DashboardTocProps> = ({ items }) => {
       aria-label={copy.tocAriaLabel}
       data-dashboard-toc=""
     >
-      <button
+      <Button variant="unstyled"
         type="button"
         className="comic-toc-toggle"
         aria-label={copy.tocToggle}
@@ -102,7 +103,7 @@ export const DashboardToc: React.FC<DashboardTocProps> = ({ items }) => {
         onClick={handleToggle}
       >
         <span className="comic-toc-toggle-mark" aria-hidden="true" />
-      </button>
+      </Button>
       <div id="dashboard-toc-list" className="comic-toc-panel">
         <p className="comic-toc-title">{copy.tocTitle}</p>
         <ol className="comic-toc-list">

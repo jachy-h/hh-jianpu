@@ -272,7 +272,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
               {ocrError && (
                 <div role="status" className="mt-3 flex items-center gap-2 text-sm text-error">
                   <span>{ocrError.message}，可继续使用旋律草稿。</span>
-                  <button type="button" onClick={handleRecognize} className="underline">重试</button>
+                  <Button variant="unstyled" type="button" onClick={handleRecognize} className="underline">重试</Button>
                 </div>
               )}
             </>

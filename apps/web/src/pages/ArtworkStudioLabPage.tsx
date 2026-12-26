@@ -887,11 +887,11 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                   <div className="artwork-studio-grid-two">
                     <label className="artwork-studio-field">
                       <span>{COPY.styleNameLabel}</span>
-                      <input value={style.name} disabled={locked} onChange={event => updateStyle(index, { name: event.target.value })} />
+                      <Input value={style.name} disabled={locked} onChange={event => updateStyle(index, { name: event.target.value })} />
                     </label>
                     <label className="artwork-studio-field">
                       <span>{COPY.styleSlugLabel}</span>
-                      <input value={style.slug} disabled={locked} onChange={event => updateStyle(index, { slug: event.target.value })} />
+                      <Input value={style.slug} disabled={locked} onChange={event => updateStyle(index, { slug: event.target.value })} />
                     </label>
                   </div>
                   <label className="artwork-studio-field">
@@ -1078,12 +1078,12 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                     <div className="artwork-studio-import-fields">
                       <label className="artwork-studio-field">
                         <span>{COPY.artworkIdLabel}</span>
-                        <input value={draft.artworkId} disabled={locked}
+                        <Input value={draft.artworkId} disabled={locked}
                           onChange={event => updateDraft(item.slug, { artworkId: event.target.value })} />
                       </label>
                       <label className="artwork-studio-field">
                         <span>{COPY.artworkLabel}</span>
-                        <input value={draft.label} disabled={locked}
+                        <Input value={draft.label} disabled={locked}
                           onChange={event => updateDraft(item.slug, { label: event.target.value })} />
                       </label>
                     </div>
@@ -1171,13 +1171,13 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                 <div className="artwork-studio-grid-two">
                   <label className="artwork-studio-field">
                     <span>{COPY.artworkIdLabel}</span>
-                    <input value={uploadArtworkId}
+                    <Input value={uploadArtworkId}
                       placeholder={suggestArtworkId(nextNumberForStatus(status, uploadInstrument), 'upload', uploadInstrument)}
                       disabled={locked || !status} onChange={event => setUploadArtworkId(event.target.value)} />
                   </label>
                   <label className="artwork-studio-field">
                     <span>{COPY.artworkLabel}</span>
-                    <input value={uploadLabel} disabled={locked || !status} onChange={event => setUploadLabel(event.target.value)} />
+                    <Input value={uploadLabel} disabled={locked || !status} onChange={event => setUploadLabel(event.target.value)} />
                   </label>
                 </div>
                 <p className="artwork-studio-help">{COPY.uploadIdHint(getArtworkInstrumentLabel(uploadInstrument))}</p>

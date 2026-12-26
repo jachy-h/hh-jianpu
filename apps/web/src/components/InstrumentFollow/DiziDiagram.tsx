@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import { useMemo, useState, type FC } from 'react';
 import type { FollowTuning } from '../../utils/followInstruments';
 import { createPreviewGroups } from '../../utils/instrumentPractice';
@@ -85,10 +86,10 @@ export const DiziDiagram: FC<DiziDiagramProps> = ({ note, playing, busy, practic
             <span>{group.label}</span>
             <div className="dizi-preview-buttons">
               {group.notes.map(({ midi: fingeringMidi, notation: fingeringNote }) => (
-                <button type="button" key={fingeringMidi} aria-pressed={fingeringMidi === previewMidi}
+                <Button variant="unstyled" type="button" key={fingeringMidi} aria-pressed={fingeringMidi === previewMidi}
                   onClick={() => setPreviewMidi(fingeringMidi)}>
                   <JianpuNote note={fingeringNote} />
-                </button>
+                </Button>
               ))}
             </div>
           </div>

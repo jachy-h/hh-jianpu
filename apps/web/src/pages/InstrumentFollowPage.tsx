@@ -261,11 +261,11 @@ export const InstrumentClassroomTool: React.FC<{
                 <span className="instrument-field-label" id="instrument-select-label">选择乐器</span>
                 <div className="instrument-instrument-options" role="group" aria-labelledby="instrument-select-label">
                   {FOLLOW_INSTRUMENTS.map(item => (
-                    <button key={item.id} type="button" className="instrument-instrument-option"
+                    <Button variant="unstyled" key={item.id} type="button" className="instrument-instrument-option"
                       aria-pressed={instrument === item.id} aria-label={item.label} title={item.label}
                       onClick={() => handleInstrument(item.id)}>
                       {item.shortLabel}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>}

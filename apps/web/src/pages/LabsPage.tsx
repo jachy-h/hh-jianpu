@@ -1,3 +1,4 @@
+import { Button, Input } from '../components/ui/shadcn';
 import { LabHeader } from '../components/Labs/LabHeader';
 import React from 'react';
 import { Link } from 'react-router-dom';
@@ -52,12 +53,12 @@ const LabsPage: React.FC = () => {
         <div className="labs-tools">
           <div role="group" aria-label="实验分类" className="labs-filters">
             {Object.entries({ '': '全部', ...categories }).map(([key, label]) => (
-              <button type="button" key={key} aria-pressed={category === key} onClick={() => setCategory(key)}>
+              <Button variant="unstyled" type="button" key={key} aria-pressed={category === key} onClick={() => setCategory(key)}>
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
-          <input
+          <Input
             type="search"
             aria-label="搜索实验"
             placeholder="搜索名称、描述或分类"
@@ -73,7 +74,7 @@ const LabsPage: React.FC = () => {
         ) : (
           <div className="labs-empty">
             <p>没有符合条件的实验</p>
-            <button type="button" onClick={() => { setQuery(''); setCategory(''); }}>清除筛选</button>
+            <Button variant="unstyled" type="button" onClick={() => { setQuery(''); setCategory(''); }}>清除筛选</Button>
           </div>
         )}
       </section>

@@ -1,3 +1,4 @@
+import { Button } from '../components/ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildPracticeMilestones,
@@ -448,25 +449,25 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
 
       <div className="comic-toolbar">
         <div className="comic-tabs" role="group" aria-label={copy.reportTabsAriaLabel}>
-          <button
+          <Button variant="unstyled"
             type="button"
             aria-pressed={kind === 'week'}
             onClick={() => handleKindChange('week')}
             className={`comic-tab${kind === 'week' ? ' is-active' : ''}`}
           >
             {copy.reportWeek}
-          </button>
-          <button
+          </Button>
+          <Button variant="unstyled"
             type="button"
             aria-pressed={kind === 'month'}
             onClick={() => handleKindChange('month')}
             className={`comic-tab${kind === 'month' ? ' is-active' : ''}`}
           >
             {copy.reportMonth}
-          </button>
+          </Button>
         </div>
         <div className="comic-nav">
-          <button
+          <Button variant="unstyled"
             type="button"
             aria-label={copy.reportPrevious}
             disabled={selectedIndex <= 0}
@@ -477,8 +478,8 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
             className="comic-arrow"
           >
             ‹
-          </button>
-          <button
+          </Button>
+          <Button variant="unstyled"
             type="button"
             aria-label={copy.reportNext}
             disabled={selectedIndex < 0 || selectedIndex >= periods.length - 1}
@@ -489,7 +490,7 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
             className="comic-arrow"
           >
             ›
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -498,14 +499,14 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
           <p className="comic-report-summary">{report.summaryText}</p>
           <div className="comic-report-subline">
             <span>{report.subline}</span>
-            <button
+            <Button variant="unstyled"
               type="button"
               aria-expanded={expanded}
               onClick={() => setExpanded(previous => !previous)}
               className="comic-link-button"
             >
               {expanded ? copy.hideDaily : copy.viewDaily}
-            </button>
+            </Button>
           </div>
           <p className="comic-metric-terms">
             <span>指标口径：</span>
@@ -519,13 +520,13 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
               {copy.latestRecorded}
               {formatPracticeDateLabel(latestRecordedDate, reference.getFullYear())}
               {latestRecordedPeriod && (
-                <button
+                <Button variant="unstyled"
                   type="button"
                   onClick={() => handleSelectPeriod(latestRecordedPeriod.startKey)}
                   className="comic-link-button"
                 >
                   {copy.jumpLatest}
-                </button>
+                </Button>
               )}
             </p>
           )}

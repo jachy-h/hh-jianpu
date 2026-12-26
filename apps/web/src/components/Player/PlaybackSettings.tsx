@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Music2, PanelsTopLeft, X } from 'lucide-react';
 import { InstrumentPicker } from './InstrumentPicker';
-import { Button } from '../ui/shadcn';
+import { Button, Input } from '../ui/shadcn';
 import { PLAYBACK_START_COPY } from './playbackStartConfig';
 
 interface Props {
@@ -89,7 +89,7 @@ export function PlaybackSettings(props: Props) {
             <div className="flex flex-col justify-between gap-2 text-sm font-medium">
               <label className="flex items-center justify-between">播放速度
                 <span className="flex items-center gap-2 text-link">
-                  <input type="number" inputMode="numeric" min={40} max={240}
+                  <Input type="number" inputMode="numeric" min={40} max={240}
                     className="h-9 w-20 rounded-md border border-divider bg-paper px-2 text-center tabular-nums"
                     value={draftBpm ?? bpm}
                     onFocus={event => event.currentTarget.select()}
