@@ -1,4 +1,5 @@
 import { LoadingTag } from './DashboardSkeletons.js';
+import { Button } from '../components/ui/shadcn';
 import React, { useEffect, useState } from 'react';
 import { MetricCard, MetricHelp } from './MetricHelp.js';
 import { remainingSamples } from './dashboardShortfall.js';
@@ -360,7 +361,7 @@ export const ProductAnalyticsSection: React.FC<{ readonly config: OnlineStatsCon
     <section aria-labelledby="product-analytics-heading" className="comic-panel comic-panel--compact">
       <div className="comic-panel-head comic-product-panel-head">
         <h2 id="product-analytics-heading" className="comic-panel-title">
-          <button
+          <Button variant="unstyled"
             type="button"
             className="comic-panel-toggle"
             aria-expanded={expanded}
@@ -369,7 +370,7 @@ export const ProductAnalyticsSection: React.FC<{ readonly config: OnlineStatsCon
           >
             <span className="comic-panel-toggle-mark" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
             {copy.title}
-          </button>
+          </Button>
         </h2>
         <p className="comic-panel-meta comic-product-notice">
           <span className="comic-tag comic-tag--debug">{copy.debugging}</span>

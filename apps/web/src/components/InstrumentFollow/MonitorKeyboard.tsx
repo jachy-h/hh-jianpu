@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import { memo, useEffect, useRef } from 'react';
 import { formatFollowPitch } from '../../utils/instrumentFollow';
 
@@ -26,13 +27,13 @@ export const MonitorKeyboard = memo(function MonitorKeyboard({detected,target,on
     const label = formatFollowPitch(midi);
     const selected = midi===target;
     const heard = midi===detected;
-    return <button type="button" key={midi} aria-label={label} title={label}
+    return <Button variant="unstyled" type="button" key={midi} aria-label={label} title={label}
       aria-pressed={selected} aria-current={heard ? 'true' : undefined}
       className={position===undefined?'monitor-white':'monitor-black'}
       style={position===undefined?undefined:{left:position+'%'}}
       onClick={()=>onTarget(selected?undefined:midi)}>
       {(midi%12===0 || selected || heard) && <span>{label}</span>}
-    </button>;
+    </Button>;
   }
   return <section className="monitor-keys" aria-label="测音键盘">
     <div className="monitor-key-header">

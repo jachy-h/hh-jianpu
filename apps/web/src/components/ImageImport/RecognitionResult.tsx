@@ -84,21 +84,21 @@ export const RecognitionResult: React.FC<RecognitionResultProps> = ({
           onChange={event => onChange(event.currentTarget.value)}
           className="w-full h-64 px-3 py-2 border border-barline rounded-md bg-canvas text-ink font-mono text-sm resize-none focus:outline-none"
         />
-        <button type="button" onClick={() => void handlePlayPreview()} disabled={!playing && (!parsed.score || parsed.errors.length > 0)}
+        <Button variant="unstyled" type="button" onClick={() => void handlePlayPreview()} disabled={!playing && (!parsed.score || parsed.errors.length > 0)}
           className="text-sm text-link underline disabled:opacity-50">
           {playing ? '停止试听' : '试听旋律'}
-        </button>
+        </Button>
         {playbackError && <p role="alert" className="text-sm text-error">试听失败，请重试。</p>}
       </div>
 
       {candidate !== null && candidate !== source && (
         <details className="rounded-md border border-divider p-3">
           <summary>{mergedLyrics ? '预览歌词合并' : '查看完整识别结果'}</summary>
-          <textarea value={candidate} readOnly aria-label="完整识别预览"
+          <Textarea value={candidate} readOnly aria-label="完整识别预览"
             className="mt-2 h-32 w-full rounded-md bg-canvas font-mono text-sm" />
-          <button type="button" className="text-sm text-link underline" onClick={() => onChange(candidate)}>
+          <Button variant="unstyled" type="button" className="text-sm text-link underline" onClick={() => onChange(candidate)}>
             {mergedLyrics ? '将歌词合并到草稿' : '采用完整结果'}
-          </button>
+          </Button>
         </details>
       )}
 

@@ -1,3 +1,4 @@
+import { Button } from '../components/ui/shadcn';
 import React from 'react';
 import { ArrowLeft, ArrowUpRight, ArrowUpToLine, ArrowDownToLine, Copy, Check, X } from 'lucide-react';
 import { CLASSROOM_DEMOS } from './examples';
@@ -81,10 +82,10 @@ export const CopyCodeButton: React.FC<{
   readonly value: string;
   readonly label?: string;
 }> = ({ value, label = '复制写法' }) => (
-  <button type="button" className="classroom-copy" data-copy-value={value} title={label} aria-label={label}>
+  <Button variant="unstyled" type="button" className="classroom-copy" data-copy-value={value} title={label} aria-label={label}>
     <Copy size={16} /><Check size={16} /><X size={16} />
     <span className="sr-only" role="status" />
-  </button>
+  </Button>
 );
 
 export const ClassroomPageHeader: React.FC<{

@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
+import { Button } from '../components/ui/shadcn';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parse } from '@hh-jianpu/core';
@@ -68,9 +69,9 @@ const DemoPlayer: React.FC<{ readonly demo: Demo }> = ({ demo }) => {
   const label = status === 'playing' ? '停止播放' : status === 'preparing' ? '正在准备…' : '试听示例';
   return (
     <div className="classroom-demo-controls">
-      <button type="button" className="classroom-demo-button" onClick={() => void handleToggle()} disabled={status === 'preparing'}>
+      <Button variant="unstyled" type="button" className="classroom-demo-button" onClick={() => void handleToggle()} disabled={status === 'preparing'}>
         {label}
-      </button>
+      </Button>
       <span className="classroom-demo-status" role="status">
         {status === 'error' ? '播放失败，请在编辑器中打开。' : status === 'playing' ? '正在播放' : '示例只在当前页面播放，不会保存到曲谱。'}
       </span>
@@ -223,7 +224,7 @@ const QuizGame: React.FC<{ readonly quiz: QuizSet }> = ({ quiz }) => {
           </div>
         )}
         <div className="classroom-quiz-actions">
-          <button type="button" className="classroom-game-button" onClick={handleRestart}>再挑战一次</button>
+          <Button variant="unstyled" type="button" className="classroom-game-button" onClick={handleRestart}>再挑战一次</Button>
           {nextQuiz && <a className="classroom-game-button classroom-game-button--ghost" href={`${nextQuiz.pageHref}#quiz-${nextQuiz.id}`}>下一关：{nextQuiz.title} →</a>}
           <a className="classroom-game-button classroom-game-button--ghost" href="/classroom/#classroom-game-board">返回学习地图</a>
         </div>
@@ -250,7 +251,7 @@ const QuizGame: React.FC<{ readonly quiz: QuizSet }> = ({ quiz }) => {
           {question.options.map((option, optionIndex) => {
             const state = answered ? (optionIndex === question.answer ? 'correct' : optionIndex === selected ? 'wrong' : 'idle') : 'idle';
             return (
-              <button
+              <Button variant="unstyled"
                 key={option}
                 type="button"
                 className="classroom-quiz-option"
@@ -261,7 +262,7 @@ const QuizGame: React.FC<{ readonly quiz: QuizSet }> = ({ quiz }) => {
               >
                 <span className="classroom-quiz-letter" aria-hidden="true">{String.fromCharCode(65 + optionIndex)}</span>
                 {option}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -273,9 +274,9 @@ const QuizGame: React.FC<{ readonly quiz: QuizSet }> = ({ quiz }) => {
         )}
         <div className="classroom-quiz-actions">
           {answered ? (
-            <button type="button" className="classroom-game-button" onClick={handleNext}>
+            <Button variant="unstyled" type="button" className="classroom-game-button" onClick={handleNext}>
               {index === total - 1 ? '查看成绩' : '下一题 →'}
-            </button>
+            </Button>
           ) : (
             <span className="classroom-quiz-combo">{combo >= 2 ? `🔥 连对 ${combo} 题` : '选一个答案，答错也会显示解析'}</span>
           )}
@@ -341,7 +342,7 @@ const GameBoard: React.FC = () => {
       </div>
       <div className="classroom-game-footer">
         <span>进度只保存在当前浏览器，不会上传。</span>
-        <button type="button" className="classroom-game-reset" onClick={handleReset}>重置进度</button>
+        <Button variant="unstyled" type="button" className="classroom-game-reset" onClick={handleReset}>重置进度</Button>
       </div>
     </div>
   );

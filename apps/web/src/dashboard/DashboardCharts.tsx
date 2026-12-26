@@ -1,3 +1,4 @@
+import { Button } from '../components/ui/shadcn';
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { formatWeekdayLabel } from '../practiceReport/dates.js';
 import { formatUsageRatio } from '../practiceReport/siteUsage.js';
@@ -377,7 +378,7 @@ export const ComicBarChart: React.FC<ComicBarChartProps> = ({
           if (onSelect) {
             const selected = selectedKey === item.key;
             return (
-              <button
+              <Button variant="unstyled"
                 key={item.key}
                 type="button"
                 aria-pressed={selected}
@@ -389,7 +390,7 @@ export const ComicBarChart: React.FC<ComicBarChartProps> = ({
                 {...eventHandlers}
               >
                 {content}
-              </button>
+              </Button>
             );
           }
           return (
@@ -509,7 +510,7 @@ export const ComicHorizontalBarChart: React.FC<ComicHorizontalBarChartProps> = (
           if (onSelect) {
             const selected = selectedKey === item.key;
             return (
-              <button
+              <Button variant="unstyled"
                 key={item.key}
                 type="button"
                 aria-pressed={selected}
@@ -521,7 +522,7 @@ export const ComicHorizontalBarChart: React.FC<ComicHorizontalBarChartProps> = (
                 {...eventHandlers}
               >
                 {content}
-              </button>
+              </Button>
             );
           }
           return (

@@ -3,6 +3,7 @@ import { parse } from '@hh-jianpu/core';
 import { NoteView } from '@hh-jianpu/score-view';
 import { FolkPanel } from '../components/Editor/FolkPanel';
 import { LabHeader } from '../components/Labs/LabHeader';
+import { Select } from '../components/ui/Select';
 import { Button } from '../components/ui/shadcn';
 import { presets } from '../services/labTimbres';
 import { createTimbrePlayer } from '../services/timbrePlayer';
@@ -68,10 +69,9 @@ export default function FolkLabPage() {
     <section className="labs-content lab-body folk-studio">
       <div className="folk-toolbar">
         <label className="text-sm">JPW 音色
-          <select className="ml-2 rounded border border-divider bg-transparent p-2" value={preset}
-            onChange={event => { stop(); setPreset(event.target.value); }}>
-            {presets.map(p => <option key={p.voice.id} value={p.voice.id}>{p.number} {p.label}</option>)}
-          </select>
+          <Select className="ml-2" ariaLabel="JPW 音色" value={preset}
+            options={presets.map(p => ({ value: p.voice.id, label: p.number + ' ' + p.label }))}
+            onChange={value => { stop(); setPreset(value); }} />
         </label>
         <Button onClick={preview}>{playing ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}{playing ? '停止' : '试听'}</Button>
         <Button variant="ghost" onClick={() => { stop(); select(0); setSource(example); report(''); }}><RotateCcw size={15} />重置示例</Button>
