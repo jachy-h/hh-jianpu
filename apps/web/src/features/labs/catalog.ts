@@ -40,6 +40,7 @@ const experiments: readonly Experiment[] = [
   { path: SINGING_LAB_PATH, title: SINGING_LAB_TITLE, description: SINGING_LAB_DESCRIPTION, tag: 'MUSIC', cover: 'singing' },
   { path: SOLFEGE_LAB_PATH, title: SOLFEGE_LAB_TITLE, description: SOLFEGE_LAB_DESCRIPTION, tag: 'NOTATION', cover: 'solfege' },
   { path: COMPONENTS_LAB_PATH, title: COMPONENTS_LAB_TITLE, description: COMPONENTS_LAB_DESCRIPTION, tag: 'UI', cover: 'components' },
+  { path: '/labs/reading', title: '五线谱视谱练习', description: '看谱认音，点击琴键作答，练习高音和低音谱表。', tag: 'MUSIC', cover: 'reading' },
   { path: STAFF_LAB_PATH, title: STAFF_LAB_TITLE, description: STAFF_LAB_DESCRIPTION, tag: 'NOTATION', cover: 'staff' },
   { path: ARTWORK_STUDIO_PATH, title: ARTWORK_STUDIO_TITLE, description: ARTWORK_STUDIO_DESCRIPTION, tag: 'DESIGN', cover: 'artwork' },
   { path: RESULT_LAB_PATH, title: RESULT_LAB_TITLE, description: RESULT_LAB_DESCRIPTION, tag: 'LAYOUT', cover: 'result' },

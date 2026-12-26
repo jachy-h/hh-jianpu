@@ -96,3 +96,4 @@
 }
 .labs-empty { padding:64px 0; text-align:center; }
 .labs-empty button { margin-top:12px; color:var(--hh-link); text-decoration:underline; }
+.labs-cover--reading { background:var(--hh-accent-soft); }
