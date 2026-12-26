@@ -1,14 +1,14 @@
 import type { ResultArtworkLayout, ResultArtworkPresentation } from './artwork';
 import { GALLERY_SCRIM_STOPS, GALLERY_THEME, LEGACY_XIAO_THEME, type GradientStop, type PosterTheme } from './posterTheme';
-import moonlitRoof from './moonlit-roof.jpg';
-import xiaoInk from './artworks/xiao-01-ink.jpg';
-import xiaoGongbi from './artworks/xiao-02-gongbi.jpg';
-import xiaoWatercolor from './artworks/xiao-03-watercolor.jpg';
-import xiaoAnime from './artworks/xiao-04-anime.jpg';
-import xiaoWoodblock from './artworks/xiao-05-woodblock.jpg';
-import xiaoImpasto from './artworks/xiao-06-impasto.jpg';
-import xiaoDunhuang from './artworks/xiao-07-dunhuang.jpg';
-import xiao09PastelImpression from './artworks/xiao-09-pastel-impression.jpg';
+import moonlitRoof from './moonlit-roof.webp';
+import xiaoInk from './artworks/xiao-01-ink.webp';
+import xiaoGongbi from './artworks/xiao-02-gongbi.webp';
+import xiaoWatercolor from './artworks/xiao-03-watercolor.webp';
+import xiaoAnime from './artworks/xiao-04-anime.webp';
+import xiaoWoodblock from './artworks/xiao-05-woodblock.webp';
+import xiaoImpasto from './artworks/xiao-06-impasto.webp';
+import xiaoDunhuang from './artworks/xiao-07-dunhuang.webp';
+import xiao09PastelImpression from './artworks/xiao-09-pastel-impression.webp';
 // __ARTWORK_STUDIO_IMPORTS__
 
 export interface XiaoArtwork {

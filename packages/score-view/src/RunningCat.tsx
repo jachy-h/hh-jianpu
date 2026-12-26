@@ -1,9 +1,9 @@
 import React from 'react';
 import './style.css';
-import frame0 from './assets/cat-run-0.png';
-import frame1 from './assets/cat-run-1.png';
-import frame2 from './assets/cat-run-2.png';
-import frame3 from './assets/cat-run-3.png';
+import frame0 from './assets/cat-run-0.webp';
+import frame1 from './assets/cat-run-1.webp';
+import frame2 from './assets/cat-run-2.webp';
+import frame3 from './assets/cat-run-3.webp';
 
 export const RUNNING_CAT_FRAMES = [frame0, frame1, frame2, frame3] as const;
 

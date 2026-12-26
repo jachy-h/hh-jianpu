@@ -1,6 +1,6 @@
 import { createElement, type FC } from 'react';
 import type { ResultInstrument } from '../recordingResultPreference';
-import harmonicaArtwork from './moonlit-harmonica.jpg';
+import harmonicaArtwork from './moonlit-harmonica.webp';
 import { MoonlitResult } from './MoonlitResult';
 import { exportMoonlitResult, renderMoonlitResult } from './exportMoonlitResult';
 import type { RecordingResultTemplateProps } from './types';
