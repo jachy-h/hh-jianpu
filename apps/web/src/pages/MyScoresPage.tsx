@@ -18,7 +18,6 @@ import Modal from '../components/ui/Modal';
 import PracticeTrend from '../components/MyScores/PracticeTrend';
 import MyScoresPracticePanel from '../components/MyScores/MyScoresPracticePanel';
 import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from '../components/CommunityScores/CommunityScoreSkeleton';
-import SiteViewCount from '../components/SiteViews/SiteViewCount';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 import { buildPracticeHeatmap, clearPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
@@ -32,7 +31,7 @@ import { usePersonalPracticeState } from '../hooks/usePersonalPracticeState';
 import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
 import { searchScoreCatalog } from '../services/scoreCatalogSearch';
 import type { MyScore } from '../services/myScores';
-import { COMMUNITY_TAB_ID, communityText, shouldShowCommunityPracticeCalendar } from '../communityScoresConfig';
+import { COMMUNITY_TAB_ID, communityText } from '../communityScoresConfig';
 import { communityConfigured, countCommunityScores } from '../services/communityScores';
 import { communityScorePath, libraryScorePath, myScorePath, scoreNewPath } from '../services/scoreRoutes';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
@@ -1079,9 +1078,6 @@ const MyScoresPage: React.FC = () => {
               onRetryPersonal={() => { void import('../services/practicePersonal').then(module => module.syncPersonalPracticeNow()).catch(() => undefined); }}
               communityRefreshKey={communityPracticeRefreshKey}
             />
-
-            {/* 站点累计浏览：只在社区分享分类下展示，接口失败时只保留占位 */}
-            {shouldShowCommunityPracticeCalendar(libraryTab, isSearching) && <SiteViewCount />}
           </div>
         </div>
       </main>
