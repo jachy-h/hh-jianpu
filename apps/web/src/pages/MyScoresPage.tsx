@@ -572,7 +572,7 @@ const MyScoresPage: React.FC = () => {
                   <Button variant="unstyled" size={null}
                     type="button"
                     onClick={() => navigate('/help')}
-                    className="rounded-lg border border-divider bg-control px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-link/40 hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                    className="rounded-md border border-divider bg-control px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-link/40 hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
                   >
                     看帮助
                   </Button>
