@@ -122,6 +122,9 @@ const SourceSummary: React.FC<{
 
 export const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }> = ({ report }) => {
   const shortfalls = report.shortfalls;
+  const earlyActive = !report.hasFullWindow && report.earlyActive && Number.isFinite(report.earlyActive.current)
+    ? report.earlyActive
+    : null;
   const earlyActivation = report.earlyActivation;
   const earlyActivationReady = Boolean(!report.hasActivationWindow && earlyActivation && earlyActivation.total >= 20);
   const earlyActivationShortfall = earlyActivation && earlyActivation.total > 0 && earlyActivation.total < 20
@@ -146,7 +149,8 @@ export const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }
         <dl className="comic-stats comic-product-stats">
           <MetricCard metric="productActive" className="comic-stat">
             <dt>{copy.active}</dt>
-            <dd>{numberFormat.format(report.active.current)}</dd>
+            <dd>{numberFormat.format(earlyActive ? earlyActive.current : report.active.current)}</dd>
+            {earlyActive && <small>{copy.earlyActiveHint}</small>}
             {report.hasPriorWindow && <small>{copy.previous(numberFormat.format(report.active.previous))}</small>}
           </MetricCard>
           <MetricCard metric="productRetentionRate" className="comic-stat">

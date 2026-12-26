@@ -47,6 +47,7 @@ export interface ProductAnalyticsReport {
   readonly activation: ProductRate | null;
   readonly retention: ProductRate | null;
   readonly earlyActivation?: ProductRate | null;
+  readonly earlyActive?: { readonly current: number } | null;
   readonly shortfalls?: ProductAnalyticsShortfalls | null;
   readonly previous: {
     readonly activation: ProductRate | null;

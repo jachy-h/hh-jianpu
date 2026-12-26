@@ -23,7 +23,7 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
   productActive: metric(
     '近 7 日有效使用访客',
     '近 7 日有过有效使用的浏览器数。',
-    '7 个自然日内播放/保存成功、识谱应用或非打印导出至少一次的浏览器去重数。',
+    '7 个自然日内播放/保存成功、识谱应用或非打印导出至少一次的浏览器去重数；满 7 天后按结算快照统计，未满 7 天时显示最近 7 个自然日（含今天）的早期初步值并标注。',
   ),
   productRetentionRate: metric(
     '留存率',

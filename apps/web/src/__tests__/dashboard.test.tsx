@@ -619,6 +619,27 @@ describe('看板指标说明', () => {
     expect(html).toContain('有效使用访客');
   });
 
+  it('产品统计未满 7 天时显示早期近 7 日有效使用访客并保留结算留存口径', () => {
+    const early = renderToStaticMarkup(<ProductReport report={{
+      ...richReport,
+      hasFullWindow: false,
+      active: { current: 0, previous: 0, returning: 0 },
+      earlyActive: { current: 10 },
+    }} />);
+    expect(early).toContain('<dt>近 7 日有效使用访客</dt><dd>10</dd>');
+    expect(early).toContain('早期数据 · 观察未满 7 天');
+    expect(early).toContain('<dt>留存率</dt><dd>—</dd>');
+
+    const settled = renderToStaticMarkup(<ProductReport report={{
+      ...richReport,
+      hasFullWindow: true,
+      active: { current: 40, previous: 30, returning: 10 },
+      earlyActive: { current: 10 },
+    }} />);
+    expect(settled).toContain('<dt>近 7 日有效使用访客</dt><dd>40</dd>');
+    expect(settled).not.toContain('早期数据 · 观察未满 7 天');
+  });
+
   it('产品统计未满 7 天时显示早期首次使用率与提示', () => {
     const base: ProductAnalyticsReport = {
       ...richReport,
