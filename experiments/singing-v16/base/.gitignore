@@ -1,0 +1,6 @@
+raw/
+numba_cache/
+__pycache__/
+*.flac
+*.json
+*.log

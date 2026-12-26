@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from '../parser/parser.js';
-import { scheduleNotes, selectMeasureSegment } from '../player/scheduler.js';
+import { connectSingingNotes, scheduleNotes, selectMeasureSegment } from '../player/scheduler.js';
 
 function schedule(source: string) {
   return scheduleNotes(parse(source).score!);
@@ -14,6 +14,20 @@ describe('scheduler musical boundaries', () => {
     expect(schedule('1! 2 3 4 |')[0].soundingDurationBeats).toBe(0.25);
     const shortRange = selectMeasureSegment(schedule('1! - - - |'), { startMeasure: 1, endMeasure: 1 })!;
     expect(shortRange.events[0].soundingDurationBeats).toBe(1);
+  });
+
+  it('connects adjacent singing notes without crossing a rest, breath, or detached note', () => {
+    const source = schedule('1 2 0 3 | 4! 5 v 6 7 |');
+    const singing = connectSingingNotes(source).filter(event => event.frequency !== null);
+    expect(singing.map(event => event.previousSingingDurationBeats)).toEqual([0, 1, 0, 0, 0, 0, 1]);
+    expect(singing.map(event => event.soundingDurationBeats)).toEqual([1, 0.9, 0.9, 0.25, 0.9, 1, 0.9]);
+    expect(source[0].soundingDurationBeats).toBe(0.9);
+  });
+
+  it('keeps each part’s singing transitions independent', () => {
+    const [upper, next] = schedule('1 2 |');
+    const notes = connectSingingNotes([upper, { ...upper, voiceId: 'lower', durationBeats: 0.5 }, next]);
+    expect(notes.map(event => event.previousSingingDurationBeats)).toEqual([0, 0, 1]);
   });
 
   it('restores a prolongation at a selected range entrance and clips its gate at the range end', () => {

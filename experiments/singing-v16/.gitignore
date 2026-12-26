@@ -1,0 +1,6 @@
+takes/
+numba_cache/
+__pycache__/
+*.flac
+*.json
+extra/

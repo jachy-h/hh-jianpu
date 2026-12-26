@@ -43,6 +43,35 @@ export interface ScheduledNote {
   note: NoteElement;
 }
 
+export interface SingingScheduledNote extends ScheduledNote {
+  previousSingingDurationBeats?: number;
+}
+
+/** 只连接同声部、无休止或换气、且拍点相接的普通发声音。 */
+export function connectSingingNotes(events: readonly ScheduledNote[]): SingingScheduledNote[] {
+  const previousByVoice = new Map<VoiceId, SingingScheduledNote>();
+  return events.map((original): SingingScheduledNote => {
+    const event: SingingScheduledNote = { ...original, previousSingingDurationBeats: 0 };
+    const voice = event.voiceId ?? 'upper';
+    if (event.note.type === 'rest' || event.note.type === 'breath') previousByVoice.delete(voice);
+    if (event.frequency === null) return event;
+
+    const previous = previousByVoice.get(voice);
+    const detached = event.note.type === 'note' && (event.note.isGrace || event.note.articulation === 'staccatissimo');
+    if (!detached && previous && Math.abs(previous.startBeat + previous.durationBeats - event.startBeat) < 0.0001) {
+      previous.soundingDurationBeats = previous.durationBeats;
+      event.previousSingingDurationBeats = previous.durationBeats;
+    }
+
+    if (detached) {
+      previousByVoice.delete(voice);
+    } else {
+      previousByVoice.set(voice, event);
+    }
+    return event;
+  });
+}
+
 export interface MeasureLoopRange {
   readonly startMeasure: number;
   readonly endMeasure: number;
