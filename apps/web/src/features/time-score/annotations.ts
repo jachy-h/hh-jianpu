@@ -1,8 +1,31 @@
-import { getMeasureTimeSignatures, timeXAt } from '@hh-jianpu/core';
+import { createNoteMetrics, folkLayout, getMeasureTimeSignatures, timeXAt } from '@hh-jianpu/core';
 import type { MeasureLayout, NoteElement, NotePosition, PlaybackPosition, Score, ScoreLayout } from '@hh-jianpu/core';
 
 import { SOLFEGE_ACCIDENTALS, SOLFEGE_SYLLABLES } from './syllables';
+export const SOLFEGE_LIFT = 20;
+export const SOLFEGE_FONT_SIZE = 16;
 const SOLFEGE_SPACE = 14;
+
+/** 同一声部的唱名与民乐标记共用谱行基准。 */
+export function solfegeBaseline(row: MeasureLayout[], fontSize: number) {
+  const normal = createNoteMetrics(fontSize);
+  const grace = createNoteMetrics(Math.max(10, fontSize - 6));
+  let baseline = Infinity;
+  for (const measure of row) {
+    for (const { note, compact, y } of measure.notes) {
+      if (note.type !== 'note') continue;
+      const metrics = note.isGrace ? grace : compact ? createNoteMetrics(compact.fontSize) : normal;
+      const octave = metrics.octaveDot;
+      const top = Math.max(metrics.glyphTop,
+        note.octave > 0 ? octave.upOffset + (note.octave - 1) * octave.step + octave.radius : 0,
+        note.trillType ? metrics.trill.topOffset : 0,
+        note.articulation === 'staccatissimo' ? metrics.articulation.topOffset : 0);
+      baseline = Math.min(baseline, y + (note.isGrace ? normal.grace.offsetY : 0) - top);
+    }
+  }
+  return baseline - 3 - SOLFEGE_LIFT;
+}
+
 export const SOLFEGE_ROW_STEP = 24;
 export const RHYTHM_SPACE = 39;
 export const RHYTHM_DEPTH = 18;
@@ -20,12 +43,36 @@ export function spaceAnnotations(base: ScoreLayout, solfege: boolean, rhythm: bo
   if (!solfege && !rhythm) return base;
 
   const noteMap = new Map<number, NotePosition>();
+  const folkOffsets = new Map<number, number>();
+  const headroom = (row: MeasureLayout[]) => {
+    if (!solfege) return 0;
+    const raised = row.some(m => m.notes.some(n => n.compact?.raisedLabel)) ? SOLFEGE_ROW_STEP : 0;
+    const bottom = solfegeBaseline(row, fontSize) - raised - SOLFEGE_FONT_SIZE - 4;
+    let extra = 0;
+    for (const measure of row) {
+      for (const { note, index, y, compact } of measure.notes) {
+        if (note.type !== 'note' || !note.folk?.length) continue;
+        const size = note.isGrace ? Math.max(10, fontSize - 6) : compact?.fontSize ?? fontSize;
+        const marks = folkLayout(note, size);
+        // 按旋转后的文字外沿整体移动，保留指法、弓法的相对位置。
+        const bounds = marks.map(mark => {
+          const angle = mark.angle * Math.PI / 180;
+          const half = mark.size * (Math.abs(Math.cos(angle)) + mark.name.length * Math.abs(Math.sin(angle))) / 2;
+          return { top: mark.y - half, bottom: mark.y + half };
+        });
+        const shift = bottom - y - Math.max(...bounds.map(b => b.bottom));
+        folkOffsets.set(index, shift);
+        extra = Math.max(extra, ...bounds.map(b => measure.y - y - shift - b.top + 4));
+      }
+    }
+    return Math.max(raised, extra - SOLFEGE_SPACE);
+  };
   const shiftRow = (measures: MeasureLayout[], offset: number, labelHeadroom: number): MeasureLayout[] => measures.map(measure => ({
     ...measure,
     y: measure.y + offset,
     ...(labelHeadroom > 0 && { labelHeadroom }),
     notes: measure.notes.map(note => {
-      const shifted = { ...note, y: note.y + offset };
+      const shifted = { ...note, y: note.y + offset, folkOffsetY: folkOffsets.get(note.index) };
       noteMap.set(note.index, shifted);
       return shifted;
     }),
@@ -44,10 +91,8 @@ export function spaceAnnotations(base: ScoreLayout, solfege: boolean, rhythm: bo
       || (meter && initial && (meter.beats !== initial.beats || meter.beatValue !== initial.beatValue));
     // 唱名上方另留一行拍号，不能占用上一行的数字或节奏线区域。
     const meterSpace = solfege && changed ? 24 + Math.ceil(fontSize * 0.5) : 0;
-    const raisedSpace = (row: MeasureLayout[]) => solfege && row.some(measure =>
-      measure.notes.some(note => note.compact?.raisedLabel)) ? SOLFEGE_ROW_STEP : 0;
-    const upperHeadroom = raisedSpace(line.measures);
-    const lowerHeadroom = line.secondaryMeasures ? raisedSpace(line.secondaryMeasures) : 0;
+    const upperHeadroom = headroom(line.measures);
+    const lowerHeadroom = line.secondaryMeasures ? headroom(line.secondaryMeasures) : 0;
     const upperOffset = offset + labelSpace + meterSpace + upperHeadroom;
     const extraVoiceSpace = line.secondaryMeasures ? labelSpace + lowerHeadroom : 0;
     offset = upperOffset + extraVoiceSpace + (rhythm ? RHYTHM_SPACE : 0);

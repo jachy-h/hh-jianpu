@@ -257,6 +257,15 @@ video {
   transition: fill 0.05s;
 }
 
+.score-note:focus, .score-breath:focus {
+  outline: none;
+}
+
+.score-note:focus-visible, .score-breath:focus-visible {
+  outline: 2px solid var(--hh-link);
+  outline-offset: 2px;
+}
+
 .score-note:hover {
   fill: var(--hh-link);
 }

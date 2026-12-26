@@ -321,6 +321,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
           beamGroup={notePos.beamGroup}
           noteFontSize={noteFontSize}
           compact={notePos.compact}
+          folkOffsetY={notePos.folkOffsetY}
           onClick={onNoteClick}
         />
       ))}

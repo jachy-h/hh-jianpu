@@ -7,7 +7,7 @@ import { attachCommunityScoreToPracticeSessions } from '../services/practiceSess
 import { scoreSourceHash } from '../services/scoreHash';
 import { getLibraryScore } from '../services/scoreLibrary';
 import { myScorePath, parseScoreRoute } from '../services/scoreRoutes';
-import { useStore } from '../store/useStore';
+import type { useStore } from '../store/useStore';
 
 type RouteStatus =
   | { readonly phase: 'ready' }
@@ -31,12 +31,12 @@ function readCommunityPracticeMatch(state: unknown): CommunityPracticeMatch | nu
     : null;
 }
 
-function initialRouteStatus(pathname: string): RouteStatus {
+function initialRouteStatus(pathname: string, getState: typeof useStore.getState): RouteStatus {
   const route = parseScoreRoute(pathname);
   if (route.kind === 'new') return { phase: 'ready' };
   if (route.kind === 'local') {
     const target = findMyScore(route.id);
-    return target && useStore.getState().currentScoreId === target.id
+    return target && getState().currentScoreId === target.id
       ? { phase: 'ready' }
       : { phase: 'loading' };
   }
@@ -44,10 +44,10 @@ function initialRouteStatus(pathname: string): RouteStatus {
 }
 
 /** 加载编辑页路由对应的曲谱，处理社区匹配与切谱失败恢复。 */
-export function useEditorScoreRoute() {
+export function useEditorScoreRoute(getState: typeof useStore.getState) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [routeStatus, setRouteStatus] = useState<RouteStatus>(() => initialRouteStatus(location.pathname));
+  const [routeStatus, setRouteStatus] = useState<RouteStatus>(() => initialRouteStatus(location.pathname, getState));
   const [communityTags, setCommunityTags] = useState<readonly string[]>([]);
   const [communityTitle, setCommunityTitle] = useState<string | null>(null);
   const [routeReloadToken, setRouteReloadToken] = useState(0);
@@ -59,7 +59,7 @@ export function useEditorScoreRoute() {
     const controller = new AbortController();
     setCommunityTags(current => current.length === 0 ? current : []);
     setCommunityTitle(current => current === null ? current : null);
-    const store = useStore.getState();
+    const store = getState();
     // 先清空社区练习来源；命中本地/社区等价曲谱后再按源码哈希重新绑定。
     store.setCommunityPracticeScoreId(null);
     if (currentRoute.kind === 'new') {
@@ -82,10 +82,10 @@ export function useEditorScoreRoute() {
         redirectInvalidId();
         return () => { cancelled = true; controller.abort(); };
       }
-      const state = useStore.getState();
+      const state = getState();
       if (state.currentScoreId !== target.id) {
         state.loadMyScore(currentRoute.id);
-        if (useStore.getState().currentScoreId !== target.id) {
+        if (getState().currentScoreId !== target.id) {
           setRouteStatus({ phase: 'error', message: scoreRouteText.saveError, retryable: true });
           return () => { cancelled = true; controller.abort(); };
         }
@@ -98,7 +98,7 @@ export function useEditorScoreRoute() {
 
       const applyCommunityMatch = (match: CommunityPracticeMatch) => {
         if (cancelled) return;
-        const current = useStore.getState();
+        const current = getState();
         if (current.currentScoreId !== target.id
             || scoreSourceHash(current.source) !== match.sourceHash) return;
         current.setCommunityPracticeScoreId(match.id, match.sourceHash);
@@ -122,12 +122,13 @@ export function useEditorScoreRoute() {
       return () => { cancelled = true; controller.abort(); };
     }
     if (currentRoute.kind === 'library') {
-      if (!getLibraryScore(currentRoute.categoryId, currentRoute.scoreId)) {
+      const template = getLibraryScore(currentRoute.categoryId, currentRoute.scoreId);
+      if (!template) {
         setRouteStatus({ phase: 'loading' });
         redirectInvalidId();
         return () => { cancelled = true; controller.abort(); };
       }
-      if (!useStore.getState().loadLibraryScore(currentRoute.categoryId, currentRoute.scoreId)) {
+      if (!store.loadTemplate(template) || getState().source !== template.source) {
         setRouteStatus({ phase: 'error', message: scoreRouteText.saveError, retryable: true });
         return () => { cancelled = true; controller.abort(); };
       }
@@ -157,11 +158,11 @@ export function useEditorScoreRoute() {
           });
           return;
         }
-        if (!useStore.getState().loadSourceAsDraft(entry.source)) {
+        if (!getState().loadSourceAsDraft(entry.source)) {
           setRouteStatus({ phase: 'error', message: scoreRouteText.saveError, retryable: true });
           return;
         }
-        useStore.getState().setCommunityPracticeScoreId(entry.id, sourceHash);
+        getState().setCommunityPracticeScoreId(entry.id, sourceHash);
         setCommunityTags(entry.tags ?? []);
         setCommunityTitle(entry.title);
         setRouteStatus({ phase: 'ready' });
@@ -175,7 +176,7 @@ export function useEditorScoreRoute() {
       cancelled = true;
       controller.abort();
     };
-  }, [location.pathname, location.state, routeReloadToken, navigate]);
+  }, [location.pathname, location.state, routeReloadToken, navigate, getState]);
 
   const handleRouteRetry = () => {
     setRouteStatus({ phase: 'loading' });

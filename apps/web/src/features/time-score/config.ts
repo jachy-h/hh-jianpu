@@ -1,9 +1,9 @@
 import { LAYOUT_TUNING, type LayoutConfig } from '@hh-jianpu/core';
-import { solfegeLabel } from './annotations';
+import { solfegeLabel, SOLFEGE_FONT_SIZE } from './annotations';
 
 export const DEFAULT_TIME_SCORE_FONT_SIZE = 24;
-export const SOLFEGE_LIFT = 20;
-export const SOLFEGE_FONT_SIZE = 16;
+export { SOLFEGE_LIFT } from './annotations';
+export { SOLFEGE_FONT_SIZE } from './annotations';
 export const SOLFEGE_MIN_SIZE = 13;
 export const SOLFEGE_GAP = 3;
 export const SOLFEGE_FONT_WEIGHT = 650;
