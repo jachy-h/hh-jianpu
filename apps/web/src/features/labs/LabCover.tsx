@@ -5,6 +5,7 @@ export type LabCoverKind =
   | 'components'
   | 'solfege'
   | 'singing'
+  | 'reading'
   | 'staff'
   | 'artwork'
   | 'result'
@@ -61,6 +62,14 @@ function renderArtwork(kind: LabCoverKind): React.ReactNode {
       </g>;
     case 'components':
       return <ComponentsCover />;
+    case 'reading':
+      return <g fill="var(--hh-text-primary)">
+        {[0,1,2,3,4].map(i => <path key={i} d={'M76 '+(48+i*13)+'h248'} stroke="currentColor" />)}
+        <ellipse cx="200" cy="87" rx="9" ry="6" transform="rotate(-20 200 87)" />
+        <path d="M208 86V39" stroke="currentColor" strokeWidth="2" />
+        {[0,1,2,3,4,5,6].map(i => <rect key={i} x={89+i*32} y="130" width="30" height="80" rx="4" fill={i===3 ? 'var(--hh-link)' : 'var(--hh-surface)'} stroke="var(--hh-border)" />)}
+        {[1,2,4,5,6].map(i => <rect key={i} x={80+i*32} y="130" width="16" height="47" rx="2" />)}
+      </g>;
     case 'staff':
       return <StaffCover />;
     case 'artwork':
