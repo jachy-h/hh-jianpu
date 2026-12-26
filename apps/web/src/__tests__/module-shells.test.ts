@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -17,7 +18,7 @@ import {
 import { renderSiteSitemapXml } from '../scores/render';
 import { SITE_URL } from '../seoConfig';
 
-const webFile = (relativePath: string) => new URL(`../../${relativePath}`, import.meta.url);
+const webFile = (relativePath: string): string => fileURLToPath(new URL(`../../${relativePath}`, import.meta.url));
 
 describe('Web 模块路由清单', () => {
   it('主应用与实验室入口各自归属唯一模块', () => {
