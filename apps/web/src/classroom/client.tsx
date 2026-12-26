@@ -417,10 +417,17 @@ function bindCopyButtons(): void {
     const button = target.closest<HTMLButtonElement>('[data-copy-value]');
     if (!button) return;
     const value = button.dataset.copyValue ?? '';
-    const original = button.textContent ?? '复制写法';
+    const original = button.getAttribute('aria-label') ?? '复制写法';
+    const status = button.querySelector('[role="status"]');
     const done = (text: string) => {
-      button.textContent = text;
-      window.setTimeout(() => { button.textContent = original; }, 1600);
+      button.dataset.result = text === '已复制' ? 'success' : 'error';
+      button.title = text;
+      if (status) status.textContent = text;
+      window.setTimeout(() => {
+        delete button.dataset.result;
+        button.title = original;
+        if (status) status.textContent = '';
+      }, 1600);
     };
     if (navigator.clipboard?.writeText) {
       void navigator.clipboard.writeText(value).then(() => done('已复制')).catch(() => done('复制失败'));
@@ -432,8 +439,7 @@ function bindCopyButtons(): void {
       document.body.appendChild(area);
       area.select();
       try {
-        document.execCommand('copy');
-        done('已复制');
+        done(document.execCommand('copy') ? '已复制' : '复制失败');
       } catch {
         done('复制失败');
       }
@@ -446,6 +452,13 @@ listenForProductAnalytics();
 setProductAnalyticsRoute(window.location.pathname);
 listenForSiteAnalytics();
 recordSitePageView(window.location.pathname);
+const practice = document.querySelector('[data-reading-practice]');
+if (practice && !getMountState().mountedRoots.has(practice)) {
+  getMountState().mountedRoots.add(practice);
+  void import('../features/labs/ReadingPractice').then(({ ReadingPractice }) => {
+    createRoot(practice).render(<ReadingPractice />);
+  });
+}
 mountDemos();
 mountInstrumentTool();
 bindCopyButtons();

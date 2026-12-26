@@ -79,6 +79,9 @@ describe('独立简谱教室页面', () => {
     expect(staff).toContain('固定高音谱表');
     expect(staff).toContain('音名与简谱数字');
     expect(staff).toContain('/labs/staff');
+    expect(staff).not.toContain('href="/labs/reading"');
+    expect(staff).toContain('data-reading-practice');
+    expect(staff).toContain('五线谱视谱练习');
 
     const harmonica = pageMarkup('harmonica');
     expect(harmonica).toContain('12 孔半音阶口琴');
