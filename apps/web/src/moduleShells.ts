@@ -23,21 +23,14 @@ export function createBootShell(): string {
 /** 实验室画廊的构建期真实内容，来源与 LabsPage 共用 LAB_EXPERIMENTS。 */
 export function renderLabsGalleryShell(): string {
   const items = LAB_EXPERIMENTS.map(experiment => {
-    const externalAttrs = experiment.external
-      ? ' target="_blank" rel="noopener noreferrer"'
-      : '';
-    const ariaLabel = experiment.external
-      ? ` aria-label="${escapeHtml(experiment.title)}（在新标签页打开）"`
-      : '';
-    const footer = experiment.external ? '打开外部实验' : '进入实验';
     return [
-      `<a class="labs-item" href="${escapeHtml(experiment.path)}"${externalAttrs}${ariaLabel}>`,
+      `<a class="labs-item" href="${escapeHtml(experiment.path)}">`,
       `<div class="labs-cover labs-cover--${escapeHtml(experiment.cover)}" data-cover="${escapeHtml(experiment.cover)}" aria-hidden="true"></div>`,
       '<span class="labs-item-body">',
       `<span class="labs-item-meta"><span>${escapeHtml(experiment.tag)}</span></span>`,
       `<span class="labs-title">${escapeHtml(experiment.title)}</span>`,
       `<span class="labs-description">${escapeHtml(experiment.description)}</span>`,
-      `<span class="labs-item-footer"><span>${footer}</span><span class="labs-arrow" aria-hidden="true">↗</span></span>`,
+      '<span class="labs-item-footer"><span>进入实验</span><span class="labs-arrow" aria-hidden="true">↗</span></span>',
       '</span>',
       '</a>',
     ].join('');

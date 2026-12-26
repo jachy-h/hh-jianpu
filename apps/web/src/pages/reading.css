@@ -7,8 +7,8 @@
   padding: clamp(14px, 3vw, 32px) 16px;
 }
 .reading-tools,.reading-score,.reading-keys { display:flex; gap:6px }
-.reading button { cursor:pointer; touch-action:manipulation }
-.reading button:focus-visible { outline:3px solid var(--hh-link); outline-offset:2px }
+:is(.reading, .reading-inline) button { cursor:pointer; touch-action:manipulation }
+:is(.reading, .reading-inline) button:focus-visible { outline:3px solid var(--hh-link); outline-offset:2px }
 .reading-tools button {
   display:flex; align-items:center; gap:5px; justify-content:center;
   min-width:40px; height:40px; padding:0 10px; font-size:14px;
@@ -51,3 +51,11 @@
 .reading-keys button:hover { background:#edf3ff }
 .reading-keys button.right { background:#b3efda; color:#104f39 }
 .reading-keys button.wrong { background:#ffcbd8; color:#922540 }
+
+.reading-controls {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:12px; max-width:38rem; margin:0 auto 18px; font-size:14px; color:var(--hh-text-secondary);
+}
+.reading-inline { padding:clamp(12px,3vw,26px); background:var(--hh-surface); border:1px solid var(--hh-border); border-radius:16px; }
+.reading-inline .reading-session p { margin:16px 0; }
+.reading-inline .reading-tools button { padding-inline:8px; }

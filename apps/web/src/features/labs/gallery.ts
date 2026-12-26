@@ -17,7 +17,7 @@ export interface LabExperiment {
   readonly tag: keyof typeof categories;
   readonly cover: LabCoverKind;
   readonly capabilities?: readonly string[];
-  readonly external?: boolean;
+  readonly standalone?: boolean;
 }
 
 /**
@@ -25,7 +25,7 @@ export interface LabExperiment {
  * 文案保持为纯数据，避免 Node 构建脚本导入带图片/样式依赖的实验模块。
  */
 export const LAB_EXPERIMENTS: readonly LabExperiment[] = [
-  { path: '/classroom/', title: '简谱教室', description: '零基础学简谱、简谱符号大全、时值与五线谱对照，以及口琴、洞箫教室，示例可直接试听。', tag: 'LEARN', cover: 'classroom', external: true },
+  { path: '/classroom/', title: '简谱教室', description: '零基础学简谱、简谱符号大全、时值与五线谱对照，以及口琴、洞箫教室，示例可直接试听。', tag: 'LEARN', cover: 'classroom', standalone: true },
   { path: '/labs/accompaniment', title: '一键伴奏', description: '选一段旋律，听古筝、古琴、钢琴和古典吉他的四种伴奏。', tag: 'MUSIC', cover: 'accompaniment' },
   { path: '/labs/conflicts', title: '冲突对比', description: '并排比较本地曲谱的原版与冲突副本，核对标题和谱文差异。', tag: 'LIBRARY', cover: 'conflicts' },
   { path: '/labs/sing-score', title: '唱谱', description: '选择真人采样或合成人声，按原谱音高和节奏唱出 do、re、mi。', tag: 'MUSIC', cover: 'singing' },

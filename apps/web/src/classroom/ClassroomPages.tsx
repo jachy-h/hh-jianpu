@@ -68,9 +68,9 @@ export const ClassroomHomePage: React.FC = () => (
     <section className="classroom-section" aria-labelledby="next-title">
       <h2 id="next-title">接下来做什么</h2>
       <ol className="classroom-steps">
-        <li><a href="/">在首页选一首示例或新建曲谱</a>，或打开<strong>我的谱子 → 示例曲谱</strong>选择熟悉的儿歌。</li>
-        <li>把简谱文本贴进<a href="/score">在线简谱编辑器</a>，实时查看谱面。</li>
-        <li>点击播放，慢放、选段循环，跟着高亮和指法练习。</li>
+        <li><strong className="classroom-step-title">选一首曲子</strong><a href="/">在首页选一首示例或新建曲谱</a>，或打开<strong>我的谱子 → 示例曲谱</strong>选择熟悉的儿歌。</li>
+        <li><strong className="classroom-step-title">查看谱面</strong>把简谱文本贴进<a href="/score">在线简谱编辑器</a>，实时查看谱面。</li>
+        <li><strong className="classroom-step-title">跟谱练习</strong>点击播放，慢放、选段循环，跟着高亮和指法练习。</li>
       </ol>
     </section>
   </ClassroomLayout>
@@ -82,7 +82,6 @@ export const ClassroomBasicsPage: React.FC = () => (
       eyebrow="第一课"
       title="零基础学简谱"
       description="不用一次记住所有符号。先看懂数字、音高和时值，就能把一段旋律读出来、唱出来。"
-      breadcrumbLabel="零基础学简谱"
     />
 
     <section className="classroom-section" aria-labelledby="basics-digits">
@@ -137,10 +136,10 @@ export const ClassroomBasicsPage: React.FC = () => (
     <section className="classroom-section" aria-labelledby="basics-next">
       <h2 id="basics-next">下一步</h2>
       <ul className="classroom-next-links">
-        <li><a href="/classroom/symbols/">简谱符号大全</a>：遇到不认识的符号随时查。</li>
-        <li><a href="/classroom/rhythm/">音符时值与节拍</a>：把节奏看得更清楚。</li>
-        <li><a href="/classroom/staff/">五线谱与简谱对照</a>：认识两种谱的区别。</li>
-        <li><a href="/labs/solfege">唱名与节奏实验室</a>：跟着唱名和节奏线唱一遍。</li>
+        <li><a href="/classroom/symbols/"><strong>简谱符号大全</strong><span>遇到不认识的符号随时查。</span></a></li>
+        <li><a href="/classroom/rhythm/"><strong>音符时值与节拍</strong><span>把节奏看得更清楚。</span></a></li>
+        <li><a href="/classroom/staff/"><strong>五线谱与简谱对照</strong><span>认识两种谱的区别。</span></a></li>
+        <li><a href="/labs/solfege"><strong>唱名与节奏实验室</strong><span>跟着唱名和节奏线唱一遍。</span></a></li>
       </ul>
     </section>
   </ClassroomLayout>
@@ -159,7 +158,6 @@ export const ClassroomSymbolsPage: React.FC = () => (
       eyebrow="速查表"
       title="简谱符号大全"
       description="按类别查简谱符号的写法、意思和输入方式。写谱时遇到不认识的符号，先看它属于音符、节奏还是反复/演奏记号。"
-      breadcrumbLabel="简谱符号大全"
     />
 
     <div className="classroom-callout">
@@ -184,10 +182,10 @@ export const ClassroomSymbolsPage: React.FC = () => (
                       {symbol.description}
                       {symbol.tip && <p className="classroom-symbol-tip">{symbol.tip}</p>}
                     </td>
-                    <td>
+                    <td><div className="classroom-copy-row">
                       <code className="classroom-code-block">{symbol.example}</code>
                       <CopyCodeButton value={symbol.example} />
-                    </td>
+                    </div></td>
                     <td><code>{formatInput(symbol.input)}</code></td>
                   </tr>
                 ))}
@@ -219,7 +217,6 @@ export const ClassroomRhythmPage: React.FC = () => (
       eyebrow="节奏"
       title="音符时值与节拍"
       description="以 4/4 拍为例，把常见的时值、附点、休止和小节凑拍方式放进几段短旋律里看清楚。"
-      breadcrumbLabel="音符时值与节拍"
     />
 
     <section className="classroom-section" aria-labelledby="rhythm-table-title">
@@ -257,9 +254,9 @@ export const ClassroomRhythmPage: React.FC = () => (
     <section className="classroom-section" aria-labelledby="rhythm-next-title">
       <h2 id="rhythm-next-title">继续练习</h2>
       <ul className="classroom-next-links">
-        <li><a href="/labs/solfege">唱名与节奏</a>：跟着节奏线看每一拍的长短。</li>
-        <li><a href="/classroom/symbols/">简谱符号大全</a>：查看减时线、连音线和反复写法。</li>
-        <li><a href="/score">打开编辑器</a>：自己写一段 4 拍节奏试试。</li>
+        <li><a href="/labs/solfege"><strong>唱名与节奏</strong><span>跟着节奏线看每一拍的长短。</span></a></li>
+        <li><a href="/classroom/symbols/"><strong>简谱符号大全</strong><span>查看减时线、连音线和反复写法。</span></a></li>
+        <li><a href="/score"><strong>打开编辑器</strong><span>自己写一段 4 拍节奏试试。</span></a></li>
       </ul>
     </section>
   </ClassroomLayout>
@@ -271,7 +268,6 @@ export const ClassroomStaffPage: React.FC = () => (
       eyebrow="对照"
       title="五线谱与简谱对照"
       description="两种记谱法记录的是同一段旋律。先看音名、唱名和八度如何对应，再学会在两种谱之间读懂同一首曲子。"
-      breadcrumbLabel="五线谱与简谱对照"
     />
 
     <section className="classroom-section" aria-labelledby="staff-pitch-title">
@@ -293,6 +289,13 @@ export const ClassroomStaffPage: React.FC = () => (
         </table>
       </div>
       <p className="classroom-note">上表以 C 大调和固定高音谱表为例；不同调号时，简谱数字对应的音名会随调移动，但唱名仍是 1=do、2=re。</p>
+    </section>
+
+    <section className="classroom-section" aria-labelledby="staff-reading-title">
+      <h2 id="staff-reading-title">五线谱视谱练习</h2>
+      <div className="reading-inline" data-reading-practice>
+        <p>请启用 JavaScript 进行视谱练习。</p>
+      </div>
     </section>
 
     <section className="classroom-section" aria-labelledby="staff-octave-title">
@@ -333,7 +336,6 @@ export const ClassroomHarmonicaPage: React.FC = () => (
       eyebrow="乐器教室"
       title="口琴教室"
       description="围绕 12 孔半音阶口琴：认识吹吸与推键，跟着孔位图找音，再用跟谱和音准练习把音吹准。"
-      breadcrumbLabel="口琴教室"
     />
 
     <section className="classroom-section" aria-labelledby="harmonica-intro-title">
@@ -354,9 +356,9 @@ export const ClassroomHarmonicaPage: React.FC = () => (
       <p>听下面的示例，跟谱时留意第 5 孔的吹吸变化；播放时会同步高亮当前孔位。示例只在 12 孔半音阶口琴的 C 调音位下工作。</p>
       <ClassroomDemo demoId="harmonica" caption="1' 2' #2' 0 | 3' 4' #4' 0" />
       <ol className="classroom-steps">
-        <li>先不吹，跟着<strong>试听</strong>和孔位图找到第 5 孔。</li>
-        <li>打开下方跟谱工具的<strong>练习</strong>模式，按提示吹吸并观察音准提示。</li>
-        <li>20 音分以内会判定为“音准”；先求吹准，再逐渐加快速度。</li>
+        <li><strong className="classroom-step-title">找到第 5 孔</strong>先不吹，跟着<strong>试听</strong>和孔位图找到第 5 孔。</li>
+        <li><strong className="classroom-step-title">跟谱吹吸</strong>打开下方跟谱工具的<strong>练习</strong>模式，按提示吹吸并观察音准提示。</li>
+        <li><strong className="classroom-step-title">练准再提速</strong>20 音分以内会判定为“音准”；先求吹准，再逐渐加快速度。</li>
       </ol>
     </section>
 
@@ -374,12 +376,12 @@ export const ClassroomHarmonicaPage: React.FC = () => (
 
     <section className="classroom-section" aria-labelledby="harmonica-faq-title">
       <h2 id="harmonica-faq-title">常见问题</h2>
-      <dl className="classroom-faq">
-        <div><dt>怎么吹准孔？</dt><dd>在练习模式里看当前音符的孔位与吹吸提示，吹奏后等待音准读数稳定；偏高时放松气流，偏低时保持孔位并适当集中气流，反复对照孔位图和音准尺。</dd></div>
-        <div><dt>吹和吸怎么分？</dt><dd>孔位图上面一行是吹、下面一行是吸；简谱数字本身只表示音阶，具体孔位和吹吸要查指法图。</dd></div>
-        <div><dt>推键什么时候按？</dt><dd>音高前面有 <code>#</code> 或孔位图显示“按推键”时按住推键；不需要升半音时松开。</dd></div>
-        <div><dt>支持 10 孔或 24 孔口琴吗？</dt><dd>当前只支持 12 孔半音阶口琴（C 调）。10 孔、24 孔或其他口琴的指法尚未收录。</dd></div>
-      </dl>
+      <div className="classroom-faq">
+        <details><summary>怎么吹准孔？</summary><p>在练习模式里看当前音符的孔位与吹吸提示，吹奏后等待音准读数稳定；偏高时放松气流，偏低时保持孔位并适当集中气流，反复对照孔位图和音准尺。</p></details>
+        <details><summary>吹和吸怎么分？</summary><p>孔位图上面一行是吹、下面一行是吸；简谱数字本身只表示音阶，具体孔位和吹吸要查指法图。</p></details>
+        <details><summary>推键什么时候按？</summary><p>音高前面有 <code>#</code> 或孔位图显示“按推键”时按住推键；不需要升半音时松开。</p></details>
+        <details><summary>支持 10 孔或 24 孔口琴吗？</summary><p>当前只支持 12 孔半音阶口琴（C 调）。10 孔、24 孔或其他口琴的指法尚未收录。</p></details>
+      </div>
     </section>
   </ClassroomLayout>
 );
@@ -390,7 +392,6 @@ export const ClassroomXiaoPage: React.FC = () => (
       eyebrow="乐器教室"
       title="洞箫教室"
       description="围绕八孔 G 调洞箫：认识筒音、正面音孔与背孔，跟着指法图练习长音、音准和简单旋律。"
-      breadcrumbLabel="洞箫教室"
     />
 
     <section className="classroom-section" aria-labelledby="xiao-intro-title">
@@ -428,9 +429,9 @@ export const ClassroomXiaoPage: React.FC = () => (
       <p>先听一遍下面的基础练习，再在跟谱工具里切换到练习模式。跟谱播放时，当前音符会自动对应到指法图。</p>
       <ClassroomDemo demoId="xiao" caption="筒音、基础音区与超吹" />
       <ol className="classroom-steps">
-        <li>从全按筒音开始，吹一个平稳长音，看音准提示是否落在 20 音分内。</li>
-        <li>按指法表逐个打开孔，注意背孔和半孔的开合。</li>
-        <li>打开下方练习模式，按目标音吹奏，错音时看孔位与气息提示调整。</li>
+        <li><strong className="classroom-step-title">吹稳长音</strong>从全按筒音开始，吹一个平稳长音，看音准提示是否落在 20 音分内。</li>
+        <li><strong className="classroom-step-title">逐孔练习</strong>按指法表逐个打开孔，注意背孔和半孔的开合。</li>
+        <li><strong className="classroom-step-title">对照音准</strong>打开下方练习模式，按目标音吹奏，错音时看孔位与气息提示调整。</li>
       </ol>
     </section>
 
@@ -448,13 +449,13 @@ export const ClassroomXiaoPage: React.FC = () => (
 
     <section className="classroom-section" aria-labelledby="xiao-faq-title">
       <h2 id="xiao-faq-title">常见问题</h2>
-      <dl className="classroom-faq">
-        <div><dt>八孔洞箫和六孔笛子有什么区别？</dt><dd>洞箫通常用八孔（七孔正面、一孔背面），笛子多为六孔；两者的指法、吹口和音色不同，教室里的指法图不能混用。</dd></div>
-        <div><dt>筒音作 5 是什么意思？</dt><dd>八个音孔全部按住时的筒音，在简谱 <code>1=G</code> 中对应低音 5（D4）。</dd></div>
-        <div><dt>背孔怎么按？</dt><dd>背面的第 8 孔由拇指按住或打开，指法图用数字 8 标出；先把背孔和正面孔的位置对应清楚，再看图练习。</dd></div>
-        <div><dt>为什么有些高音要超吹？</dt><dd>高音区继续使用较低音区的指法，通过气息和风口控制进入高八度；每个音的具体指法以指法图和练习提示为准。</dd></div>
-        <div><dt>支持大 G 调低音笛或其他调吗？</dt><dd>当前只支持八孔 G 调洞箫；其他调性和大 G 调七孔低音笛暂未收录。</dd></div>
-      </dl>
+      <div className="classroom-faq">
+        <details><summary>八孔洞箫和六孔笛子有什么区别？</summary><p>洞箫通常用八孔（七孔正面、一孔背面），笛子多为六孔；两者的指法、吹口和音色不同，教室里的指法图不能混用。</p></details>
+        <details><summary>筒音作 5 是什么意思？</summary><p>八个音孔全部按住时的筒音，在简谱 <code>1=G</code> 中对应低音 5（D4）。</p></details>
+        <details><summary>背孔怎么按？</summary><p>背面的第 8 孔由拇指按住或打开，指法图用数字 8 标出；先把背孔和正面孔的位置对应清楚，再看图练习。</p></details>
+        <details><summary>为什么有些高音要超吹？</summary><p>高音区继续使用较低音区的指法，通过气息和风口控制进入高八度；每个音的具体指法以指法图和练习提示为准。</p></details>
+        <details><summary>支持大 G 调低音笛或其他调吗？</summary><p>当前只支持八孔 G 调洞箫；其他调性和大 G 调七孔低音笛暂未收录。</p></details>
+      </div>
     </section>
   </ClassroomLayout>
 );

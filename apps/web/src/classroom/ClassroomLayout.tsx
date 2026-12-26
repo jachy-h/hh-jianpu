@@ -1,4 +1,5 @@
 import React from 'react';
+import { ArrowLeft, ArrowUpRight, ArrowUpToLine, ArrowDownToLine, Copy, Check, X } from 'lucide-react';
 import { CLASSROOM_DEMOS } from './examples';
 import { ClassroomHudMount } from './ClassroomGameStatic';
 
@@ -18,12 +19,13 @@ export interface ClassroomLayoutProps {
 }
 
 export const ClassroomLayout: React.FC<ClassroomLayoutProps> = ({ currentSlug, children }) => (
-  <div className="classroom-site">
+  <div className="classroom-site" id="classroom-top">
     <header className="classroom-header">
-      <a className="classroom-brand" href="/">
-        <span className="classroom-brand-mark" aria-hidden="true">谱</span>
-        <span className="classroom-brand-text">哈哈简谱<small>简谱教室</small></span>
-      </a>
+      <div className="classroom-top">
+        <a className="classroom-back" href="/labs"><ArrowLeft size={15} aria-hidden />返回实验室</a>
+        <ClassroomHudMount />
+        <a className="classroom-editor" href="/score">打开编辑器<ArrowUpRight size={15} aria-hidden /></a>
+      </div>
       <nav className="classroom-nav" aria-label="简谱教室导航">
         {NAV_ITEMS.map(item => (
           <a
@@ -34,15 +36,12 @@ export const ClassroomLayout: React.FC<ClassroomLayoutProps> = ({ currentSlug, c
             {item.label}
           </a>
         ))}
-        <a className="classroom-nav-utility" href="/labs">实验室</a>
-        <a className="classroom-nav-utility" href="/score">打开编辑器</a>
       </nav>
-      <ClassroomHudMount />
     </header>
 
     <main className="classroom-main">{children}</main>
 
-    <footer className="classroom-footer">
+    <footer className="classroom-footer" id="classroom-bottom">
       <p>简谱教室目前放在实验室阶段，内容与示例会持续补充。</p>
       <nav aria-label="页脚链接">
         <a href="/classroom/">教室首页</a>
@@ -51,23 +50,11 @@ export const ClassroomLayout: React.FC<ClassroomLayoutProps> = ({ currentSlug, c
         <a href="/">哈哈简谱首页</a>
       </nav>
     </footer>
+    <nav className="classroom-jump" aria-label="页面定位">
+      <a href="#classroom-top" aria-label="回到顶部" title="回到顶部"><ArrowUpToLine size={18} /></a>
+      <a href="#classroom-bottom" aria-label="直达底部" title="直达底部"><ArrowDownToLine size={18} /></a>
+    </nav>
   </div>
-);
-
-export const ClassroomBreadcrumb: React.FC<{ readonly label?: string }> = ({ label }) => (
-  <nav className="classroom-breadcrumb" aria-label="面包屑">
-    <a href="/">首页</a>
-    <span aria-hidden="true">/</span>
-    <a href="/labs">实验室</a>
-    <span aria-hidden="true">/</span>
-    <a href="/classroom/">简谱教室</a>
-    {label && (
-      <>
-        <span aria-hidden="true">/</span>
-        <span aria-current="page">{label}</span>
-      </>
-    )}
-  </nav>
 );
 
 export const ClassroomDemo: React.FC<{
@@ -94,19 +81,22 @@ export const CopyCodeButton: React.FC<{
   readonly value: string;
   readonly label?: string;
 }> = ({ value, label = '复制写法' }) => (
-  <button type="button" className="classroom-copy" data-copy-value={value}>{label}</button>
+  <button type="button" className="classroom-copy" data-copy-value={value} title={label} aria-label={label}>
+    <Copy size={16} /><Check size={16} /><X size={16} />
+    <span className="sr-only" role="status" />
+  </button>
 );
 
 export const ClassroomPageHeader: React.FC<{
   readonly eyebrow?: string;
   readonly title: string;
   readonly description: string;
-  readonly breadcrumbLabel?: string;
-}> = ({ eyebrow, title, description, breadcrumbLabel }) => (
+}> = ({ eyebrow, title, description }) => (
   <header className="classroom-page-header">
-    <ClassroomBreadcrumb label={breadcrumbLabel} />
     {eyebrow && <p className="classroom-eyebrow">{eyebrow}</p>}
-    <h1>{title}</h1>
+    <div className="classroom-title-row">
+      <h1>{title}</h1>
+    </div>
     <p className="classroom-lead">{description}</p>
   </header>
 );

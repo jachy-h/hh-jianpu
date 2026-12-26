@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-router-dom', () => ({
-  Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode } & Record<string, unknown>) => (
-    <a href={to} {...rest}>{children}</a>
+  Link: ({ to, children, reloadDocument, ...rest }: { to: string; children?: React.ReactNode } & Record<string, unknown>) => (
+    <a href={to} data-reload={reloadDocument || undefined} {...rest}>{children}</a>
   ),
 }));
 
@@ -177,6 +177,6 @@ describe('插画工坊 Lab', () => {
     expect(html).toContain(ARTWORK_STUDIO_TITLE);
     expect(html).toContain(ARTWORK_STUDIO_DESCRIPTION);
     expect(html).not.toContain('labs-number');
-    expect(html).toContain('>DESIGN</span>');
+    expect(html).toContain('>设计</span>');
   });
 });
