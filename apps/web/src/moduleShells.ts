@@ -30,7 +30,7 @@ export function renderLabsGalleryShell(): string {
       `<span class="labs-item-meta"><span class="labs-tag">${escapeHtml(categories[experiment.tag])}</span></span>`,
       `<span class="labs-title">${escapeHtml(experiment.title)}</span>`,
       `<span class="labs-description">${escapeHtml(experiment.description)}</span>`,
-      `<span class="labs-item-footer"><span>进入实验</span><span class="labs-arrow" aria-hidden="true">↗</span></span>`,
+      '<span class="labs-item-footer"><span>进入实验</span><span class="labs-arrow" aria-hidden="true">↗</span></span>',
       '</span>',
       '</a>',
     ].join('');

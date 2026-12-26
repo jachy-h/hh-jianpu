@@ -123,15 +123,15 @@ describe('唱名与节奏 Lab', () => {
     expect(path).toContain(`L ${x} 13.5`);
   });
 
-  it('短唱名有足够净空时共用基线，只有密集处仍需错层', () => {
+  it('普通和密集唱名均共用基线', () => {
     const widths = new Map([['do', 20], ['re', 18], ['mi', 19], ['fa', 17]]);
     const options = { layoutMode: 'time', noteFontSize: 18, width: 800 } as const;
     const regular = parse('Q 1 2 3 4 | 1 2 3 4 |').score!;
     const dense = parse('Q 1/2/3/4/ 1/2/3/4/ |').score!;
     const raisedCount = (layout: ScoreLayout) => layout.allNotes.filter(note => note.compact?.raisedLabel).length;
-    expect(raisedCount(createLayout(regular, { ...options, ...timeScoreLayout(true) }))).toBeGreaterThan(0);
+    expect(raisedCount(createLayout(regular, { ...options, ...timeScoreLayout(true) }))).toBe(0);
     expect(raisedCount(createLayout(regular, { ...options, ...timeScoreLayout(true, widths) }))).toBe(0);
-    expect(raisedCount(createLayout(dense, { ...options, ...timeScoreLayout(true, widths) }))).toBeGreaterThan(0);
+    expect(raisedCount(createLayout(dense, { ...options, ...timeScoreLayout(true, widths) }))).toBe(0);
   });
 
   it('时值排版开启唱名后全曲匀速，节奏球和播放线仍与起音对齐', () => {

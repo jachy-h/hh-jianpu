@@ -231,6 +231,8 @@ export interface PlaybackState {
 
 /** 音符渲染位置 */
 export interface NotePosition {
+  /** 唱名开启时，整组民乐标记相对于默认位置的纵向偏移。 */
+  folkOffsetY?: number;
   /** 所属声部与全曲四分音符拍坐标（双声部使用）。 */
   voiceId?: VoiceId;
   startBeat?: number;

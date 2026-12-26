@@ -194,12 +194,13 @@ export function createCompactTimeSpacing(
   const details = measures.map(metric => {
     const groups: TimedNote[][] = [];
     const start = metric.rows.map(({ notes, measure }, voiceIndex) => {
+      const labels = labelsByVoice[voiceIndex] ??= [];
       const beams = new Map<number, TimedNote[]>();
       for (const entry of notes) {
         const { note, index, beamGroup } = entry.position;
         const width = cfg.timeNoteLabelWidth?.(note) ?? 0;
         if (width > 0) {
-          (labelsByVoice[voiceIndex] ??= []).push({
+          labels.push({
             index, beat: metric.startBeat + entry.beat, width,
             offset: entry.offset + (note.type === 'note' && note.isGrace ? createNoteMetrics(font).grace.offsetX : 0),
           });
@@ -246,7 +247,20 @@ export function createCompactTimeSpacing(
   });
 
   let pixelsPerBeat = Math.max(font * spacing.minPixelsPerBeat, ...geometry.map(item => item.ratio()));
-  if (!labelPlacement(labelsByVoice, pixelsPerBeat)) {
+  if (cfg.timeLabelGap !== undefined) {
+    // 同拍倚音已由 offset 分开。异拍唱名直接求出满足单行净距的最小拍宽。
+    for (const labels of labelsByVoice) {
+      for (let i = 1; i < labels.length; i++) {
+        const a = labels[i - 1];
+        const b = labels[i];
+        const beats = b.beat - a.beat;
+        if (beats > EPSILON) {
+          const distance = (a.width + b.width) / 2 + cfg.timeLabelGap + a.offset - b.offset;
+          pixelsPerBeat = Math.max(pixelsPerBeat, distance / beats);
+        }
+      }
+    }
+  } else if (!labelPlacement(labelsByVoice, pixelsPerBeat)) {
     // 同拍唱名的水平偏移在度量阶段已经留足。增加拍宽只会分开不同时刻的唱名。
     let high = pixelsPerBeat;
     for (let attempt = 0; attempt < 32 && !labelPlacement(labelsByVoice, high); attempt++) high *= 2;
@@ -305,6 +319,26 @@ export function createCompactTimeSpacing(
   const restoredRatio = Math.max(compactRatio, ...geometry.map(item => item.ratio()));
   if (labelPlacement(labelsByVoice, restoredRatio)) pixelsPerBeat = restoredRatio;
 
+  // 普通小节线放在两侧可见边缘之间。共用同一偏移，保持起音间距不变。
+  const edges = measures.map(({ rows, duration }, i) => {
+    const bands = rows.flatMap(({ notes }) => rowIntervals(notes, displaySize, font, lyricScale,
+      spacing.narrowLyricWidth, duration, geometry[i].endAttachmentOffset).flat());
+    return {
+      left: Math.min(...bands.map(b => b.start * pixelsPerBeat + b.left)),
+      right: Math.max(...bands.map(b => (b.end - duration) * pixelsPerBeat + b.right)),
+    };
+  });
+  for (let i = 1; i < measures.length; i++) {
+    const prev = measures[i - 1];
+    const next = measures[i];
+    if (!prev.duration || !next.duration || prev.rows.some(r => r.measure.repeatEnd ||
+      r.measure.finalBarline || r.measure.combinedRepeat) || next.rows.some(r => r.measure.repeatStart)) continue;
+    const inset = -(edges[i - 1].right + edges[i].left) / 2;
+    const clearance = inset + edges[i].left;
+    if (Number.isFinite(inset) && clearance >= font * spacing.insetPadding) {
+      geometry[i].inset = geometry[i - 1].endInset = inset;
+    }
+  }
   const lines = linesAt(pixelsPerBeat);
   const raisedLabels = new Set<number>();
   const labelsByIndex = labelsByVoice.map(labels => new Map(labels.map(label => [label.index, label])));

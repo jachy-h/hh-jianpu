@@ -6,7 +6,6 @@ import { RUNNING_CAT_BOTTOM_SPACE } from '@hh-jianpu/score-view';
 import ScoreView from '../components/ScoreView/ScoreView';
 import { LAYOUT_OPTIONS } from '../features/time-score/layoutOptions';
 import { TimeScoreView } from '../features/time-score/TimeScoreView';
-import { SOLFEGE_ROW_STEP } from '../features/time-score/annotations';
 
 const svgHeight = (html: string): number => {
   const match = /<svg width="[\d.]+" height="([\d.]+)"/.exec(html);
@@ -66,7 +65,7 @@ describe('时值排版播放小猫画布', () => {
     expect(svgWidth(annotated)).toBeLessThan(svgWidth(sharedLayout));
   });
 
-  it('圆滑线内的高低音和同一行其他小节共用唱名基线，密集时允许错开一层', () => {
+  it('圆滑线内的高低音和同一行其他小节共用唱名基线，密集时保持单行', () => {
     const score = parse("Q (5 6 1' 2') | 3 2 1 6, ||").score!;
     const html = renderToStaticMarkup(
       <TimeScoreView score={score} currentNoteIndex={-1} width={1000} layoutMode="time" noteFontSize={18}
@@ -74,11 +73,7 @@ describe('时值排版播放小猫画布', () => {
     );
     const ys = Array.from(html.matchAll(/<text [^>]* y="([^"]+)"[^>]*class="solfege-syllable"/g), match => Number(match[1]));
     expect(ys).toHaveLength(8);
-    const baselines = [...new Set(ys)].sort((a, b) => a - b);
-    expect(baselines).toHaveLength(2);
-    expect(baselines[1] - baselines[0]).toBe(SOLFEGE_ROW_STEP);
-    expect(ys.slice(0, 4)).toContain(baselines[1]);
-    expect(ys.slice(4)).toContain(baselines[1]);
+    expect(new Set(ys).size).toBe(1);
   });
 
   it('唱名相对数字上移 20 px，变拍号与唱名仍然错开', () => {
@@ -111,4 +106,19 @@ describe('时值排版播放小猫画布', () => {
     expect(baseline).toBeTruthy();
     expect(render(true).match(expectedPitchPath)?.[1]).toBe(baseline);
   });
+});
+
+it('民乐标记整组位于唱名上方，保留叠放顺序和顶部留白', () => {
+  const score = parse("Q 5'/{推弓}{一指,10,-20,120,30}6/ 2 3 4 |").score!;
+  const html = renderToStaticMarkup(
+    <TimeScoreView score={score} currentNoteIndex={-1} width={800} layoutMode="time" noteFontSize={24}
+      annotations={{ solfege: true, rhythm: false }} />,
+  );
+  const baseline = Number(/<text [^>]*y="([^"]+)"[^>]*class="solfege-syllable"[^>]*>sol<\/text>/.exec(html)?.[1]);
+  const marks = Array.from(html.matchAll(/translate\([^ ]+ ([^)]+)\) rotate\([^)]+\)"[^>]*>(推弓|一指)<\/text>/g),
+    match => Number(match[1]));
+  expect(marks).toHaveLength(2);
+  expect(marks[1]).toBeGreaterThan(0);
+  expect(marks[1]).toBeLessThan(marks[0]);
+  expect(marks[0]).toBeLessThan(baseline - 16);
 });

@@ -846,6 +846,18 @@ describe('公共曲谱模板加载', () => {
     expect(library.loadMyScores()).toHaveLength(1);
   });
 
+  it('连续打开示例时，源码和预览始终对应当前曲目', async () => {
+    const { useStore } = await setup();
+    const { getLibraryScore } = await import('../services/scoreLibrary');
+    for (const id of ['l_mxpsrp0uow3a', 'l_mxpsrp0tx50l', 'l_mxpsrp0s4c7f']) {
+      const template = getLibraryScore('examples', id)!;
+      expect(useStore.getState().loadTemplate(template)).toBe(true);
+      expect(useStore.getState().source).toBe(template.source);
+      expect(useStore.getState().score?.metadata.title).toBe(template.name);
+      expect(useStore.getState().currentScoreId).toBeNull();
+    }
+  });
+
   it('示例和静态竹笛曲谱复用安全模板入口，未知曲目返回 false', async () => {
     const { useStore, library } = await setup();
     const { getLibraryScore } = await import('../services/scoreLibrary');
