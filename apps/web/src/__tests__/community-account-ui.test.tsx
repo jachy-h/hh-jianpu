@@ -234,25 +234,17 @@ describe('社区账号：练习数据分享选择框', () => {
         sharing={{ ...SHARING_DISABLED, enabled: true }}
         localSummary={LOCAL_SUMMARY}
         loading={false}
-        busy={false}
         error=""
-        message=""
-        onToggle={noop}
         onRetry={noop}
       />,
     );
-    expect(html.split(`>${copy.sharePracticeTitle}<`).length - 1).toBe(1);
-    expect(html).toContain(copy.sharePracticeToggle);
-    expect(html).toContain('cursor-help');
-    expect(html).not.toContain(copy.sharePracticeNotice);
+    expect(html).not.toContain(copy.sharePracticeToggle);
     expect(html).toContain(copy.localSharePreviewTitle);
     expect(html).toContain('练习 4 遍 · 时长 1 分钟 15 秒 · 活跃 1 天');
-    expect(html).toContain('type="checkbox"');
-    expect(html).toContain('checked=""');
     expect(html).toContain(copy.accountSharePreviewTitle);
   });
 
-  it('开启时显示选中态、账号聚合统计和最近练习时间', () => {
+  it('开启时显示账号聚合统计和最近练习时间', () => {
     const html = renderToStaticMarkup(
       <CommunityPracticeSharingSection
         sharing={{
@@ -264,46 +256,41 @@ describe('社区账号：练习数据分享选择框', () => {
         }}
         localSummary={LOCAL_SUMMARY}
         loading={false}
-        busy={false}
         error=""
-        message={copy.sharingEnabledMessage}
-        onToggle={noop}
         onRetry={noop}
       />,
     );
-    expect(html).toContain('checked=""');
     expect(html).toContain(copy.accountSharePreviewTitle);
     expect(html).toContain('练习 9 遍 · 时长 1 小时 1 分钟 · 活跃 3 天');
     expect(html).toContain(copy.lastPracticedLabel);
-    expect(html).toContain(copy.sharingEnabledMessage);
+    expect(html).not.toContain('type="checkbox"');
   });
 
-  it('展示加载、失败重试、更新中与错误提示状态', () => {
+  it('展示加载、失败重试、已退出账号的本机预览', () => {
     const loading = renderToStaticMarkup(
       <CommunityPracticeSharingSection
-        sharing={null} localSummary={LOCAL_SUMMARY} loading busy={false} error=""
-        message="" onToggle={noop} onRetry={noop}
+        sharing={null} localSummary={LOCAL_SUMMARY} loading error=""
+        onRetry={noop}
       />,
     );
     expect(loading).toContain(copy.loadingPracticeSharing);
 
     const failed = renderToStaticMarkup(
       <CommunityPracticeSharingSection
-        sharing={null} localSummary={LOCAL_SUMMARY} loading={false} busy={false}
-        error={copy.sharingLoadError} message="" onToggle={noop} onRetry={noop}
+        sharing={null} localSummary={LOCAL_SUMMARY} loading={false}
+        error={copy.sharingLoadError} onRetry={noop}
       />,
     );
     expect(failed).toContain(copy.sharingLoadError);
     expect(failed).toContain(copy.retry);
 
-    const busy = renderToStaticMarkup(
+    const disabled = renderToStaticMarkup(
       <CommunityPracticeSharingSection
-        sharing={SHARING_DISABLED} localSummary={LOCAL_SUMMARY} loading={false} busy
-        error={copy.sharingError} message="" onToggle={noop} onRetry={noop}
+        sharing={SHARING_DISABLED} localSummary={LOCAL_SUMMARY} loading={false}
+        error="" onRetry={noop}
       />,
     );
-    expect(busy).toContain(copy.savingPracticeSharing);
-    expect(busy).toContain(copy.sharingError);
-    expect(busy).toContain('disabled=""');
+    expect(disabled).toContain(copy.localSharePreviewTitle);
+    expect(disabled).not.toContain('type="checkbox"');
   });
 });

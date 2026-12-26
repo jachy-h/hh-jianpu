@@ -17,7 +17,6 @@ import {
   clearPracticeSharingCache,
   loadCommunityPracticeSharing,
   summarizeLocalPracticeSharing,
-  updateCommunityPracticeSharing,
   type LocalPracticeSharingSummary,
 } from '../../services/practiceSharing';
 import { fetchRandomCommunityAvatar } from '../../services/communityAvatarApi';
@@ -80,9 +79,7 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
   );
   const [sharing, setSharing] = useState<CommunityPracticeSharing | null>(null);
   const [sharingLoading, setSharingLoading] = useState(false);
-  const [sharingBusy, setSharingBusy] = useState(false);
   const [sharingError, setSharingError] = useState('');
-  const [sharingMessage, setSharingMessage] = useState('');
   const [sharingAttempt, setSharingAttempt] = useState(0);
   const [mergeDialogOpen, setMergeDialogOpen] = useState(false);
   const personalPractice = usePersonalPracticeState();
@@ -90,7 +87,7 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
   const loggedIn = typeof account === 'string' && account.length > 0;
   const nicknameError = editingIdentity && isCommunityNicknameErrorMessage(message) ? message : '';
   const interactionBusy = busy || deletingId !== null || savingTagsId !== null
-    || sharingBusy || avatarRandomLoading;
+    || avatarRandomLoading;
 
   useEffect(() => {
     let active = true;
@@ -169,15 +166,12 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
     if (!loggedIn) {
       setSharing(null);
       setSharingLoading(false);
-      setSharingBusy(false);
       setSharingError('');
-      setSharingMessage('');
       return;
     }
     let active = true;
     setSharingLoading(true);
     setSharingError('');
-    setSharingMessage('');
     setLocalSummary(summarizeLocalPracticeSharing());
     void loadCommunityPracticeSharing().then(value => {
       if (!active) return;
@@ -343,27 +337,6 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
     });
   };
 
-  const handleToggleSharing = (enabled: boolean) => {
-    if (sharingBusy || !sharing) return;
-    const previous = sharing;
-    setSharingBusy(true);
-    setSharingError('');
-    setSharingMessage('');
-    setSharing({ ...sharing, enabled });
-    setLocalSummary(summarizeLocalPracticeSharing());
-    void updateCommunityPracticeSharing(enabled).then(result => {
-      setSharing(result);
-      setLocalSummary(summarizeLocalPracticeSharing());
-      setSharingMessage(result.enabled ? copy.sharingEnabledMessage : copy.sharingDisabledMessage);
-      onPracticeSharingChanged?.();
-    }).catch(() => {
-      setSharing(previous);
-      setSharingError(copy.sharingError);
-    }).finally(() => {
-      setSharingBusy(false);
-    });
-  };
-
   return (
     <Modal open onClose={() => { if (!interactionBusy) onClose(); }} labelledBy="community-account-title" className="max-w-md md:max-w-3xl">
       <div className="space-y-4 overflow-y-auto p-5" aria-busy={interactionBusy}>
@@ -486,13 +459,9 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
                 sharing={sharing}
                 localSummary={localSummary}
                 loading={sharingLoading}
-                busy={sharingBusy}
                 error={sharingError}
-                message={sharingMessage}
-                onToggle={handleToggleSharing}
                 onRetry={() => {
                   setSharingError('');
-                  setSharingMessage('');
                   setSharingAttempt(previous => previous + 1);
                 }}
               />
@@ -518,7 +487,10 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
           accountId={accountUserId}
           preview={personalPractice.mergePreview}
           nickname={account}
-          onSharingChanged={() => setSharingAttempt(previous => previous + 1)}
+          onSharingChanged={() => {
+            setSharingAttempt(previous => previous + 1);
+            onPracticeSharingChanged?.();
+          }}
           onClose={() => setMergeDialogOpen(false)}
         />
       )}
