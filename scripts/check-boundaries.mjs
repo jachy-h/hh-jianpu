@@ -19,6 +19,16 @@ const check = (file, specifier) => {
   const ownPackage = relative.split('/').slice(0, 2).join('/');
   if (specifier.startsWith('.') && resolved.startsWith('packages/') && !resolved.startsWith(`${ownPackage}/`)
     && /\/src\//.test(resolved) && !relative.includes('__tests__')) failures.push(`${relative}: package source traversal (${specifier})`);
+  // Web 模块边界：主应用入口与实验室入口互不加载，各自独立 HTML 入口。
+  const labPagePattern = /^apps\/web\/src\/pages\/(?:LabsPage|[A-Za-z]+LabPage|InstrumentFollowPage)\.tsx$/;
+  const isAppEntry = relative === 'apps/web/src/App.tsx' || relative.startsWith('apps/web/src/entries/app/');
+  const isLabsEntry = relative.startsWith('apps/web/src/entries/labs/');
+  if (isAppEntry && (resolved.startsWith('apps/web/src/entries/labs/') || labPagePattern.test(resolved))) {
+    failures.push(`${relative}: app module imports labs module (${specifier})`);
+  }
+  if (isLabsEntry && (resolved === 'apps/web/src/App.tsx' || resolved.startsWith('apps/web/src/entries/app/'))) {
+    failures.push(`${relative}: labs module imports app entry (${specifier})`);
+  }
 };
 for (const base of ['packages', 'apps']) for (const file of files(base)) {
   const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);

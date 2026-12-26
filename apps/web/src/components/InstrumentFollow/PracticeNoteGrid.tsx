@@ -15,7 +15,7 @@ interface PracticeNoteGridProps {
 }
 
 export const PracticeNoteGrid: FC<PracticeNoteGridProps> = ({ groups, activeMidi, results, onSelect }) => (
-  <section className="follow-note-grid" aria-labelledby="follow-note-grid-title">
+  <section className="instrument-stage follow-note-grid" aria-labelledby="follow-note-grid-title">
     <div className="follow-note-grid-header">
       <div>
         <h2 id="follow-note-grid-title">选择练习音</h2>

@@ -1,5 +1,10 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
+import {
+  LABS_BETA_LABEL,
+  LABS_ENTRY_LABEL,
+  LABS_ENTRY_TIP,
+} from '../../features/labs/config';
 import TopBarActionButton from './TopBarActionButton';
 
 /**
@@ -25,12 +30,18 @@ const LabsButton: React.FC = () => {
           <path d="M5.52 16h12.96" />
         </svg>
       )}
-      label="实验室"
+      label={LABS_ENTRY_LABEL}
       shortLabel="Labs"
-      tip="进入实验室，体验正在探索的想法"
-      to="/labs"
+      tip={LABS_ENTRY_TIP}
+      ariaLabel={`${LABS_ENTRY_LABEL}（Beta）：${LABS_ENTRY_TIP}`}
+      href="/labs"
       active={active}
       className="hidden sm:inline-flex"
+      badge={(
+        <span className="rounded bg-warning-soft px-1 py-px text-[9px] font-semibold leading-none tracking-wide text-warning">
+          {LABS_BETA_LABEL}
+        </span>
+      )}
     />
   );
 };

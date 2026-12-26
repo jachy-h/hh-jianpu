@@ -71,6 +71,13 @@ describe('乐器跟谱音准练习', () => {
     expect(lists['harmonica-c'].notes[38].notation).toMatchObject({ octave: 3, pitch: 2 });
   });
 
+  it('口哨练习音表使用参考音域，错音时不套用其他乐器的孔位提示', () => {
+    expect(TUNING_PRACTICE['whistle-c'].notes.map(note => note.midi))
+      .toEqual(Array.from({ length: 25 }, (_, index) => 60 + index));
+    expect(getPracticeHint('whistle', 60, 72, 1)).toBeNull();
+    expect(getPracticeHint('whistle', 60, 61, 0)).toBeNull();
+  });
+
   it('根据最近半音判定成绩，并将大偏差纳入可视范围', () => {
     const note = target('Q 1 - |');
     expect(getPracticeFeedback(60.2, note, 'C').grade).toBe('accurate');

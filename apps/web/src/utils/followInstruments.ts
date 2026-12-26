@@ -3,12 +3,14 @@ import { DIZI_EXAMPLE } from './diziFingering';
 import { HARMONICA_EXAMPLE } from './harmonicaFingering';
 import { XIAO_EXAMPLE } from './xiaoFingering';
 
-export type FollowInstrumentKind = 'harmonica' | 'xiao' | 'dizi';
-export type FollowTuningId = 'harmonica-c' | 'xiao-g' | 'dizi-small-g';
+export type FollowInstrumentKind = 'harmonica' | 'xiao' | 'dizi' | 'whistle';
+export type FollowTuningId = 'harmonica-c' | 'xiao-g' | 'dizi-small-g' | 'whistle-c';
 
 export interface FollowInstrument {
   readonly id: FollowInstrumentKind;
   readonly label: string;
+  /** 控制台快捷选择里使用的短标签，完整名称保留在 label 与无障碍名称中。 */
+  readonly shortLabel: string;
   readonly cardTitle: string;
 }
 
@@ -25,9 +27,10 @@ export interface FollowTuning {
 }
 
 export const FOLLOW_INSTRUMENTS: readonly FollowInstrument[] = [
-  { id: 'harmonica', label: '12 孔半音阶口琴', cardTitle: '口琴吹吸' },
-  { id: 'xiao', label: '八孔洞箫', cardTitle: '洞箫指法' },
-  { id: 'dizi', label: '六孔笛子', cardTitle: '笛子指法' },
+  { id: 'harmonica', label: '12 孔半音阶口琴', shortLabel: '口琴', cardTitle: '口琴吹吸' },
+  { id: 'xiao', label: '八孔洞箫', shortLabel: '洞箫', cardTitle: '洞箫指法' },
+  { id: 'dizi', label: '六孔笛子', shortLabel: '笛子', cardTitle: '笛子指法' },
+  { id: 'whistle', label: '口哨', shortLabel: '口哨', cardTitle: '口哨' },
 ];
 
 export const FOLLOW_TUNINGS: readonly FollowTuning[] = [
@@ -60,6 +63,20 @@ export const FOLLOW_TUNINGS: readonly FollowTuning[] = [
     diagramName: '六孔小G调笛子',
     exampleTitle: '笛子基础练习',
     exampleSource: DIZI_EXAMPLE,
+  },
+  {
+    id: 'whistle-c',
+    instrument: 'whistle',
+    key: 'C',
+    label: '自由调',
+    detail: '口哨没有固定调，按实际吹奏音高识别',
+    diagramName: '口哨',
+    exampleTitle: '口哨小练习',
+    exampleSource: `标题：口哨小练习
+调号：C
+拍号：4/4
+速度：72
+Q 1 2 3 1 | 3 4 5 - ||`,
   },
 ];
 

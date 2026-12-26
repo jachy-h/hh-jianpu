@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Pause, Play, Square } from 'lucide-react';
 import { getScoreVoices, parse, scheduleNotes, type PlaybackStatus } from '@hh-jianpu/core';
 import { SCORE_CATEGORIES } from '@hh-jianpu/score-library';
@@ -158,7 +157,7 @@ const SingingLabPage: React.FC = () => {
           </div>
         </div>
         {directoryError && <p className="solfege-message" role="status">{directoryError} {' '}
-          <Link className="text-link underline" to="/">{COPY.checkStorage}</Link></p>}
+          <a className="text-link underline" href="/">{COPY.checkStorage}</a></p>}
         {resolvedLocal && localScores.length === 0 && !directoryError && <p className="solfege-message">{COPY.localEmpty}</p>}
         {preparing && <p className="solfege-message" role="status">{COPY.preparing}</p>}
         {audioFailed && <p className="solfege-message" role="alert">{COPY.audioError}</p>}

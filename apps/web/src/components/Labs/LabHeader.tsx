@@ -15,10 +15,17 @@ export function LabHeader({ title, description, actions, home = false }: LabHead
   return (
     <header className="lab-page-heading">
       <Button asChild variant="ghost" size="sm" className="lab-page-back">
-        <Link to={home ? '/' : '/labs'}>
-          <ArrowLeft size={15} aria-hidden />
-          {home ? '返回首页' : '返回实验室'}
-        </Link>
+        {home ? (
+          <a href="/">
+            <ArrowLeft size={15} aria-hidden />
+            返回首页
+          </a>
+        ) : (
+          <Link to="/labs">
+            <ArrowLeft size={15} aria-hidden />
+            返回实验室
+          </Link>
+        )}
       </Button>
       <div className="lab-page-heading-row">
         <div>

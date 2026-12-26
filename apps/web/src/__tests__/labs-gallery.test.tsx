@@ -33,6 +33,9 @@ describe('实验室画廊', () => {
     expect(html).not.toContain('href="/classroom/harmonica/"');
     expect(html).not.toContain('href="/classroom/xiao/"');
     expect(html).toContain('打开外部实验');
+    expect(html).toContain('labs-experiment-note');
+    expect(html).toContain('BETA');
+    expect(html).toContain('这里收录的都是仍在探索中的实验性功能');
   });
 });
 

@@ -1,6 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://hh-jianpu.jinyu.cool/</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/score</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/help</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/changelog</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/accompaniment</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/staff</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/solfege</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/sing-score</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/conflicts</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/folk</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/timbres</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/recognition</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/instruments</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/transpose</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/recording-result</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/artwork-studio</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/layout</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/beat-visualizer</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/music-symbol</loc></url>
+  <url><loc>https://hh-jianpu.jinyu.cool/labs/components</loc></url>
   <url><loc>https://hh-jianpu.jinyu.cool/classroom/</loc></url>
   <url><loc>https://hh-jianpu.jinyu.cool/classroom/basics/</loc></url>
   <url><loc>https://hh-jianpu.jinyu.cool/classroom/symbols/</loc></url>

@@ -7,10 +7,10 @@ import { TUNING_PRACTICE } from '../utils/instrumentPractice';
 
 describe('跟谱乐器与调性分离', () => {
   it('乐器选项只显示乐器名，调性在独立条目中列出', () => {
-    expect(FOLLOW_INSTRUMENTS.map(item => item.label)).toEqual(['12 孔半音阶口琴', '八孔洞箫', '六孔笛子']);
+    expect(FOLLOW_INSTRUMENTS.map(item => item.label)).toEqual(['12 孔半音阶口琴', '八孔洞箫', '六孔笛子', '口哨']);
     expect(FOLLOW_INSTRUMENTS.every(item => !/[CG]\s*调/.test(item.label))).toBe(true);
-    expect(FOLLOW_TUNINGS.map(item => item.label)).toEqual(['C 调', 'G 调', '小G调']);
-    expect(FOLLOW_INSTRUMENTS.map(item => item.cardTitle)).toEqual(['口琴吹吸', '洞箫指法', '笛子指法']);
+    expect(FOLLOW_TUNINGS.map(item => item.label)).toEqual(['C 调', 'G 调', '小G调', '自由调']);
+    expect(FOLLOW_INSTRUMENTS.map(item => item.cardTitle)).toEqual(['口琴吹吸', '洞箫指法', '笛子指法', '口哨']);
   });
 
   it('笛子明确为小G调，并注明大G调低音笛暂未收录', () => {
@@ -28,6 +28,8 @@ describe('跟谱乐器与调性分离', () => {
     expect(getFollowTunings('harmonica').map(item => item.id)).toEqual(['harmonica-c']);
     expect(getFollowTunings('xiao').map(item => item.id)).toEqual(['xiao-g']);
     expect(getFollowTunings('dizi').map(item => item.id)).toEqual(['dizi-small-g']);
+    expect(getFollowTunings('whistle').map(item => item.id)).toEqual(['whistle-c']);
+    expect(getDefaultFollowTuning('whistle')).toMatchObject({ label: '自由调', detail: expect.stringContaining('没有固定调') });
     for (const instrument of FOLLOW_INSTRUMENTS) {
       const tuning = getDefaultFollowTuning(instrument.id);
       expect(tuning.instrument).toBe(instrument.id);
@@ -48,5 +50,8 @@ describe('跟谱乐器与调性分离', () => {
       .toEqual([92, 93, 94, 95, 96, 97, 98]);
     expect(TUNING_PRACTICE['dizi-small-g'].notes.map(note => note.midi))
       .toEqual(Array.from({ length: 25 }, (_, index) => 62 + index));
+    expect(TUNING_PRACTICE['whistle-c'].key).toBe('C');
+    expect(TUNING_PRACTICE['whistle-c'].notes.map(note => note.midi))
+      .toEqual(Array.from({ length: 25 }, (_, index) => 60 + index));
   });
 });

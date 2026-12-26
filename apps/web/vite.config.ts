@@ -7,8 +7,11 @@ import appVersion from './vite-plugin-app-version';
 import { createScoreLibraryMiddleware } from './server/score-library/api.mjs';
 import { createArtworkStudioMiddleware } from './server/artwork-studio/api.mjs';
 import { buildAnalyticsScriptTags } from './src/analyticsConfig';
+import { moduleForPathname } from './src/appRoutes';
 
 const dashboardHtmlPath = fileURLToPath(new URL('./dashboard-dist/index.html', import.meta.url));
+const appHtmlPath = fileURLToPath(new URL('./index.html', import.meta.url));
+const labsHtmlPath = fileURLToPath(new URL('./labs/index.html', import.meta.url));
 
 export default defineConfig(({ command }) => ({
   // GitHub Pages 部署时使用仓库名作为 base 路径, 这里用子域名了，所以直接设置为根路径
@@ -16,6 +19,38 @@ export default defineConfig(({ command }) => ({
   plugins: [
     appVersion(),
     react(),
+    {
+      name: 'module-pages',
+      configureServer(server) {
+        // 实验室路径始终由 labs 入口 HTML 承载，避免落到主应用的 SPA 回退页。
+        server.middlewares.use((req, res, next) => {
+          if (req.method !== 'GET' && req.method !== 'HEAD') {
+            next();
+            return;
+          }
+          const accept = req.headers.accept ?? '';
+          if (!accept.includes('text/html')) {
+            next();
+            return;
+          }
+          const rawUrl = req.url ?? '';
+          let pathname: string;
+          let search: string;
+          try {
+            const parsed = new URL(rawUrl, 'http://127.0.0.1');
+            pathname = parsed.pathname;
+            search = parsed.search;
+          } catch {
+            next();
+            return;
+          }
+          if (moduleForPathname(pathname) === 'labs') {
+            req.url = `/labs/index.html${search}`;
+          }
+          next();
+        });
+      },
+    },
     {
       name: 'dashboard-preview-routes',
       configureServer(server) {
@@ -165,7 +200,15 @@ export default defineConfig(({ command }) => ({
       },
     },
   ],
-  build: { outDir: 'dist' },
+  build: {
+    outDir: 'dist',
+    rollupOptions: {
+      input: {
+        app: appHtmlPath,
+        labs: labsHtmlPath,
+      },
+    },
+  },
   // 识谱 Worker 会拉进 onnxruntime-web 的大块依赖，必须用 ESM 输出才能代码分割。
   worker: { format: 'es' },
   server: {

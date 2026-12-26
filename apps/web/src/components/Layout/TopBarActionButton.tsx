@@ -22,6 +22,8 @@ export interface TopBarActionButtonProps {
   readonly ariaLabel?: string;
   /** 传入时渲染为路由链接，保留新标签页打开与复制地址等链接语义。 */
   readonly to?: string;
+  /** 跨模块入口使用普通文档链接，触发整页导航与独立模块加载。 */
+  readonly href?: string;
 }
 
 /**
@@ -42,6 +44,7 @@ const TopBarActionButton: React.FC<TopBarActionButtonProps> = ({
   badge,
   ariaLabel,
   to,
+  href,
 }) => {
   const actionClassName = `topbar-action inline-flex h-8 shrink-0 select-none items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-secondary transition-colors duration-150 enabled:hover:bg-selection enabled:active:bg-selection-hover enabled:hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:bg-disabled disabled:text-muted ${shortLabel ? 'max-sm:px-2' : 'max-sm:w-8 max-sm:px-0'} ${active ? 'bg-selection text-link' : ''} ${className}`.trim();
   const content = (
@@ -54,6 +57,22 @@ const TopBarActionButton: React.FC<TopBarActionButtonProps> = ({
       {badge}
     </>
   );
+
+  if (href) {
+    return (
+      <Tooltip content={tip} placement="bottom">
+        <a
+          href={href}
+          onClick={onClick}
+          aria-label={ariaLabel ?? label}
+          data-active={active || undefined}
+          className={actionClassName}
+        >
+          {content}
+        </a>
+      </Tooltip>
+    );
+  }
 
   if (to) {
     return (

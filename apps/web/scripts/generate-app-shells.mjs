@@ -4,25 +4,38 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.resolve(root, '../dist');
-const indexHtml = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
-const { APP_SHELL_ROUTES } = await import('../src/appRoutes.ts');
-const { applyAppShellMetadata, buildAppShellMetadata, createAppFallbackHtml } = await import('../src/routeShells.ts');
-const { libraryScorePath } = await import('../src/services/scoreRoutes.ts');
-const { SCORE_CATEGORIES } = await import('@hh-jianpu/score-library');
+const { APP_SHELL_ROUTES, moduleForShellRoute } = await import('../src/appRoutes.ts');
+const { applyAppShellMetadata, buildAppShellMetadata } = await import('../src/routeShells.ts');
+const {
+  applyStaticShellContent,
+  createModuleFallbackHtml,
+  createRouteStaticContent,
+} = await import('../src/moduleShells.ts');
+
+const appHtmlPath = path.join(dist, 'index.html');
+const labsHtmlPath = path.join(dist, 'labs', 'index.html');
+if (!fs.existsSync(appHtmlPath)) throw new Error('未找到主应用 HTML 入口');
+if (!fs.existsSync(labsHtmlPath)) throw new Error('未找到实验室 HTML 入口');
+const appHtml = fs.readFileSync(appHtmlPath, 'utf8');
+const labsHtml = fs.readFileSync(labsHtmlPath, 'utf8');
 
 let count = 0;
-function writeShell(route) {
-  const output = path.join(dist, ...route.split('/').filter(Boolean), 'index.html');
-  fs.mkdirSync(path.dirname(output), { recursive: true });
-  const html = applyAppShellMetadata(indexHtml, buildAppShellMetadata(route));
-  fs.writeFileSync(output, html);
+function writeShell(route, baseHtml, moduleId) {
+  const outputPath = path.join(dist, ...route.split('/').filter(Boolean), 'index.html');
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  const withMeta = applyAppShellMetadata(baseHtml, buildAppShellMetadata(route));
+  const html = applyStaticShellContent(withMeta, createRouteStaticContent(route, moduleId));
+  fs.writeFileSync(outputPath, html);
   count++;
 }
 
-for (const route of APP_SHELL_ROUTES) writeShell(route);
-for (const category of SCORE_CATEGORIES) {
-  for (const score of category.scores) writeShell(libraryScorePath(category.id, score.id));
+// 首页也是主应用模块的静态入口，写入启动壳后仍保留 Vite 生成的入口脚本与样式。
+writeShell('/', appHtml, 'app');
+for (const route of APP_SHELL_ROUTES) {
+  const moduleId = moduleForShellRoute(route);
+  if (!moduleId) throw new Error(`未知模块路由：${route}`);
+  writeShell(route, moduleId === 'labs' ? labsHtml : appHtml, moduleId);
 }
 
-fs.writeFileSync(path.join(dist, '404.html'), createAppFallbackHtml(indexHtml));
-console.log(`Generated ${count} app route shells and 404.html`);
+fs.writeFileSync(path.join(dist, '404.html'), createModuleFallbackHtml());
+console.log(`Generated ${count} module route shells and 404.html`);

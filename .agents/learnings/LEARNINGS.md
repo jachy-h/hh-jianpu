@@ -7,6 +7,24 @@
 
 <!-- 在此下方追加经验条目 -->
 
+## [LRN-20261225-001] 乐器定调与麦克风跟练的实现要点
+
+**状态**: resolved
+
+- 单靠麦克风无法把乐器本身偏差与吹奏偏差分开；定调只测合并整体偏差与稳定度。用多个参考音的相对音程联合拟合调与偏移，残差过大时只让用户重吹问题步骤，比逐音各自判定更稳。
+- 定调自动进入下一步时，上一步仍按着的音会被误当作下一步采样；采集完成后需要一道闸门：只有松开（出现无音高帧）或音高明显改变后，才为下一步累计稳定窗。
+- 跟练按音序而不是时间推进：从 `scheduleNotes` 取发声音符（展开反复、跳过休止/延长线/倚音、只取上声部），用连续稳定帧提取起音；同音反复靠断开间隙或能量下探再恢复，区分不了时提供手动跳过。
+- 漏音前瞻需要连续两个未来音确认；单个巧合音只记候选，不跳。错音不自动后退；手动重来/上一音/跳过时要清候选。
+- 跟练中点击手动控制时麦克风可能仍在采集：把检测器的 `activeMidi` 设为当前正吹的音，避免未重新起音就被新目标再次命中。
+- 高频实时音高不要放进整页 state；用 `useSyncExternalStore` 局部读数，只有目标/进度变化才更新 `ScoreView`。
+- 定调模式不要复用会显示预设调/简谱定调的指法图外壳；只给相对指法与相对简谱音级，不显示、不读取页面的「选择调」。无固定调的口哨不应硬套调性推断，定调改为音域覆盖测试，复用跟练的稳定起音提取，对去重后的音高汇总最低–最高范围与缺失半音。
+
+### 元数据
+- 来源: user_request
+- 关联文件: apps/web/src/utils/instrumentCalibration.ts, apps/web/src/utils/instrumentScoreFollow.ts, apps/web/src/components/InstrumentFollow/usePitchMicrophone.ts, apps/web/src/components/InstrumentFollow/InstrumentCalibration.tsx, apps/web/src/components/InstrumentFollow/InstrumentScoreFollow.tsx
+- 标签: instrument-follow, calibration, score-following, microphone
+
+
 ## [LRN-20261223-002] 主应用迁移真实路径与 GitHub Pages 静态壳
 
 **状态**: resolved

@@ -2,7 +2,6 @@ import { LabHeader } from '../components/Labs/LabHeader';
 import Select from '../components/ui/Select';
 import { Button } from '../components/ui/shadcn';
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { KEY_SEMITONE_OFFSET, parse, type KeyName, type Score } from '@hh-jianpu/core';
 import { Player } from '../adapters/audio/synth';
 import { createTransposeAudition, getTransposeAuditionScore, type AuditionSide, type AuditionState } from '../utils/transposeAudition';
@@ -241,7 +240,7 @@ const TransposeLabPage: React.FC = () => {
               value: score.id, label: score.title, group: group.name,
             }))),
           ]} />
-          {directoryError && <p className="mt-2 text-sm" role="status">{directoryError} <Link className="underline" to="/">我的谱子</Link></p>}
+          {directoryError && <p className="mt-2 text-sm" role="status">{directoryError} <a className="underline" href="/">我的谱子</a></p>}
           {selectedId && !selected && <p className="mt-2 text-sm" role="status">所选曲谱已不可用，可以改选其他曲谱。</p>}
         </div>
         {SAMPLE_SCORE && preview && (

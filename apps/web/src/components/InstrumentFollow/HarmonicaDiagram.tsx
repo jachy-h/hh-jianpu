@@ -13,16 +13,18 @@ const ROWS = [
 interface HarmonicaDiagramProps {
   readonly note: FollowPitch | null;
   readonly playing: boolean;
+  /** 覆盖图表标题；定调时不显示任何预设调。 */
+  readonly caption?: string;
 }
 
-export const HarmonicaDiagram: React.FC<HarmonicaDiagramProps> = ({ note, playing }) => {
+export const HarmonicaDiagram: React.FC<HarmonicaDiagramProps> = ({ note, playing, caption = 'C 调 · 十二孔半音阶口琴' }) => {
   const fingering = note ? getHarmonicaFingering(note.midi) : null;
   const slide = fingering?.slide ?? false;
   return (
     <figure className="harmonica-instrument">
       <div className="harmonica-body">
         <table className="harmonica-chart">
-          <caption>C 调 · 十二孔半音阶口琴</caption>
+          <caption>{caption}</caption>
           <thead>
             <tr>
               <th scope="col">孔位</th>

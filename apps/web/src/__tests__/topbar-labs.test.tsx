@@ -20,10 +20,11 @@ const renderAt = (pathname: string): string => {
 };
 
 describe('顶栏实验室入口', () => {
-  it('指向 /labs 并带有无障碍名称', () => {
+  it('指向 /labs，带有无障碍名称与 BETA 标记', () => {
     const html = renderAt('/');
     expect(html).toContain('href="/labs"');
-    expect(html).toContain('aria-label="实验室"');
+    expect(html).toContain('aria-label="实验室（Beta）');
+    expect(html).toContain('>BETA</span>');
   });
 
   it('手机端隐藏，不占用顶栏空间', () => {

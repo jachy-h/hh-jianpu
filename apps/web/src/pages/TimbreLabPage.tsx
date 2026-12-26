@@ -166,7 +166,7 @@ const TimbreLabPage: React.FC = () => {
             {jpwAction} {chosen.number} {chosen.label}
           </Button>
         </div>
-        {directoryError && <p role="status">{directoryError} <Link to="/">检查存储位置</Link></p>}
+        {directoryError && <p role="status">{directoryError} <a href="/">检查存储位置</a></p>}
         {error && <p role="alert">{error}</p>}
         {!matches.length && <p role="status">没有匹配的音色，请更换名称或编号。</p>}
         <div className="tone-families" role="radiogroup" aria-label="增强版 SF2 音色">

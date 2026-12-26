@@ -1,12 +1,15 @@
 import type { KeyName } from '@hh-jianpu/core';
 import { DIZI_PRACTICE_NOTES, getDiziFingering } from './diziFingering';
 import { getFollowTuning, type FollowInstrumentKind, type FollowTuningId } from './followInstruments';
+import {
+  IN_TUNE_CENTS, WHISTLE_PRACTICE_MAX_MIDI, WHISTLE_PRACTICE_MIN_MIDI,
+} from './instrumentFollowConfig';
 import { followNotation, followOctaveLabel, type FollowPitch } from './instrumentFollow';
 import { getHarmonicaFingering, HARMONICA_PRACTICE_NOTES } from './harmonicaFingering';
 import { getXiaoFingering, XIAO_MIN_PRACTICE_MIDI, XIAO_EXTENDED_PRACTICE_MIDI, XIAO_MAX_PRACTICE_MIDI } from './xiaoFingering';
 
 export type PracticeInstrument = FollowInstrumentKind;
-export const PRACTICE_IN_TUNE_CENTS = 20;
+export const PRACTICE_IN_TUNE_CENTS = IN_TUNE_CENTS;
 const FINE_METER_LIMIT = 50;
 const METER_LIMITS = [FINE_METER_LIMIT, 200, 600, 1200, 2400, 4800];
 export type PracticeGrade = 'accurate' | 'detuned' | 'wrong';
@@ -66,10 +69,16 @@ const XIAO_PRACTICE_NOTES = Array.from(
   (_, index) => XIAO_MIN_PRACTICE_MIDI + index,
 );
 
+export const WHISTLE_PRACTICE_NOTES = Array.from(
+  { length: WHISTLE_PRACTICE_MAX_MIDI - WHISTLE_PRACTICE_MIN_MIDI + 1 },
+  (_, index) => WHISTLE_PRACTICE_MIN_MIDI + index,
+);
+
 function createTuningPractice(id: FollowTuningId): InstrumentPracticeData {
   const { instrument, key } = getFollowTuning(id);
   if (instrument === 'harmonica') return createPracticeInstrument(key, HARMONICA_PRACTICE_NOTES);
   if (instrument === 'xiao') return createPracticeInstrument(key, XIAO_PRACTICE_NOTES, XIAO_EXTENDED_PRACTICE_MIDI);
+  if (instrument === 'whistle') return createPracticeInstrument(key, WHISTLE_PRACTICE_NOTES);
   return createPracticeInstrument(key, DIZI_PRACTICE_NOTES);
 }
 
@@ -77,6 +86,7 @@ export const TUNING_PRACTICE: Record<FollowTuningId, InstrumentPracticeData> = {
   'harmonica-c': createTuningPractice('harmonica-c'),
   'xiao-g': createTuningPractice('xiao-g'),
   'dizi-small-g': createTuningPractice('dizi-small-g'),
+  'whistle-c': createTuningPractice('whistle-c'),
 };
 
 export function getPracticeMeterLimit(cents: number): number {
@@ -155,6 +165,7 @@ function getHoleHint(target: HoleFingering, actual: HoleFingering): string | nul
 }
 
 export function getPracticeHint(instrument: PracticeInstrument, targetMidi: number, actualMidi: number, octaveShift: number): string | null {
+  if (instrument === 'whistle') return null;
   if (octaveShift && (instrument === 'xiao' || instrument === 'dizi')) {
     return octaveShift > 0
       ? '可能吹进了超吹音区。保持目标指法，放缓气流，再微调吹气角度。'

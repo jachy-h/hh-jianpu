@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { parse } from '@hh-jianpu/core';
 import { LabHeader } from '../components/Labs/LabHeader';
 import Select from '../components/ui/Select';
@@ -247,9 +246,9 @@ const ScoreCard: React.FC<ScoreCardProps> = ({
         <Button type="button" size="sm" variant="outline" onClick={() => onStartEdit(side, score)}>
           {COPY.edit}
         </Button>
-        <Link className="conflict-open-link" to={myScorePath(score.id)} target="_blank" rel="noreferrer">
+        <a className="conflict-open-link" href={myScorePath(score.id)} target="_blank" rel="noreferrer">
           {COPY.openInEditor} ↗
-        </Link>
+        </a>
       </div>
     </article>
   );
@@ -449,7 +448,7 @@ const ConflictLabPage: React.FC = () => {
         {!resolved && <p className="conflict-note" role="status">{COPY.readingLocal}</p>}
         {directoryError && (
           <p className="conflict-note conflict-note--warning" role="status">
-            {directoryError} <Link className="underline" to="/">{COPY.checkStorage}</Link>
+            {directoryError} <a className="underline" href="/">{COPY.checkStorage}</a>
           </p>
         )}
         {saveNotice && <p className="conflict-note conflict-note--success" role="status">{saveNotice}</p>}

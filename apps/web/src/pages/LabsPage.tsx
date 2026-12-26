@@ -4,6 +4,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { LabCover } from '../features/labs/LabCover';
 import { categories, filterExperiments, type Experiment } from '../features/labs/catalog';
+import { LABS_BETA_LABEL, LABS_EXPERIMENT_NOTE } from '../features/labs/config';
 import './labs.css';
 
 const ExperimentItem: React.FC<{ experiment: Experiment }> = ({ experiment }) => {
@@ -60,6 +61,10 @@ const LabsPage: React.FC = () => {
     <main className="lab-shell labs-page labs-gallery-page">
       <LabHeader home title="实验室" description="探索曲谱、音色和练习工具。" />
       <section className="labs-content lab-body">
+        <p className="labs-experiment-note">
+          <span className="labs-experiment-badge">{LABS_BETA_LABEL}</span>
+          <span>{LABS_EXPERIMENT_NOTE}</span>
+        </p>
         <div className="labs-tools">
           <div role="group" aria-label="实验分类" className="labs-filters">
             {Object.entries({ '': '全部', ...categories }).map(([key, label]) => (
