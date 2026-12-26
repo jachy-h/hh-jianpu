@@ -11,6 +11,7 @@ interface InstrumentDiagramCardProps {
   readonly instrument: FollowInstrumentKind;
   readonly tuning: FollowTuning;
   readonly title: string;
+  readonly offset?: number;
   readonly note: FollowPitch | null;
   readonly playing?: boolean;
   readonly busy?: boolean;
@@ -24,7 +25,7 @@ interface InstrumentDiagramCardProps {
 
 /** 乐器跟谱统一指法/说明卡片，试听、练习、定调、跟练共用一套卡片外壳与口哨替代说明。 */
 export const InstrumentDiagramCard: FC<InstrumentDiagramCardProps> = ({
-  titleId, instrument, tuning, title, note,
+  offset, titleId, instrument, tuning, title, note,
   playing = false, busy = false, practicing = false,
   cardNote, whistleTargetPitch = null, emptyText, harmonicaCaption,
 }) => (
@@ -35,11 +36,11 @@ export const InstrumentDiagramCard: FC<InstrumentDiagramCardProps> = ({
     ) : emptyText && note === null ? (
       <p className="follow-diagram-empty">{emptyText}</p>
     ) : instrument === 'harmonica' ? (
-      <HarmonicaDiagram note={note} playing={playing} caption={harmonicaCaption} />
+      <HarmonicaDiagram offset={offset} note={note} playing={playing} caption={harmonicaCaption} />
     ) : instrument === 'xiao' ? (
-      <XiaoDiagram note={note} playing={playing} busy={busy} practicing={practicing} tuning={tuning} />
+      <XiaoDiagram offset={offset} note={note} playing={playing} busy={busy} practicing={practicing} tuning={tuning} />
     ) : (
-      <DiziDiagram note={note} playing={playing} busy={busy} practicing={practicing} tuning={tuning} />
+      <DiziDiagram offset={offset} note={note} playing={playing} busy={busy} practicing={practicing} tuning={tuning} />
     )}
     {cardNote && <p className="calibration-card-note">{cardNote}</p>}
   </section>

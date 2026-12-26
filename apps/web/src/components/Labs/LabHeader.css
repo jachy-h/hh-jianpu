@@ -7,13 +7,31 @@
   font-family: var(--ui-font);
   color: var(--hh-text-primary);
 }
-.lab-page-heading .lab-page-back {
-  display: inline-flex;
-  margin-inline-start: -0.5rem;
-  margin-bottom: 0.75rem;
-  padding-inline: 0.5rem;
-  color: var(--hh-text-secondary);
+.lab-breadcrumb { margin-bottom: 0.75rem; }
+.lab-breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ui-font-control);
+  line-height: 2rem;
 }
+.lab-breadcrumb li { display: flex; align-items: center; gap: 0.75rem; }
+.lab-breadcrumb li + li::before {
+  content: "";
+  width: 0.375rem;
+  height: 0.375rem;
+  border-top: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.45;
+}
+.lab-breadcrumb a { color: var(--hh-text-secondary); text-decoration: none; }
+.lab-breadcrumb a:is(:hover, :focus-visible) { color: var(--hh-text-primary); text-decoration: underline; text-underline-offset: 4px; }
+.lab-breadcrumb [aria-current] { font-weight: 600; }
 .lab-page-heading-row {
   display: flex;
   flex-wrap: wrap;

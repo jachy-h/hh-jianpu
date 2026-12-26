@@ -71,7 +71,7 @@ export function PlaybackSettings(props: Props) {
           {[{ label: '播放设置', Icon: Music2 }, { label: '谱面排版', Icon: PanelsTopLeft }].map(({ label, Icon }, index) => (
             <Button key={label} variant="unstyled" size={null} type="button" aria-pressed={layout === Boolean(index)}
               onClick={() => setLayout(Boolean(index))}
-              className="relative flex items-center gap-2 py-4 text-sm font-semibold text-secondary aria-pressed:text-link">
+              className="relative flex items-center gap-2 py-4 pr-3 text-sm font-semibold text-secondary aria-pressed:text-link">
               <Icon size={16} />{label}
               {layout === Boolean(index) && (
                 <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-link" />

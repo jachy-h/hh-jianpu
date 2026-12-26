@@ -9,9 +9,20 @@ vi.mock('react-router-dom', () => ({
 }));
 
 import { filterExperiments } from '../features/labs/catalog';
+import { LabHeader } from '../components/Labs/LabHeader';
 import LabsPage from '../pages/LabsPage';
 
 describe('实验室画廊', () => {
+  it('面包屑只链接上级页面，并标记当前位置', () => {
+    const gallery = renderToStaticMarkup(<LabHeader home title="实验室" />);
+    expect(gallery).toContain('href="/">首页</a>');
+    expect(gallery).toContain('aria-current="page">实验室</li>');
+    expect(gallery).not.toContain('href="/labs"');
+    const detail = renderToStaticMarkup(<LabHeader title="冲突对比" />);
+    expect(detail).toContain('href="/labs">实验室</a>');
+    expect(detail).toContain('aria-current="page">冲突对比</li>');
+  });
+
   it('以网格画廊展示全部实验并为每项提供装饰封面', () => {
     const html = renderToStaticMarkup(<LabsPage />);
     expect(html).toContain('labs-gallery-page');

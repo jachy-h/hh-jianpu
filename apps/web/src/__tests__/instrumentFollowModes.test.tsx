@@ -19,11 +19,11 @@ function scoreOf(source: string) {
 }
 
 describe('乐器跟谱四模式界面', () => {
-  it('页面提供试听、练习、定调、跟练四个模式并默认停在试听', () => {
+  it('页面提供试听、测音、定调、跟练四个模式并默认停在试听', () => {
     const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(InstrumentFollowPage)));
-    for (const label of ['试听', '练习', '定调', '跟练']) expect(html).toContain(label);
+    for (const label of ['试听', '测音', '定调', '跟练']) expect(html).toContain(label);
     expect(html).toContain('aria-pressed="true">试听');
-    expect(html).toContain('aria-pressed="false">练习');
+    expect(html).toContain('aria-pressed="false">测音');
     expect(html).toContain('aria-pressed="false">定调');
     expect(html).toContain('aria-pressed="false">跟练');
     expect(html).not.toContain('开启麦克风开始定调');
@@ -38,7 +38,7 @@ describe('乐器跟谱四模式界面', () => {
     expect(html).toContain('开启麦克风开始定调');
     expect(html).toContain('定调参考');
     expect(html).toContain('不读取也不显示预设调');
-    expect(html).toContain('不保存结果，也不改变试听、练习和跟练的调或指法');
+    expect(html).toContain('不保存结果，也不改变试听、测音和跟练的调或指法');
     expect(html).not.toContain('定调完成（仅本次显示）');
     expect(html).not.toContain('1=G');
     expect(html).not.toContain('八孔 G 调洞箫');
@@ -48,8 +48,8 @@ describe('乐器跟谱四模式界面', () => {
       instrument: 'harmonica',
     }));
     expect(harmonica).toContain('第 1 音 · 第 1 孔吹气');
-    expect(harmonica).toContain('第 1 孔吹气，不按推键');
-    expect(harmonica).toContain('12 孔半音阶口琴 · 参考吹吸孔位');
+    expect(harmonica).toContain('第 1 孔吹气');
+    expect(harmonica).toContain('十二孔口琴 · 参考吹吸孔位');
     expect(harmonica).not.toContain('C 调 · 十二孔半音阶口琴');
   });
 
@@ -60,7 +60,7 @@ describe('乐器跟谱四模式界面', () => {
     expect(html).toContain('完成测试');
     expect(html).toContain('本次已记录 0 个音');
     expect(html).toContain('口哨无需指法图');
-    expect(html).toContain('不改变试听、练习和跟练，也不做移调');
+    expect(html).toContain('不改变试听、测音和跟练，也不做移调');
     expect(html).not.toContain('音域测试完成（仅本次显示）');
     expect(html).not.toContain('参考预设');
     expect(html).not.toContain('1=');

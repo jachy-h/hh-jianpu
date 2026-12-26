@@ -1,3 +1,4 @@
+import { NATURAL_NOTES, TWELVE_HOLE_EXAMPLE } from '../utils/harmonicaFingering';
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -14,8 +15,8 @@ describe('口琴跟谱', () => {
   it('在十二孔的吹吸两行内标出按键音，并在升半音时点亮对应音符和推键', () => {
     const { frames } = prepareFollowScore(HARMONICA_EXAMPLE);
     const note = findFollowNote(frames, 2.2);
-    const html = renderToStaticMarkup(createElement(HarmonicaDiagram, { note, playing: true }));
-    const released = renderToStaticMarkup(createElement(HarmonicaDiagram, { note: null, playing: false }));
+    const html = renderToStaticMarkup(createElement(HarmonicaDiagram, { chromatic:true, note, playing: true }));
+    const released = renderToStaticMarkup(createElement(HarmonicaDiagram, { chromatic:true, note: null, playing: false }));
     expect(html.match(/<td>/g)).toHaveLength(24);
     expect(html.match(/class="harmonica-note"/g)).toHaveLength(24);
     expect(html).not.toContain('data-slide="false"');
@@ -85,4 +86,15 @@ describe('口琴跟谱', () => {
       expect(prepareFollowScore(source)).toMatchObject({ score: null, frames: [], error: expect.any(String) });
     }
   });
+});
+
+it('默认十二孔图仅显示吹吸，内置练习第 5 孔可直接演奏', () => {
+  const {frames}=prepareFollowScore(TWELVE_HOLE_EXAMPLE);
+  const note=findFollowNote(frames,0.1);
+  const html=renderToStaticMarkup(createElement(HarmonicaDiagram,{note,playing:true}));
+  expect(html).not.toContain('推键');
+  expect(html).not.toContain('半音阶');
+  expect(html).toContain('5 孔 吹');
+  expect(html.match(/<td>/g)).toHaveLength(24);
+  expect(frames.every(f=>!f.note || NATURAL_NOTES.has(f.note.midi))).toBe(true);
 });

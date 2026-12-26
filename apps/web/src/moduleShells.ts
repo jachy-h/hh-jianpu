@@ -1,4 +1,4 @@
-import { LAB_EXPERIMENTS } from './features/labs/gallery';
+import { categories, LAB_EXPERIMENTS } from './features/labs/gallery';
 import { LABS_BETA_LABEL, LABS_EXPERIMENT_NOTE } from './features/labs/config';
 import type { WebModuleId } from './appRoutes';
 
@@ -27,7 +27,7 @@ export function renderLabsGalleryShell(): string {
       `<a class="labs-item" href="${escapeHtml(experiment.path)}">`,
       `<div class="labs-cover labs-cover--${escapeHtml(experiment.cover)}" data-cover="${escapeHtml(experiment.cover)}" aria-hidden="true"></div>`,
       '<span class="labs-item-body">',
-      `<span class="labs-item-meta"><span>${escapeHtml(experiment.tag)}</span></span>`,
+      `<span class="labs-item-meta"><span class="labs-tag">${escapeHtml(categories[experiment.tag])}</span></span>`,
       `<span class="labs-title">${escapeHtml(experiment.title)}</span>`,
       `<span class="labs-description">${escapeHtml(experiment.description)}</span>`,
       '<span class="labs-item-footer"><span>进入实验</span><span class="labs-arrow" aria-hidden="true">↗</span></span>',
@@ -39,7 +39,7 @@ export function renderLabsGalleryShell(): string {
   return [
     '<main class="lab-shell labs-page labs-gallery-page">',
     '<header class="lab-page-heading">',
-    '<a class="lab-page-back" href="/">← 返回首页</a>',
+    '<nav aria-label="面包屑" class="lab-breadcrumb"><ol><li><a href="/">首页</a></li><li aria-current="page">实验室</li></ol></nav>',
     '<div class="lab-page-heading-row"><div><h1>实验室</h1><p>探索曲谱、音色和练习工具。</p></div></div>',
     '</header>',
     '<section class="labs-content lab-body">',
