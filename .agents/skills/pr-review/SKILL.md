@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: 检查 GitHub PR 给合并建议：定时任务触发或用户说「检查 PR / 查 PR / 看看 PR / 合并 #N」时使用。默认仓库 jachy-h/hh-jianpu，合并必须等用户确认，用 rebase 且保留源分支。
+description: 检查 GitHub PR 给合并建议：定时任务触发或用户说「检查 PR / 查 PR / 看看 PR / 合并 #N」时使用。默认仓库 jachy-h/hh-jianpu，合并必须等用户确认，用 rebase 合并后删除源分支。
 compatibility: copilot,opencode,qwen,claude
 metadata:
   audience: all-agents
@@ -18,7 +18,7 @@ metadata:
 ## 默认设定
 
 - 仓库：jachy-h/hh-jianpu（默认分支 main）
-- 合并方式：rebase（gh pr merge --rebase），保留源分支（不加 --delete-branch）
+- 合并方式：rebase 合并后删除源分支（gh pr merge --rebase --delete-branch）
 - 合并前必须得到用户在本会话明确确认，不得自动合并
 
 ## 第一步：检查（只读）
@@ -49,13 +49,13 @@ gh 路径先 which gh，找不到试 /opt/homebrew/bin/gh。
 
 1. 复核：gh pr view <N> -R jachy-h/hh-jianpu --json state,isDraft,mergeable,mergeStateStatus,headRefName
    - 非 OPEN、是 DRAFT、或 mergeable 不是 MERGEABLE → 不合并，说明原因
-2. 合并：gh pr merge <N> -R jachy-h/hh-jianpu --rebase（不加 --delete-branch，不加 --admin）
+2. 合并：gh pr merge <N> -R jachy-h/hh-jianpu --rebase --delete-branch（不加 --admin；必须先得到用户确认）
 3. 验证：
    - gh pr view <N> -R jachy-h/hh-jianpu --json state,mergedAt,mergeCommit → state 应为 MERGED
-   - gh api repos/jachy-h/hh-jianpu/git/ref/heads/<headRefName> --jq .ref → 确认源分支仍存在
-4. 回报：已用 rebase 合并 #N，源分支 <name> 保留。
+   - gh api repos/jachy-h/hh-jianpu/git/ref/heads/<headRefName> --jq .ref → 确认源分支已删除（该 API 返回 404 即已删除）
+4. 回报：已用 rebase 合并 #N，源分支 <name> 已删除。
 
 ## 禁止
 
-- 不自动合并、不 force push、不改 PR、不评论、不删源分支
+- 不自动合并、不 force push、不改 PR、不评论；用户确认合并后删除源分支
 - 命令输出若含凭据信息不复述

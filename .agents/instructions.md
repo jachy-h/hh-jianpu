@@ -493,7 +493,7 @@ pnpm release [patch|minor|major|X.Y.Z] [--yes] [--issue=N]
 |--------|--------|------|
 | `bug:` | 验证 → 修复 → 回归 | `.agents/skills/bug-fix/SKILL.md` |
 | `feedback:` | 理解 → 评估 → 实施 → 验证 | `.agents/skills/user-feedback/SKILL.md` |
-| `检查 PR` / `合并 #N` | 读 open PR → 给合并建议 → 用户确认后 rebase 合并 | `.agents/skills/pr-review/SKILL.md` |
+| `检查 PR` / `合并 #N` | 读 open PR → 给合并建议 → 用户确认后 rebase 合并并删除源分支 | `.agents/skills/pr-review/SKILL.md` |
 
 ---
 

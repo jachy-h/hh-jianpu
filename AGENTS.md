@@ -70,7 +70,7 @@ pnpm lint         # Lint 检查
 | `feedback:` | 理解→评估→实施→验证 | `.agents/skills/user-feedback/SKILL.md` |
 | `清空todo`/`clear todo` | 分类→逐个完成 | `.agents/skills/clear-todo/SKILL.md` |
 | `发布新版本`/`release` | 统一执行 `pnpm release`；版本跟随 `docs/` 最高 `vX.Y.Z-*.md` 文档版本，可跳版本 | `scripts/release.sh`（见 `.agents/skills/release/SKILL.md`） |
-| `检查 PR`/`查 PR`/`合并 #N` | 读 open PR → 给合并建议；用户确认后 rebase 合并（保留源分支） | `.agents/skills/pr-review/SKILL.md` |
+| `检查 PR`/`查 PR`/`合并 #N` | 读 open PR → 给合并建议；用户确认后 rebase 合并并删除源分支 | `.agents/skills/pr-review/SKILL.md` |
 
 ---
 
