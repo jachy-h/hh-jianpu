@@ -355,7 +355,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                 ) : null}
           >
             <div className="grid gap-5">
-          <fieldset>
+          <fieldset hidden>
               <legend className="mb-2 text-sm font-semibold">{STAFF_SHEET_COPY.label}</legend>
               <div className="grid grid-cols-3 gap-2">
                 {(['jianpu', 'staff', 'both'] as const).map(mode => (

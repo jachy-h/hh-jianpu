@@ -1,0 +1,116 @@
+import React, { useEffect, useRef, useState } from 'react';
+import type { KeyName, ScoreLayout } from '@hh-jianpu/core';
+import Select from '../ui/Select';
+import { Badge, Button } from '../ui/shadcn';
+import { usePitchMicrophone } from './usePitchMicrophone';
+import { basePitch, describePitch } from '../../utils/followOctave';
+import { formatFollowPitch } from '../../utils/instrumentFollow';
+import type { FollowInstrumentKind } from '../../utils/followInstruments';
+
+export function rangeOverlay(skipped: ReadonlySet<number>) {
+  if (!skipped.size) return undefined;
+  return (layout: ScoreLayout) => layout.allNotes.filter(n => n.voiceId !== 'lower' && skipped.has(n.index))
+    .map(n => <g key={n.index} pointerEvents="none"><title>超出音域或无对应孔位，不计分</title>
+      <rect x={n.x-11} y={n.y-15} width={22} height={30} rx={5} stroke="#cc650a" fill="#f59e0b" fillOpacity={0.18}/>
+    </g>);
+}
+
+type Props = { instrument: FollowInstrumentKind; tone: KeyName; offset: number;
+  min: number; max: number; stop: () => void; apply: (value: number) => void };
+
+export function OctaveControl({ instrument, tone, offset, min, max, stop, apply }: Props) {
+  const base = basePitch(tone);
+  const options = [-1,0,1,2,3].filter(v => instrument === 'whistle' ? Math.abs(v) <= 1 :
+    base + v*12 >= min && base + v*12 <= max);
+  const [draft, setDraft] = useState(offset);
+  const [message, setMessage] = useState('');
+  const stable = useRef({ start: 0, midi: -1 });
+  const audio = useRef<AudioContext | null>(null);
+  const pitch = base + 12*draft;
+  const mic = usePitchMicrophone({ settleFrames: 4, maxFrequency: 2400, onFrame: ({ midi }) => {
+    const now = performance.now();
+    if (midi === null || Math.abs(midi - Math.round(midi)) > 0.35) {
+      stable.current.midi = -1;
+      setMessage('请持续吹奏一个稳定的中音 1');
+      return;
+    }
+    const note = Math.round(midi);
+    if (note !== stable.current.midi) stable.current = { start: now, midi: note };
+    const elapsed = now - stable.current.start;
+    const label = formatFollowPitch(note) + ' · ' + (440 * 2 ** ((midi-69)/12)).toFixed(1) + ' Hz';
+    if (elapsed < 950) {
+      setMessage(label + ' · 保持 ' + Math.floor(elapsed/9.5) + '%');
+      return;
+    }
+    mic.stop();
+    const value = (note-base)/12;
+    if (!options.includes(value)) {
+      setDraft(offset);
+      setMessage('检测到 ' + label + '，请核对调号和音域后重吹 ' + tone + '。');
+      return;
+    }
+    setDraft(value);
+    setMessage('检测到 ' + label + (value === offset ? '，与当前设置一致。' : '，请确认。'));
+  }});
+  const active = mic.state === 'opening' || mic.state === 'listening';
+  useEffect(() => {
+    const quiet = () => {
+      void audio.current?.close();
+      audio.current = null;
+    };
+    window.addEventListener('follow:pause-input', quiet);
+    return () => {
+      window.removeEventListener('follow:pause-input', quiet);
+      quiet();
+    };
+  }, []);
+  function silence() {
+    stop();
+    window.dispatchEvent(new Event('follow:pause-input'));
+  }
+  function listen() {
+    silence();
+    try {
+      const ctx = new AudioContext();
+      audio.current = ctx;
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), t = ctx.currentTime;
+      osc.frequency.value = 440 * 2 ** ((pitch-69)/12);
+      gain.gain.setValueAtTime(0,t).linearRampToValueAtTime(0.12,t+0.03).linearRampToValueAtTime(0,t+1);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(); osc.stop(t+1);
+    } catch { setMessage('无法试听，请检查音频设备。'); }
+  }
+  function save() {
+    silence();
+    try { localStorage.setItem('follow.octave.' + instrument, String(draft)); }
+    catch { window.alert('浏览器无法保存设置，本次使用仍然有效。'); }
+    apply(draft);
+  }
+  const selectId = React.useId();
+  const choices = options.map(value => ({
+    value: String(value), label: describePitch(base + value * 12, instrument), disabled: false,
+  }));
+  if (!options.includes(draft)) {
+    choices.unshift({ value: String(draft), label: formatFollowPitch(pitch) + ' · 超出音域', disabled: true });
+  }
+  return <div className="octave-control">
+    <div className="octave-field">
+      <label htmlFor={selectId} className="instrument-field-label">中音 1</label>
+      <Select id={selectId} ariaLabel="中音 1" value={String(draft)} disabled={active}
+        options={choices} onChange={value => { setDraft(Number(value)); setMessage(''); }} />
+    </div>
+    <Button variant="outline" type="button" disabled={active} onClick={listen}>试听中音 1</Button>
+    <Button variant="outline" type="button" disabled={active} onClick={() => {
+      silence(); stable.current.midi = -1; setDraft(offset);
+      setMessage('请吹奏你习惯的中音 1，保持约一秒。'); void mic.start();
+    }}>吹奏校准</Button>
+    <Badge>当前音域 {formatFollowPitch(min)}–{formatFollowPitch(max)} · {offset > 0 ? '+' : ''}{offset} 八度</Badge>
+    {offset !== 0 && !active && <Button variant="ghost" type="button" onClick={() => { setDraft(0); setMessage(''); }}>恢复默认</Button>}
+    {(message || mic.error || draft !== offset || active) && <div className="octave-confirm hh-panel-enter" role="status">
+      {mic.error || message}
+      {draft !== offset && !active && <> 应用后本轮练习将重新开始。
+        <Button type="button" variant="default" onClick={save}>确认使用 {formatFollowPitch(pitch)}</Button></>}
+      <Button type="button" variant="ghost" onClick={() => { void audio.current?.close(); audio.current = null; mic.stop(); setMessage(''); setDraft(offset); }}>取消</Button>
+    </div>}
+  </div>;
+}

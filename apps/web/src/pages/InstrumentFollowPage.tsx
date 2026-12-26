@@ -1,6 +1,7 @@
+import { NATURAL_NOTES } from '../utils/harmonicaFingering';
 import { LabHeader } from '../components/Labs/LabHeader';
-import { Button } from '../components/ui/shadcn';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Badge, Button } from '../components/ui/shadcn';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Player } from '../adapters/audio/synth';
 import ScoreView from '../components/ScoreView/ScoreView';
 import Select from '../components/ui/Select';
@@ -9,16 +10,18 @@ import { loadMyScores, loadMyScoresForPreview } from '../services/myScores';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { TIMBRE_CATALOG } from '../services/timbres';
 import { beginProductTask, finishProductTask } from '../services/productAnalytics';
+import { FollowSetup, type FollowSettings } from '../components/InstrumentFollow/FollowSetup';
+import { createFollowTimeline } from '../utils/instrumentFollow';
 import { InstrumentPractice } from '../components/InstrumentFollow/InstrumentPractice';
 import { InstrumentCalibration } from '../components/InstrumentFollow/InstrumentCalibration';
 import { InstrumentScoreFollow } from '../components/InstrumentFollow/InstrumentScoreFollow';
 import { WhistleRangeTest } from '../components/InstrumentFollow/WhistleRangeTest';
-import { PracticeNoteGrid } from '../components/InstrumentFollow/PracticeNoteGrid';
 import { InstrumentDiagramCard } from '../components/InstrumentFollow/InstrumentDiagramCard';
 import { findFollowNote, prepareFollowScore, type FollowNote } from '../utils/instrumentFollow';
-import { createScoreFollowSteps } from '../utils/instrumentScoreFollow';
+import { octavePlan, savedOctave } from '../utils/followOctave';
+import { OctaveControl, rangeOverlay } from '../components/InstrumentFollow/OctaveControl';
 import { INSTRUMENT_FOLLOW_MODE_LABELS } from '../utils/instrumentFollowConfig';
-import { TUNING_PRACTICE, type PracticeResult, type PracticeResults } from '../utils/instrumentPractice';
+import { createTuningPractice } from '../utils/instrumentPractice';
 import {
   FOLLOW_INSTRUMENTS, FOLLOW_TUNINGS, formatFollowTuningDetail, getDefaultFollowTuning, getFollowInstrument, getFollowTunings, getFollowTuning,
   type FollowInstrumentKind, type FollowTuningId,
@@ -40,17 +43,6 @@ const EXAMPLES = Object.fromEntries(FOLLOW_TUNINGS.map(tuning => [
 type AuditionState = 'idle' | 'preparing' | 'playing' | 'error';
 type FollowMode = 'audition' | 'practice' | 'calibrate' | 'follow';
 const FOLLOW_MODE_ORDER: readonly FollowMode[] = ['audition', 'practice', 'calibrate', 'follow'];
-
-interface PracticeProgress {
-  readonly selected: Partial<Record<FollowTuningId, number>>;
-  readonly results: Record<FollowTuningId, PracticeResults>;
-}
-
-// 保留同一页面会话内的成绩，浏览器刷新时重新初始化。
-let practiceMemory: PracticeProgress = {
-  selected: {},
-  results: { 'harmonica-c': {}, 'xiao-g': {}, 'dizi-small-g': {}, 'whistle-c': {} },
-};
 
 export const InstrumentClassroomTool: React.FC<{
   readonly initialInstrument?: FollowInstrumentKind;
@@ -83,11 +75,28 @@ export const InstrumentClassroomTool: React.FC<{
     ?? LIBRARY_SCORES.find(score => score.id === selectedId);
   const source = selected?.source;
   const chosen = useMemo(() => source === undefined ? null : prepareFollowScore(source), [source]);
-  const { score, frames } = chosen?.score ? chosen : example.data;
+  const original = chosen?.score ? chosen : example.data;
   const [mode, setMode] = useState<FollowMode>('audition');
-  const [practiceProgress, setPracticeProgress] = useState(practiceMemory);
-  const practice = TUNING_PRACTICE[tuningId];
-  const practiceTarget = practice.notes.find(item => item.midi === practiceProgress.selected[tuningId]) ?? practice.notes[0];
+  const [offsets, setOffsets] = useState<Partial<Record<FollowInstrumentKind, number>>>({});
+  const offset = offsets[instrument] ?? savedOctave(instrument);
+  const practice = useMemo(() => createTuningPractice(tuningId, offset), [tuningId, offset]);
+  const min = practice.notes[0].midi;
+  const max = practice.notes[practice.notes.length - 1].midi;
+  const fixed = instrument === 'harmonica' && !chosen?.score;
+  const [setup, setSetup] = useState(false);
+  const [settings,setSettings] = useState<FollowSettings | null>(null);
+  const [session,setSession] = useState(0);
+  const playable = instrument === 'harmonica' ? NATURAL_NOTES : undefined;
+  const plan = useMemo(() => {
+    const key = settings?.key;
+    const sheet = original.score;
+    if (!key || !sheet || fixed || sheet.metadata.key === key)
+      return octavePlan(sheet, original.frames, offset, fixed, min, max, playable);
+    const transposed = { ...sheet, metadata: { ...sheet.metadata, key } };
+    return octavePlan(transposed, createFollowTimeline(transposed), offset, false, min, max, playable);
+  }, [original, offset, fixed, min, max, settings, playable]);
+  const { score, frames } = plan;
+  const followSteps = plan.steps;
   const practicing = mode === 'practice';
   const calibrating = mode === 'calibrate';
   const following = mode === 'follow';
@@ -95,30 +104,8 @@ export const InstrumentClassroomTool: React.FC<{
   // 定调不读取预设调；口哨没有固定调，其他模式也不显示选择调。
   const showTuning = mode !== 'calibrate' && instrument !== 'whistle';
   const sheetTitle = chosen?.score ? selected?.title : example.title;
-  const followSteps = useMemo(() => {
-    if (!score) return [];
-    try {
-      return createScoreFollowSteps(score);
-    } catch {
-      return [];
-    }
-  }, [score]);
 
-  useLayoutEffect(() => {
-    practiceMemory = practiceProgress;
-  }, [practiceProgress]);
 
-  const handlePracticeResult = useCallback((midi: number, result: PracticeResult) => {
-    setPracticeProgress(previous => {
-      const tuningResults = previous.results[tuningId];
-      const saved = tuningResults[midi];
-      if (saved?.grade === result.grade && saved.cents === result.cents) return previous;
-      return {
-        ...previous,
-        results: { ...previous.results, [tuningId]: { ...tuningResults, [midi]: result } },
-      };
-    });
-  }, [tuningId]);
   const [state, setState] = useState<AuditionState>('idle');
   const [note, setNote] = useState<FollowNote | null>(null);
   const playerRef = useRef<Player>();
@@ -180,12 +167,13 @@ export const InstrumentClassroomTool: React.FC<{
 
   const handlePlay = async () => {
     if (!score) return;
+    window.dispatchEvent(new Event('follow:pause-input'));
     const attempt = trackProductUsage ? beginProductTask('play') : undefined;
     const request = ++generation.current;
     try {
       const player = playerRef.current ??= instrument === 'harmonica'
         ? new Player({ instruments: TIMBRE_CATALOG.map(({ voice }) => voice), instrumentId: 'harmonica-c' }) : new Player();
-      player.loadScore(score);
+      player.loadScore(plan.playback ?? score);
       player.setMetronomeEnabled(false);
       player.setVoiceMuted('lower', true);
       setState('preparing');
@@ -237,13 +225,14 @@ export const InstrumentClassroomTool: React.FC<{
   };
 
   const busy = state === 'preparing' || state === 'playing';
-  const activeNote = practicing ? practiceTarget : note;
+  const activeNote = note;
   const handleMode = (next: FollowMode) => {
     if (mode === next) return;
     handleStop();
+    setSettings(null);
     setMode(next);
   };
-  const diagramKey = `${tuningId}:${selectedId}`;
+  const diagramKey = `${offset}:${tuningId}:${selectedId}`;
   const sheetStatus = state === 'preparing' ? '正在准备试听…' : state === 'playing' ? '正在播放' : '';
 
   return (
@@ -260,15 +249,15 @@ export const InstrumentClassroomTool: React.FC<{
                   </Button>
                 ))}
               </div>
-              <div className="instrument-layout-controls" role="group" aria-label="跟谱布局">
+              {!practicing && <div className="instrument-layout-controls" role="group" aria-label="跟谱布局">
                 <Button variant={!sideBySide ? 'default' : 'ghost'} type="button" aria-pressed={!sideBySide} onClick={() => setSideBySide(false)}>上下布局</Button>
                 <Button variant={sideBySide ? 'default' : 'ghost'} type="button" aria-pressed={sideBySide} onClick={() => setSideBySide(true)}>左右布局</Button>
-              </div>
+              </div>}
             </div>
 
-            <div className="instrument-control-grid" data-practice={practicing || calibrating}
+            {!practicing && <div className="instrument-control-grid" data-practice={calibrating}
               data-follow={following} data-whistle={instrument === 'whistle'} data-mode={mode}>
-              <div className="instrument-field instrument-field-instrument">
+              {!following && <div className="instrument-field instrument-field-instrument">
                 <span className="instrument-field-label" id="instrument-select-label">选择乐器</span>
                 <div className="instrument-instrument-options" role="group" aria-labelledby="instrument-select-label">
                   {FOLLOW_INSTRUMENTS.map(item => (
@@ -279,8 +268,8 @@ export const InstrumentClassroomTool: React.FC<{
                     </button>
                   ))}
                 </div>
-              </div>
-              {showTuning && <div className="instrument-field instrument-field-tuning">
+              </div>}
+              {!following && showTuning && <div className="instrument-field instrument-field-tuning">
                 <label htmlFor="instrument-tuning-select">选择调</label>
                 <Select
                   id="instrument-tuning-select"
@@ -302,11 +291,22 @@ export const InstrumentClassroomTool: React.FC<{
                   options={scoreOptions}
                   onChange={value => {
                     handleStop();
+                    setSettings(null);
                     setSelectedId(value);
                   }}
                 />
               </div>}
-            </div>
+            </div>}
+            {mode === 'audition' && <OctaveControl key={diagramKey + mode} instrument={instrument}
+              tone={showScoreSelect && score ? score.metadata.key : practice.key}
+              offset={offset} min={min} max={max} stop={handleStop}
+              apply={value => {
+                handleStop();
+                setOffsets(old => ({ ...old, [instrument]: value }));
+              }} />}
+            {showScoreSelect && (!following || settings) && plan.total > 0 &&
+              <p className={plan.skipped.size ? "octave-warning" : "instrument-field-note"} role="status"><Badge>可演奏 {plan.steps.length} / {plan.total}</Badge>{plan.skipped.size > 0 && <> · 橙色标记的 {plan.total - plan.steps.length} 个音符超出音域或没有对应孔位，跟练时跳过，不计分。</>}
+                {!plan.steps.length && '请调整八度或调号。'}</p>}
           </div>
 
           {mode !== 'practice' && mode !== 'calibrate' && <div className="instrument-follow-notices">
@@ -315,27 +315,16 @@ export const InstrumentClassroomTool: React.FC<{
             {state === 'error' && <p role="alert">试听未开始，请检查音频或网络后重试。</p>}
           </div>}
 
+          {setup && <FollowSetup initial={settings ?? {instrument,key:score?.metadata.key ?? tuning.key}}
+            builtIn={!chosen?.score} close={()=>setSetup(false)} start={value=>{
+              handleInstrument(value.instrument);
+              setSettings(value);
+              setSession(n=>n+1);
+              setSetup(false);
+            }}/>}
           <div className="instrument-workspace" data-mode={mode} data-instrument={instrument}
             data-layout={sideBySide ? 'side-by-side' : 'stacked'}>
-            {practicing && <>
-              <InstrumentPractice key={tuningId} instrument={instrument} target={practiceTarget}
-                instrumentKey={practice.key} onResult={handlePracticeResult} />
-              <PracticeNoteGrid groups={practice.groups} activeMidi={practiceTarget.midi} results={practiceProgress.results[tuningId]}
-                onSelect={midi => setPracticeProgress(previous => ({
-                  ...previous, selected: { ...previous.selected, [tuningId]: midi },
-                }))} />
-              <InstrumentDiagramCard
-                key={`practice:${diagramKey}`}
-                titleId="instrument-diagram-title"
-                instrument={instrument}
-                tuning={tuning}
-                title={instrumentConfig.cardTitle}
-                note={activeNote}
-                playing={state === 'playing'}
-                busy={busy || practicing}
-                practicing
-              />
-            </>}
+            {practicing && <InstrumentPractice />}
 
             {mode === 'audition' && <>
               <section className="instrument-follow-sheet instrument-stage instrument-audition-sheet" aria-labelledby="instrument-follow-title">
@@ -351,10 +340,10 @@ export const InstrumentClassroomTool: React.FC<{
                   </div>
                 </div>
                 {score && <div className="instrument-follow-score">
-                  <ScoreView key={diagramKey} score={score} currentNoteIndex={note?.index ?? -1} measuresPerLine={2} compactHeader isPlaying={state === 'playing'} followResumeDelayMs={1800} />
+                  <ScoreView notationOverlay={rangeOverlay(plan.skipped)} key={diagramKey} score={score} currentNoteIndex={note?.index ?? -1} measuresPerLine={2} compactHeader isPlaying={state === 'playing'} followResumeDelayMs={1800} />
                 </div>}
               </section>
-              <InstrumentDiagramCard
+              <InstrumentDiagramCard offset={offset}
                 key={`audition:${diagramKey}`}
                 titleId="instrument-diagram-title"
                 instrument={instrument}
@@ -375,7 +364,9 @@ export const InstrumentClassroomTool: React.FC<{
 
             {mode === 'follow' && (
               <InstrumentScoreFollow
-                key={`${instrument}:${tuningId}:${selectedId}`}
+                key={diagramKey + ':' + session} offset={offset} skipped={plan.skipped}
+                onSetup={()=>setSetup(true)} autoStart={Boolean(settings)}
+                summary={settings ? instrumentConfig.shortLabel+' · '+settings.key+' 调' : undefined}
                 score={score}
                 steps={followSteps}
                 instrument={instrument}

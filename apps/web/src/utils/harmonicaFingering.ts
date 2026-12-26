@@ -27,3 +27,23 @@ export const HARMONICA_EXAMPLE = `标题：认识第 5 孔
 拍号：4/4
 速度：72
 Q 1' 2' #2' 0 | 3' 4' #4' 0 ||`;
+
+// 三组自然音，第一、五、九孔吹气分别为 C4、C5、C6。
+export const NATURAL_HOLES = [
+  [60,62], [64,65], [67,69], [72,71],
+  [72,74], [76,77], [79,81], [84,83],
+  [84,86], [88,89], [91,93], [96,95],
+] as const;
+export const NATURAL_NOTES = new Set<number>(NATURAL_HOLES.flat());
+export function naturalHole(midi: number) {
+  for (let i = NATURAL_HOLES.length - 1; i >= 0; i--) {
+    if (NATURAL_HOLES[i][0] === midi) return {hole:i+1, breath:'blow', slide:false};
+    if (NATURAL_HOLES[i][1] === midi) return {hole:i+1, breath:'draw', slide:false};
+  }
+  return null;
+}
+export const TWELVE_HOLE_EXAMPLE = `标题：认识第 5 孔
+调号：C
+拍号：4/4
+速度：72
+Q 1' 2' 1' 0 | 2' 1' 2' 0 ||`;

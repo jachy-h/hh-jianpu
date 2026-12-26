@@ -16,6 +16,7 @@ function describeHoles({ openHoles, halfHoles }: DiziFingering): string {
 }
 
 interface DiziDiagramProps {
+  readonly offset?: number;
   readonly note: FollowPitch | null;
   readonly playing: boolean;
   readonly busy: boolean;
@@ -23,9 +24,9 @@ interface DiziDiagramProps {
   readonly tuning: FollowTuning;
 }
 
-export const DiziDiagram: FC<DiziDiagramProps> = ({ note, playing, busy, practicing = false, tuning }) => {
+export const DiziDiagram: FC<DiziDiagramProps> = ({ note, playing, busy, practicing = false, offset = 0, tuning }) => {
   const [previewMidi, setPreviewMidi] = useState(62);
-  const previewGroups = useMemo(() => createPreviewGroups(tuning.key, DIZI_PREVIEW_NOTES), [tuning.key]);
+  const previewGroups = useMemo(() => createPreviewGroups(tuning.key, DIZI_PREVIEW_NOTES, offset), [tuning.key, offset]);
   const previewNotation = useMemo(
     () => new Map(previewGroups.flatMap(group => group.notes.map(({ midi, notation }) => [midi, notation]))),
     [previewGroups],

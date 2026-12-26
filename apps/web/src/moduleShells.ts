@@ -39,7 +39,7 @@ export function renderLabsGalleryShell(): string {
   return [
     '<main class="lab-shell labs-page labs-gallery-page">',
     '<header class="lab-page-heading">',
-    '<a class="lab-page-back" href="/">← 返回首页</a>',
+    '<nav aria-label="面包屑" class="lab-breadcrumb"><ol><li><a href="/">首页</a></li><li aria-current="page">实验室</li></ol></nav>',
     '<div class="lab-page-heading-row"><div><h1>实验室</h1><p>探索曲谱、音色和练习工具。</p></div></div>',
     '</header>',
     '<section class="labs-content lab-body">',

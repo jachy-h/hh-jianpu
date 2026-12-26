@@ -62,13 +62,13 @@ describe('乐器跟谱音准练习', () => {
 
   it('按乐器调性覆盖练习目标，标出洞箫扩展高音', () => {
     const lists = TUNING_PRACTICE;
-    expect(lists['harmonica-c'].notes.map(note => note.midi)).toEqual(Array.from({ length: 39 }, (_, index) => 60 + index));
+    expect(lists['harmonica-c'].notes.map(note => note.midi)).toEqual(Array.from({ length: 37 }, (_, i) => 60 + i).filter(n => [0,2,4,5,7,9,11].includes(n%12)));
     expect(lists['xiao-g'].notes.map(note => note.midi)).toEqual(Array.from({ length: 37 }, (_, index) => 62 + index));
     expect(lists['dizi-small-g'].notes.map(note => note.midi)).toEqual(Array.from({ length: 25 }, (_, index) => 62 + index));
     expect(lists['xiao-g'].groups.filter(group => group.extended).flatMap(group => group.notes.map(note => note.midi)))
       .toEqual([92, 93, 94, 95, 96, 97, 98]);
     expect(lists['xiao-g'].notes[0].notation).toMatchObject({ octave: -1, pitch: 5 });
-    expect(lists['harmonica-c'].notes[38].notation).toMatchObject({ octave: 3, pitch: 2 });
+    expect(lists['harmonica-c'].notes[21].notation).toMatchObject({ octave: 3, pitch: 1 });
   });
 
   it('口哨练习音表使用参考音域，错音时不套用其他乐器的孔位提示', () => {
