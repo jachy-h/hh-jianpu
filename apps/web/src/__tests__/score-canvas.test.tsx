@@ -107,3 +107,18 @@ describe('时值排版播放小猫画布', () => {
     expect(render(true).match(expectedPitchPath)?.[1]).toBe(baseline);
   });
 });
+
+it('民乐标记整组位于唱名上方，保留叠放顺序和顶部留白', () => {
+  const score = parse("Q 5'/{推弓}{一指,10,-20,120,30}6/ 2 3 4 |").score!;
+  const html = renderToStaticMarkup(
+    <TimeScoreView score={score} currentNoteIndex={-1} width={800} layoutMode="time" noteFontSize={24}
+      annotations={{ solfege: true, rhythm: false }} />,
+  );
+  const baseline = Number(/<text [^>]*y="([^"]+)"[^>]*class="solfege-syllable"[^>]*>sol<\/text>/.exec(html)?.[1]);
+  const marks = Array.from(html.matchAll(/translate\([^ ]+ ([^)]+)\) rotate\([^)]+\)"[^>]*>(推弓|一指)<\/text>/g),
+    match => Number(match[1]));
+  expect(marks).toHaveLength(2);
+  expect(marks[1]).toBeGreaterThan(0);
+  expect(marks[1]).toBeLessThan(marks[0]);
+  expect(marks[0]).toBeLessThan(baseline - 16);
+});

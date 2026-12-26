@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { createNoteMetrics } from '@hh-jianpu/core';
 import type { PlaybackPosition, Score, ScoreLayout } from '@hh-jianpu/core';
-import { activeRhythmBeat, createRhythmMeasures, rhythmBallPosition, rhythmBeatDrawing, solfegeLabel, SOLFEGE_ROW_STEP } from './annotations';
+import { activeRhythmBeat, createRhythmMeasures, rhythmBallPosition, rhythmBeatDrawing, solfegeLabel, solfegeBaseline, SOLFEGE_ROW_STEP } from './annotations';
 import type { RhythmBeat } from './annotations';
-import { SOLFEGE_ACTIVE_STROKE, SOLFEGE_FONT_SIZE, SOLFEGE_FONT_WEIGHT, SOLFEGE_LIFT, SOLFEGE_GAP, SOLFEGE_MIN_SIZE, syllableInk } from './config';
+import { SOLFEGE_ACTIVE_STROKE, SOLFEGE_FONT_SIZE, SOLFEGE_FONT_WEIGHT, SOLFEGE_GAP, SOLFEGE_MIN_SIZE, syllableInk } from './config';
 import './annotations.css';
 
 const RhythmBeatShape: React.FC<{ readonly beat: RhythmBeat }> = ({ beat }) => {
@@ -58,28 +58,20 @@ export const ScoreAnnotations: React.FC<ScoreAnnotationsProps> = ({
   const labels = useMemo(() => {
     if (!showSolfege) return [];
     const normal = createNoteMetrics(noteFontSize);
-    const grace = createNoteMetrics(Math.max(10, noteFontSize - 6));
     // 同一谱行内跨小节对齐，联谱的上下声部分别计算基线。
     return layout.lines.flatMap(line => [line.measures, line.secondaryMeasures ?? []].flatMap(row => {
-      const notes = row.flatMap(measure => measure.notes.flatMap(({ note, index, x, y, compact }) => {
+      const notes = row.flatMap(measure => measure.notes.flatMap(({ note, index, x, compact }) => {
         if (note.type !== 'note') return [];
         const label = solfegeLabel(note);
         if (!label) return [];
-        const metrics = note.isGrace ? grace : compact ? createNoteMetrics(compact.fontSize) : normal;
-        const octave = metrics.octaveDot;
-        const top = Math.max(metrics.glyphTop,
-          note.octave > 0 ? octave.upOffset + (note.octave - 1) * octave.step + octave.radius : 0,
-          note.trillType ? metrics.trill.topOffset : 0,
-          note.articulation === 'staccatissimo' ? metrics.articulation.topOffset : 0);
         return [{
           index, label,
           raised: compact?.raisedLabel,
           x: x + (note.isGrace ? normal.grace.offsetX : 0),
-          top: y + (note.isGrace ? normal.grace.offsetY : 0) - top,
         }];
       }));
       if (!notes.length) return [];
-      const baseline = Math.min(...notes.map(item => item.top)) - 3 - SOLFEGE_LIFT;
+      const baseline = solfegeBaseline(row, noteFontSize);
       let size = SOLFEGE_FONT_SIZE;
       for (let i = 1; i < notes.length; i++) {
         const a = notes[i - 1];

@@ -103,7 +103,7 @@ const EditorPage: React.FC = () => {
     view: 'read' | 'edit';
     animate: boolean;
   }>({ view: openEditor ? 'edit' : 'read', animate: false });
-  const { routeStatus, communityTags, communityTitle, handleRouteRetry } = useEditorScoreRoute();
+  const { routeStatus, communityTags, communityTitle, handleRouteRetry } = useEditorScoreRoute(useStore.getState);
   const [mobileChromeVisible, setMobileChromeVisible] = useState(true);
   const [currentMeasure, setCurrentMeasure] = useState(0);
   const [followMode, setFollowMode] = useState<FollowMode>(loadFollowMode);
