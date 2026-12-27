@@ -72,6 +72,7 @@ describe('社区账号与统计 RPC 封装', () => {
     expect(rows).toEqual([{
       id: SCORE_ID, short_id: 'c_abc', title: '测试曲', version: 2,
       updated_at: '2026-12-19T10:00:00Z', tags: ['古风'], source_hash: 'a'.repeat(64),
+      parent_id: null, parent_short_id: null, parent_version: null,
     }]);
   });
 
@@ -372,12 +373,61 @@ describe('社区账号与统计 RPC 封装', () => {
       expected_id: null,
       expected_version: null,
       score_tags: ['古风'],
+      parent_id: null,
+      parent_version: null,
     });
 
     api.rpc.mockReturnValueOnce(rpcResponse(null, new Error('publish failed')));
     await expect(service.publishCommunityScore({
       title: '新谱', source: 'Q 1 2 3 4 |', tags: [], submissionId: SCORE_ID,
     })).rejects.toThrow('publish failed');
+  });
+
+  it('发布衍生谱携带来源参数，并更新同一社区曲谱版本', async () => {
+    const service = await import('../services/communityScores');
+    const published = {
+      status: 'published', id: SCORE_ID, short_id: 'c_abc', title: '新谱', version: 1,
+      updated_at: '2026-12-19T10:00:00Z', tags: [], source_hash: 'a'.repeat(64),
+      parent_id: SCORE_ID, parent_short_id: 'c_origin', parent_version: 2, owned: true,
+    };
+    api.rpc.mockReturnValueOnce(rpcResponse(published));
+    await service.publishCommunityScore({
+      title: '新谱', source: 'Q 1 2 3 4 |', tags: [], submissionId: SCORE_ID,
+      parent: { scoreId: SCORE_ID, version: 2 },
+    });
+    expect(api.rpc).toHaveBeenLastCalledWith('publish_community_score', {
+      score_title: '新谱',
+      score_source: 'Q 1 2 3 4 |',
+      submission_id: SCORE_ID,
+      expected_id: null,
+      expected_version: null,
+      score_tags: [],
+      parent_id: SCORE_ID,
+      parent_version: 2,
+    });
+
+    const updated = {
+      status: 'published', id: SCORE_ID, short_id: 'c_abc', title: '新谱 2', version: 3,
+      updated_at: '2026-12-20T10:00:00Z', tags: ['流行'], source_hash: 'b'.repeat(64),
+    };
+    api.rpc.mockReturnValueOnce(rpcResponse(updated));
+    await expect(service.updateCommunityScore({
+      scoreId: SCORE_ID, expectedVersion: 2, title: '新谱 2', source: 'Q 5 6 7 1 |',
+      tags: ['流行'], submissionId: SCORE_ID,
+    })).resolves.toEqual(updated);
+    expect(api.rpc).toHaveBeenLastCalledWith('update_my_community_score', {
+      target_id: SCORE_ID,
+      expected_version: 2,
+      score_title: '新谱 2',
+      score_source: 'Q 5 6 7 1 |',
+      submission_id: SCORE_ID,
+      score_tags: ['流行'],
+    });
+
+    await expect(service.updateCommunityScore({
+      scoreId: 'not-a-uuid', expectedVersion: 1, title: 'x', source: 'Q 1 |', tags: [], submissionId: SCORE_ID,
+    })).resolves.toEqual({ status: 'missing' });
+    expect(api.rpc).toHaveBeenCalledTimes(2);
   });
 
   it('按源码哈希查询社区曲谱并校验返回原文摘要', async () => {
@@ -392,7 +442,7 @@ describe('社区账号与统计 RPC 封装', () => {
     await expect(service.findCommunityScoreBySourceHash(hash)).resolves.toEqual(entry);
     expect(api.from).toHaveBeenCalledWith('community_score_feed');
     expect(query.select).toHaveBeenCalledWith(
-      'id,short_id,title,version,updated_at,source,nickname,tags,source_hash,created_at',
+      'id,short_id,title,version,updated_at,source,nickname,tags,source_hash,created_at,parent_id,parent_short_id,parent_version,parent_title',
     );
     expect(query.eq).toHaveBeenCalledWith('source_hash', hash);
 

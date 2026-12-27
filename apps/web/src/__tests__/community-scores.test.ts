@@ -114,8 +114,14 @@ describe('社区账号管理与练习分享接口解析', () => {
       null,
     ]);
     expect(parsed).toEqual([
-      { id: 'id-1', short_id: 'c_abc', title: '第一首', version: 2, updated_at: '2026-12-18T10:00:00Z', tags: ['古风'], source_hash: 'a'.repeat(64) },
-      { id: 'id-2', short_id: 'c_def', title: '第二首', version: 1, updated_at: '2026-12-17T10:00:00Z', tags: null, source_hash: '' },
+      {
+        id: 'id-1', short_id: 'c_abc', title: '第一首', version: 2, updated_at: '2026-12-18T10:00:00Z',
+        tags: ['古风'], source_hash: 'a'.repeat(64), parent_id: null, parent_short_id: null, parent_version: null,
+      },
+      {
+        id: 'id-2', short_id: 'c_def', title: '第二首', version: 1, updated_at: '2026-12-17T10:00:00Z',
+        tags: null, source_hash: '', parent_id: null, parent_short_id: null, parent_version: null,
+      },
     ]);
     expect(() => parseMyCommunityScoreRows(null)).toThrow();
   });

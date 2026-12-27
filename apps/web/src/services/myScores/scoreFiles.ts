@@ -1,5 +1,6 @@
 import { parse as parseJsonc, printParseErrorCode } from 'jsonc-parser';
 import type { ParseError } from 'jsonc-parser';
+import { normalizeScoreCommunityLink, type ScoreCommunityLink } from '../communityScoreLink';
 
 export interface MyScore {
   readonly id: string;
@@ -13,6 +14,8 @@ export interface MyScore {
   lastPracticedAt?: number;
   /** 累计练习遍数（播放或录音，一次播放会话计一遍）。 */
   practiceCount?: number;
+  /** 与社区曲谱的持久关联（发布者、订阅副本或本地衍生谱）；旧记录可缺省。 */
+  community?: ScoreCommunityLink;
 }
 
 /** 列表排序和“最新时间”展示都取编辑与练习中较晚的那个。 */
@@ -29,6 +32,7 @@ export function normalizeStoredScore(score: MyScore): MyScore {
     && Number.isFinite(score.lastPracticedAt) && score.lastPracticedAt > 0 ? score.lastPracticedAt : undefined;
   const practiceCount = typeof score.practiceCount === 'number'
     && Number.isFinite(score.practiceCount) && score.practiceCount > 0 ? Math.floor(score.practiceCount) : undefined;
+  const community = normalizeScoreCommunityLink(score.community);
   return {
     id: score.id,
     title: score.title,
@@ -38,6 +42,7 @@ export function normalizeStoredScore(score: MyScore): MyScore {
     ...(lastOpenedAt !== undefined ? { lastOpenedAt } : {}),
     ...(lastPracticedAt !== undefined ? { lastPracticedAt } : {}),
     ...(practiceCount !== undefined ? { practiceCount } : {}),
+    ...(community ? { community } : {}),
   };
 }
 
@@ -52,6 +57,7 @@ export function serializeScoreFile(score: MyScore): string {
     ...(score.lastOpenedAt !== undefined ? { lastOpenedAt: score.lastOpenedAt } : {}),
     ...(score.lastPracticedAt !== undefined ? { lastPracticedAt: score.lastPracticedAt } : {}),
     ...(score.practiceCount !== undefined ? { practiceCount: score.practiceCount } : {}),
+    ...(score.community ? { community: score.community } : {}),
   }, null, 2) + '\n';
 }
 
@@ -76,12 +82,14 @@ export function normalizeScoreFile(value: Record<string, unknown>, generateId: (
     ? value.lastPracticedAt : undefined;
   const practiceCount = typeof value.practiceCount === 'number' && Number.isFinite(value.practiceCount) && value.practiceCount > 0
     ? Math.floor(value.practiceCount) : undefined;
+  const community = normalizeScoreCommunityLink(value.community);
   const score = {
     id: value.id ?? generateId(), title, source,
     createdAt: value.createdAt ?? Date.now(), updatedAt: value.updatedAt ?? Date.now(),
     ...(lastOpenedAt !== undefined ? { lastOpenedAt } : {}),
     ...(lastPracticedAt !== undefined ? { lastPracticedAt } : {}),
     ...(practiceCount !== undefined ? { practiceCount } : {}),
+    ...(community ? { community } : {}),
   };
   if (!isBackupScore(score)) throw new Error('曲谱 ID 或时间戳格式不正确');
   return score;

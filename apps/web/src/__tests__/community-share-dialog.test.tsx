@@ -60,10 +60,14 @@ describe('分享曲谱弹窗', () => {
       expect('shareStepCard' in copy).toBe(false);
       expect(html).not.toContain(copy.switchAccount);
       expect(html).not.toContain('退出社区账号');
-      expect(copy.immutableNotice).toContain('不可修改');
+      expect(copy.immutableNotice).toContain('更新');
       expect(copy.immutableNotice).toContain('新的社区曲谱');
       expect('overwrite' in copy).toBe(false);
       expect('saveAs' in copy).toBe(false);
+      expect(copy.editConfirmBody).not.toContain('血缘');
+      expect(copy.editConfirmBody).not.toContain('自动跟随');
+      expect(copy.editConfirmBody).toContain('不会覆盖你的修改');
+      expect(copy.editConfirmBody).toContain('来源信息');
     } finally {
       vi.unstubAllGlobals();
     }

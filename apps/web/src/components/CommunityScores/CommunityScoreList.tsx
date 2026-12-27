@@ -203,6 +203,18 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
                 <p className="w-full truncate text-xs text-secondary">
                   {formatCommunitySharerName(entry.nickname)} · {formatCommunityDay(entry.updated_at)}
                 </p>
+                {(entry.parent_short_id || entry.parent_version) && (
+                  <Button
+                    variant="unstyled"
+                    size={null}
+                    type="button"
+                    disabled={!entry.parent_short_id}
+                    onClick={() => entry.parent_short_id && onOpen(entry.parent_short_id)}
+                    className="mt-0.5 w-full truncate text-left text-[11px] text-link transition-colors enabled:hover:underline disabled:text-secondary"
+                  >
+                    {copy.communityLineageLabel(entry.parent_title, entry.parent_short_id, entry.parent_version)}
+                  </Button>
+                )}
                 <div className="mt-1 flex items-center justify-between gap-2">
                   <CommunityTagList tags={entry.tags} />
                 </div>

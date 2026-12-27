@@ -32,6 +32,7 @@ import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
 import { searchScoreCatalog } from '../services/scoreCatalogSearch';
 import type { MyScore } from '../services/myScores';
 import { COMMUNITY_TAB_ID, communityText } from '../communityScoresConfig';
+import { hasLocalCommunityChanges } from '../services/communityScoreLink';
 import { communityConfigured, countCommunityScores } from '../services/communityScores';
 import { communityScorePath, libraryScorePath, myScorePath, scoreNewPath } from '../services/scoreRoutes';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
@@ -889,6 +890,14 @@ const MyScoresPage: React.FC = () => {
                     const practiceIsLatest = practicedAt > score.updatedAt;
                     const latestAt = practiceIsLatest ? practicedAt : score.updatedAt;
                     const milestone = formatScoreMilestone(score.practiceCount);
+                    const community = score.community;
+                    const communityStatus = community
+                      ? community.role === 'owner'
+                        ? communityText.communityOwnerStatus(community.version, hasLocalCommunityChanges(score))
+                        : community.role === 'subscriber'
+                          ? communityText.communityUpdatedStatus(community.shortId, community.version)
+                          : communityText.communityForkStatus(community.shortId, community.version)
+                      : null;
 
                     return (
                       <li
@@ -935,6 +944,11 @@ const MyScoresPage: React.FC = () => {
                             <p className="mt-0.5 text-xs text-secondary">
                               {practiceIsLatest ? '练习于' : '更新于'} {formatTime(latestAt)}
                             </p>
+                            {communityStatus && (
+                              <p data-community-local-status="" className="mt-0.5 text-[11px] leading-4 text-secondary">
+                                {communityStatus}
+                              </p>
+                            )}
                           </div>
                         </div>
 
@@ -1102,6 +1116,7 @@ const MyScoresPage: React.FC = () => {
               score={shareTarget}
               onClose={() => {
                 setShareTarget(null);
+                refreshMyScores();
                 refreshCommunityScoreCount();
               }}
               onPracticeCard={handlePracticeCard}

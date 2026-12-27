@@ -145,6 +145,11 @@ const CommunityMyScoresSection: React.FC<CommunityMyScoresSectionProps> = ({
                   <p className="mt-0.5 text-[11px] text-secondary">
                     第 {item.version} 版 · {new Date(item.updated_at).toLocaleString()}
                   </p>
+                  {(item.parent_short_id || item.parent_version) && (
+                    <p className="mt-0.5 text-[11px] text-secondary">
+                      {copy.communityLineageLabel(null, item.parent_short_id, item.parent_version)}
+                    </p>
+                  )}
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <CommunityTagList tags={item.tags} />
                     {!confirming && !editing && onRequestEditTags && (

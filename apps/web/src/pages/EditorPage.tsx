@@ -40,6 +40,10 @@ import {
   retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState,
 } from '../services/myScores';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
+import Modal from '../components/ui/Modal';
+import { forkCommunityScore } from '../services/myScores';
+import { hasLocalCommunityChanges, isCommunitySubscriberLocked } from '../services/communityScoreLink';
+import { communityText as communityCopy } from '../communityScoresConfig';
 
 const Editor = lazy(() => import('../components/Editor/Editor'));
 const ImageImportModal = lazy(() => import('../components/ImageImport/ImageImportModal').then(module => ({ default: module.ImageImportModal })));
@@ -104,7 +108,9 @@ const EditorPage: React.FC = () => {
     view: 'read' | 'edit';
     animate: boolean;
   }>({ view: openEditor ? 'edit' : 'read', animate: false });
-  const { routeStatus, communityTags, communityTitle, handleRouteRetry } = useEditorScoreRoute(useStore.getState);
+  const {
+    routeStatus, communityTags, communityTitle, communityNotice, handleRouteRetry, handleDetachCommunity,
+  } = useEditorScoreRoute(useStore.getState);
   const [mobileChromeVisible, setMobileChromeVisible] = useState(true);
   const [currentMeasure, setCurrentMeasure] = useState(0);
   const [followMode, setFollowMode] = useState<FollowMode>(loadFollowMode);
@@ -145,6 +151,9 @@ const EditorPage: React.FC = () => {
     setPlayDelay,
     lastSavedAt,
     saveAsNewScore,
+    myScores,
+    currentScoreId,
+    refreshMyScores,
     noteFontSize,
     hasCustomNoteFontSize,
     setNoteFontSize,
@@ -190,6 +199,9 @@ const EditorPage: React.FC = () => {
     setPlayDelay: state.setPlayDelay,
     lastSavedAt: state.lastSavedAt,
     saveAsNewScore: state.saveAsNewScore,
+    myScores: state.myScores,
+    currentScoreId: state.currentScoreId,
+    refreshMyScores: state.refreshMyScores,
     noteFontSize: state.noteFontSize,
     hasCustomNoteFontSize: state.hasCustomNoteFontSize,
     setNoteFontSize: state.setNoteFontSize,
@@ -206,6 +218,7 @@ const EditorPage: React.FC = () => {
   const [importedImage, setImportedImage] = useState<{ url: string; name: string } | null>(null);
   const [importedImageCollapsed, setImportedImageCollapsed] = useState(false);
   const [isShareCardOpen, setIsShareCardOpen] = useState<boolean | null>(null);
+  const [isCommunityEditConfirmOpen, setIsCommunityEditConfirmOpen] = useState(false);
   const [isEditorFocused, setIsEditorFocused] = useState(false);
   const [isPlaybackFocused, setIsPlaybackFocused] = useState(false);
   const [isWindowFocused, setIsWindowFocused] = useState(() => typeof document !== 'undefined' && document.hasFocus());
@@ -250,6 +263,41 @@ const EditorPage: React.FC = () => {
   const playButtonRef = useRef<HTMLButtonElement>(null);
   const recordingControlRef = useRef<RecordingControlHandle>(null);
   const pitchOverlay = getPitchOverlayStore();
+  const currentLocalScore = currentScoreId ? myScores.find(item => item.id === currentScoreId) ?? null : null;
+  const communityLink = currentLocalScore?.community ?? null;
+  const communityReadOnly = isCommunitySubscriberLocked(currentLocalScore);
+  const communityStatusText = communityLink
+    ? communityLink.role === 'owner'
+      ? communityCopy.communityOwnerStatus(
+        communityLink.version,
+        hasLocalCommunityChanges({ ...currentLocalScore!, source }),
+      )
+      : communityLink.role === 'subscriber'
+        ? communityCopy.communityUpdatedStatus(communityLink.shortId, communityLink.version)
+        : communityCopy.communityForkStatus(communityLink.shortId, communityLink.version)
+    : null;
+  const communityLineageText = communityLink?.parent
+    ? communityCopy.communityLineageLabel(null, communityLink.parent.shortId, communityLink.parent.version)
+    : null;
+  const requestCommunityEditConfirm = () => {
+    if (communityReadOnly) {
+      stop();
+      setIsCommunityEditConfirmOpen(true);
+      return true;
+    }
+    return false;
+  };
+  const handleConfirmCommunityEdit = () => {
+    if (!currentScoreId) return;
+    stop();
+    const forked = forkCommunityScore(currentScoreId);
+    if (!forked) return;
+    useStore.getState().setCommunityPracticeScoreId(null);
+    refreshMyScores();
+    setIsCommunityEditConfirmOpen(false);
+    if (isMobile) setMobileView({ view: 'edit', animate: true });
+    else setEditorFocusRequest(request => request + 1);
+  };
   // 供全局 paste 监听判断识图弹窗是否已打开，避免重复接管粘贴。
   const imageImportOpenRef = useRef(isImageImportOpen);
   imageImportOpenRef.current = isImageImportOpen;
@@ -263,12 +311,16 @@ const EditorPage: React.FC = () => {
       const file = clipboardImageFile(event.clipboardData);
       if (!file) return;
       event.preventDefault();
+      if (communityReadOnly) {
+        setIsCommunityEditConfirmOpen(true);
+        return;
+      }
       setPastedImage(file);
       setIsImageImportOpen(true);
     };
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, []);
+  }, [communityReadOnly]);
 
   // 识别原图只在本次编辑会话里保留，替换或离开页面时释放。
   useEffect(() => () => {
@@ -502,6 +554,7 @@ const EditorPage: React.FC = () => {
   };
 
   const handleImageImportOpen = () => {
+    if (requestCommunityEditConfirm()) return;
     setPastedImage(null);
     setIsImageImportOpen(true);
   };
@@ -516,6 +569,7 @@ const EditorPage: React.FC = () => {
       <Editor
         value={source}
         onChange={setSource}
+        readOnly={communityReadOnly}
         parseErrors={parseErrors}
         isAutoSaving={isAutoSaving}
         lastSavedAt={lastSavedAt}
@@ -844,6 +898,7 @@ const EditorPage: React.FC = () => {
                 tip="编辑简谱源码"
                 onClick={() => {
                   stop();
+                  if (requestCommunityEditConfirm()) return;
                   setMobileView({ view: 'edit', animate: true });
                 }}
               />
@@ -871,6 +926,40 @@ const EditorPage: React.FC = () => {
           </>
         }
       />
+
+      {(communityLink || communityNotice) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-divider bg-score-paper px-3 py-1.5 text-xs text-secondary sm:px-4">
+          {communityStatusText && (
+            <span data-community-link-status="" className="min-w-0 break-words text-ink">
+              {communityStatusText}
+              {communityLineageText && <span className="text-secondary"> · {communityLineageText}</span>}
+            </span>
+          )}
+          {communityNotice && (
+            <span role="status" className={communityNotice.kind === 'updated' ? 'text-success' : 'text-warning'}>
+              {communityNotice.message}
+            </span>
+          )}
+          {communityNotice?.kind === 'removed' && (
+            <Button variant="unstyled" size={null}
+              type="button"
+              onClick={handleDetachCommunity}
+              className="rounded border border-divider px-2 py-0.5 text-xs font-medium text-link transition-colors hover:bg-selection"
+            >
+              {communityCopy.communityRemovedDetach}
+            </Button>
+          )}
+          {communityReadOnly && (
+            <Button variant="outline" size="sm"
+              type="button"
+              onClick={() => requestCommunityEditConfirm()}
+              className="ml-auto"
+            >
+              {communityCopy.editConfirmContinue}
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* 主内容区 */}
       <main className={`flex flex-1 flex-col overflow-hidden ${
@@ -994,6 +1083,34 @@ const EditorPage: React.FC = () => {
           onClose={() => setImportedImage(null)}
         />
       )}
+
+      <Modal
+        open={isCommunityEditConfirmOpen}
+        onClose={() => setIsCommunityEditConfirmOpen(false)}
+        labelledBy="community-edit-confirm-title"
+        className="max-w-sm"
+      >
+        <div className="space-y-4 p-5">
+          <h3 id="community-edit-confirm-title" className="text-base font-semibold text-ink">
+            {communityCopy.editConfirmTitle}
+          </h3>
+          <p className="text-sm leading-6 text-secondary">{communityCopy.editConfirmBody}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" size="sm"
+              type="button"
+              onClick={() => setIsCommunityEditConfirmOpen(false)}
+            >
+              {communityCopy.editConfirmCancel}
+            </Button>
+            <Button variant="default" size="sm"
+              type="button"
+              onClick={handleConfirmCommunityEdit}
+            >
+              {communityCopy.editConfirmContinue}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* 分享卡 */}
       {score && isShareCardOpen !== null && (

@@ -1,6 +1,6 @@
-name: Deploy to GitHub Pages
+name: Deploy to GitHub Pages and AWS
 
-# 只在推送 vX.Y.Z 格式的版本分支或标签时构建并部署。
+# 只在推送 vX.Y.Z 格式的版本分支或标签时构建并部署到 Pages 和 AWS。
 on:
   push:
     branches:
@@ -13,9 +13,9 @@ permissions:
   pages: write
   id-token: write
 
-# 只允许一个并发部署
+# 只允许一个并发部署（同一套构建同时发布到 Pages 和 AWS）
 concurrency:
-  group: "pages"
+  group: "deploy"
   cancel-in-progress: true
 
 jobs:
@@ -72,10 +72,19 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
         run: pnpm build:web
 
-      - name: Upload artifact
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
           path: ./apps/web/dist
+
+      - name: Upload AWS build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: ./apps/web/dist
+          retention-days: 1
+          if-no-files-found: error
+          include-hidden-files: true
 
   deploy:
     needs: build
@@ -89,3 +98,46 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  deploy-aws:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download web build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: ./web-dist
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-southeast-2
+
+      - name: Sync static site to S3
+        env:
+          AWS_SITE_BUCKET: ${{ vars.AWS_SITE_BUCKET }}
+        run: |
+          set -euo pipefail
+          aws s3 sync ./web-dist "s3://${AWS_SITE_BUCKET}/" --delete --cache-control "no-cache" --only-show-errors
+          aws s3 cp ./web-dist/assets "s3://${AWS_SITE_BUCKET}/assets" --recursive --cache-control "public, max-age=31536000, immutable" --only-show-errors
+          aws s3 cp ./web-dist/assets "s3://${AWS_SITE_BUCKET}/assets" --recursive --exclude "*" --include "*.wasm" --content-type "application/wasm" --cache-control "public, max-age=31536000, immutable" --only-show-errors
+          for dir in omr audio classroom-assets score-assets js prompts licenses; do
+            aws s3 cp "./web-dist/$dir" "s3://${AWS_SITE_BUCKET}/$dir" --recursive --cache-control "public, max-age=604800" --only-show-errors
+          done
+          aws s3 cp ./web-dist/labs "s3://${AWS_SITE_BUCKET}/labs" --recursive --exclude "*.html" --cache-control "public, max-age=604800" --only-show-errors
+          aws s3 cp ./web-dist "s3://${AWS_SITE_BUCKET}" --recursive --exclude "*" --include "*.html" --cache-control "public, max-age=60" --content-type "text/html; charset=utf-8" --only-show-errors
+
+      - name: Invalidate CloudFront cache
+        env:
+          AWS_CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.AWS_CLOUDFRONT_DISTRIBUTION_ID }}
+        run: |
+          set -euo pipefail
+          INVALIDATION_ID=$(aws cloudfront create-invalidation --distribution-id "${AWS_CLOUDFRONT_DISTRIBUTION_ID}" --paths "/*" --query 'Invalidation.Id' --output text)
+          echo "CloudFront invalidation created: ${INVALIDATION_ID}"
+          aws cloudfront wait invalidation-completed --distribution-id "${AWS_CLOUDFRONT_DISTRIBUTION_ID}" --id "${INVALIDATION_ID}"

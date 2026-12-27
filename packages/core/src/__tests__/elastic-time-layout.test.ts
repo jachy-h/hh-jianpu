@@ -3,6 +3,8 @@ import { parse } from '../parser/index.js';
 import { createLayout, type LayoutConfig } from '../renderer/layout.js';
 import { resolveTimeCursor, timeXAt } from '../renderer/time-cursor.js';
 import { calculateNoteBoundingBox } from '../renderer/bounding-box.js';
+import { compactLyricWidth } from '../renderer/compact-time-spacing.js';
+import { LAYOUT_TUNING } from '../renderer/layout-tuning.js';
 
 const options = { width: 4000, noteFontSize: 24, layoutMode: 'time', timeSpacing: 'elastic' } as const;
 const layoutOf = (source: string, config?: Partial<LayoutConfig>) => createLayout(parse(source).score!, { ...options, ...config });
@@ -143,10 +145,46 @@ describe('时值排版 v2 的全曲匀速', () => {
       ...compact, width: 1200, timeNoteLabelWidth: () => 27, timeLabelGap: 3,
     });
     const [a, b] = layout.lines[0].measures;
-    expect(a.notes[1].x - a.notes[0].x).toBeGreaterThanOrEqual(30);
+    expect(a.notes[1].x - a.notes[0].x).toBeGreaterThanOrEqual(30 - 1e-9);
     expect(a.notes.every(n => !n.compact!.raisedLabel)).toBe(true);
     expect(b.x - a.notes[a.notes.length - 1].x).toBeCloseTo(b.notes[0].x - b.x);
     expect(a.x + a.width).toBeCloseTo(b.x);
+  });
+
+  it('换行后行首音符贴近左侧小节线并保留最小安全留白', () => {
+    const score = parse('Q 1 2 3 4 | 5 6 7 1 |\nC 春 风 吹 过 来 了 请 你\nQ 3 4 5 6 | 7 1 2 3 |\nC 叫 我 一 起 走 吧 朋 友').score!;
+    const spacing = LAYOUT_TUNING.time.spacing;
+    const layout = createLayout(score, {
+      width: 390, noteFontSize: 24, layoutMode: 'time', timeSpacing: 'uniform-compact',
+      marginLeft: 12, respectSourceLineBreaks: true,
+    });
+    expect(layout.lines.map(line => line.measures.map(measure => measure.measure.number))).toEqual([[1, 2], [3, 4]]);
+    for (const line of layout.lines) {
+      const measure = line.measures[0];
+      const note = measure.notes[0];
+      const lyric = measure.lyrics!.find(item => item.noteIndex === note.index)!;
+      const inset = measure.timeGeometry!.originX - measure.x;
+      const lyricWidth = compactLyricWidth(lyric.text, 24, LAYOUT_TUNING.shared.lyricsFontSizeRatio, spacing.narrowLyricWidth).width;
+      const glyphBox = calculateNoteBoundingBox(note.note, 24, 0, 0, true).horizontal;
+      expect(inset).toBeLessThan(24 * spacing.minInset);
+      expect(inset).toBeCloseTo(Math.max(-glyphBox.left, lyricWidth / 2) + 24 * spacing.insetPadding, 8);
+      expect(note.x - lyricWidth / 2 - measure.x).toBeGreaterThanOrEqual(24 * spacing.insetPadding - 1e-8);
+      expect(lyric.text).toBe(line === layout.lines[0] ? '春' : '叫');
+    }
+  });
+
+  it('上一行末尾内容不影响下一行行首位置', () => {
+    const base = { width: 390, noteFontSize: 24, layoutMode: 'time', timeSpacing: 'uniform-compact', marginLeft: 12, respectSourceLineBreaks: true } as const;
+    const layouts = [
+      createLayout(parse('Q 1 2 3 4 | 5 6 7 1 |\nQ 1 2 3 4 | 5 6 7 1 |').score!, base),
+      createLayout(parse('Q 1 2 3 4 | 5 6 7 - |\nQ 1 2 3 4 | 5 6 7 1 |').score!, base),
+    ];
+    const insets = layouts.map(layout => {
+      const first = layout.lines[1].measures[0];
+      return first.timeGeometry!.originX - first.x;
+    });
+    expect(insets[0]).toBeLessThan(24 * LAYOUT_TUNING.time.spacing.minInset);
+    expect(insets[1]).toBeCloseTo(insets[0], 8);
   });
 
   it('唱名可错层，相同高度的唱名保留间距', () => {

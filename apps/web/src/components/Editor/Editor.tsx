@@ -13,7 +13,7 @@ import Tooltip from '../ui/Tooltip';
 import { TransposeModal } from '../Transpose';
 
 import { EditorView, lineNumbers, highlightActiveLine, keymap, hoverTooltip } from '@codemirror/view';
-import { EditorState, StateEffect, StateField, RangeSetBuilder } from '@codemirror/state';
+import { Compartment, EditorState, StateEffect, StateField, RangeSetBuilder } from '@codemirror/state';
 import type { Extension } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { Decoration } from '@codemirror/view';
@@ -151,8 +151,17 @@ const errorHoverTooltip = hoverTooltip((view, pos) => {
 // ============================================================
 // Extensions
 // ============================================================
-function buildExtensions(onChange: (value: string) => void, onSelectionChange?: EditorProps['onSelectionChange']): Extension[] {
+function buildExtensions(
+  onChange: (value: string) => void,
+  onSelectionChange: EditorProps['onSelectionChange'],
+  editableCompartment: Compartment,
+  readOnly: boolean,
+): Extension[] {
   return [
+    editableCompartment.of([
+      EditorState.readOnly.of(readOnly),
+      EditorView.editable.of(!readOnly),
+    ]),
     jianpu(),
     linkedSelection,
     jianpuTheme(),
@@ -198,6 +207,8 @@ interface EditorProps {
   duplicateTitle?: string;
   /** 点击重复提示中的「保存」，跳过重复检查强制写入。 */
   onForceSave?: () => void;
+  /** 社区订阅副本在确认修改前只读。 */
+  readOnly?: boolean;
   /** 移调确认后的回调，用于将移调结果保存为新曲谱 */
   onTransposeApply?: (newSource: string, titleSuffix?: string) => void;
   /** 编辑器获得焦点时的回调 */
@@ -224,9 +235,13 @@ function formatDelay(ms: number): string {
 /**
  * 简谱文本编辑器（CodeMirror 6）
  */
-const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, clearSelectionToken, focusRequest, scrollToLine, onSelectionChange }) => {
+const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, readOnly = false, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, clearSelectionToken, focusRequest, scrollToLine, onSelectionChange }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const editableCompartmentRef = useRef<Compartment | null>(null);
+  if (editableCompartmentRef.current === null) editableCompartmentRef.current = new Compartment();
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
   const reduceMotion = useReducedMotion();
   const [folkOpen, setFolkOpen] = useState(false);
   const [cursor, setCursor] = useState(0);
@@ -273,7 +288,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
         }, range => {
           setCursor(range?.from ?? 0);
           callbacksRef.current.onSelectionChange?.(range);
-        }),
+        }, editableCompartmentRef.current!, readOnlyRef.current),
       }),
       parent: containerRef.current,
     });
@@ -287,6 +302,18 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    const compartment = editableCompartmentRef.current;
+    if (!view || !compartment) return;
+    view.dispatch({
+      effects: compartment.reconfigure([
+        EditorState.readOnly.of(readOnly),
+        EditorView.editable.of(!readOnly),
+      ]),
+    });
+  }, [readOnly]);
 
   // 已挂载时收到新的聚焦请求（例如切换到另一首曲谱），同样不滚动页面。
   useEffect(() => {
@@ -408,9 +435,11 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
         </div>
         <span className="mr-4 flex items-center gap-2">
           <Button variant="ghost" size="sm" className="panel-toolbar-action text-secondary"
+            disabled={readOnly}
             aria-expanded={folkOpen} onClick={() => setFolkOpen(open => !open)}>民乐符号</Button>
           {/* 移调按钮 */}
           <Button variant="ghost" size="sm"
+            disabled={readOnly}
             onClick={() => setIsTransposeOpen(true)}
             className="panel-toolbar-action text-secondary"
             aria-label="移调"
@@ -497,7 +526,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
           >
             <FolkPanel showLabLink value={value} cursor={cursor} apply={(from, to, insert, anchor) => {
               const view = viewRef.current;
-              if (!view || view.state.doc.toString() !== value) return;
+              if (readOnly || !view || view.state.doc.toString() !== value) return;
               view.dispatch({ changes: { from, to, insert }, selection: { anchor } });
             }} />
           </motion.div>
