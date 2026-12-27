@@ -452,7 +452,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                   {LAYOUT_OPTIONS.map(option => (
                     <label
                       key={option.value}
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 ${
+                      className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 ${
                         layoutMode === option.value ? 'border-select-border bg-selection hover:bg-selection-hover' : 'border-control-border bg-control hover:bg-selection'
                       }`}
                     >
@@ -462,7 +462,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                         value={option.value}
                         checked={layoutMode === option.value}
                         onChange={() => onLayoutModeChange(option.value)}
-                        className="mt-[3px] size-3.5 shrink-0 accent-link"
+                        className="size-3.5 shrink-0 accent-link"
                       />
                       <span>
                         <span className="block text-sm font-medium">{option.label}</span>

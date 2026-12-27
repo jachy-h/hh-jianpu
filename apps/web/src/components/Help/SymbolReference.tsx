@@ -129,9 +129,9 @@ const SymbolReference: React.FC<SymbolReferenceProps> = ({ scrollContainerRef })
         <span className="sm:hidden">点选下方符号，查看输入键位。</span>
         <span className="hidden sm:inline">悬停某一行，查看符号在哪个键上。也可以用 Tab 聚焦符号，或直接点选。</span>
       </p>
-      <div ref={anchorRef} className="relative -mx-1" style={keyboardLayout.height ? { height: keyboardLayout.height } : undefined}>
+      <div ref={anchorRef} className="relative" style={keyboardLayout.height ? { height: keyboardLayout.height } : undefined}>
         <div ref={keyboardRef} data-symbol-keyboard data-scroll-progress={keyboardLayout.progress}
-          className="relative z-20 origin-top-left bg-canvas px-1 pb-4 pt-2" style={keyboardLayout.style}>
+          className="relative z-20 origin-top-left rounded-2xl border border-divider bg-canvas p-2 sm:p-3" style={keyboardLayout.style}>
           <ReferenceKeyboard activeSymbol={activeSymbol} />
         </div>
       </div>

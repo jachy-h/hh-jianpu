@@ -412,8 +412,8 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                       <legend className="mb-2 text-sm font-semibold">排版模式</legend>
                       <div className="grid gap-2">
                         {LAYOUT_OPTIONS.map(option =>
-                          <label key={option.value} className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-1.5 ${layoutMode === option.value ? 'border-select-border bg-selection hover:bg-selection-hover' : 'border-control-border bg-control hover:bg-selection'}`}>
-                            <input type="radio" name="layout-mode" value={option.value} checked={layoutMode === option.value} onChange={() => onLayoutModeChange(option.value)} className="mt-[3px] size-3.5 shrink-0 accent-link" />
+                          <label key={option.value} className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-1.5 ${layoutMode === option.value ? 'border-select-border bg-selection hover:bg-selection-hover' : 'border-control-border bg-control hover:bg-selection'}`}>
+                            <input type="radio" name="layout-mode" value={option.value} checked={layoutMode === option.value} onChange={() => onLayoutModeChange(option.value)} className="size-3.5 shrink-0 accent-link" />
                             <span className="min-w-0"><span className="block text-sm font-medium">{option.label}</span><span className="mt-0.5 block text-[11px] leading-4 text-played">{option.description}</span></span>
                           </label>)}
                       </div>

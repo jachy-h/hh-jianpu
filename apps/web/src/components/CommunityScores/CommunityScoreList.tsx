@@ -1,5 +1,5 @@
+import CommunityEmptyState from './CommunityEmptyState';
 import { AnimatePresence } from 'motion/react';
-import LoadingState from '../ui/LoadingState';
 import { Button } from '../ui/shadcn';
 import React, { useEffect, useState } from 'react';
 import {
@@ -151,7 +151,11 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
     ? [activeTag, ...availableTags]
     : availableTags;
 
-  if (!communityConfigured) return <p className="text-sm text-secondary">{copy.unavailable}</p>;
+  if (!communityConfigured) return (
+    <div role="status" className="rounded-xl border border-divider bg-score-paper py-3">
+      <CommunityEmptyState message={copy.unavailable} />
+    </div>
+  );
 
   return (
     <div className="space-y-4">
@@ -174,7 +178,7 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
         {filterTags.length > 0 && (
           <CommunityTagFilter tags={filterTags} activeTag={activeTag} onSelect={handleSelectTag} />
         )}
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <ul aria-busy={loading} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {entries.map((entry) => {
             const practiceSummary = practiceSummaries[entry.id];
             return (
@@ -212,9 +216,8 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
             ),
           )}
         </ul>
-        {loading && <LoadingState compact label={copy.loading} />}
         {!loading && !failed && entries.length === 0 && (
-          <p className="text-sm text-secondary">{activeTag ? copy.tagFilterEmpty : copy.empty}</p>
+          <CommunityEmptyState message={activeTag ? copy.tagFilterEmpty : copy.empty} />
         )}
         {failed && (
           <div className="flex flex-wrap items-center gap-2">
