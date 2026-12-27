@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useDialogFade } from '../ui/useDialogFade';
 import { OctaveControl } from '../InstrumentFollow/OctaveControl';
-import { FOLLOW_INSTRUMENTS, type FollowInstrumentKind } from '../../utils/followInstruments';
-import { readRecordingInput, recordingRange, saveRecordingInput } from '../../services/recordingInput';
+import { InstrumentPicker } from './InstrumentPicker';
+import { isRecordingInstrument } from '../../services/recordingInstruments';
+import { fitRecordingInput, instrumentSettings, readRecordingInput, recordingRange, saveRecordingInput } from '../../services/recordingInput';
 import './recordingSetup.css';
 import type { PlaybackLayoutMode } from '../../features/time-score/layoutOptions';
 import Select from '../ui/Select';
@@ -426,7 +427,22 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
   const pendingRecordingKeyRef = useRef<KeyName | null>(null);
   const scoreKey = score?.metadata.key;
 
-  // 时值排版的横轴严格按拍长，更适合对照录音音高。
+  function selectInstrument(id: string) {
+    if (!isRecordingInstrument(id)) return;
+    const { key, octave } = instrumentSettings(id);
+    setDraftInstrumentKey(key);
+    setDraftInput(fitRecordingInput({ ...draftInput, instrument: id, octave }, key));
+  }
+
+  function selectKey(key: KeyName, input = draftInput) {
+    setDraftInstrumentKey(key);
+    setDraftInput(fitRecordingInput(input, key));
+  }
+
+  function beginWithInput(key?: KeyName) {
+    toggleRecording(key, key ? fitRecordingInput(confirmedInput.current, key) : confirmedInput.current);
+  }
+
   const startRecordingFlow = (key?: KeyName) => {
     pendingRecordingKeyRef.current = key ?? null;
     setRecordingKey(key ?? null);
@@ -434,7 +450,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
       setLayoutPromptOpen(true);
       return;
     }
-    toggleRecording(key, confirmedInput.current);
+    beginWithInput(key);
   };
 
   // 录音结束后恢复原曲谱调号提示。
@@ -471,8 +487,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
       return;
     }
 
-    setDraftInput(confirmedInput.current);
-    setDraftInstrumentKey(readLastInstrumentKey() ?? currentKey);
+    selectKey(readLastInstrumentKey() ?? currentKey, confirmedInput.current);
     setDontRemindToday(false);
     setKeyPrompt({ mode: 'record', currentKey, scoreId: store.currentScoreId });
   };
@@ -484,8 +499,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
     if (!currentScore) return;
     const currentKey = currentScore.metadata.key;
     const skip = readTodayKeyPromptSkip(store.currentScoreId);
-    setDraftInput(confirmedInput.current);
-    setDraftInstrumentKey(readEffectiveInstrumentKey(currentKey, store.currentScoreId));
+    selectKey(readEffectiveInstrumentKey(currentKey, store.currentScoreId), confirmedInput.current);
     setDontRemindToday(skip !== null && skip.scoreKey === currentKey);
     setKeyPrompt({ mode: 'switch', currentKey, scoreId: store.currentScoreId });
   };
@@ -503,7 +517,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
     const prompt = keyPrompt;
     window.dispatchEvent(new Event('follow:pause-input'));
     confirmedInput.current = draftInput;
-    saveRecordingInput(draftInput);
+    saveRecordingInput(draftInput, draftInstrumentKey);
     saveInstrumentKeyChoice(prompt.scoreId, prompt.currentKey, draftInstrumentKey, dontRemindToday);
     setCurrentInstrumentKey(draftInstrumentKey);
     setKeyPrompt(null);
@@ -517,12 +531,12 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
   const confirmLayoutSwitch = () => {
     onLayoutModeChange('time');
     setLayoutPromptOpen(false);
-    toggleRecording(pendingRecordingKeyRef.current ?? undefined, confirmedInput.current);
+    beginWithInput(pendingRecordingKeyRef.current ?? undefined);
   };
 
   const keepLayoutAndRecord = () => {
     setLayoutPromptOpen(false);
-    toggleRecording(pendingRecordingKeyRef.current ?? undefined, confirmedInput.current);
+    beginWithInput(pendingRecordingKeyRef.current ?? undefined);
   };
 
   // 开始新录音时暂停之前的试听，避免麦克风录入扬声器声音。
@@ -682,21 +696,15 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
             <span className="text-sm text-played">曲谱调号<strong className="ml-2 text-ink">{keyPrompt?.currentKey} 调</strong></span>
           </div>
           <div className="mt-5 grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-3">
-            <div>
-              <label htmlFor="recording-instrument" className="block text-sm font-medium">乐器</label>
-              <Select<FollowInstrumentKind> id="recording-instrument" value={draftInput.instrument}
-                options={FOLLOW_INSTRUMENTS.map(item => ({ value: item.id, label: item.shortLabel }))}
-                onChange={instrument => setDraftInput({ ...draftInput, instrument, octave: 0 })}
-                className="mt-1.5" />
-            </div>
+            <InstrumentPicker recording value={draftInput.instrument} change={selectInstrument} />
             <div>
               <label htmlFor="recording-instrument-key" className="block text-sm font-medium">乐器调号</label>
               <Select<KeyName>
                 id="recording-instrument-key"
                 value={draftInstrumentKey}
-                onChange={setDraftInstrumentKey}
+                onChange={key => selectKey(key)}
                 options={KEY_OPTIONS.map(key => ({ value: key, label: key }))}
-                className="mt-1.5 font-semibold"
+                className="mt-2 font-semibold"
               />
             </div>
           </div>
