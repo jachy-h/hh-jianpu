@@ -12,7 +12,7 @@ interface RecognitionWaitingProps {
   /** 当前图片像素数，用于选择相近的历史耗时样本。 */
   readonly pixels: number;
   /** overlay 覆盖父容器（Labs）；inline 作为普通区块嵌入（编辑器导入面板）。 */
-  readonly variant?: 'overlay' | 'inline';
+  readonly variant?: 'overlay' | 'inline' | 'compact';
 }
 
 const STEPS: readonly { readonly label: string; readonly stages: readonly OmrStage[] }[] = [
@@ -88,6 +88,19 @@ export const RecognitionWaiting: React.FC<RecognitionWaitingProps> = ({ active, 
   const estimatedText = estimate > 0 ? formatDuration(estimate) : '估算中';
   const remainingText = estimate <= 0 ? '估算中' : remaining <= 700 ? '即将完成' : formatDuration(remaining);
   const timeText = `预计 ${estimatedText}，剩余 ${remainingText}`;
+
+  if (variant === 'compact') return (
+    <div className="mb-4 rounded-lg bg-selection px-3 py-2.5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-xs leading-5">
+        <span className="font-medium text-link" role="status">{label}</span>
+        <span className="tabular-nums text-secondary">{progress && `${percent}% · `}{remainingText === '即将完成' ? remainingText : '剩余 ' + remainingText}</span>
+      </div>
+      <div role="progressbar" aria-label="识谱进度" aria-valuenow={progress ? percent : undefined}
+        className="h-1 overflow-hidden rounded-full bg-paper">
+        <div className="h-full rounded-full bg-brand transition-[width] motion-reduce:transition-none" style={{ width: percent + '%' }} />
+      </div>
+    </div>
+  );
 
   return (
     <div className={`recognition-transcribing${variant === 'inline' ? ' recognition-transcribing-inline' : ''}`} aria-busy="true">

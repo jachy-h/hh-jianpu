@@ -143,7 +143,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
   const [error, setError] = useState<string | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [currentSec, setCurrentSec] = useState(0);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ entry: RecordingEntry; label: string } | null>(null);
   const [deleteScoreChecked, setDeleteScoreChecked] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [expandedScoreIds, setExpandedScoreIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -313,7 +313,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
       audioRef.current?.pause();
       setPlayingId(null);
       setCurrentSec(0);
-      setConfirmDeleteId(null);
+      setPendingDelete(null);
       setDeleteScoreChecked(false);
       setExpandedScoreIds(new Set());
       setSelectedScoreId(null);
@@ -348,12 +348,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
   };
 
   const handleDelete = async (entry: RecordingEntry) => {
-    if (confirmDeleteId !== entry.id) {
-      setConfirmDeleteId(entry.id);
-      setDeleteScoreChecked(false);
-      return;
-    }
-    if (deletingId === entry.id) return;
+    if (deletingId || pendingDelete?.entry !== entry) return;
     const deleteScore = deleteScoreChecked;
     setDeletingId(entry.id);
     setError(null);
@@ -370,7 +365,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
       URL.revokeObjectURL(entry.url);
       urlsRef.current = urlsRef.current.filter(url => url !== entry.url);
       setEntries(previous => previous.filter(item => item.id !== entry.id));
-      setConfirmDeleteId(null);
+      setPendingDelete(null);
       setDeleteScoreChecked(false);
     } catch (error) {
       setError(error instanceof Error ? error.message : '删除失败，请稍后重试');
@@ -534,7 +529,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
           </aside>
 
           {/* 右侧：选中曲谱的统计图表与录音 */}
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4 sm:py-4">
+          <div key={activeGroup.scoreId} className="hh-panel-enter min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4 sm:py-4">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <Tooltip content={activeGroup.scoreTitle ?? ''} placement="top" disabled={!activeGroup.scoreTitle}>
@@ -631,7 +626,6 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                       if (item.kind === 'recording') {
                         const entry = item.recording;
                         const isPlaying = playingId === entry.id;
-                        const isConfirming = confirmDeleteId === entry.id;
                         const orderLabel = PRACTICE_HISTORY_TEXT.recordingOrderLabel(item.orderNo);
                         const progress = isPlaying && entry.durationSec > 0
                           ? Math.min(1, currentSec / entry.durationSec)
@@ -697,58 +691,22 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                               )}
 
                               <div className="flex shrink-0 items-center gap-0.5">
-                                {isConfirming ? (
-                                  <>
-                                    <Button variant="unstyled" size={null}
-                                      type="button"
-                                      onClick={() => void handleDelete(entry)}
-                                      disabled={deletingId === entry.id}
-                                      className="rounded-full bg-error-soft px-2 py-1 text-[11px] font-medium text-error transition-colors hover:bg-error-soft disabled:opacity-50"
-                                    >
-                                      {deletingId === entry.id ? '删除中…' : '删除'}
-                                    </Button>
-                                    <Button variant="unstyled" size={null}
-                                      type="button"
-                                      onClick={() => {
-                                        setConfirmDeleteId(null);
-                                        setDeleteScoreChecked(false);
-                                      }}
-                                      className="rounded-full px-2 py-1 text-[11px] text-secondary transition-colors hover:bg-canvas"
-                                    >
-                                      取消
-                                    </Button>
-                                  </>
-                                ) : (
-                                  <Tooltip content="删除录音" placement="top">
-                                    <Button variant="unstyled" size={null}
-                                      type="button"
-                                      onClick={() => void handleDelete(entry)}
-                                      aria-label={`删除${scoreLabel}${orderLabel}`}
-                                      className="grid h-7 w-7 place-items-center rounded-full text-secondary opacity-70 transition-colors hover:bg-error-soft hover:text-error hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
-                                    >
-                                      <TrashIcon />
-                                    </Button>
-                                  </Tooltip>
-                                )}
+                                <Tooltip content="删除录音" placement="top">
+                                  <Button variant="unstyled" size={null}
+                                    type="button"
+                                    onClick={() => {
+                                      setDeleteScoreChecked(false);
+                                      setError(null);
+                                      setPendingDelete({ entry, label: scoreLabel + orderLabel });
+                                    }}
+                                    aria-label={`删除${scoreLabel}${orderLabel}`}
+                                    className="grid h-7 w-7 place-items-center rounded-full text-secondary opacity-70 transition-colors hover:bg-error-soft hover:text-error hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
+                                  >
+                                    <TrashIcon />
+                                  </Button>
+                                </Tooltip>
                               </div>
                             </div>
-
-                            {isConfirming && (
-                              <label
-                                htmlFor={`my-practice-delete-score-${entry.id}`}
-                                className="mt-1 flex w-fit cursor-pointer select-none items-center gap-1.5 pl-10 text-[11px] leading-4 text-secondary"
-                              >
-                                <input
-                                  id={`my-practice-delete-score-${entry.id}`}
-                                  type="checkbox"
-                                  checked={deleteScoreChecked}
-                                  onChange={event => setDeleteScoreChecked(event.target.checked)}
-                                  disabled={deletingId === entry.id}
-                                  className="h-3.5 w-3.5 shrink-0 accent-focus disabled:cursor-not-allowed"
-                                />
-                                <span>{RECORDING_DELETE_COPY.deleteScoreLabel}</span>
-                              </label>
-                            )}
                           </li>
                         );
                       }
@@ -870,6 +828,29 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
         }}
         className="hidden"
       />
+      <Modal open={open && !!pendingDelete} onClose={() => { if (!deletingId) setPendingDelete(null); }}
+        labelledBy="delete-recording-title" describedBy="delete-recording-desc" className="max-w-sm">
+        {pendingDelete && <div className="overflow-y-auto p-5">
+          <h3 id="delete-recording-title" className="text-lg font-semibold">{RECORDING_DELETE_COPY.prompt}</h3>
+          <p className="mt-3 break-words text-sm font-medium">{pendingDelete.label}</p>
+          <p className="mt-1 text-xs text-secondary">
+            {formatRecordingTime(pendingDelete.entry.createdAt)} · {formatRecordingDuration(pendingDelete.entry.durationSec)}
+          </p>
+          <p id="delete-recording-desc" className="mt-4 text-sm text-secondary">录音删除后无法恢复，练习次数会保留。</p>
+          <label className="mt-3 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={deleteScoreChecked} disabled={!!deletingId}
+              onChange={event => setDeleteScoreChecked(event.target.checked)} />
+            {RECORDING_DELETE_COPY.deleteScoreLabel}
+          </label>
+          {error && <p role="alert" className="mt-2 text-sm text-error">{error}</p>}
+          <div className="mt-5 flex justify-end gap-2">
+            <Button type="button" variant="outline" data-modal-autofocus disabled={!!deletingId}
+              onClick={() => setPendingDelete(null)}>取消</Button>
+            <Button type="button" variant="destructive" className="danger-action" disabled={!!deletingId}
+              onClick={() => void handleDelete(pendingDelete.entry)}>{deletingId ? '删除中…' : '删除录音'}</Button>
+          </div>
+        </div>}
+      </Modal>
     </Modal>
   );
 };

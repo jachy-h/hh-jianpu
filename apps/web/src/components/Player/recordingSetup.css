@@ -1,0 +1,30 @@
+.recording-setup .octave-control {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+}
+.recording-setup .octave-field,
+.recording-setup .octave-confirm {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.recording-setup .octave-field [data-hh-select] {
+  width: 100%;
+  min-width: 0;
+  flex-basis: 100%;
+}
+.recording-setup .octave-confirm {
+  background: var(--hh-background);
+  border-radius: var(--ui-radius-control);
+  padding: 8px 12px;
+}
+.recording-setup .octave-confirm button {
+  margin-left: auto;
+}

@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import LoadingState from '../ui/LoadingState';
 import { Button } from '../ui/shadcn';
 import React, { useEffect, useState } from 'react';
@@ -228,23 +229,25 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
         )}
       </section>
 
-      {showAccount && (
-        <CommunityAccountDialog
-          onClose={() => {
-            setShowAccount(false);
-            onPracticeSharingChanged?.();
-          }}
-          onNicknameChanged={() => {
-            handleRequest();
-            onPracticeSharingChanged?.();
-          }}
-          onScoresChanged={() => {
-            handleRequest();
-            setTagsVersion(previous => previous + 1);
-          }}
-          onPracticeSharingChanged={onPracticeSharingChanged}
-        />
-      )}
+      <AnimatePresence>
+        {showAccount && (
+          <CommunityAccountDialog
+            onClose={() => {
+              setShowAccount(false);
+              onPracticeSharingChanged?.();
+            }}
+            onNicknameChanged={() => {
+              handleRequest();
+              onPracticeSharingChanged?.();
+            }}
+            onScoresChanged={() => {
+              handleRequest();
+              setTagsVersion(previous => previous + 1);
+            }}
+            onPracticeSharingChanged={onPracticeSharingChanged}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import { createNoteMetrics, durationInBeats, getMeasureTimeSignatures } from '@hh-jianpu/core';
+import { createNoteMetrics, durationInBeats, getMeasureTimeSignatures, timeXAt } from '@hh-jianpu/core';
 import type { Measure, MeasureLayout, NotePosition, Score, ScoreLayout, TimeSignature } from '@hh-jianpu/core';
 import { createRhythmBeats, rhythmBeatDrawing, solfegeLabel } from '../../features/time-score/annotations';
 import { postcardStaffBounds } from '../Player/result-templates/postcardLyrics';
@@ -8,7 +8,6 @@ export const PRACTICE_SOLFEGE_SPACE = 24;
 const PRACTICE_RHYTHM_DEPTH = 14;
 export const PRACTICE_RHYTHM_SPACE = 18;
 const PRACTICE_RHYTHM_LIFT = 4;
-export const PRACTICE_RHYTHM_BEAT_WIDTH = 26;
 export const PRACTICE_RHYTHM_STROKE_WIDTH = 2.4;
 export const PRACTICE_RHYTHM_REST_STROKE_WIDTH = 1.8;
 
@@ -68,7 +67,9 @@ function drawMeasureRhythm(
   const anchors = [...positions].sort(([first], [second]) => first - second);
 
   // 跨拍长音或没有新音符的拍点，按相邻音符的拍位插值找到对应横坐标。
+  const time = measure.timeGeometry;
   const xAt = (beat: number) => {
+    if (time) return timeXAt(time, time.startBeat + beat);
     const right = anchors.findIndex(([anchor]) => anchor >= beat);
     if (right === 0) return anchors[0][1];
     if (right < 0) return anchors[anchors.length - 1][1];
@@ -78,17 +79,17 @@ function drawMeasureRhythm(
   };
   const unit = 4 / signature.beatValue;
 
-  // 自然排版横坐标不随时值变化：每拍固定宽度并对齐拍点音符，拍间留空不连成折线。
+  // 拍首、拍尾及拍内箭头都使用明信片居中后的坐标。
   const beats = createRhythmBeats(voices, { startBeat: 0, endBeat: duration, unit, xAt });
-  return beats.map(beat => {
-    const x1 = xAt(beat.start);
-    return {
-      start: beat.start,
-      ...rhythmBeatDrawing({
-        ...beat, x1, x2: x1 + PRACTICE_RHYTHM_BEAT_WIDTH * beat.phase,
-      }, { depth: PRACTICE_RHYTHM_DEPTH, arrowSize: 10 }),
-    };
-  });
+  const anchorsAt = time ? time.anchors?.map(point => point.beat - time.startBeat) : anchors.map(([beat]) => beat);
+  return beats.map(beat => ({
+    start: beat.start,
+    ...rhythmBeatDrawing({
+      ...beat, xAt,
+      anchorPhases: anchorsAt?.filter(point => point > beat.start && point < beat.end)
+        .map(point => (point - beat.start) / unit),
+    }, { depth: PRACTICE_RHYTHM_DEPTH, arrowSize: 10 }),
+  }));
 }
 
 export function createPracticeRhythm(score: Score, layout: ScoreLayout, followingPage?: PracticeRhythmContinuation) {

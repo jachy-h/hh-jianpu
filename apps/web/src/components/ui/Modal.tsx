@@ -1,3 +1,5 @@
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { useDialogFade } from './useDialogFade';
 import React, { useCallback, useEffect, useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { cn } from './classNames';
@@ -45,8 +47,14 @@ const isInteractiveTarget = (target: EventTarget | null): boolean => (
  * overlay 变体因焦点落在弹窗根节点上，空格也可确认。
  * 主按钮可加 data-modal-autofocus，打开时自动聚焦，回车即触发。
  */
-const Modal: React.FC<ModalProps> = ({
-  open,
+const Modal: React.FC<ModalProps> = ({ open, ...props }) => (
+  <AnimatePresence propagate>
+    {open && <ModalSurface {...props} />}
+  </AnimatePresence>
+);
+
+// 退出期间保留最后一帧内容，停止响应快捷键和重复提交。
+const ModalSurface: React.FC<Omit<ModalProps, 'open'>> = ({
   onClose,
   onConfirm,
   spaceConfirm = false,
@@ -58,6 +66,8 @@ const Modal: React.FC<ModalProps> = ({
   returnFocus,
   children,
 }) => {
+  const open = useIsPresent();
+  const fade = useDialogFade();
   const dialogRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -73,7 +83,7 @@ const Modal: React.FC<ModalProps> = ({
 
   // 记录打开前的焦点，关闭后恢复；二级弹窗打开时由二级弹窗接管恢复。
   useEffect(() => {
-    if (!open || variant !== 'overlay') return;
+    if (variant !== 'overlay') return;
     const active = document.activeElement;
     focusBeforeOpenRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
     return () => {
@@ -103,7 +113,7 @@ const Modal: React.FC<ModalProps> = ({
         previous.focus({ preventScroll: true });
       });
     };
-  }, [open, variant]);
+  }, [variant]);
 
   useEffect(() => {
     if (variant !== 'overlay' || !open) return;
@@ -137,7 +147,7 @@ const Modal: React.FC<ModalProps> = ({
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLElement>) => {
-      if (!shouldTriggerDialogConfirm({
+      if (!open || !shouldTriggerDialogConfirm({
         key: event.key,
         spaceConfirm,
         hasConfirm: Boolean(onConfirm),
@@ -149,13 +159,12 @@ const Modal: React.FC<ModalProps> = ({
       event.stopPropagation();
       onConfirm?.();
     },
-    [onConfirm, spaceConfirm],
+    [open, onConfirm, spaceConfirm],
   );
 
   if (variant === 'overlay') {
-    if (!open) return null;
     return createPortal(
-      <div
+      <motion.div {...fade} {...(!open ? { inert: '' } : {})}
         ref={overlayRef}
         role="dialog"
         aria-modal="true"
@@ -166,16 +175,18 @@ const Modal: React.FC<ModalProps> = ({
         className={`fixed inset-0 grid place-items-center overflow-y-auto p-4 ${className}`}
       >
         {children}
-      </div>,
+      </motion.div>,
       document.body,
     );
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={next => { if (!next) onCloseRef.current(); }}>
+    <Dialog.Root open onOpenChange={next => { if (open && !next) onCloseRef.current(); }}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[1000] bg-scrim/45" />
-        <Dialog.Content
+        <Dialog.Overlay asChild>
+          <motion.div {...fade} className="fixed inset-0 z-[1000] bg-scrim/45" />
+        </Dialog.Overlay>
+        <Dialog.Content asChild
           ref={dialogRef}
           aria-labelledby={labelledBy}
           aria-describedby={describedBy}
@@ -205,7 +216,7 @@ const Modal: React.FC<ModalProps> = ({
           onKeyDown={handleKeyDown}
           className={cn(DIALOG_BASE_CLASS, className)}
         >
-          {children}
+          <motion.div {...fade} {...(!open ? { inert: '' } : {})}>{children}</motion.div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

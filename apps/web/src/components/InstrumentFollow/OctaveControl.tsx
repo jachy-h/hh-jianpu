@@ -15,10 +15,10 @@ export function rangeOverlay(skipped: ReadonlySet<number>) {
     </g>);
 }
 
-type Props = { instrument: FollowInstrumentKind; tone: KeyName; offset: number;
+type Props = { noiseSuppression?: boolean; recording?: boolean; holeShift?: number; instrument: FollowInstrumentKind; tone: KeyName; offset: number;
   min: number; max: number; stop: () => void; apply: (value: number) => void };
 
-export function OctaveControl({ instrument, tone, offset, min, max, stop, apply }: Props) {
+export function OctaveControl({ noiseSuppression, recording, holeShift = 0, instrument, tone, offset, min, max, stop, apply }: Props) {
   const base = basePitch(tone);
   const options = [-1,0,1,2,3].filter(v => instrument === 'whistle' ? Math.abs(v) <= 1 :
     base + v*12 >= min && base + v*12 <= max);
@@ -27,7 +27,7 @@ export function OctaveControl({ instrument, tone, offset, min, max, stop, apply 
   const stable = useRef({ start: 0, midi: -1 });
   const audio = useRef<AudioContext | null>(null);
   const pitch = base + 12*draft;
-  const mic = usePitchMicrophone({ settleFrames: 4, maxFrequency: 2400, onFrame: ({ midi }) => {
+  const mic = usePitchMicrophone({ noiseSuppression, settleFrames: 4, maxFrequency: 2400, onFrame: ({ midi }) => {
     const now = performance.now();
     if (midi === null || Math.abs(midi - Math.round(midi)) > 0.35) {
       stable.current.midi = -1;
@@ -50,7 +50,8 @@ export function OctaveControl({ instrument, tone, offset, min, max, stop, apply 
       return;
     }
     setDraft(value);
-    setMessage('检测到 ' + label + (value === offset ? '，与当前设置一致。' : '，请确认。'));
+    if (recording) apply(value);
+    setMessage('检测到 ' + label + (value === offset ? '，与当前设置一致。' : recording ? '，已选为中音 1。' : '，请确认。'));
   }});
   const active = mic.state === 'opening' || mic.state === 'listening';
   useEffect(() => {
@@ -88,29 +89,35 @@ export function OctaveControl({ instrument, tone, offset, min, max, stop, apply 
   }
   const selectId = React.useId();
   const choices = options.map(value => ({
-    value: String(value), label: describePitch(base + value * 12, instrument), disabled: false,
+    value: String(value), label: describePitch(base + value * 12, instrument, holeShift), disabled: false,
   }));
   if (!options.includes(draft)) {
     choices.unshift({ value: String(draft), label: formatFollowPitch(pitch) + ' · 超出音域', disabled: true });
   }
+  const range = <>音域 {formatFollowPitch(min)}–{formatFollowPitch(max)} · {offset > 0 ? '+' : ''}{offset} 八度</>;
   return <div className="octave-control">
     <div className="octave-field">
-      <label htmlFor={selectId} className="instrument-field-label">中音 1</label>
+      <label htmlFor={selectId} className={recording ? 'text-sm font-medium' : 'instrument-field-label'}>中音 1</label>
+      {recording && <span className="ml-auto text-xs text-played">{range}</span>}
+      {recording && offset !== 0 && !active && (
+        <button type="button" className="text-xs text-[#295eff] hover:underline"
+          onClick={() => { apply(0); setDraft(0); setMessage(''); }}>恢复默认</button>
+      )}
       <Select id={selectId} ariaLabel="中音 1" value={String(draft)} disabled={active}
-        options={choices} onChange={value => { setDraft(Number(value)); setMessage(''); }} />
+        options={choices} onChange={value => { if (recording) apply(Number(value)); setDraft(Number(value)); setMessage(''); }} />
     </div>
     <Button variant="outline" type="button" disabled={active} onClick={listen}>试听中音 1</Button>
     <Button variant="outline" type="button" disabled={active} onClick={() => {
       silence(); stable.current.midi = -1; setDraft(offset);
       setMessage('请吹奏你习惯的中音 1，保持约一秒。'); void mic.start();
     }}>吹奏校准</Button>
-    <Badge>当前音域 {formatFollowPitch(min)}–{formatFollowPitch(max)} · {offset > 0 ? '+' : ''}{offset} 八度</Badge>
-    {offset !== 0 && !active && <Button variant="ghost" type="button" onClick={() => { setDraft(0); setMessage(''); }}>恢复默认</Button>}
+    {!recording && <Badge>当前{range}</Badge>}
+    {!recording && offset !== 0 && !active && <Button variant="ghost" type="button" onClick={() => { setDraft(0); setMessage(''); }}>恢复默认</Button>}
     {(message || mic.error || draft !== offset || active) && <div className="octave-confirm hh-panel-enter" role="status">
       {mic.error || message}
-      {draft !== offset && !active && <> 应用后本轮练习将重新开始。
+      {!recording && draft !== offset && !active && <> 应用后本轮练习将重新开始。
         <Button type="button" variant="default" onClick={save}>确认使用 {formatFollowPitch(pitch)}</Button></>}
-      <Button type="button" variant="ghost" onClick={() => { void audio.current?.close(); audio.current = null; mic.stop(); setMessage(''); setDraft(offset); }}>取消</Button>
+      <Button type="button" variant="ghost" onClick={() => { void audio.current?.close(); audio.current = null; mic.stop(); setMessage(''); setDraft(offset); }}>{recording ? active ? '停止校准' : '关闭提示' : '取消'}</Button>
     </div>}
   </div>;
 }

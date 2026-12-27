@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { NATURAL_NOTES } from '../utils/harmonicaFingering';
 import { LabHeader } from '../components/Labs/LabHeader';
 import { Badge, Button } from '../components/ui/shadcn';
@@ -315,13 +316,13 @@ export const InstrumentClassroomTool: React.FC<{
             {state === 'error' && <p role="alert">试听未开始，请检查音频或网络后重试。</p>}
           </div>}
 
-          {setup && <FollowSetup initial={settings ?? {instrument,key:score?.metadata.key ?? tuning.key}}
+          <AnimatePresence>{setup && <FollowSetup initial={settings ?? {instrument,key:score?.metadata.key ?? tuning.key}}
             builtIn={!chosen?.score} close={()=>setSetup(false)} start={value=>{
               handleInstrument(value.instrument);
               setSettings(value);
               setSession(n=>n+1);
               setSetup(false);
-            }}/>}
+            }}/>}</AnimatePresence>
           <div className="instrument-workspace" data-mode={mode} data-instrument={instrument}
             data-layout={sideBySide ? 'side-by-side' : 'stacked'}>
             {practicing && <InstrumentPractice />}

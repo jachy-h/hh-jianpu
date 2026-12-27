@@ -154,8 +154,10 @@
 
 .instrument-follow-score { min-width: 0; }
 .instrument-follow-score .score-view { max-height: clamp(200px, 34vh, 300px); overflow: auto; scrollbar-width: thin; }
-.instrument-follow-score .score-view::-webkit-scrollbar { display: block; width: 8px; height: 8px; }
-.instrument-follow-score .score-view::-webkit-scrollbar-thumb { background: var(--hh-border); border-radius: 8px; }
+@supports selector(::-webkit-scrollbar) {
+  .instrument-follow-score .score-view { scrollbar-width: auto; }
+}
+.instrument-follow-score .score-view::-webkit-scrollbar { display: block; width: 6px; height: 6px; }
 
 /* === 试听 === */
 .instrument-audition-sheet { display: grid; gap: 8px; }

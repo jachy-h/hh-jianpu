@@ -2,8 +2,10 @@
  * 图片导入面板
  */
 
+import { ScanLine } from 'lucide-react';
 import { Button } from '../ui/shadcn';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useStore } from '../../store/useStore';
 import { ImagePreview } from './ImagePreview';
 import { RecognitionResult } from './RecognitionResult';
@@ -33,7 +35,11 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
   const requestRef = useRef(0);
 
   const { ocrStatus, ocrResult, ocrDraft, ocrError, ocrProgress, ocrImagePixels, recognizeImage, applyOCRResult, clearOCRState } =
-    useStore();
+    useStore(useShallow(state => ({
+      ocrStatus: state.ocrStatus, ocrResult: state.ocrResult, ocrDraft: state.ocrDraft,
+      ocrError: state.ocrError, ocrProgress: state.ocrProgress, ocrImagePixels: state.ocrImagePixels,
+      recognizeImage: state.recognizeImage, applyOCRResult: state.applyOCRResult, clearOCRState: state.clearOCRState,
+    })));
   const result = ocrResult ?? ocrDraft;
   const source = editedSource ?? result?.source ?? '';
   const lyricsPreview = ocrResult && editedSource !== null ? mergeRecognizedLyrics(editedSource, ocrResult.source) : null;
@@ -42,21 +48,15 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
     ? { stage: 'assemble' as const, fraction: 1, label: '正在整理结果…' }
     : ocrProgress;
 
-  // 重置状态
-  const resetState = () => {
-    requestRef.current += 1;
+  // Modal 保留退出前的内容，关闭后再重置下一次打开所需的状态。
+  useEffect(() => {
+    if (isOpen) return;
     setSelectedFile(null);
     setRecognizedImage(null);
     setSelectionError(null);
     setEditedSource(null);
-    clearOCRState();
-  };
-
-  // 关闭面板
-  const handleClose = () => {
-    resetState();
-    onClose();
-  };
+    setDragActive(false);
+  }, [isOpen]);
 
   // 选中图片：文件选择、拖拽和粘贴共用同一条校验路径
   const selectFile = useCallback((file: File) => {
@@ -148,13 +148,13 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
     if (image && onApplied) {
       onApplied({ url: URL.createObjectURL(image.preview), name: image.name });
     }
-    handleClose();
+    onClose();
   };
 
   return (
     <Modal
       open={isOpen}
-      onClose={handleClose}
+      onClose={onClose}
       onConfirm={() => {
         if (ocrStatus !== 'idle' && ocrStatus !== 'error') return;
         void handleRecognize();
@@ -165,9 +165,9 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
         {/* 标题栏 */}
         <div className="shrink-0 border-b border-barline bg-paper px-6 py-4">
           <div className="flex items-center justify-between">
-            <h2 id="image-import-title" className="text-xl font-semibold text-ink">📷 从图片识别简谱</h2>
+            <h2 id="image-import-title" className="flex items-center gap-2 text-lg font-semibold text-ink"><ScanLine size={19} aria-hidden />从图片识别简谱</h2>
             <Button variant="unstyled" size={null}
-              onClick={handleClose}
+              onClick={onClose}
               className="text-played hover:text-ink transition-colors"
               aria-label="关闭"
             >
@@ -184,7 +184,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
         </div>
 
         {/* 内容区域 */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:px-6 sm:py-5">
           {/* 未识别时：上传区域或等待层 */}
           {!result && ocrStatus !== 'done' && (
             busy ? (
@@ -256,6 +256,8 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
           {/* 已识别：显示结果 */}
           {result && (
             <>
+              {busy && <RecognitionWaiting active phase="recognize" progress={waitingProgress}
+                pixels={ocrImagePixels ?? 0} variant="compact" />}
               <RecognitionResult
                 result={result}
                 source={source}
@@ -264,11 +266,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
                 candidate={editedSource !== null && ocrResult ? lyricsPreview ?? ocrResult.source : null}
                 mergedLyrics={lyricsPreview !== null}
                 onChange={setEditedSource}
-                onApply={handleApply}
-                onCancel={handleClose}
               />
-              {busy && <RecognitionWaiting active phase="recognize" progress={waitingProgress}
-                pixels={ocrImagePixels ?? 0} variant="inline" />}
               {ocrError && (
                 <div role="status" className="mt-3 flex items-center gap-2 text-sm text-error">
                   <span>{ocrError.message}，可继续使用旋律草稿。</span>
@@ -279,13 +277,23 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
           )}
         </div>
 
-        {/* 底部操作栏（仅在未识别时显示） */}
+        {result && (
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-divider px-4 py-3 sm:px-6">
+            <Button type="button" variant="ghost" className="mr-auto px-2" onClick={onClose}>取消</Button>
+            <Button type="button" variant="outline" onClick={() => handleApply('append')}>
+              {!ocrResult ? '追加草稿' : '追加到末尾'}
+            </Button>
+            <Button type="button" onClick={() => handleApply('replace')}>
+              {!ocrResult ? '用草稿替换' : '替换内容'}
+            </Button>
+          </div>
+        )}
         {!result && ocrStatus !== 'done' && (
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-barline bg-paper px-6 py-4">
             <PromptCopyAction />
             <div className="flex items-center gap-3">
               <Button variant="unstyled" size={null}
-                onClick={handleClose}
+                onClick={onClose}
                 className="px-4 py-2 border border-barline text-ink rounded-md hover:bg-canvas transition-colors"
               >
                 取消

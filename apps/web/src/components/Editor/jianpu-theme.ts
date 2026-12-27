@@ -110,22 +110,6 @@ export const jianpuBaseTheme = EditorView.theme({
     border: 'none',
     color: C.played,
   },
-
-  // 滚动条（webkit）
-  '.cm-scroller::-webkit-scrollbar': {
-    width: '6px',
-    height: '6px',
-  },
-  '.cm-scroller::-webkit-scrollbar-track': {
-    background: 'transparent',
-  },
-  '.cm-scroller::-webkit-scrollbar-thumb': {
-    background: C.barline,
-    borderRadius: '3px',
-  },
-  '.cm-scroller::-webkit-scrollbar-thumb:hover': {
-    background: C.played,
-  },
 }, { dark: false });
 
 // ============================================================

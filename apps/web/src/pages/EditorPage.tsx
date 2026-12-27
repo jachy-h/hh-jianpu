@@ -19,7 +19,8 @@ import { ShareCardButton } from '../components/ShareCard/ShareCardButton';
 import TopBar from '../components/Layout/TopBar';
 import TopBarActionButton from '../components/Layout/TopBarActionButton';
 import { beginProductTask, finishProductTask } from '../services/productAnalytics';
-import DirectoryPermissionHint from '../components/ui/DirectoryPermissionHint';
+import { FolderLock, FolderX, Check } from 'lucide-react';
+import Tooltip from '../components/ui/Tooltip';
 import LoadingDialog from '../components/ui/LoadingDialog';
 import LoadingState from '../components/ui/LoadingState';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -200,7 +201,7 @@ const EditorPage: React.FC = () => {
     clearLoopSelection: state.clearLoopSelection,
   })));
 
-  const [isImageImportOpen, setIsImageImportOpen] = useState(false);
+  const [isImageImportOpen, setIsImageImportOpen] = useState<boolean | null>(null);
   const [pastedImage, setPastedImage] = useState<File | null>(null);
   const [importedImage, setImportedImage] = useState<{ url: string; name: string } | null>(null);
   const [importedImageCollapsed, setImportedImageCollapsed] = useState(false);
@@ -283,7 +284,7 @@ const EditorPage: React.FC = () => {
   useEffect(() => {
     setBrowseMeasure(null);
     setSheetLocate(null);
-    setIsImageImportOpen(false);
+    setIsImageImportOpen(null);
     setPastedImage(null);
   }, [location.pathname]);
 
@@ -727,6 +728,23 @@ const EditorPage: React.FC = () => {
       {draftDownload}
     </span>
   );
+  const backupWarning = filesystemSync.status === 'error' && (
+    <span role="status" className="inline-flex shrink-0 items-center rounded-full bg-warning-soft text-xs text-warning">
+      <Tooltip placement="bottom" content={filesystemSync.permissionDenied
+        ? '浏览器需要重新获得文件夹访问权限。也可以在「我的谱子」中更改存储位置。'
+        : filesystemSync.error || '本地文件夹备份失败，请重试。'}>
+        <button type="button"
+          className="inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 hover:brightness-90 focus-visible:ring-2 focus-visible:ring-focus"
+          onClick={() => void (filesystemSync.permissionDenied ? reauthorizeFilesystemSync() : retryFilesystemSync())}>
+          {filesystemSync.permissionDenied ? <FolderLock size={14} aria-hidden /> : <FolderX size={14} aria-hidden />}
+          <span>{filesystemSync.permissionDenied ? '文件夹待授权' : '文件夹备份失败'}</span>
+          <span className="border-l border-current/25 pl-1.5 font-semibold underline-offset-2 hover:underline">
+            {filesystemSync.permissionDenied ? '重新授权' : '重试'}
+          </span>
+        </button>
+      </Tooltip>
+    </span>
+  );
   const handleReturnToReading = () => setMobileView({ view: 'read', animate: true });
   const mobilePanelClassName = `min-h-0 flex-1 overflow-hidden${animateMobileView ? ' hh-score-view-enter' : ''}`;
 
@@ -779,6 +797,7 @@ const EditorPage: React.FC = () => {
           <span className="flex flex-wrap items-center gap-2 text-sm text-played">
             编辑简谱
             {saveErrorStatus}
+            {backupWarning}
           </span>
         ) : (
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -802,31 +821,17 @@ const EditorPage: React.FC = () => {
               <span className="text-xs text-secondary animate-pulse">保存中…</span>
             )}
             {saveStatus === 'saved' && !isAutoSaving && (
-              <span className="text-xs text-success">已保存</span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs text-success">
+                <Check size={13} aria-hidden />{filesystemSync.status === 'error' ? '浏览器已保存' : '已保存'}
+              </span>
             )}
             {saveErrorStatus}
             {filesystemSync.status === 'saving' && (
-              <span className="text-xs text-secondary">本地文件夹备份中…</span>
+              <span className="text-xs text-secondary">文件夹备份中…</span>
             )}
-            {filesystemSync.status === 'error' && filesystemSync.error && (
-              <span className="text-xs text-error" role="status">
-                {filesystemSync.permissionDenied ? (
-                  <>
-                    本地文件夹备份失败：<DirectoryPermissionHint
-                      message={filesystemSync.error}
-                      onReauthorize={() => void reauthorizeFilesystemSync()}
-                    />
-                  </>
-                ) : (
-                  <>
-                    本地文件夹备份失败：{filesystemSync.error}{' '}
-                    <Button variant="unstyled" size={null} onClick={() => void retryFilesystemSync()} className="underline hover:no-underline">重试</Button>
-                  </>
-                )}
-              </span>
-            )}
+            {backupWarning}
             {filesystemSync.status === 'saved' && (
-              <span className="text-xs text-success">本地文件夹备份已同步</span>
+              <span className="text-xs text-success">文件夹已同步</span>
             )}
           </span>
         )}
@@ -968,10 +973,10 @@ const EditorPage: React.FC = () => {
 
 
       {/* 图片导入模态框 */}
-      {isImageImportOpen && (
-        <Suspense fallback={<LoadingDialog onClose={handleImageImportClose} />}>
+      {isImageImportOpen !== null && (
+        <Suspense fallback={isImageImportOpen && <LoadingDialog onClose={handleImageImportClose} />}>
           <ImageImportModal
-            isOpen
+            isOpen={isImageImportOpen}
             onClose={handleImageImportClose}
             initialFile={pastedImage}
             onApplied={handleImageApplied}

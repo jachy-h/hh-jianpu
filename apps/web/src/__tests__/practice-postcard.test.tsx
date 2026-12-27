@@ -6,10 +6,10 @@ import { wrapPostcardTitle } from '../components/Postcard/postcardText';
 import { PracticeArtworkPicker } from '../components/ShareCard/PracticeArtworkPicker';
 import { PracticePostcard } from '../components/ShareCard/PracticePostcardView';
 import {
-  createPracticeRhythm, PRACTICE_RHYTHM_BEAT_WIDTH, PRACTICE_RHYTHM_SPACE,
+  createPracticeRhythm, PRACTICE_RHYTHM_SPACE,
 } from '../components/ShareCard/practicePostcardAnnotations';
 import {
-  DEFAULT_PRACTICE_CARD_ARTWORK_ID, createPracticePostcardPages, formatPracticePostcardCaption,
+  DEFAULT_PRACTICE_CARD_ARTWORK_ID, initialCardLayout, createPracticePostcardPages, formatPracticePostcardCaption,
   getPracticePostcardFooterLeft, resolvePracticeCardArtwork, resolvePracticePostcardTitle,
 } from '../components/ShareCard/practicePostcard';
 import {
@@ -60,6 +60,28 @@ function longSong(blocks: number) {
 }
 
 describe('分享练习卡', () => {
+  it('短曲使用较大字号，按源码换行时保留短行', () => {
+    const score = parseScore('Q 1 2 3 4 |\nQ 4 3 2 1 |');
+    const layout = initialCardLayout(score);
+    expect(layout.noteSize).toBeGreaterThan(initialCardLayout(longSong(6)).noteSize);
+    expect(createPracticePostcardPages(score, { layout })[0].page.layout.lines).toHaveLength(1);
+    const pages = createPracticePostcardPages(score, { layout: { ...layout, respectSourceLineBreaks: true } });
+    expect(pages[0].page.layout.lines).toHaveLength(2);
+  });
+  it.each(['natural', 'aligned', 'time'] as const)('按 %s 排版分页，应用字号、行距及歌词设置', layoutMode => {
+    const score = longSong(6);
+    const layout = { ...initialCardLayout(score), layoutMode, columns: 2, noteSize: 24,
+      staffGap: 16, showLyrics: false, respectSourceLineBreaks: true };
+    const pages = createPracticePostcardPages(score, { layout, showSolfege: true });
+    expect(pages.reduce((n, item) => n + item.page.count, 0)).toBe(score.measures.length);
+    for (const { page } of pages) {
+      expect(page.settings.noteSize).toBe(24);
+      expect(page.settings.spacing?.staffGap).toBe(16);
+      expect(page.layout.lines.every(line => line.measures.length <= 2)).toBe(true);
+      expect(page.score.measures.every(m => !m.lyrics)).toBe(true);
+    }
+    expect(score.measures[0].lyrics).toBeTruthy();
+  });
   it('列表分享打印入口文案统一为分享/打印-练习卡', () => {
     expect(communityText.practiceCard).toBe('分享/打印-练习卡');
     expect(PRACTICE_CARD_TITLE).toBe('分享/打印-练习卡');
@@ -136,17 +158,18 @@ Q[lower] 1 0 0 1 | @6/8@ 1. 0/ 0/ 1/ ||`);
     expect(changed.beats).toHaveLength(6);
     const measure = page.layout.lines[0].measures[0];
     const firstTip = first.beats[0].arrows[0].points.split(',')[0];
-    expect(Number(firstTip)).toBeCloseTo(measure.notes[0].x + PRACTICE_RHYTHM_BEAT_WIDTH / 2);
+    expect(Number(firstTip)).toBeCloseTo(measure.notes[1].x);
     expect(first.beats[1].arrows).toMatchObject([{ rest: true }]);
     expect(first.beats[2].arrows).toMatchObject([{ rest: false }]);
   });
 
-  it('节奏线按固定拍宽独立绘制，每拍拍首对齐拍点音符且不随自然排版伸缩', () => {
+  it.each(['natural', 'aligned', 'time'] as const)('%s 模式节奏线按实际拍宽连续绘制', layoutMode => {
     const score = parseScore('Q 1 1 1 1 | 1/2/3/4/5/6/7/1\'/ | 1 2 3 4 |');
-    const [{ page }] = createPracticePostcardPages(score, { showRhythm: true });
+    const [{ page }] = createPracticePostcardPages(score, {
+      showRhythm: true, layout: { ...initialCardLayout(score), noteSize: 18, layoutMode },
+    });
     const rhythm = createPracticeRhythm(page.score, page.layout);
-    const measures = page.layout.lines[0].measures;
-    expect(measures.every(measure => measure.timeGeometry === undefined)).toBe(true);
+    const measures = page.layout.lines.flatMap(line => line.measures);
     expect(rhythm).toHaveLength(3);
     for (const [measureIndex, measure] of rhythm.entries()) {
       expect(measure.beats).toHaveLength(4);
@@ -158,7 +181,8 @@ Q[lower] 1 0 0 1 | @6/8@ 1. 0/ 0/ 1/ ||`);
       });
       for (const [index, span] of spans.entries()) {
         expect(span.first).toBeCloseTo(anchors[index].x);
-        expect(span.last - span.first).toBeCloseTo(PRACTICE_RHYTHM_BEAT_WIDTH);
+        expect(span.last).toBeGreaterThan(span.first);
+        if (index < spans.length - 1) expect(span.last).toBeCloseTo(spans[index + 1].first);
       }
     }
   });
