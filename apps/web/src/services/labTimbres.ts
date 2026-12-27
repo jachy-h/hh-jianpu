@@ -10,6 +10,7 @@ export const families = [
 export const presets = catalog.filter(p => p.key === 'NORMAL' && p.bank === 0)
   .sort((a, b) => a.program - b.program)
   .map(p => ({
+    program: p.program,
     number: '#' + String(p.program + 1).padStart(3, '0'),
     label: translateJpwPresetName(p.name),
     name: p.name,

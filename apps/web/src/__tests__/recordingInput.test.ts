@@ -1,11 +1,37 @@
 import { parse } from '@hh-jianpu/core';
 import { scoreRecording } from '../services/recordingScore';
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { recordingConstraints, recordingRange, readRecordingInput, saveRecordingInput, relativePitch } from '../services/recordingInput';
-import { describePitch } from '../utils/followOctave';
+import { KEY_OPTIONS } from '../services/recordingKeyPrompt';
+import { extraInstruments } from '../services/recordingInstruments';
+import { fitRecordingInput, instrumentSettings, recordingConstraints, recordingRange, readRecordingInput, saveRecordingInput, relativePitch } from '../services/recordingInput';
+import { basePitch, describePitch } from '../utils/followOctave';
 
 describe('录音设置', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
+  it.each(extraInstruments)('$label 的默认音高、调号切换和八度校准都在练习音域内', profile => {
+    const input = { instrument: profile.id, octave: profile.octave, noiseSuppression: true };
+    expect(instrumentSettings(profile.id)).toEqual({ key: profile.key, octave: profile.octave });
+    expect(fitRecordingInput(input, profile.key)).toEqual(input);
+    for (const key of KEY_OPTIONS) {
+      const { octave } = fitRecordingInput(input, key);
+      const pitch = basePitch(key) + octave * 12;
+      expect(pitch).toBeGreaterThanOrEqual(profile.min);
+      expect(pitch).toBeLessThanOrEqual(profile.max);
+      expect(relativePitch(pitch, octave)).toBe(basePitch(key));
+    }
+  });
+  it('降调乐器使用与调号一致的中音名称', () => {
+    expect(describePitch(51, 'alto-sax', 0, 'Eb')).toBe('E♭3');
+    expect(describePitch(46, 'tenor-sax', 0, 'Bb')).toBe('B♭2');
+  });
+  it('记住每件乐器单独确认的调号和八度', () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) });
+    saveRecordingInput({ instrument: 'guitar', octave: 0, noiseSuppression: true }, 'D');
+    saveRecordingInput({ instrument: 'tenor-sax', octave: -2, noiseSuppression: false }, 'Bb');
+    expect(readRecordingInput().octave).toBe(-2);
+    expect(instrumentSettings('guitar')).toEqual({ key: 'D', octave: 0 });
+  });
   it('默认开启降噪，允许保留原音', () => {
     expect(recordingConstraints().noiseSuppression).toBe(true);
     expect(recordingConstraints({ ...readRecordingInput(), noiseSuppression: false }))
