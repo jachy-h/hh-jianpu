@@ -34,6 +34,12 @@ export function centerPostcardLines(lines: LineLayout[], layoutWidth: number, sc
     ...measure,
     x: mapX(measure.x),
     width: measure.width * spacingFactor,
+    timeGeometry: measure.timeGeometry && {
+      ...measure.timeGeometry,
+      originX: mapX(measure.timeGeometry.originX),
+      pixelsPerBeat: measure.timeGeometry.pixelsPerBeat * spacingFactor,
+      anchors: measure.timeGeometry.anchors?.map(anchor => ({ ...anchor, x: mapX(anchor.x) })),
+    },
     notes: measure.notes.map(note => ({ ...note, x: mapX(note.x) })),
     lyrics: measure.lyrics?.map(lyric => ({ ...lyric, x: mapX(lyric.x) })),
   });

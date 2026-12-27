@@ -4,6 +4,26 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 与编辑器共用细滚动条。保留谱面等组件主动隐藏滚动条的规则。 */
+@media (forced-colors: none) {
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--hh-text-primary) 32%, transparent);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--hh-played);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--hh-text-primary) 32%, transparent) transparent;
+    }
+  }
+}
+
 @layer components {
   .primary-action,
   .playback-button,
@@ -52,6 +72,18 @@
 
   :is(.primary-action, .playback-button, .playback-button-active, .playback-button-countdown, .secondary-control, .selected-control, .danger-action, .ghost-control):disabled {
     @apply cursor-not-allowed border-divider bg-disabled text-muted opacity-100;
+  }
+
+  /* 编辑器窄屏保留所有入口，文字和徽标收起，按钮保留无障碍名称。 */
+  @media (max-width: 639px) {
+    .editor-page .topbar-action {
+      display: inline-flex;
+      width: 2rem;
+      padding-inline: 0;
+    }
+    .editor-page .topbar-action > span:not([aria-hidden]) {
+      display: none;
+    }
   }
 
   .editor-page .topbar-action:not(:disabled):not([data-active]) {
@@ -428,6 +460,10 @@ video {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes hh-panel-exit {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
 @keyframes hh-score-view-enter {
   from { opacity: .55; }
   to { opacity: 1; }
@@ -442,7 +478,11 @@ video {
     transition-duration: var(--hh-action-duration);
     transition-timing-function: var(--hh-motion-ease);
   }
-  .hh-panel-enter, [role="tabpanel"]:not([hidden]):not([data-state="inactive"]), [role="dialog"][data-state="open"],
+  :is([role="listbox"], [role="menu"])[data-state="closed"] {
+    animation: hh-panel-exit var(--hh-action-duration) ease-in both;
+    pointer-events: none;
+  }
+  .hh-panel-enter, [role="tabpanel"]:not([hidden]):not([data-state="inactive"]),
   [role="listbox"][data-state="open"], [role="menu"][data-state="open"], details[open] > div {
     animation: hh-panel-enter var(--hh-panel-duration) var(--hh-motion-ease);
   }
@@ -468,4 +508,13 @@ video {
     transition-duration: 0s !important;
     animation-duration: 0s !important;
   }
+}
+
+/* 个人练习日历的年份、月份与日期共用相同的列间距。 */
+.practice-calendar-fit > div {
+  justify-content: space-between;
+}
+.practice-calendar-fit > div > :first-child,
+.practice-calendar-fit > div > :first-child > span {
+  text-align: left;
 }

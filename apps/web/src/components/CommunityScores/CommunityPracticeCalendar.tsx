@@ -354,9 +354,8 @@ export interface CommunityPracticeAboutDialogProps {
 export const CommunityPracticeAboutDialog: React.FC<CommunityPracticeAboutDialogProps> = ({
   open, onClose,
 }) => {
-  if (!open) return null;
   return (
-    <Modal open onClose={onClose} labelledBy="community-practice-about-title" className="max-w-md">
+    <Modal open={open} onClose={onClose} labelledBy="community-practice-about-title" className="max-w-md">
       <div className="space-y-3 p-5 text-sm">
         <h2 id="community-practice-about-title" className="text-base font-semibold text-ink">
           {copy.aboutTitle}

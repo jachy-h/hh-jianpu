@@ -26,6 +26,7 @@ import { createPitchSampler, type PitchSampler } from '../../services/pitch';
 import { getPitchOverlayStore } from '../../services/pitchOverlay';
 import { measurePerformanceCoverage, scoreRecording, type RecordingScore } from '../../services/recordingScore';
 import { isRecordingTooShort, RECORDING_INSUFFICIENT_COVERAGE } from '../../services/recordingScoreConfig';
+import { type RecordingInput, recordingConstraints, relativePitch } from '../../services/recordingInput';
 import { withScoreKey } from '../../services/recordingKeyPrompt';
 import { attachPracticeScore, clearPracticeScoreForRecording } from '../../services/practiceSessions';
 import type { PitchOverlaySource, PitchSample } from '@hh-jianpu/score-view';
@@ -57,6 +58,8 @@ interface RecordingSession {
   readonly score: Score | null;
   /** 本次录音实际使用的调号，随录音保存以便回看时还原评分。 */
   readonly scoreKey: KeyName | null;
+  /** 演奏中音 1 相对谱面的八度偏移。 */
+  readonly octave: number;
   readonly chunks: Blob[];
   /** 录制过程中的音高轨迹。 */
   readonly pitchTrack: PitchSample[];
@@ -100,7 +103,7 @@ export interface RecordingController {
   /** 谱面音高叠加层数据源。 */
   readonly pitchOverlay: PitchOverlaySource;
   /** 开始录音时可指定本次临时调号；结束录音时忽略该参数。 */
-  toggleRecording: (recordingKey?: KeyName) => void;
+  toggleRecording: (recordingKey?: KeyName, input?: RecordingInput) => void;
   selectStorageDirectory: () => void;
   authorizeDirectory: () => void;
   dismissStoragePrompt: () => void;
@@ -155,7 +158,7 @@ export function useRecording(): RecordingController {
   const [lastResult, setLastResult] = useState<RecordingResultState | null>(null);
   const [tooShortCompleteness, setTooShortCompleteness] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [storagePromptOpen, setStoragePromptOpen] = useState(false);
+  const [storagePrompt, setStoragePrompt] = useState<{ recordingKey?: KeyName; input?: RecordingInput } | null>(null);
   const [savedDirectory, setSavedDirectory] = useState<FileSystemDirectoryHandle | null>(null);
   const [needsDirectoryPermission, setNeedsDirectoryPermission] = useState(false);
 
@@ -365,11 +368,11 @@ export function useRecording(): RecordingController {
         if (!Number.isFinite(beat) || beat < 0) return;
         session.pitchTrack.push({
           t: Number(elapsed.toFixed(2)),
-          m: Number(midi.toFixed(1)),
+          m: relativePitch(midi, session.octave),
           b: Number(beat.toFixed(2)),
           ...(noteIndex >= 0 ? { n: noteIndex } : {}),
         });
-      });
+      }, { maxFrequency: 2400 });
       session.sampler = sampler;
       sampler?.start();
     } catch {
@@ -377,8 +380,8 @@ export function useRecording(): RecordingController {
     }
   }, []);
 
-  const openStoragePrompt = useCallback(() => {
-    setStoragePromptOpen(true);
+  const openStoragePrompt = useCallback((recordingKey?: KeyName, input?: RecordingInput) => {
+    setStoragePrompt({ recordingKey, input });
     void getSavedDirectoryHandle().then(handle => setSavedDirectory(handle)).catch(() => setSavedDirectory(null));
   }, []);
 
@@ -414,7 +417,7 @@ export function useRecording(): RecordingController {
     await reloadClips();
   }, [openStoragePrompt, reloadClips, savedDirectory]);
 
-  const beginRecording = useCallback(async (recordingKey?: KeyName) => {
+  const beginRecording = useCallback(async (recordingKey?: KeyName, input?: RecordingInput) => {
     if (phaseRef.current !== 'idle') return;
     const existing = sessionRef.current;
     if (existing && !existing.stopping) return;
@@ -433,7 +436,7 @@ export function useRecording(): RecordingController {
     } catch (storageError) {
       setPhase('idle');
       if (storageError instanceof RecordingStorageError && storageError.code === 'needs-directory') {
-        openStoragePrompt();
+        openStoragePrompt(recordingKey, input);
       } else {
         setError(storageError instanceof Error ? storageError.message : '录音存储位置不可用');
       }
@@ -463,12 +466,7 @@ export function useRecording(): RecordingController {
     let stream: MediaStream | null = null;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false,
-        },
+        audio: recordingConstraints(input),
       });
       if (request !== requestRef.current || readPhase() !== 'arming') {
         stream.getTracks().forEach(track => track.stop());
@@ -491,6 +489,7 @@ export function useRecording(): RecordingController {
         stream,
         scoreId: recordingScoreId,
         score: sessionScore,
+        octave: input?.octave ?? 0,
         scoreKey: sessionScore?.metadata.key ?? null,
         chunks: [],
         pitchTrack: [],
@@ -533,20 +532,20 @@ export function useRecording(): RecordingController {
       await prepareRecordingDirectory().catch(() => undefined);
       await migrateRecordingsToFileSystem().catch(() => undefined);
       await reloadClips();
-      setStoragePromptOpen(false);
-      await beginRecording();
+      setStoragePrompt(null);
+      await beginRecording(storagePrompt?.recordingKey, storagePrompt?.input);
     } catch (storageError) {
-      setStoragePromptOpen(false);
+      setStoragePrompt(null);
       if ((storageError as Error)?.name === 'AbortError') return;
       setError('选择存储位置失败，请重试');
     }
-  }, [beginRecording, reloadClips, savedDirectory]);
+  }, [beginRecording, reloadClips, savedDirectory, storagePrompt]);
 
-  const dismissStoragePrompt = useCallback(() => setStoragePromptOpen(false), []);
+  const dismissStoragePrompt = useCallback(() => setStoragePrompt(null), []);
 
-  const toggleRecording = useCallback((recordingKey?: KeyName) => {
+  const toggleRecording = useCallback((recordingKey?: KeyName, input?: RecordingInput) => {
     if (phaseRef.current === 'idle') {
-      void beginRecording(recordingKey);
+      void beginRecording(recordingKey, input);
       return;
     }
     const captured = phaseRef.current === 'recording' || phaseRef.current === 'paused';
@@ -775,7 +774,7 @@ export function useRecording(): RecordingController {
     lastResult,
     tooShortCompleteness,
     error,
-    storagePromptOpen,
+    storagePromptOpen: storagePrompt !== null,
     needsDirectoryPermission,
     pitchOverlay,
     toggleRecording,

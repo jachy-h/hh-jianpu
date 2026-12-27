@@ -1,3 +1,5 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { useDialogFade } from '../../components/ui/useDialogFade';
 import { Button } from '../../components/ui/shadcn';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -60,6 +62,7 @@ export const PillSelect = <T extends string>({
   const isMobile = isCompactViewport && !forcedLandscape;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const fade = useDialogFade();
   const sheetRef = useRef<HTMLDivElement>(null);
   const listID = useId();
   const selectedIndex = Math.max(0, options.findIndex((option) => option.value === value));
@@ -188,9 +191,10 @@ export const PillSelect = <T extends string>({
         <ChevronIcon open={open} />
       </Button>
 
-      {open && isMobile && typeof document !== 'undefined' &&
+      {isMobile && typeof document !== 'undefined' &&
         createPortal(
-          <div
+          <AnimatePresence>
+          {open && <motion.div {...fade}
             className="fixed inset-0 z-[60] flex items-end justify-center bg-scrim/30 p-3"
             onPointerDown={(event) => {
               if (event.target === event.currentTarget) close();
@@ -221,7 +225,8 @@ export const PillSelect = <T extends string>({
                 {renderOptions()}
               </div>
             </div>
-          </div>,
+          </motion.div>}
+          </AnimatePresence>,
           document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : document.body,
         )}
 

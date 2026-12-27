@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { LabHeader } from '../components/Labs/LabHeader';
 import { Button } from '../components/ui/shadcn';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -445,7 +446,7 @@ const ComponentsLabPage: React.FC = () => {
 
       {loadingOverlay && <LoadingState label={sections.loading.overlayLabel} overlay />}
 
-      {loadingDialogOpen && <LoadingDialog onClose={() => setLoadingDialogOpen(false)} />}
+      <AnimatePresence>{loadingDialogOpen && <LoadingDialog onClose={() => setLoadingDialogOpen(false)} />}</AnimatePresence>
     </main>
   );
 };

@@ -1,3 +1,4 @@
+import type { PlaybackLayoutMode } from '../../features/time-score/layoutOptions';
 import type { Score } from '@hh-jianpu/core';
 import {
   POSTCARD_COMPACT_SCORE_TOP, POSTCARD_SCORE_TOP, PRACTICE_POSTCARD_PAPER,
@@ -23,7 +24,27 @@ const PRACTICE_CARD_COMPACT_SPACING: PostcardLyricSpacing = {
   slurHeadroom: 10,
 };
 
+export interface PracticeCardLayout {
+  layoutMode: PlaybackLayoutMode;
+  noteSize: number;
+  columns: number;
+  staffGap: number;
+  respectSourceLineBreaks: boolean;
+  showLyrics: boolean;
+}
+
+export function initialCardLayout(score: Score): PracticeCardLayout {
+  const short = score.measures.length <= 12 && !score.secondaryVoice
+    && score.measures.every(measure => measure.notes.length <= 8);
+  return {
+    layoutMode: 'natural', noteSize: short ? 26 : PRACTICE_CARD_COMPACT_NOTE_SIZE,
+    columns: DEFAULT_POSTCARD_SCORE_OPTIONS.columns, staffGap: short ? 16 : 6,
+    respectSourceLineBreaks: false, showLyrics: true,
+  };
+}
+
 export interface PracticePostcardOptions extends PracticeAnnotationOptions {
+  readonly layout?: PracticeCardLayout;
   /** 曲名缺失时的回退标题（例如列表中的曲谱名）。 */
   readonly title?: string;
   readonly createdAt?: number;
@@ -76,9 +97,14 @@ export function createPracticePostcardPages(
   const { showSolfege = false, showRhythm = false } = options;
   const pages = layoutPracticePostcardPages(score, {
     ...DEFAULT_POSTCARD_SCORE_OPTIONS,
-    noteSize: PRACTICE_CARD_COMPACT_NOTE_SIZE,
+    noteSize: options.layout?.noteSize ?? PRACTICE_CARD_COMPACT_NOTE_SIZE,
+    columns: options.layout?.columns ?? DEFAULT_POSTCARD_SCORE_OPTIONS.columns,
+    layoutMode: options.layout?.layoutMode ?? 'natural',
+    respectSourceLineBreaks: options.layout?.respectSourceLineBreaks ?? false,
+    showLyrics: options.layout?.showLyrics ?? true,
     spacing: {
       ...PRACTICE_CARD_COMPACT_SPACING,
+      staffGap: options.layout?.staffGap ?? PRACTICE_CARD_COMPACT_SPACING.staffGap,
       solfegeSpace: showSolfege ? PRACTICE_SOLFEGE_SPACE : 0,
       rhythmSpace: showRhythm ? PRACTICE_RHYTHM_SPACE : 0,
     },

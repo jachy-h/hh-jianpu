@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getCommunityAccount } from '../../services/communityScores';
 import { usePersonalPracticeState } from '../../hooks/usePersonalPracticeState';
@@ -29,14 +30,15 @@ const PracticeMergePrompt: React.FC = () => {
     () => promptOpen && previewKey !== null && closedKey !== previewKey,
     [closedKey, previewKey, promptOpen],
   );
-  if (!visible || !accountId || !preview) return null;
   return (
-    <PracticeMergeDialog
+    <AnimatePresence>
+    {visible && accountId && preview && <PracticeMergeDialog
       accountId={accountId}
       preview={preview}
       nickname={nickname}
       onClose={() => setClosedKey(previewKey)}
-    />
+    />}
+    </AnimatePresence>
   );
 };
 

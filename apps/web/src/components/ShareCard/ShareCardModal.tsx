@@ -1,3 +1,5 @@
+import { Image, SlidersHorizontal } from 'lucide-react';
+import { CardLayoutControls } from './CardLayoutControls';
 import { Button } from '../ui/shadcn';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Score } from '@hh-jianpu/core';
@@ -10,7 +12,7 @@ import {
 import { PracticeArtworkPicker } from './PracticeArtworkPicker';
 import { createPracticePostcardBlobs } from './exportPracticePostcard';
 import { createPracticePostcardPdfBlob } from './exportPracticePostcardPdf';
-import { DEFAULT_PRACTICE_CARD_ARTWORK_ID } from './practicePostcard';
+import { DEFAULT_PRACTICE_CARD_ARTWORK_ID, initialCardLayout } from './practicePostcard';
 import { PRACTICE_ANNOTATION_OPTIONS, type PracticeAnnotationOptions } from './practicePostcardAnnotations';
 import { printShareCardPages } from './printShareCard';
 import { beginProductTask, finishProductTask } from '../../services/productAnalytics';
@@ -40,6 +42,8 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   const printJobRef = useRef(0);
   const isOpenRef = useRef(isOpen);
   const [status, setStatus] = useState<ShareCardStatus>('generating');
+  const [layout, setLayout] = useState(() => initialCardLayout(score));
+  const [panel, setPanel] = useState<'layout' | 'art'>('layout');
   const [artworkId, setArtworkId] = useState(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
   const [annotations, setAnnotations] = useState<PracticeAnnotationOptions>({});
   const [pages, setPages] = useState<readonly ShareCardPage[]>([]);
@@ -65,21 +69,21 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     setError(null);
     setNotice('');
     try {
-      const blobs = await createPracticePostcardBlobs(score, { title: fallbackTitle, artworkId, ...annotations });
+      const blobs = await createPracticePostcardBlobs(score, { title: fallbackTitle, artworkId, layout, ...annotations });
       if (generation !== generationRef.current || !isOpenRef.current) return;
       setPages(blobs.map(page => ({
         blob: page.blob,
         fileName: page.fileName,
         preview: URL.createObjectURL(page.blob),
       })));
-      setPageIndex(0);
+      setPageIndex(index => Math.min(index, Math.max(0, blobs.length - 1)));
       setStatus('ready');
     } catch (cause) {
       if (generation !== generationRef.current || !isOpenRef.current) return;
       setStatus('error');
       setError(cause instanceof Error ? cause.message : '生成失败，请重试');
     }
-  }, [annotations, artworkId, fallbackTitle, score]);
+  }, [annotations, artworkId, fallbackTitle, layout, score]);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -88,10 +92,10 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const generation = ++generationRef.current;
-    setPages([]);
-    setPageIndex(0);
+    setStatus('generating');
     setNotice('');
-    void generate(generation);
+    const timer = window.setTimeout(() => void generate(generation), 150);
+    return () => window.clearTimeout(timer);
   }, [isOpen, generate]);
 
   useEffect(() => {
@@ -104,8 +108,10 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       setPageIndex(0);
       setArtworkId(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
       setAnnotations({});
+      setPanel('layout');
+      setLayout(initialCardLayout(score));
     }
-  }, [isOpen]);
+  }, [isOpen, score]);
 
   const canCopy = typeof navigator !== 'undefined'
     && typeof navigator.clipboard !== 'undefined'
@@ -219,12 +225,13 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       onClose={onClose}
       onConfirm={handleDownloadAll}
       labelledBy="share-card-title"
-      className="max-w-5xl"
+      className="max-w-[1080px] h-[min(90dvh,900px)]"
     >
       <div className="flex shrink-0 items-start justify-between gap-4 border-b border-barline px-5 py-4 sm:px-6">
         <div>
-          <h2 id="share-card-title" className="text-base font-semibold">
+          <h2 id="share-card-title" className="line-clamp-1 break-all text-base font-semibold">
             {PRACTICE_CARD_TITLE}
+            <span className="ml-3 border-l border-divider pl-3 text-sm font-normal text-secondary">{displayTitle}</span>
           </h2>
           <p className="mt-1 text-xs leading-5 text-played">
             {PRACTICE_CARD_DESCRIPTION}
@@ -242,32 +249,48 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
         </Button>
       </div>
 
-      <div className="min-h-[240px] flex-1 overflow-y-auto md:grid md:min-h-0 md:grid-cols-[200px_minmax(0,1fr)] md:overflow-hidden lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="min-h-0 px-5 py-5 sm:px-6 md:overflow-y-auto md:border-r md:border-barline md:px-5 lg:px-6">
-          <PracticeArtworkPicker selectedId={artworkId} onSelect={setArtworkId} />
-          <fieldset className="flex flex-wrap gap-2">
-            <legend className="mb-2 text-sm font-medium">谱面标注</legend>
-            {PRACTICE_ANNOTATION_OPTIONS.map(({ key, label }) => (
-              <label key={key} className="flex min-h-[var(--ui-height-control)] cursor-pointer items-center gap-2 rounded-md border border-divider px-3 text-sm">
-                <input type="checkbox" className="h-4 w-4 accent-link" checked={annotations[key] ?? false}
-                  disabled={pdfBusy || printBusy} onChange={event => handleAnnotationChange(key, event.currentTarget.checked)} />
-                {label}
-              </label>
-            ))}
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,42%)_minmax(0,1fr)] md:grid-cols-[320px_minmax(0,1fr)] md:grid-rows-1">
+        <aside className="order-2 flex min-h-0 flex-col border-t border-divider md:order-1 md:border-r md:border-t-0">
+          <div className="flex shrink-0 gap-5 border-b border-divider px-5" role="group" aria-label="练习卡设置">
+            {([['layout', '谱面排版', SlidersHorizontal], ['art', '邮票插画', Image]] as const).map(([id, label, Icon]) =>
+              <button key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)}
+                className="flex items-center gap-2 border-b-2 border-transparent py-3 text-sm font-medium text-secondary aria-pressed:border-link aria-pressed:text-link">
+                <Icon size={16} aria-hidden />{label}
+              </button>)}
+          </div>
+          <fieldset disabled={pdfBusy || printBusy} key={panel} className="hh-panel-enter min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-5">
+            {panel === 'art' ? <PracticeArtworkPicker selectedId={artworkId} onSelect={setArtworkId} /> : <>
+              <CardLayoutControls layout={layout} change={setLayout} reset={() => setLayout(initialCardLayout(score))} />
+              <fieldset className="mt-4 grid grid-cols-2 gap-2">
+                <legend className="mb-2 text-sm font-medium">谱面标注</legend>
+                {PRACTICE_ANNOTATION_OPTIONS.map(({ key, label }) => (
+                  <label key={key} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-divider px-3 text-sm has-[:checked]:border-link has-[:checked]:bg-selection">
+                    <input type="checkbox" className="h-4 w-4 accent-link" checked={annotations[key] ?? false}
+                      disabled={pdfBusy || printBusy} onChange={event => handleAnnotationChange(key, event.currentTarget.checked)} />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+            </>}
           </fieldset>
         </aside>
 
-        <section className="min-h-0 px-5 pb-5 sm:px-6 md:overflow-y-auto md:px-6 md:py-5">
-          {status === 'generating' && (
-            <div className="flex h-64 flex-col items-center justify-center gap-3 text-sm text-played">
+        <section aria-label="练习卡预览" className="relative order-1 grid grid-rows-[minmax(0,1fr)] min-h-0 min-w-0 place-items-center overflow-hidden bg-canvas p-3 md:order-2 md:p-6">
+          {status === 'generating' && currentPage && <span role="status" className="absolute right-3 top-3 z-10 rounded-full bg-paper px-3 py-1 text-xs text-secondary shadow-sm">正在更新…</span>}
+          {status === 'generating' && !currentPage && (
+            <div className="flex flex-col items-center justify-center gap-3 text-sm text-played">
               <span className="h-8 w-8 animate-spin rounded-full border-2 border-barline border-t-highlight" aria-hidden="true" />
               <p role="status">正在生成练习卡…</p>
             </div>
           )}
 
           {status === 'error' && (
-            <div className="flex h-64 flex-col items-center justify-center gap-3 text-center">
+            <div className="flex flex-col items-center justify-center gap-3 text-center">
               <p className="text-sm text-error">{error ?? '生成失败，请重试'}</p>
+              {layout.noteSize > 16 && <button type="button" className="text-sm text-link hover:underline"
+                onClick={() => setLayout({ ...layout, noteSize: Math.max(16, layout.noteSize - 4) })}>
+                缩小字号并重新排版
+              </button>}
               <Button variant="unstyled" size={null}
                 type="button"
                 onClick={handleRetry}
@@ -278,12 +301,12 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
             </div>
           )}
 
-          {status === 'ready' && currentPage && (
-            <div className="flex flex-col items-center gap-3">
+          {status !== 'error' && currentPage && (
+            <div className="flex h-full min-h-0 w-full flex-col items-center justify-center gap-3">
               <img
                 src={currentPage.preview}
                 alt={`《${displayTitle}》的练习卡预览${pageCount > 1 ? `，第 ${pageIndex + 1} 页` : ''}`}
-                className="mx-auto max-h-[58vh] w-auto max-w-full rounded-lg border border-barline bg-paper shadow-sm"
+                className="min-h-0 max-h-full max-w-full rounded-lg object-contain drop-shadow-md"
               />
               {pageCount > 1 && (
                 <div className="flex items-center gap-3" role="group" aria-label="练习卡分页">
@@ -313,16 +336,10 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
         </section>
       </div>
 
-      <div className="shrink-0 border-t border-barline px-5 py-4 sm:px-6">
+      <div className="shrink-0 border-t border-barline px-3 py-3 sm:px-6">
         {notice && <p role="status" className="mb-2 text-xs text-link">{notice}</p>}
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button variant="unstyled" size={null}
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-divider bg-paper px-3 py-2 text-xs font-medium text-secondary transition-colors hover:bg-canvas"
-          >
-            关闭
-          </Button>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <span className="mr-auto hidden text-xs text-secondary sm:inline">{score.measures.length} 小节 · {pageCount || '—'} 页</span>
           {canCopy && (
             <Button variant="unstyled" size={null}
               type="button"

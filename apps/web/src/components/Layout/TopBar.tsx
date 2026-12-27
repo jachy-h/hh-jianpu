@@ -57,7 +57,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
         {backTo === '/' && !onBack ? (
           <Link to="/" aria-label="返回我的谱子" className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-secondary hover:bg-selection hover:text-link">
             <ChevronLeft size={16} aria-hidden />
-            <Library size={18} aria-hidden />
+            <Library size={18} aria-hidden className="max-[360px]:hidden" />
             <span className="hidden sm:inline">我的谱子</span>
           </Link>
         ) : backTo || onBack ? (
@@ -104,7 +104,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
 
       {/* 右侧 */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <TopBarActions actions={actions} compact={Boolean(backTo || onBack)} />
+        <TopBarActions actions={actions} />
       </div>
 
       {/* 移动端：副标题/保存状态另起一行，避免挤压 Logo 与操作按钮。 */}

@@ -15,8 +15,8 @@ export function savedOctave(instrument: FollowInstrumentKind) {
   } catch { return 0; }
 }
 
-export function describePitch(midi: number, instrument: FollowInstrumentKind) {
-  const hole = instrument === 'harmonica' && naturalHole(midi);
+export function describePitch(midi: number, instrument: FollowInstrumentKind, holeShift = 0) {
+  const hole = instrument === 'harmonica' && naturalHole(midi - holeShift);
   return formatFollowPitch(midi) + (hole ? ' · 第 ' + hole.hole + ' 孔' +
     (hole.breath === 'blow' ? '吹气' : '吸气') : '');
 }

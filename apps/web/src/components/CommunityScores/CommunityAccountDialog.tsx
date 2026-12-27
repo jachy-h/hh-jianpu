@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import LoadingState from '../ui/LoadingState';
 import { Button, Input } from '../ui/shadcn';
 import React, { useEffect, useRef, useState } from 'react';
@@ -483,18 +484,20 @@ const CommunityAccountDialog: React.FC<CommunityAccountDialogProps> = ({
           </div>
         ))}
       </div>
-      {mergeDialogOpen && loggedIn && personalPractice.mergePreview && personalPractice.accountId === accountUserId && (
-        <PracticeMergeDialog
-          accountId={accountUserId}
-          preview={personalPractice.mergePreview}
-          nickname={account}
-          onSharingChanged={() => {
-            setSharingAttempt(previous => previous + 1);
-            onPracticeSharingChanged?.();
-          }}
-          onClose={() => setMergeDialogOpen(false)}
-        />
-      )}
+      <AnimatePresence>
+        {mergeDialogOpen && loggedIn && personalPractice.mergePreview && personalPractice.accountId === accountUserId && (
+          <PracticeMergeDialog
+            accountId={accountUserId}
+            preview={personalPractice.mergePreview}
+            nickname={account}
+            onSharingChanged={() => {
+              setSharingAttempt(previous => previous + 1);
+              onPracticeSharingChanged?.();
+            }}
+            onClose={() => setMergeDialogOpen(false)}
+          />
+        )}
+      </AnimatePresence>
     </Modal>
   );
 };

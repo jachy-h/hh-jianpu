@@ -18,6 +18,7 @@ export interface PitchMicrophoneOptions {
   readonly onFrame: (frame: PitchDetection) => void;
   /** 打开麦克风后先跳过的帧数，避免把残余声音当成稳定音。 */
   readonly settleFrames?: number;
+  readonly noiseSuppression?: boolean;
   readonly checkHarmonics?: boolean;
   readonly fastMonitor?: boolean;
   readonly minCorrelation?: number;
@@ -51,6 +52,7 @@ function describeFailure(reason: unknown): string {
 export function usePitchMicrophone({
   onFrame,
   settleFrames = 2,
+  noiseSuppression = false,
   checkHarmonics = true,
   fastMonitor,
   minCorrelation,
@@ -110,7 +112,7 @@ export function usePitchMicrophone({
 
     try {
       session.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false },
+        audio: { echoCancellation: false, autoGainControl: false, noiseSuppression },
       });
       if (active.current !== session) {
         releaseSession(session);
@@ -149,7 +151,7 @@ export function usePitchMicrophone({
     } catch (reason) {
       failSession(session, reason);
     }
-  }, [checkHarmonics, failSession, maxFrequency, fastMonitor, settleFrames]);
+  }, [checkHarmonics, failSession, maxFrequency, fastMonitor, noiseSuppression, settleFrames]);
 
   useEffect(() => {
     mounted.current = true;
