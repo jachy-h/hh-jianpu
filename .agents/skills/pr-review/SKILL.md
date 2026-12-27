@@ -1,10 +1,10 @@
 ---
 name: pr-review
-description: 检查 GitHub PR 给合并建议：定时任务触发或用户说「检查 PR / 查 PR / 看看 PR / 合并 #N」时使用。默认仓库 jachy-h/hh-jianpu，合并必须等用户确认，用 rebase 合并后删除源分支。
+description: 检查 GitHub PR 给合并建议：定时任务触发或用户说「检查 PR / 查 PR / 看看 PR / 合并 #N」时使用；PR 冲突（mergeable=false / CONFLICTING / DIRTY）走 conflict-rebase.md 本地 rebase 解冲突并安全强推。默认仓库 jachy-h/hh-jianpu，合并必须等用户确认，用 rebase 合并后删除源分支。
 compatibility: copilot,opencode,qwen,claude
 metadata:
   audience: all-agents
-  trigger: "检查 PR / 查 PR / 合并 #N"
+  trigger: "检查 PR / 查 PR / 合并 #N / PR 冲突 / rebase / 强推"
 ---
 
 # PR 检查与合并（pr-review）
@@ -39,6 +39,11 @@ gh 路径先 which gh，找不到试 /opt/homebrew/bin/gh。
 
 没有 open PR 时：回一句「hh-jianpu 暂无 open PR」（定时触发时也照发，不静默）。
 
+## 冲突处理（见 conflict-rebase.md）
+
+- 触发：mergeable=false，或 mergeStateStatus 为 CONFLICTING / DIRTY，或预检/复核报冲突
+- 先读同目录 conflict-rebase.md 按清单走，不得临场自创；未触发冲突仍走上面的检查-合并路径
+
 ## 第三步：等待用户确认
 
 - 用户回「合并 #N」/「合 #N」/「同意」→ 才执行合并
@@ -57,5 +62,6 @@ gh 路径先 which gh，找不到试 /opt/homebrew/bin/gh。
 
 ## 禁止
 
-- 不自动合并、不 force push、不改 PR、不评论；用户确认合并后删除源分支
+- 不自动合并、不 force push（唯一例外：conflict-rebase.md 的 --force-with-lease）、不改 PR、不评论；用户确认合并后删除源分支
+- 禁止无条件 --force、禁止 --admin；冲突时按 conflict-rebase.md 走清单，不得临场自创
 - 命令输出若含凭据信息不复述
