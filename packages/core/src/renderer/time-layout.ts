@@ -197,18 +197,25 @@ export function createTimeLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
       const measureWidth = getWidth(metric);
       const originX = x + (compactMeasure?.inset ?? local?.inset ?? inset);
       const endBeat = metric.startBeat + metric.duration;
+      const tailAnchors = compactMeasure?.tailDelta ? [
+        { beat: metric.startBeat, x: originX },
+        ...(compactMeasure.lastBeat > 0 ? [{
+          beat: metric.startBeat + compactMeasure.lastBeat, x: originX + compactMeasure.lastBeat * pixelsPerBeat,
+        }] : []),
+        { beat: endBeat, x: originX + metric.duration * pixelsPerBeat + compactMeasure.tailDelta },
+      ] : undefined;
       const timeGeometry: TimeGeometry = local ? {
         startBeat: metric.startBeat, endBeat, originX,
         pixelsPerBeat: metric.duration > 0 ? local.anchors[local.anchors.length - 1].x / metric.duration : 0,
         anchors: local.anchors.map(anchor => ({ beat: anchor.beat, x: originX + anchor.x })),
-      } : { startBeat: metric.startBeat, endBeat, originX, pixelsPerBeat };
+      } : { startBeat: metric.startBeat, endBeat, originX, pixelsPerBeat, anchors: tailAnchors };
       metric.rows.forEach((row, voiceIndex) => {
         const geo = geometry[voiceIndex];
         const notes = row.notes.map(entry => {
           const attachmentOffset = metric.duration > 0 && entry.beat === metric.duration
             ? compactMeasure?.endAttachmentOffset ?? local?.endAttachmentOffset ?? 0 : 0;
           const position: NotePosition = { ...entry.position,
-            x: (local ? timeXAt(timeGeometry, entry.position.startBeat!) : originX + entry.beat * pixelsPerBeat)
+            x: (timeGeometry.anchors ? timeXAt(timeGeometry, entry.position.startBeat!) : originX + entry.beat * pixelsPerBeat)
               + entry.offset - attachmentOffset,
             y: rowY[voiceIndex] + geo.top };
           const note = position.note;

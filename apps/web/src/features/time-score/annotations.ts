@@ -2,28 +2,31 @@ import { createNoteMetrics, folkLayout, getMeasureTimeSignatures, timeXAt } from
 import type { MeasureLayout, NoteElement, NotePosition, PlaybackPosition, Score, ScoreLayout } from '@hh-jianpu/core';
 
 import { SOLFEGE_ACCIDENTALS, SOLFEGE_SYLLABLES } from './syllables';
-export const SOLFEGE_LIFT = 20;
+export const SOLFEGE_LIFT = 0;
 export const SOLFEGE_FONT_SIZE = 16;
 const SOLFEGE_SPACE = 14;
 
-/** 同一声部的唱名与民乐标记共用谱行基准。 */
-export function solfegeBaseline(row: MeasureLayout[], fontSize: number) {
+/** 全谱统一唱名到数字中心的距离，为最高的音点与装饰音留白。 */
+export function solfegeDistance(notes: readonly NotePosition[], fontSize: number) {
   const normal = createNoteMetrics(fontSize);
   const grace = createNoteMetrics(Math.max(10, fontSize - 6));
-  let baseline = Infinity;
-  for (const measure of row) {
-    for (const { note, compact, y } of measure.notes) {
-      if (note.type !== 'note') continue;
-      const metrics = note.isGrace ? grace : compact ? createNoteMetrics(compact.fontSize) : normal;
-      const octave = metrics.octaveDot;
-      const top = Math.max(metrics.glyphTop,
-        note.octave > 0 ? octave.upOffset + (note.octave - 1) * octave.step + octave.radius : 0,
-        note.trillType ? metrics.trill.topOffset : 0,
-        note.articulation === 'staccatissimo' ? metrics.articulation.topOffset : 0);
-      baseline = Math.min(baseline, y + (note.isGrace ? normal.grace.offsetY : 0) - top);
-    }
+  let distance = normal.glyphTop;
+  for (const { note, compact } of notes) {
+    if (note.type !== 'note') continue;
+    const metrics = note.isGrace ? grace : compact ? createNoteMetrics(compact.fontSize) : normal;
+    const octave = metrics.octaveDot;
+    const top = Math.max(metrics.glyphTop,
+      note.octave > 0 ? octave.upOffset + (note.octave - 1) * octave.step + octave.radius : 0,
+      note.trillType ? metrics.trill.topOffset : 0,
+      note.articulation === 'staccatissimo' ? metrics.articulation.topOffset : 0);
+    distance = Math.max(distance, top - (note.isGrace ? normal.grace.offsetY : 0));
   }
-  return baseline - 3 - SOLFEGE_LIFT;
+  return distance + 3 + SOLFEGE_LIFT;
+}
+
+export function solfegeBaseline(row: MeasureLayout[], distance: number) {
+  const first = row.find(measure => measure.notes.length)?.notes[0];
+  return first ? first.y - distance : Infinity;
 }
 
 export const SOLFEGE_ROW_STEP = 24;
@@ -44,11 +47,12 @@ export function spaceAnnotations(base: ScoreLayout, solfege: boolean, rhythm: bo
 
   const noteMap = new Map<number, NotePosition>();
   const folkOffsets = new Map<number, number>();
+  const distance = solfege ? solfegeDistance(base.allNotes, fontSize) : 0;
   const headroom = (row: MeasureLayout[]) => {
     if (!solfege) return 0;
     const raised = row.some(m => m.notes.some(n => n.compact?.raisedLabel)) ? SOLFEGE_ROW_STEP : 0;
-    const bottom = solfegeBaseline(row, fontSize) - raised - SOLFEGE_FONT_SIZE - 4;
-    let extra = 0;
+    const bottom = solfegeBaseline(row, distance) - raised - SOLFEGE_FONT_SIZE - 4;
+    let extra = (row[0]?.y ?? 0) - bottom;
     for (const measure of row) {
       for (const { note, index, y, compact } of measure.notes) {
         if (note.type !== 'note' || !note.folk?.length) continue;

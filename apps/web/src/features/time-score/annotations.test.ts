@@ -1,10 +1,57 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout, parse, resolveTimeCursor, timeXAt, type ScoreLayout } from '@hh-jianpu/core';
-import { activeRhythmBeat, createRhythmMeasures, rhythmBallPosition, rhythmBeatDrawing, RHYTHM_DEPTH, solfegeLabel, spaceAnnotations } from './annotations';
+import { activeRhythmBeat, createRhythmMeasures, rhythmBallPosition, rhythmBeatDrawing, RHYTHM_DEPTH, solfegeBaseline, solfegeDistance, solfegeLabel, spaceAnnotations } from './annotations';
 import { timeScoreLayout } from './config';
 import { SOLFEGE_SAMPLES } from '../solfege-lab/config';
 
 describe('唱名与节奏 Lab', () => {
+  it('高音点和连线所在谱行使用相同唱名间距，整拍和半拍边界均固定留白', () => {
+    const { score } = parse("Q 1' 2 3 - | 0 2 3 4/5/ | 6 7 1 2 |\nQ 1 2 (3 - | 0 2) 3 4/5/ | 6 7 1 2 |");
+    const base = createLayout(score!, {
+      ...timeScoreLayout(true), width: 1600, noteFontSize: 24, layoutMode: 'time', respectSourceLineBreaks: true,
+    });
+    const layout = spaceAnnotations(base, true, false);
+    const distance = solfegeDistance(layout.allNotes, 24);
+    expect(layout.lines).toHaveLength(2);
+    for (const { measures } of layout.lines) {
+      expect(measures[0].notes[0].y - solfegeBaseline(measures, distance)).toBeCloseTo(distance);
+      for (const [index, next] of measures.slice(1).entries()) {
+        const notes = measures[index].notes;
+        expect(next.x - notes[notes.length - 1].x).toBeCloseTo(16);
+        expect(next.notes[0].x - next.x).toBeCloseTo(16);
+        const time = measures[index].timeGeometry!;
+        expect(timeXAt(time, time.endBeat)).toBeCloseTo(next.notes[0].x);
+      }
+    }
+  });
+
+  it.each([true, false])('换行后同拍对齐，延音和休止仍与播放游标同步（源码换行 %s）', respectSourceLineBreaks => {
+    const { score } = parse('Q 1/2/ 3/4/ 5 - | 0 1/2/ 3/4/ 5/6/ |\nQ 1/2/ 3/4/ 5 - | 0 1 - 0 |');
+    const layout = createLayout(score!, {
+      ...timeScoreLayout(false), width: 1200, noteFontSize: 24, layoutMode: 'time',
+      measuresPerLine: respectSourceLineBreaks ? undefined : 2, respectSourceLineBreaks,
+    });
+    expect(layout.lines).toHaveLength(2);
+    const [first, second] = layout.lines;
+    for (const [index, measure] of first.measures.entries()) {
+      const other = second.measures[index];
+      expect(other.x).toBeCloseTo(measure.x);
+      expect(other.width).toBeCloseTo(measure.width);
+      expect(other.notes[0].x).toBeCloseTo(measure.notes[0].x);
+    }
+    for (const { measures: [a, b] } of layout.lines) {
+      const beat = a.timeGeometry!.pixelsPerBeat;
+      expect(beat).toBeLessThan(46.8);
+      expect(b.notes[0].x - a.notes[5].x).toBeCloseTo(32);
+      expect(b.notes[1].x - b.notes[0].x).toBeCloseTo(beat);
+      for (const measure of [a, b]) {
+        for (const note of measure.notes) {
+          expect(resolveTimeCursor(layout, measure.measure.number, note.startBeat!)?.x).toBeCloseTo(note.x);
+        }
+      }
+    }
+  });
+
   it.each(SOLFEGE_SAMPLES)('示例「$name」可直接解析', ({ source }) => {
     const result = parse(source);
     expect(result.errors).toEqual([]);
@@ -134,7 +181,7 @@ describe('唱名与节奏 Lab', () => {
     expect(raisedCount(createLayout(dense, { ...options, ...timeScoreLayout(true, widths) }))).toBe(0);
   });
 
-  it('时值排版开启唱名后全曲匀速，节奏球和播放线仍与起音对齐', () => {
+  it('时值排版开启唱名后基础拍宽一致，节奏球和播放线仍与起音对齐', () => {
     const score = parse('Q 1/ 5/// 6//. 2 3 4 | 1 2 3 4 |').score!;
     const config = { ...timeScoreLayout(true), width: 390, noteFontSize: 24, layoutMode: 'time' } as const;
     const layout = createLayout(score, config);

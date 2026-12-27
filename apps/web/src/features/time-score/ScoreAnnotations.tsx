@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { createNoteMetrics } from '@hh-jianpu/core';
 import type { PlaybackPosition, Score, ScoreLayout } from '@hh-jianpu/core';
-import { activeRhythmBeat, createRhythmMeasures, rhythmBallPosition, rhythmBeatDrawing, solfegeLabel, solfegeBaseline, SOLFEGE_ROW_STEP } from './annotations';
+import { activeRhythmBeat, createRhythmMeasures, rhythmBallPosition, rhythmBeatDrawing, solfegeLabel, solfegeBaseline, solfegeDistance, SOLFEGE_ROW_STEP } from './annotations';
 import type { RhythmBeat } from './annotations';
 import { SOLFEGE_ACTIVE_STROKE, SOLFEGE_FONT_SIZE, SOLFEGE_FONT_WEIGHT, SOLFEGE_GAP, SOLFEGE_MIN_SIZE, syllableInk } from './config';
 import './annotations.css';
@@ -58,7 +58,7 @@ export const ScoreAnnotations: React.FC<ScoreAnnotationsProps> = ({
   const labels = useMemo(() => {
     if (!showSolfege) return [];
     const normal = createNoteMetrics(noteFontSize);
-    // 同一谱行内跨小节对齐，联谱的上下声部分别计算基线。
+    const distance = solfegeDistance(layout.allNotes, noteFontSize);
     return layout.lines.flatMap(line => [line.measures, line.secondaryMeasures ?? []].flatMap(row => {
       const notes = row.flatMap(measure => measure.notes.flatMap(({ note, index, x, compact }) => {
         if (note.type !== 'note') return [];
@@ -71,7 +71,7 @@ export const ScoreAnnotations: React.FC<ScoreAnnotationsProps> = ({
         }];
       }));
       if (!notes.length) return [];
-      const baseline = solfegeBaseline(row, noteFontSize);
+      const baseline = solfegeBaseline(row, distance);
       let size = SOLFEGE_FONT_SIZE;
       for (let i = 1; i < notes.length; i++) {
         const a = notes[i - 1];
