@@ -12,7 +12,7 @@ const SECTIONS = [
   { id: 'start', title: '先试一首', hint: '第一次使用，从这里开始' },
   { id: 'write', title: '怎么写谱', hint: '音符、节奏和歌词' },
   { id: 'practice', title: '怎么练习', hint: '慢放、循环和移调' },
-  { id: 'save', title: '保存与备份', hint: '建议选本地文件夹，误删也不丢' },
+  { id: 'save', title: '保存与备份', hint: '用本地文件夹备份曲谱' },
   { id: 'faq', title: '遇到问题', hint: '声音、拍数和显示' },
   { id: 'symbols', title: '符号速查', hint: '完整释义与键盘位置' },
 ] as const;
@@ -164,7 +164,7 @@ const HelpPage: React.FC = () => {
   });
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
+    <div className="flex h-dvh flex-col overflow-hidden bg-paper text-ink">
       <TopBar warm backTo="/" backLabel="首页" subtitle={<span className="hidden text-sm text-secondary sm:inline">/ 使用帮助</span>} />
       <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col md:flex-row">
         <aside className="shrink-0 border-b border-divider md:w-56 md:overflow-y-auto md:border-b-0 md:border-r">
@@ -175,7 +175,7 @@ const HelpPage: React.FC = () => {
           <nav aria-label="帮助目录" className="grid grid-cols-3 gap-1 p-2 md:flex md:flex-col md:px-3">
             {SECTIONS.map((section, index) => (
               <Button variant="unstyled" size={null} key={section.id} type="button" onClick={() => handleNavigate(section.id)} aria-current={activeSection === section.id ? 'location' : undefined}
-                className={`shrink-0 rounded-lg px-3 py-3 text-left text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${activeSection === section.id ? 'bg-link-soft font-semibold text-link' : 'text-secondary hover:bg-control hover:text-ink'}`}>
+                className={`shrink-0 rounded-lg px-1 py-3 text-center text-sm md:px-3 md:text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${activeSection === section.id ? 'bg-link-soft font-semibold text-link' : 'text-secondary hover:bg-selection/60 hover:text-ink'}`}>
                 <span className="mr-2 hidden font-mono text-xs opacity-60 md:inline">0{index + 1}</span>{section.title}
                 <span className="ml-6 mt-1 hidden text-xs font-normal text-secondary md:block">{section.hint}</span>
               </Button>
@@ -219,7 +219,7 @@ const HelpPage: React.FC = () => {
                 <h2 id="write-title" className="text-xl font-semibold">02 <span className="ml-2">怎么写谱</span></h2>
                 <p className="mb-5 mt-3 text-sm leading-7 text-secondary">先记住这些常用写法。符号用英文输入，音符之间留空格；想边看边改，可以回到上面的试写区切换示例。</p>
                 <div className="overflow-hidden rounded-xl border border-divider bg-score-paper">
-                  <div className="hidden grid-cols-[7rem_10rem_1fr] gap-3 border-b border-divider bg-control px-4 py-3 text-xs text-secondary lg:grid"><span>想要</span><span>这样写</span><span>含义</span></div>
+                  <div className="hidden grid-cols-[7rem_10rem_1fr] gap-3 border-b border-divider bg-link-soft/50 px-4 py-3 text-xs text-secondary lg:grid"><span>想要</span><span>这样写</span><span>含义</span></div>
                   <dl className="divide-y divide-divider/70">
                     {BASIC_WRITING.map(row => (
                       <div key={row.title} className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 gap-y-1 px-4 py-3 lg:grid-cols-[7rem_10rem_1fr]">

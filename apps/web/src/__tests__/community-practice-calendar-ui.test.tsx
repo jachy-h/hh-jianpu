@@ -214,6 +214,8 @@ describe('社区练习记录卡片', () => {
       />,
     );
     expect(loading).toContain(copy.loading);
+    expect(loading).toContain('community-skeleton-bar');
+    expect(loading).not.toContain('animate-spin');
     expect(loading).toContain('min-h-[122px]');
     expect(loading).toContain(copy.heading);
 
@@ -234,6 +236,7 @@ describe('社区练习记录卡片', () => {
       />,
     );
     expect(unavailable).toContain('社区分享暂不可用。');
+    expect(unavailable).toContain('<svg');
     expect(unavailable).not.toContain('下载练习记录');
   });
 
