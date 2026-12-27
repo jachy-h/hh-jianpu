@@ -253,10 +253,10 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
         <aside className="order-2 flex min-h-0 flex-col border-t border-divider md:order-1 md:border-r md:border-t-0">
           <div className="flex shrink-0 gap-5 border-b border-divider px-5" role="group" aria-label="练习卡设置">
             {([['layout', '谱面排版', SlidersHorizontal], ['art', '邮票插画', Image]] as const).map(([id, label, Icon]) =>
-              <button key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)}
+              <Button variant="unstyled" size={null} key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)}
                 className="flex items-center gap-2 border-b-2 border-transparent py-3 text-sm font-medium text-secondary aria-pressed:border-link aria-pressed:text-link">
                 <Icon size={16} aria-hidden />{label}
-              </button>)}
+              </Button>)}
           </div>
           <fieldset disabled={pdfBusy || printBusy} key={panel} className="hh-panel-enter min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-5">
             {panel === 'art' ? <PracticeArtworkPicker selectedId={artworkId} onSelect={setArtworkId} /> : <>
@@ -287,10 +287,10 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
           {status === 'error' && (
             <div className="flex flex-col items-center justify-center gap-3 text-center">
               <p className="text-sm text-error">{error ?? '生成失败，请重试'}</p>
-              {layout.noteSize > 16 && <button type="button" className="text-sm text-link hover:underline"
+              {layout.noteSize > 16 && <Button variant="unstyled" size={null} type="button" className="text-sm text-link hover:underline"
                 onClick={() => setLayout({ ...layout, noteSize: Math.max(16, layout.noteSize - 4) })}>
                 缩小字号并重新排版
-              </button>}
+              </Button>}
               <Button variant="unstyled" size={null}
                 type="button"
                 onClick={handleRetry}

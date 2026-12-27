@@ -74,10 +74,10 @@ export function LoopPracticeControl({ active, onToggle }: Props) {
           <legend className="text-sm font-medium">每遍之间的间歇</legend>
           <div className="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-canvas p-1">
             {[0, 2, 4, 8].map(beats => (
-              <button key={beats} type="button" aria-pressed={gap === beats} onClick={() => setGap(beats)}
+              <Button variant="unstyled" size={null} key={beats} type="button" aria-pressed={gap === beats} onClick={() => setGap(beats)}
                 className="min-h-9 rounded-md text-sm text-secondary hover:text-link aria-pressed:bg-paper aria-pressed:font-semibold aria-pressed:text-link aria-pressed:shadow-sm">
                 {beats ? beats + ' 拍' : '无间歇'}
-              </button>
+              </Button>
             ))}
           </div>
         </fieldset>

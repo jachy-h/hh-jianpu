@@ -815,16 +815,16 @@ const MyScoresPage: React.FC = () => {
                     </span>
                   </Tooltip>
                   <span aria-hidden className="h-4 w-px shrink-0 bg-divider" />
-                  <button type="button" onClick={handleChangeStorage} disabled={isChangingStorage}
+                  <Button variant="unstyled" size={null} type="button" onClick={handleChangeStorage} disabled={isChangingStorage}
                     className="min-h-6 shrink-0 rounded px-1 font-medium text-link hover:bg-selection disabled:opacity-50">
                     {isChangingStorage ? '选择中…' : '更改存储位置'}
-                  </button>
+                  </Button>
                   {storageLocation.type !== 'localStorage' && (
-                    <button type="button" disabled={isChangingStorage}
+                    <Button variant="unstyled" size={null} type="button" disabled={isChangingStorage}
                       onClick={() => { setIsAbandonDialogOpen(true); setAbandonInput(''); setAbandonError(false); }}
                       className="min-h-6 shrink-0 rounded px-1 text-secondary hover:bg-error-soft hover:text-error">
                       放弃存储
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -851,15 +851,15 @@ const MyScoresPage: React.FC = () => {
                       : storageError}
                   </span>
                   {directoryPermissionDenied && (
-                    <button type="button" onClick={() => void handleReauthorizeDirectory()}
+                    <Button variant="unstyled" size={null} type="button" onClick={() => void handleReauthorizeDirectory()}
                       className="shrink-0 rounded-md border border-current/30 px-2 py-1 font-medium hover:bg-paper/60">
                       重新授权
-                    </button>
+                    </Button>
                   )}
-                  <button type="button" aria-label="关闭提示" onClick={() => setStorageError(null)}
+                  <Button variant="unstyled" size={null} type="button" aria-label="关闭提示" onClick={() => setStorageError(null)}
                     className="grid size-7 shrink-0 place-items-center rounded-md hover:bg-paper/60">
                     <X size={15} aria-hidden />
-                  </button>
+                  </Button>
                 </div>
               )}
 

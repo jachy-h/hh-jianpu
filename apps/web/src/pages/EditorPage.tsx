@@ -787,7 +787,7 @@ const EditorPage: React.FC = () => {
       <Tooltip placement="bottom" content={filesystemSync.permissionDenied
         ? '浏览器需要重新获得文件夹访问权限。也可以在「我的谱子」中更改存储位置。'
         : filesystemSync.error || '本地文件夹备份失败，请重试。'}>
-        <button type="button"
+        <Button variant="unstyled" size={null} type="button"
           className="inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 hover:brightness-90 focus-visible:ring-2 focus-visible:ring-focus"
           onClick={() => void (filesystemSync.permissionDenied ? reauthorizeFilesystemSync() : retryFilesystemSync())}>
           {filesystemSync.permissionDenied ? <FolderLock size={14} aria-hidden /> : <FolderX size={14} aria-hidden />}
@@ -795,7 +795,7 @@ const EditorPage: React.FC = () => {
           <span className="border-l border-current/25 pl-1.5 font-semibold underline-offset-2 hover:underline">
             {filesystemSync.permissionDenied ? '重新授权' : '重试'}
           </span>
-        </button>
+        </Button>
       </Tooltip>
     </span>
   );

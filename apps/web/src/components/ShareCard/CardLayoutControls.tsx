@@ -1,6 +1,7 @@
 import { RotateCcw } from 'lucide-react';
 import { LAYOUT_OPTIONS } from '../../features/time-score/layoutOptions';
 import type { PracticeCardLayout } from './practicePostcard';
+import { Button } from '../ui/shadcn';
 
 const sliders = [
   { key: 'noteSize', label: '音符字号', min: 16, max: 34, unit: ' px' },
@@ -17,17 +18,17 @@ export function CardLayoutControls({ layout, change, reset }: {
     <fieldset>
       <div className="mb-2 flex items-center justify-between">
         <span className="text-sm font-semibold">排版模式</span>
-        <button type="button" className="flex items-center gap-1 text-xs text-secondary hover:text-link" onClick={reset}>
+        <Button variant="unstyled" size={null} type="button" className="flex items-center gap-1 text-xs text-secondary hover:text-link" onClick={reset}>
           <RotateCcw size={13} aria-hidden />恢复默认
-        </button>
+        </Button>
       </div>
       <div role="group" aria-label="排版模式" className="grid grid-cols-3 rounded-lg bg-canvas p-1">
         {LAYOUT_OPTIONS.map(({ value, label }) => (
-          <button key={value} type="button" aria-pressed={layout.layoutMode === value}
+          <Button variant="unstyled" size={null} key={value} type="button" aria-pressed={layout.layoutMode === value}
             onClick={() => change({ ...layout, layoutMode: value })}
             className="min-h-9 rounded-md text-xs text-secondary aria-pressed:bg-paper aria-pressed:font-semibold aria-pressed:text-link aria-pressed:shadow-sm">
             {label}
-          </button>
+          </Button>
         ))}
       </div>
       <p className="mt-2 text-xs leading-5 text-played">
@@ -47,14 +48,14 @@ export function CardLayoutControls({ layout, change, reset }: {
     ))}
     <div className="space-y-1 border-t border-divider pt-3">
       {([['respectSourceLineBreaks', '按源码换行'], ['showLyrics', '显示歌词']] as const).map(([key, label]) => (
-        <button key={key} type="button" role="switch" aria-checked={layout[key]}
+        <Button variant="unstyled" size={null} key={key} type="button" role="switch" aria-checked={layout[key]}
           onClick={() => change({ ...layout, [key]: !layout[key] })}
           className="flex min-h-9 w-full items-center justify-between text-sm">
           {label}
           <span aria-hidden className={`flex h-5 w-9 items-center rounded-full p-0.5 ${layout[key] ? 'justify-end bg-brand' : 'bg-played'}`}>
             <span className="size-4 rounded-full bg-white" />
           </span>
-        </button>
+        </Button>
       ))}
     </div>
   </div>;

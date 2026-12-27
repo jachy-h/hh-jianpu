@@ -100,8 +100,8 @@ export function OctaveControl({ noiseSuppression, recording, holeShift = 0, inst
       <label htmlFor={selectId} className={recording ? 'text-sm font-medium' : 'instrument-field-label'}>中音 1</label>
       {recording && <span className="ml-auto text-xs text-played">{range}</span>}
       {recording && offset !== 0 && !active && (
-        <button type="button" className="text-xs text-[#295eff] hover:underline"
-          onClick={() => { apply(0); setDraft(0); setMessage(''); }}>恢复默认</button>
+        <Button variant="unstyled" size={null} type="button" className="text-xs text-[#295eff] hover:underline"
+          onClick={() => { apply(0); setDraft(0); setMessage(''); }}>恢复默认</Button>
       )}
       <Select id={selectId} ariaLabel="中音 1" value={String(draft)} disabled={active}
         options={choices} onChange={value => { if (recording) apply(Number(value)); setDraft(Number(value)); setMessage(''); }} />
