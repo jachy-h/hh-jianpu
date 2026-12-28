@@ -270,6 +270,16 @@ video {
 
 /* 编辑工具栏与「折叠」按钮同一行，左侧留出按钮宽度。 */
 @media (min-width: 768px) {
+  .editor-page {
+    /* 工具栏图标、上下内边距与底边框。 */
+    --editor-toolbar-height: calc(1.5rem + 1rem + 1px);
+  }
+
+  .editor-page:not([data-zen]) #panel-editor[data-collapsed="false"] ~ #panel-preview {
+    padding-top: var(--editor-toolbar-height);
+    background-color: var(--hh-surface);
+  }
+
   .editor-page #panel-editor .editor-toolbar {
     padding-inline-start: 2.5rem;
   }
@@ -279,7 +289,7 @@ video {
     top: 0;
     display: flex;
     align-items: center;
-    height: calc(1.5rem + 1rem + 1px);
+    height: calc(var(--editor-toolbar-height) - 1px);
   }
 }
 
@@ -517,4 +527,28 @@ video {
 .practice-calendar-fit > div > :first-child,
 .practice-calendar-fit > div > :first-child > span {
   text-align: left;
+}
+
+/* Zen 模式保留编辑器和播放器实例，退出时沿用原分栏和播放状态。 */
+.editor-page[data-zen] > :not(main),
+.editor-page[data-zen] main > [data-page-pet-floor],
+.editor-page[data-zen] .score-follow,
+.editor-page[data-zen] .editor-panels > :not(#panel-preview),
+body:has(.editor-page[data-zen]) .page-pet-layer {
+  display: none;
+}
+
+.editor-page[data-zen] #panel-preview {
+  display: block;
+}
+
+/* 短谱上下均分剩余空间，长谱从顶部开始滚动。 */
+.editor-page[data-zen] .score-view {
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-page[data-zen] .score-canvas {
+  flex: none;
+  margin-block: auto;
 }

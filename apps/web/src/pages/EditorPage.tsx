@@ -220,6 +220,43 @@ const EditorPage: React.FC = () => {
   const [isShareCardOpen, setIsShareCardOpen] = useState<boolean | null>(null);
   const [isCommunityEditConfirmOpen, setIsCommunityEditConfirmOpen] = useState(false);
   const [isEditorFocused, setIsEditorFocused] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [zen, setZen] = useState(false);
+  const enterZen = () => {
+    setZen(true);
+    // 仅在用户点击时申请全屏。浏览器拒绝时仍可在窗口内读谱。
+    if (!document.fullscreenElement && document.fullscreenEnabled) {
+      void pageRef.current?.requestFullscreen?.().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    const syncFullscreen = () => {
+      if (!document.fullscreenElement) setZen(false);
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  useEffect(() => {
+    if (!zen) return;
+    focusPlaybackArea();
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setZen(false);
+    };
+    window.addEventListener('keydown', handleEscape, true);
+    const page = pageRef.current;
+    return () => {
+      window.removeEventListener('keydown', handleEscape, true);
+      if (page && document.fullscreenElement === page) {
+        void document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, [zen]);
+
   const [isPlaybackFocused, setIsPlaybackFocused] = useState(false);
   const [isWindowFocused, setIsWindowFocused] = useState(() => typeof document !== 'undefined' && document.hasFocus());
   const [isControlPinned] = useState(true);
@@ -410,14 +447,14 @@ const EditorPage: React.FC = () => {
 
   // 演奏时顶栏 3 秒后淡出，点按谱面可再次显示。
   useEffect(() => {
-    if (!isMobile || mobileView !== 'read' || playbackStatus !== 'playing') {
+    if (zen || !isMobile || mobileView !== 'read' || playbackStatus !== 'playing') {
       setMobileChromeVisible(true);
       return;
     }
     if (!mobileChromeVisible) return;
     const timer = window.setTimeout(() => setMobileChromeVisible(false), 3000);
     return () => window.clearTimeout(timer);
-  }, [isMobile, mobileView, playbackStatus, mobileChromeVisible]);
+  }, [isMobile, mobileView, playbackStatus, mobileChromeVisible, zen]);
 
   useWakeLock(isMobile && mobileView === 'read' && playbackStatus === 'playing');
 
@@ -597,7 +634,7 @@ const EditorPage: React.FC = () => {
       {score ? (
         <>
           {/* 错误提示条 */}
-          {parseErrors.length > 0 && (
+          {!zen && parseErrors.length > 0 && (
             <div className="space-y-1 border-l-4 border-error bg-error/10 px-4 py-3">
               {parseErrors.map((err, i) => (
                 <div key={i} className="text-sm text-error">
@@ -616,9 +653,9 @@ const EditorPage: React.FC = () => {
                   {...notes}
                   noteFontSize={jianpuNoteFontSize}
                   scrollToMeasure={sheetLocate?.measure ?? sync.scrollToMeasure}
-                  selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
-                  onSourceRangeSelect={isMobile ? undefined : sync.handleSourceRangeSelect}
-                  onClearSourceRange={isMobile ? undefined : sync.clearSourceRange}
+                  selectedSourceRange={isMobile || zen ? undefined : sync.selectedSourceRange}
+                  onSourceRangeSelect={isMobile || zen ? undefined : sync.handleSourceRangeSelect}
+                  onClearSourceRange={isMobile || zen ? undefined : sync.clearSourceRange}
                   onScrollMeasure={handlePreviewScroll}
                   onVisibleMeasureChange={handleVisibleMeasureChange}
                   onPlaybackMeasureChange={isMobile ? setCurrentMeasure : undefined}
@@ -671,9 +708,9 @@ const EditorPage: React.FC = () => {
                         {...notes}
                         noteFontSize={noteFontSize}
                         scrollToMeasure={sheetLocate?.measure ?? sync.scrollToMeasure}
-                        selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
-                        onSourceRangeSelect={isMobile ? undefined : sync.handleSourceRangeSelect}
-                        onClearSourceRange={isMobile ? undefined : sync.clearSourceRange}
+                        selectedSourceRange={isMobile || zen ? undefined : sync.selectedSourceRange}
+                        onSourceRangeSelect={isMobile || zen ? undefined : sync.handleSourceRangeSelect}
+                        onClearSourceRange={isMobile || zen ? undefined : sync.clearSourceRange}
                         onScrollMeasure={handlePreviewScroll}
                         onVisibleMeasureChange={handleVisibleMeasureChange}
                         onPlaybackMeasureChange={isMobile ? setCurrentMeasure : undefined}
@@ -719,7 +756,7 @@ const EditorPage: React.FC = () => {
                   {STAFF_SHEET_COPY.loadingNotice}
                 </div>
               )}
-              {isStaffSheet && staffFailed && (
+              {!zen && isStaffSheet && staffFailed && (
                 <div
                   className="absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-3 rounded-lg border border-divider bg-warning-soft px-3 py-2 text-xs text-warning shadow-sm"
                   role="alert"
@@ -839,7 +876,7 @@ const EditorPage: React.FC = () => {
   }
 
   return (
-    <div className="editor-page flex h-dvh flex-col overflow-hidden bg-canvas">
+    <div ref={pageRef} data-zen={zen || undefined} className="editor-page flex h-dvh flex-col overflow-hidden bg-canvas">
       {/* 顶部栏 */}
       <TopBar
         warm
@@ -963,7 +1000,7 @@ const EditorPage: React.FC = () => {
 
       {/* 主内容区 */}
       <main className={`flex flex-1 flex-col overflow-hidden ${
-        isMobile && mobileView === 'edit'
+        zen || (isMobile && mobileView === 'edit')
           ? ''
           : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-24'
       }`}>
@@ -973,12 +1010,13 @@ const EditorPage: React.FC = () => {
           ) : (
             <div
               key="read"
-              className={`${mobilePanelClassName} px-2 py-1`}
+              className={zen ? mobilePanelClassName : `${mobilePanelClassName} px-2 py-1`}
               onClick={(event) => {
                 const target = event.target;
                 // 小节/音符在循环模式下是按钮，点它们只设置循环，不切换顶栏。
                 if (target instanceof Element && target.closest('[role="button"]')) return;
-                setMobileChromeVisible(visible => !visible);
+                if (zen) setZen(false);
+                else setMobileChromeVisible(visible => !visible);
               }}
             >
               {scoreContent}
@@ -1005,6 +1043,7 @@ const EditorPage: React.FC = () => {
         {/* 播放控制栏 */}
         {(!isMobile || mobileView === 'read') && (
           <PlayerBar
+            onEnterZen={enterZen}
             instrumentId={instrumentId}
             instrumentProgress={isUsingFallbackInstrument ? null : instrumentProgress}
             isUsingFallbackInstrument={isUsingFallbackInstrument}
@@ -1074,7 +1113,7 @@ const EditorPage: React.FC = () => {
       )}
 
       {/* 识别原图浮窗：可拖动、缩放、折叠，方便对照校谱 */}
-      {importedImage && (
+      {!zen && importedImage && (
         <FloatingScoreImage
           url={importedImage.url}
           name={importedImage.name}

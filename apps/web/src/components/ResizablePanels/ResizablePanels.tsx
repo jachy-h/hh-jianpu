@@ -161,7 +161,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   }, [isDragging, handleMouseMove, handleMouseUp]);
 
   return (
-    <div ref={containerRef} className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden md:flex-row">
+    <div ref={containerRef} className="editor-panels relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden md:flex-row">
       {focusedPanel !== undefined && (
         <span className="sr-only" role="status">
           {focusedPanel === 'editor' ? '焦点在编辑区' : focusedPanel === 'preview' ? '焦点在播放区' : '焦点在两区之外'}
