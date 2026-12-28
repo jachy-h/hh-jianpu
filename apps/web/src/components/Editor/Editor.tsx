@@ -20,6 +20,7 @@ import { Decoration } from '@codemirror/view';
 import type { DecorationSet } from '@codemirror/view';
 
 import { jianpu } from './jianpu-language';
+import { completion } from './completion-extension';
 import { jianpuTheme } from './jianpu-theme';
 
 // ============================================================
@@ -163,6 +164,7 @@ function buildExtensions(
       EditorView.editable.of(!readOnly),
     ]),
     jianpu(),
+    completion,
     linkedSelection,
     jianpuTheme(),
     errorsState,
