@@ -1,3 +1,4 @@
+import ZenButton from './ZenButton';
 import { SCORE_FONT_RANGE } from '../../services/playbackPreferences';
 import { PlaybackSettings, StartPlaybackButton } from './PlaybackSettings';
 import { LoopPracticeControl } from './LoopPracticeControl';
@@ -60,6 +61,7 @@ interface PlayerBarProps {
   onPlayDelayChange: (beats: number) => void;
   loopSelection?: { startMeasure: number; endMeasure: number | null } | null;
   loopModeActive?: boolean;
+  onEnterZen: () => void;
   onToggleLoopMode?: () => void;
   onClearLoopSelection?: () => void;
   /** 移动端播放条使用的当前小节与总小节数。 */
@@ -121,6 +123,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   onPlayDelayChange,
   loopSelection = null,
   loopModeActive = false,
+  onEnterZen,
   onToggleLoopMode,
   onClearLoopSelection,
   currentMeasure = 0,
@@ -164,6 +167,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   if (isMobile) {
     return (
       <MobilePlayerBar
+        onEnterZen={onEnterZen}
         playButtonRef={playButtonRef}
         recordingControlRef={recordingControlRef}
         status={status}
@@ -290,6 +294,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         </Tooltip>
 
         {onToggleLoopMode && <LoopPracticeControl active={loopModeActive} onToggle={onToggleLoopMode} />}
+        <ZenButton onClick={onEnterZen} />
 
 
       </div>

@@ -1,3 +1,4 @@
+import ZenButton from './ZenButton';
 import { SCORE_FONT_RANGE } from '../../services/playbackPreferences';
 import { DEFAULT_INSTRUMENT_ID } from '../../services/timbres';
 import { PlaybackSettings, StartPlaybackButton } from './PlaybackSettings';
@@ -62,6 +63,7 @@ interface MobilePlayerBarProps {
   onPlayDelayChange: (beats: number) => void;
   loopSelection?: { startMeasure: number; endMeasure: number | null } | null;
   loopModeActive?: boolean;
+  onEnterZen: () => void;
   onToggleLoopMode?: () => void;
   onClearLoopSelection?: () => void;
   currentMeasure: number;
@@ -141,6 +143,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
   onPlayDelayChange,
   loopSelection = null,
   loopModeActive = false,
+  onEnterZen,
   onToggleLoopMode,
   onClearLoopSelection,
   currentMeasure,
@@ -319,6 +322,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
 
           <div className="flex shrink-0 items-center justify-self-end gap-1">
             {onToggleLoopMode && <LoopPracticeControl active={loopModeActive} onToggle={onToggleLoopMode} />}
+            <ZenButton mobile onClick={onEnterZen} />
 
           </div>
         </div>

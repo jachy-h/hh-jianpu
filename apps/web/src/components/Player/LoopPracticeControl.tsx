@@ -2,6 +2,7 @@ import { Repeat, ScanLine, Music2 } from 'lucide-react';
 import { useState } from 'react';
 import { useStore } from '../../store/useStore';
 import { Button } from '../ui/shadcn';
+import Tooltip from '../ui/Tooltip';
 import Modal from '../ui/Modal';
 import { getPlaybackArea } from '../../services/playbackFocus';
 
@@ -41,11 +42,18 @@ export function LoopPracticeControl({ active, onToggle }: Props) {
   };
 
   return <>
-    <Button type="button" variant="outline" aria-label="循环练习" aria-pressed={active} onClick={() => {
-      setScope(whole ? 'whole' : 'section');
-      setGap(player.getLoopGapBeats());
-      setOpen(true);
-    }}>循环</Button>
+    <Tooltip content="循环练习" placement="top">
+      <Button type="button" variant="outline" size={null} aria-label="循环练习" aria-pressed={active}
+        className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${active ? 'selected-control' : 'secondary-control'}`}
+        onClick={() => {
+          setScope(whole ? 'whole' : 'section');
+          setGap(player.getLoopGapBeats());
+          setOpen(true);
+        }}
+      >
+        <Repeat size={18} aria-hidden />
+      </Button>
+    </Tooltip>
     <Modal open={open} onClose={() => setOpen(false)} labelledBy="loop-practice-title"
       className="max-w-md" returnFocus={getPlaybackArea}>
       <div className="overflow-y-auto p-4 sm:p-6">
