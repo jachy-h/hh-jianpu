@@ -1,6 +1,6 @@
 /** 反馈渠道与固定文案 */
 
-export const FEEDBACK_SURVEY_URL = 'https://v.wjx.cn/vm/rXd88YX.aspx#';
+export const FEEDBACK_SURVEY_URL = 'https://docs.qq.com/smartsheet/form/DJEgoskUseqy%2FtBCeo1%2FvGMxe7?tab=tBCeo1';
 
 export const feedbackText = {
   title: '💬 建议和反馈',
