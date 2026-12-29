@@ -30,6 +30,12 @@ import { clearPracticeOwnership } from '../services/practiceAccount';
 import { usePersonalPracticeState } from '../hooks/usePersonalPracticeState';
 import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
 import { searchScoreCatalog } from '../services/scoreCatalogSearch';
+import {
+  ACTIVE_LIBRARY_TAB_KEY,
+  DEFAULT_LIBRARY_TAB_ID,
+  MY_SCORES_TAB_ID,
+  resolveInitialLibraryTab,
+} from '../services/libraryTabPreference';
 import type { MyScore } from '../services/myScores';
 import { COMMUNITY_TAB_ID, communityText } from '../communityScoresConfig';
 import { hasLocalCommunityChanges } from '../services/communityScoreLink';
@@ -49,8 +55,6 @@ import {
 
 const QUICK_START_DISMISSED_KEY = 'hh-jianpu:quick-start-dismissed';
 const LIBRARY_SAVE_MESSAGE_KEY = 'hh-jianpu:library-save-message';
-const MY_SCORES_TAB_ID = 'mine';
-const ACTIVE_LIBRARY_TAB_KEY = 'hh-jianpu:active-library-tab';
 const LIBRARY_TABS = [
   { id: MY_SCORES_TAB_ID, name: '我的谱子' },
   ...SCORE_CATEGORIES.flatMap(category => [
@@ -102,12 +106,14 @@ const MyScoresPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [libraryTab, setLibraryTab] = useState<string>(() => {
     try {
-      const saved = localStorage.getItem(ACTIVE_LIBRARY_TAB_KEY);
-      if (saved && LIBRARY_TABS.some((tab) => tab.id === saved)) return saved;
+      return resolveInitialLibraryTab(
+        localStorage.getItem(ACTIVE_LIBRARY_TAB_KEY),
+        LIBRARY_TABS.map((tab) => tab.id),
+      );
     } catch {
       // localStorage 不可用时退回默认标签。
+      return DEFAULT_LIBRARY_TAB_ID;
     }
-    return MY_SCORES_TAB_ID;
   });
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
