@@ -10,7 +10,7 @@ export const COMMUNITY_PRACTICE_MIN_PARTICIPANTS = 1;
 /** 摘要最多展示的参与者头像数量；超出时用省略徽标提示。 */
 export const COMMUNITY_PRACTICE_AVATAR_LIMIT = 5;
 
-/** 按每日去重账号数划分四级蓝色色阶（0 为灰格/暂无公开数据）。 */
+/** 按每日去重账号数划分四级绿色色阶（0 为灰格/暂无公开数据）。 */
 export function communityPracticeLevel(participants: number): 0 | 1 | 2 | 3 | 4 {
   if (!Number.isFinite(participants) || participants < COMMUNITY_PRACTICE_MIN_PARTICIPANTS) return 0;
   if (participants <= 5) return 1;
@@ -79,7 +79,7 @@ export const communityPracticeCalendarText = {
   legendPeople: '人数',
   legendLess: '少',
   legendMore: '多',
-  legendAriaLabel: '人数色阶：灰色为暂无公开数据，蓝色由浅到深分别为 1–5 人、6–10 人、11–20 人、21 人及以上',
+  legendAriaLabel: '人数色阶：灰色为暂无公开数据，绿色由浅到深分别为 1–5 人、6–10 人、11–20 人、21 人及以上',
   avatarMore: (hiddenCount: number) => `+${hiddenCount}`,
   participantFallbackNickname: '社区乐友',
   participantStackAriaLabel: '当天参与者',
@@ -93,7 +93,7 @@ export const communityPracticeCalendarText = {
     '范围：包含参与社区统计的账号练过的所有曲谱，不记录曲谱源码、歌词或录音内容；当天摘要最多展示 5 位参与者的头像与昵称，超过 5 人以 +N 表示其余人数，悬停、聚焦或点按头像可查看该参与者的昵称与头像，昵称缺失时显示「社区乐友」。从社区曲谱页发起的练习还会按曲谱公开练习者头像、昵称、人数与最近一次练习时间（曲谱卡片最多展示 3 个头像）。',
     '日期：按练习设备的本地日期归组统计，今天的数字会随同步更新；图表最多展示最近 53 周。',
     '人数与练习量：同一个账号每天只算 1 人；同一账号各设备的练习遍数和时长相加，暂停时间不计。旧记录没有时长时显示「时长未记录」，设备重复同步会替换该设备的当日记录。',
-    '公开门槛：每天至少有 1 个账号练习就展示汇总，灰色表示暂无公开数据；任何人（包括游客）都能查看。四档蓝色由浅到深分别表示 1–5 人、6–10 人、11–20 人、21 人及以上。',
+    '公开门槛：每天至少有 1 个账号练习就展示汇总，灰色表示暂无公开数据；任何人（包括游客）都能查看。四档绿色由浅到深分别表示 1–5 人、6–10 人、11–20 人、21 人及以上。',
     '登录后默认参与社区统计，已退出统计的账号保留原设置。可在「社区账号」弹窗查看练习汇总。',
   ] as const,
   aboutClose: '知道了',

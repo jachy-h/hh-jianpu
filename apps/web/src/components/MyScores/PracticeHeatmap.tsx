@@ -1,3 +1,4 @@
+import { LEVEL_CLASSES } from './practiceCalendarStyles';
 import React, { useCallback, useMemo, useState } from 'react';
 import ButtonTip from '../ui/ButtonTip';
 import PracticeCalendarGrid from './PracticeCalendarGrid';
@@ -27,15 +28,6 @@ interface PracticeHeatmapProps {
   readonly offlineHint?: boolean;
   readonly onRetry?: () => void;
 }
-
-/** 练习次数由浅到深，使用猫眼绿（Lime Soap）的透明度阶梯。 */
-const LEVEL_CLASSES = [
-  'bg-divider',
-  'bg-success-fill/20',
-  'bg-success-fill/40',
-  'bg-success-fill/60',
-  'bg-success-fill/85',
-] as const;
 
 /**
  * 练习记录热力图。
