@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 帮助页新增产品介绍与常见问题，生成 FAQPage 结构化数据；首页与实验室页补充站点图标、manifest、Open Graph 信息及 SoftwareApplication JSON-LD。
+- 首页、Readme 与包信息补充开源许可、产品定义、中英文功能说明及关键词。
+
+### Changed
+- 帮助页调整章节顺序，将「保存与备份」「符号速查」提前。
+- 折叠编辑区后自动聚焦播放区，方便直接按空格播放。
+- 站点反馈问卷链接替换为腾讯文档收集表单。
+
 ## [0.51.1] - 2026-12-29
 
 ### Added
