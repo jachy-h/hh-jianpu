@@ -1,3 +1,4 @@
+import SyntaxReference from "./SyntaxReference";
 // ============================================================
 // Editor.tsx — 基于 CodeMirror 6 的简谱编辑器
 // ============================================================
@@ -211,6 +212,7 @@ interface EditorProps {
   onForceSave?: () => void;
   /** 社区订阅副本在确认修改前只读。 */
   readOnly?: boolean;
+  showSyntaxReference?: boolean;
   /** 移调确认后的回调，用于将移调结果保存为新曲谱 */
   onTransposeApply?: (newSource: string, titleSuffix?: string) => void;
   /** 编辑器获得焦点时的回调 */
@@ -238,7 +240,7 @@ function formatDelay(ms: number): string {
 /**
  * 简谱文本编辑器（CodeMirror 6）
  */
-const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, readOnly = false, onTransposeApply, onFocus, onBlur, onScroll, problemRequest, sourceRangeToLocate, clearSelectionToken, focusRequest, scrollToLine, onSelectionChange }) => {
+const Editor: React.FC<EditorProps> = ({ value, onChange, showSyntaxReference, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, readOnly = false, onTransposeApply, onFocus, onBlur, onScroll, problemRequest, sourceRangeToLocate, clearSelectionToken, focusRequest, scrollToLine, onSelectionChange }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const editableCompartmentRef = useRef<Compartment | null>(null);
@@ -404,7 +406,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
   return (
     <div className="h-full flex flex-col">
       {/* 标题栏 */}
-      <div className="editor-toolbar text-xs text-played px-3 py-2 border-b border-barline select-none flex items-center justify-between flex-shrink-0">
+      <div className="editor-toolbar flex-wrap text-xs text-played px-3 py-2 border-b border-barline select-none flex items-center justify-between flex-shrink-0">
         <div className="flex items-center gap-2">
           <Tooltip content="选中源码可高亮对应音符；点击谱面可定位源码，两侧滚动同步" placement="bottom">
             <span>简谱源码</span>
@@ -433,7 +435,8 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
             )}
           </TextTip>
         </div>
-        <span className="mr-4 flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          {showSyntaxReference && <SyntaxReference />}
           <Button variant="ghost" size="sm" className="panel-toolbar-action text-secondary"
             disabled={readOnly}
             aria-expanded={folkOpen} onClick={() => setFolkOpen(open => !open)}>民乐符号</Button>
@@ -476,7 +479,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
               已自动保存
             </TextTip>
           ) : null}
-        </span>
+        </div>
       </div>
 
       {/* 重复曲谱提示：移动端编辑模式没有顶栏保存状态，这里必须单独显示。 */}

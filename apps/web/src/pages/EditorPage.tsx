@@ -609,6 +609,7 @@ const EditorPage: React.FC = () => {
         value={source}
         onChange={setSource}
         readOnly={communityReadOnly}
+        showSyntaxReference={!zen && (isMobile ? mobileView === "edit" : isEditorPanelCollapsed === false)}
         parseErrors={parseErrors}
         problemRequest={problemRequest}
         isAutoSaving={isAutoSaving}
