@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.3] - 2026-12-29
+
 ### Added
 - 支持 `tr` 持续颤音记谱播放与跨小节波浪线渲染。
 
