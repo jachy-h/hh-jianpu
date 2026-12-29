@@ -115,8 +115,9 @@ describe('社区练习记录卡片', () => {
     expect(html).toContain(`aria-label="${copy.participantStackAriaLabel}"`);
     expect(html).not.toContain('aria-hidden="true"><button type="button" data-community-practice-avatar=""');
     expect(html).toContain(copy.backToToday);
-    expect(html).toContain('community-practice-level-1');
-    expect(html).toContain('community-practice-cell--active');
+    expect(html).toContain('practice-calendar-fit');
+    expect(html).toContain('bg-success-fill/20');
+    expect(html).toContain('ring-1 ring-link');
   });
 
   it('超过 5 个参与者时最多渲染 5 个头像，并显示 +N 省略徽标', () => {
@@ -203,7 +204,7 @@ describe('社区练习记录卡片', () => {
     expect(html).toContain(copy.empty);
     expect(html).toContain(copy.about);
     expect(html).toContain(copy.scope);
-    expect(html).not.toContain('community-practice-cell');
+    expect(html).not.toContain('practice-heatmap-cell');
     expect(html).not.toContain('下载练习记录');
   });
 
@@ -227,7 +228,7 @@ describe('社区练习记录卡片', () => {
     expect(failed).toContain(copy.loadError);
     expect(failed).toContain(copy.retry);
     expect(failed).toContain('role="alert"');
-    expect(failed).not.toContain('community-practice-cell');
+    expect(failed).not.toContain('practice-heatmap-cell');
     expect(failed).not.toContain('下载练习记录');
 
     const unavailable = renderToStaticMarkup(

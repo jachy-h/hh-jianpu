@@ -149,7 +149,7 @@ describe('社区练习记录解析与构建', () => {
     ])).toThrow(copy.loadError);
   });
 
-  it('按账号人数划分四档蓝色色阶，0 人为灰格', () => {
+  it('按账号人数划分四档绿色色阶，0 人为灰格', () => {
     expect(communityPracticeLevel(0)).toBe(0);
     expect(communityPracticeLevel(1)).toBe(1);
     expect(communityPracticeLevel(2)).toBe(1);

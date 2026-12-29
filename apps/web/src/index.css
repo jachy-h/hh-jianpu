@@ -542,7 +542,7 @@ video {
   }
 }
 
-/* 个人练习日历的年份、月份与日期共用相同的列间距。 */
+/* 个人和社区练习日历的年份、月份与日期共用相同的列间距。 */
 .practice-calendar-fit > div {
   justify-content: space-between;
 }

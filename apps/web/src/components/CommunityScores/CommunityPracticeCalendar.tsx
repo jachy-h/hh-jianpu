@@ -31,7 +31,7 @@ import {
 } from '../../services/communityPracticeCalendar';
 import { useCommunityPracticeCalendar } from '../../hooks/useCommunityPracticeCalendar';
 import { toPracticeDateKey } from '../../services/practiceDate';
-import './CommunityPracticeCalendar.css';
+import { LEVEL_CLASSES } from '../MyScores/practiceCalendarStyles';
 
 const LEGEND_LEVELS = [0, 1, 2, 3, 4] as const;
 
@@ -208,9 +208,9 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
   };
 
   const cellClassName = (day: CommunityPracticeCalendarDay) => [
-    'community-practice-cell rounded-[2px] transition-shadow duration-150',
-    day.isFuture ? 'invisible' : `community-practice-level-${day.level}`,
-    !day.isFuture && day.dateKey === activeDateKey ? 'community-practice-cell--active' : '',
+    'practice-heatmap-cell ring-inset rounded-[2px] transition-shadow duration-150',
+    day.isFuture ? 'invisible' : LEVEL_CLASSES[day.level],
+    !day.isFuture && day.dateKey === activeDateKey ? 'ring-1 ring-link' : 'hover:ring-1 hover:ring-link',
   ].filter(Boolean).join(' ');
 
   return (
@@ -218,7 +218,7 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
       aria-labelledby="community-practice-heading"
       className="rounded-xl border border-divider bg-score-paper px-4 py-4 sm:px-5"
     >
-      <div className="flex flex-col gap-1 min-[660px]:flex-row min-[660px]:items-baseline min-[660px]:justify-between min-[660px]:gap-3">
+      <div className="mb-3 flex flex-col gap-1 min-[660px]:flex-row min-[660px]:items-baseline min-[660px]:justify-between min-[660px]:gap-3">
         <h2 id="community-practice-heading" className="text-sm font-semibold uppercase tracking-wider text-secondary">
           {copy.heading}
         </h2>
@@ -280,7 +280,7 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
               onClick: handleGridClick,
               onPointerMove: handleGridPointerMove,
               onPointerLeave: () => onHoverDate(null),
-              className: 'w-max cursor-crosshair touch-pan-y rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus',
+              className: 'practice-calendar-fit cursor-crosshair touch-pan-y rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus',
             }}
           />
         ) : (
@@ -313,7 +313,7 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
         )}
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-secondary sm:pr-36 xl:pr-0">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] text-secondary">
         {showGrid ? (
           <div className="flex items-center gap-1" role="img" aria-label={copy.legendAriaLabel}>
             <span>{copy.legendPeople}</span>
@@ -321,7 +321,7 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
             {LEGEND_LEVELS.map(level => (
               <span
                 key={level}
-                className={`community-practice-legend community-practice-level-${level}`}
+                className={`rounded-[2px] ${LEVEL_CLASSES[level]}`}
                 style={{ width: PRACTICE_CALENDAR_CELL_SIZE, height: PRACTICE_CALENDAR_CELL_SIZE }}
               />
             ))}
