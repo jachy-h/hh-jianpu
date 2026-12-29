@@ -238,7 +238,7 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
             onClick={handleDownload}
             variant="nude"
             size="sm"
-            className="text-secondary transition-colors hover:text-link"
+            className="text-[10px] font-normal text-secondary transition-colors hover:text-link focus-visible:text-link"
             aria-label="下载练习记录 JSON，仅含每个练习日期和当天练习遍数，不含曲谱、录音和练习曲目"
           >
             下载练习记录

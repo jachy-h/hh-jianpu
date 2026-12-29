@@ -223,7 +223,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   return (
     <div
       data-page-pet-floor
-      className={`fixed inset-x-0 bottom-0 z-40 flex items-center justify-center border-t border-divider bg-control px-2 pt-1.5 transition-transform duration-300 ease-in-out sm:gap-2 sm:px-2 sm:pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] sm:pb-2 ${
+      className={`relative z-40 flex shrink-0 items-center justify-center border-t border-divider bg-control px-2 pt-1.5 transition-transform duration-300 ease-in-out sm:gap-2 sm:px-2 sm:pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] sm:pb-2 ${
         isCollapsed ? "translate-y-full" : "translate-y-0"
       }`}
     >
