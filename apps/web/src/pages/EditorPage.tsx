@@ -1,3 +1,4 @@
+import { Problems } from '../components/Editor/Problems';
 import { Button } from '../components/ui/shadcn';
 import { useShallow } from 'zustand/react/shallow';
 import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
@@ -260,6 +261,7 @@ const EditorPage: React.FC = () => {
   const [isPlaybackFocused, setIsPlaybackFocused] = useState(false);
   const [isWindowFocused, setIsWindowFocused] = useState(() => typeof document !== 'undefined' && document.hasFocus());
   const [isControlPinned] = useState(true);
+  const [problemRequest, setProblemRequest] = useState<{ error: (typeof parseErrors)[number] } | null>(null);
   const [isEditorPanelCollapsed, setIsEditorPanelCollapsed] = useState<boolean | null>(null);
   const [editorFocusRequest, setEditorFocusRequest] = useState(0);
   const pendingEntryFocusRef = useRef(true);
@@ -608,6 +610,7 @@ const EditorPage: React.FC = () => {
         onChange={setSource}
         readOnly={communityReadOnly}
         parseErrors={parseErrors}
+        problemRequest={problemRequest}
         isAutoSaving={isAutoSaving}
         lastSavedAt={lastSavedAt}
         saveBlocked={saveStatus === 'duplicate'}
@@ -634,7 +637,7 @@ const EditorPage: React.FC = () => {
       {score ? (
         <>
           {/* 错误提示条 */}
-          {!zen && parseErrors.length > 0 && (
+          {!zen && isMobile && parseErrors.length > 0 && (
             <div className="space-y-1 border-l-4 border-error bg-error/10 px-4 py-3">
               {parseErrors.map((err, i) => (
                 <div key={i} className="text-sm text-error">
@@ -776,7 +779,7 @@ const EditorPage: React.FC = () => {
         </>
       ) : (
         <div className="flex h-full items-center justify-center text-played">
-          {parseErrors.length > 0 ? (
+          {!zen && isMobile && parseErrors.length > 0 ? (
             <div className="space-y-2">
               {parseErrors.map((err, i) => (
                 <div key={i} className="text-sm text-error">
@@ -1000,9 +1003,9 @@ const EditorPage: React.FC = () => {
 
       {/* 主内容区 */}
       <main className={`flex flex-1 flex-col overflow-hidden ${
-        zen || (isMobile && mobileView === 'edit')
-          ? ''
-          : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-24'
+        !zen && isMobile && mobileView === 'read'
+          ? 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-24'
+          : ''
       }`}>
         {isMobile ? (
           mobileView === 'edit' ? (
@@ -1023,20 +1026,24 @@ const EditorPage: React.FC = () => {
             </div>
           )
         ) : (
-          <div className="flex-1 overflow-hidden">
-            <ResizablePanels
-              defaultExpanded={openEditor}
-              left={editorContent}
-              right={scoreContent}
-              focusedPanel={focusedPanel}
-              onCollapsedChange={setIsEditorPanelCollapsed}
-              animateSwitch
-              collapseAt={225}
-              warm
-              minLeftWidth={300}
-              minRightWidth={300}
-              defaultLeftWidth={35}
-            />
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="min-h-0 flex-1">
+              <ResizablePanels
+                expandRequest={problemRequest}
+                defaultExpanded={openEditor}
+                left={editorContent}
+                right={scoreContent}
+                focusedPanel={focusedPanel}
+                onCollapsedChange={setIsEditorPanelCollapsed}
+                animateSwitch
+                collapseAt={150}
+                warm
+                minLeftWidth={300}
+                minRightWidth={300}
+                defaultLeftWidth={35}
+              />
+            </div>
+            <Problems key={currentScoreId ?? location.pathname} errors={parseErrors} onLocate={error => setProblemRequest({ error })} />
           </div>
         )}
 

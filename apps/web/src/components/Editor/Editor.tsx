@@ -221,6 +221,7 @@ interface EditorProps {
   onScroll?: (firstVisibleLine: number) => void;
   /** 从预览点击小节时定位到的文档范围 */
   scrollToLine?: { line: number } | null;
+  problemRequest?: { error: ParseError } | null;
   sourceRangeToLocate?: { from: number; to: number } | null;
   /** 每次递增时把编辑器选区折叠到光标处，用于点击预览空白处取消选中。 */
   clearSelectionToken?: number;
@@ -237,7 +238,7 @@ function formatDelay(ms: number): string {
 /**
  * 简谱文本编辑器（CodeMirror 6）
  */
-const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, readOnly = false, onTransposeApply, onFocus, onBlur, onScroll, sourceRangeToLocate, clearSelectionToken, focusRequest, scrollToLine, onSelectionChange }) => {
+const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, readOnly = false, onTransposeApply, onFocus, onBlur, onScroll, problemRequest, sourceRangeToLocate, clearSelectionToken, focusRequest, scrollToLine, onSelectionChange }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const editableCompartmentRef = useRef<Compartment | null>(null);
@@ -249,7 +250,6 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
   const [cursor, setCursor] = useState(0);
   const [copied, setCopied] = useState(false);
   const [isTransposeOpen, setIsTransposeOpen] = useState(false);
-  const [activeErrorIndex, setActiveErrorIndex] = useState(0);
   // 记录上一次由内部变更产生的值，避免 value prop 变化时重复写回 EditorView
   const internalValueRef = useRef<string>(value);
   const focusRequestRef = useRef(focusRequest);
@@ -260,20 +260,6 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
   callbacksRef.current = { onChange, onSelectionChange };
   const userScrollRef = useRef(false);
   const lastScrollLineRef = useRef<number>(1);
-
-  const handleLocateError = () => {
-    const view = viewRef.current;
-    if (!view || parseErrors.length === 0) return;
-    const index = activeErrorIndex % parseErrors.length;
-    const range = errorRange(view.state.doc, parseErrors[index]);
-    setActiveErrorIndex((index + 1) % parseErrors.length);
-    if (!range) return;
-    view.dispatch({
-      selection: { anchor: range.from, head: Math.max(range.from, range.to) },
-      effects: EditorView.scrollIntoView(range.from, { y: 'center' }),
-    });
-    view.focus();
-  };
 
   // ── 初始化 EditorView（仅 mount 时创建一次）────────────────
   useEffect(() => {
@@ -385,6 +371,18 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
     });
   }, [sourceRangeToLocate]);
 
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !problemRequest) return;
+    const range = errorRange(view.state.doc, problemRequest.error);
+    if (!range) return;
+    view.dispatch({
+      selection: { anchor: range.from, head: range.to },
+      effects: EditorView.scrollIntoView(range.from, { y: 'center' }),
+    });
+    view.focus();
+  }, [problemRequest]);
+
   const lastClearSelectionToken = useRef(0);
   useEffect(() => {
     const view = viewRef.current;
@@ -478,19 +476,6 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, parseErrors = [], isAu
               已自动保存
             </TextTip>
           ) : null}
-          {/* 解析错误数量 */}
-          {parseErrors.length > 0 && (
-            <Tooltip content="点击定位到源码中的错误" placement="bottom">
-              <Button variant="unstyled" size={null}
-                type="button"
-                onClick={handleLocateError}
-                className="text-error hover:text-error underline decoration-dotted underline-offset-2"
-                aria-label={`定位第 ${activeErrorIndex + 1} 个解析错误`}
-              >
-                {parseErrors.length} 个错误
-              </Button>
-            </Tooltip>
-          )}
         </span>
       </div>
 
