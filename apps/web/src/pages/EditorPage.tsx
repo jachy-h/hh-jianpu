@@ -35,7 +35,7 @@ import { STAFF_SHEET_COPY } from '../features/staff-view/formal';
 import { useEditorScoreRoute } from '../hooks/useEditorScoreRoute';
 import CommunityTagList from '../components/CommunityScores/CommunityTagList';
 import { scoreRouteText } from '../scoreRouteConfig';
-import { entryFocusTarget, focusPlaybackArea } from '../services/playbackFocus';
+import { entryFocusTarget, focusPlaybackArea, shouldFocusPlaybackAfterCollapse } from '../services/playbackFocus';
 import {
   getFilesystemSyncState, reauthorizeFilesystemSync,
   retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState,
@@ -263,6 +263,7 @@ const EditorPage: React.FC = () => {
   const [isControlPinned] = useState(true);
   const [problemRequest, setProblemRequest] = useState<{ error: (typeof parseErrors)[number] } | null>(null);
   const [isEditorPanelCollapsed, setIsEditorPanelCollapsed] = useState<boolean | null>(null);
+  const previousEditorPanelCollapsedRef = useRef<boolean | null>(null);
   const [editorFocusRequest, setEditorFocusRequest] = useState(0);
   const pendingEntryFocusRef = useRef(true);
   const sync = useScoreSourceSync(score, source);
@@ -442,6 +443,15 @@ const EditorPage: React.FC = () => {
     }
     if (focusPlaybackArea()) pendingEntryFocusRef.current = false;
   }, [routeStatus.phase, score, location.pathname, isMobile, mobileView, openEditor, isEditorPanelCollapsed]);
+
+  // 点击折叠按钮收起编辑区后，把焦点交还播放区，方便直接按空格播放；首次挂载交给上面的进入逻辑。
+  useEffect(() => {
+    const wasCollapsed = previousEditorPanelCollapsedRef.current;
+    previousEditorPanelCollapsedRef.current = isEditorPanelCollapsed;
+    if (!shouldFocusPlaybackAfterCollapse(wasCollapsed, isEditorPanelCollapsed)) return;
+    if (isMobile || zen) return;
+    focusPlaybackArea();
+  }, [isEditorPanelCollapsed, isMobile, zen]);
 
   useEffect(() => {
     if (playbackStatus === 'idle') setCurrentMeasure(0);

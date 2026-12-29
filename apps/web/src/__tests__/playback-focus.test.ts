@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { entryFocusTarget, focusPlaybackArea, getPlaybackArea } from '../services/playbackFocus';
+import {
+  entryFocusTarget, focusPlaybackArea, getPlaybackArea, shouldFocusPlaybackAfterCollapse,
+} from '../services/playbackFocus';
 
 describe('进入 /score 的默认焦点', () => {
   it('编辑区折叠时默认聚焦播放区', () => {
@@ -8,6 +10,19 @@ describe('进入 /score 的默认焦点', () => {
 
   it('编辑区展开时默认聚焦编辑区', () => {
     expect(entryFocusTarget(false)).toBe('editor');
+  });
+});
+
+describe('编辑区折叠后的焦点', () => {
+  it('从展开变为折叠时聚焦播放区', () => {
+    expect(shouldFocusPlaybackAfterCollapse(false, true)).toBe(true);
+  });
+
+  it('首次挂载或展开编辑区时不抢焦点', () => {
+    expect(shouldFocusPlaybackAfterCollapse(null, true)).toBe(false);
+    expect(shouldFocusPlaybackAfterCollapse(true, true)).toBe(false);
+    expect(shouldFocusPlaybackAfterCollapse(true, false)).toBe(false);
+    expect(shouldFocusPlaybackAfterCollapse(false, false)).toBe(false);
   });
 });
 

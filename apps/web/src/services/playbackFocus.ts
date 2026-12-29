@@ -21,3 +21,9 @@ export type EntryFocusTarget = 'editor' | 'playback';
 export const entryFocusTarget = (editorCollapsed: boolean): EntryFocusTarget => (
   editorCollapsed ? 'playback' : 'editor'
 );
+
+/** 编辑区从展开变为折叠（点击折叠按钮或拖动收起）后，需要把焦点交给播放区。 */
+export const shouldFocusPlaybackAfterCollapse = (
+  wasCollapsed: boolean | null,
+  isCollapsed: boolean | null,
+): boolean => wasCollapsed === false && isCollapsed === true;
