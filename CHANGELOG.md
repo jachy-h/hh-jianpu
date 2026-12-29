@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- 支持 `tr` 持续颤音记谱播放与跨小节波浪线渲染。
+
+### Changed
+- 统一社区与个人练习热力图的色阶和布局。
+- 帮助页将「符号速查」调整到「保存与备份」之前，并同步更新章节编号。
+
 ## [0.51.2] - 2026-12-29
 
 ### Added
