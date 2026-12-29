@@ -12,6 +12,7 @@ const MIN_CORRELATION = 0.55;
 export const PITCH_SAMPLE_INTERVAL_MS = 60;
 
 interface PitchDetectionOptions {
+  readonly minCorrelation?: number;
   readonly maxFrequency?: number;
   readonly checkHarmonics?: boolean;
 }
@@ -34,9 +35,18 @@ export function detectPitch(samples: Float32Array, sampleRate: number, options?:
   const rms = Math.sqrt(totalEnergy / samples.length);
   if (rms < MIN_RMS) return { midi: null, rms };
 
+  // Reject impulses concentrated in one quarter of the window before pitch detection.
+  const threshold = options?.minCorrelation ?? MIN_CORRELATION;
+  if (threshold > MIN_CORRELATION) {
+    const quarter = Math.floor(samples.length / 4);
+    for (let i = 0; i < 4; i++) {
+      const energy = prefixEnergy[(i+1)*quarter] - prefixEnergy[i*quarter];
+      if (energy > totalEnergy * (1.55 - threshold)) return { midi: null, rms };
+    }
+  }
   const maxFrequency = options?.maxFrequency ?? MAX_FREQUENCY;
   const minLag = Math.max(2, Math.floor(sampleRate / maxFrequency) - 1);
-  const maxLag = Math.min(samples.length - 2, Math.floor(sampleRate / MIN_FREQUENCY));
+  const maxLag = Math.min(Math.floor(samples.length * 0.75), Math.floor(sampleRate / MIN_FREQUENCY));
   if (maxLag <= minLag) return { midi: null, rms };
 
   const correlations = new Float32Array(maxLag + 2);
@@ -58,7 +68,7 @@ export function detectPitch(samples: Float32Array, sampleRate: number, options?:
   for (let lag = minLag + 1; lag < maxLag; lag += 1) {
     if (correlations[lag] > correlations[lag - 1]
       && correlations[lag] >= correlations[lag + 1]
-      && correlations[lag] >= MIN_CORRELATION) {
+      && correlations[lag] >= threshold) {
       bestLag = lag;
       break;
     }
@@ -104,6 +114,7 @@ export interface PitchSampler {
 }
 
 interface PitchSamplingOptions extends PitchDetectionOptions {
+  readonly fastMonitor?: boolean;
   readonly onFrame?: (midi: number | null) => void;
   /** 同时提供能量，供定调稳定度与跟练起音判断。 */
   readonly onSignalFrame?: (frame: PitchDetection) => void;
@@ -137,7 +148,7 @@ export function createPitchSampler(
   try {
     source = context.createMediaStreamSource(stream);
     analyser = context.createAnalyser();
-    analyser.fftSize = 4096;
+    analyser.fftSize = options?.fastMonitor ? (context.sampleRate > 64000 ? 2048 : 1024) : 4096;
     analyser.smoothingTimeConstant = 0;
     source.connect(analyser);
   } catch {
@@ -167,7 +178,7 @@ export function createPitchSampler(
     void context.resume().catch(error => {
       if (!disposed) options?.onError?.(error);
     });
-    timer = window.setInterval(sample, PITCH_SAMPLE_INTERVAL_MS);
+    timer = window.setInterval(sample, options?.fastMonitor ? 16 : PITCH_SAMPLE_INTERVAL_MS);
   };
 
   const stopTimer = () => {

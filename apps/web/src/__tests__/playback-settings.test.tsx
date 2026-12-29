@@ -30,8 +30,9 @@ describe('播放设置面板 Tab 指示线', () => {
     const tabStart = html.indexOf('aria-pressed="true"');
     expect(tabStart).toBeGreaterThan(-1);
     const tabEnd = html.indexOf('</button>', tabStart);
-    const activeTab = html.slice(tabStart, tabEnd);
+    const activeTab = html.slice(html.lastIndexOf('<button', tabStart), tabEnd);
 
+    expect(html.match(/gap-2 py-4 pr-3 text-sm/g)).toHaveLength(2);
     expect(activeTab).toContain('absolute inset-x-0 bottom-0 h-0.5 bg-link');
     expect(activeTab).not.toContain('border-b-2');
     expect(activeTab).not.toContain('aria-pressed:border-link');

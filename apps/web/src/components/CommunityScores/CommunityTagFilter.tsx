@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import React from 'react';
 import { communityText as copy } from '../../communityScoresConfig';
 
@@ -20,18 +21,18 @@ export const CommunityTagFilter: React.FC<CommunityTagFilterProps> = ({
   tags, activeTag, onSelect,
 }) => (
   <div role="group" aria-label={copy.tagFilterLabel} className="flex flex-wrap items-center gap-1.5">
-    <button
+    <Button variant="unstyled"
       type="button"
       aria-pressed={!activeTag}
       onClick={() => onSelect(undefined)}
       className={chipClass(!activeTag)}
     >
       {copy.tagFilterAll}
-    </button>
+    </Button>
     {tags.map(tag => {
       const active = activeTag === tag;
       return (
-        <button
+        <Button variant="unstyled"
           key={tag}
           type="button"
           aria-pressed={active}
@@ -40,7 +41,7 @@ export const CommunityTagFilter: React.FC<CommunityTagFilterProps> = ({
         >
           <span aria-hidden="true" className="mr-0.5 opacity-60">#</span>
           {tag}
-        </button>
+        </Button>
       );
     })}
   </div>

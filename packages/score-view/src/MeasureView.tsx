@@ -82,6 +82,34 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
     ? (layout.lyrics ?? []).reduce((height, lyric) => lyric.isPlaceholder
       ? height : Math.max(height, lyric.y - y + noteFontSize * 0.5 + 3), measureHeight)
     : measureHeight;
+  // 每个连续选区只绘制一次。相邻未选音符的中点限制局部选区。
+  const selections: { left: number; right: number; count: number }[] = [];
+  if (selectedSourceRange) {
+    const { from, to } = selectedSourceRange;
+    let run: typeof selections[number] | undefined;
+    const radius = noteFontSize * 0.65;
+    notes.forEach(({ note, x: center }, i) => {
+      const range = note.sourceRange;
+      const selected = range && (from === to
+        ? from >= range.from && from < range.to
+        : from < range.to && to > range.from);
+      if (!selected) {
+        run = undefined;
+        return;
+      }
+      if (!run) {
+        const left = Math.max(center - radius, i ? (notes[i - 1].x + center) / 2 : x);
+        run = { left, right: left, count: 0 };
+        selections.push(run);
+      }
+      run.count++;
+      run.right = Math.min(center + radius, i + 1 < notes.length ? (center + notes[i + 1].x) / 2 : x + width);
+      if (run.count === notes.length && run.count > 1) {
+        run.left = x;
+        run.right = x + width;
+      }
+    });
+  }
   const barTop = y + 8;
   const barBottom = y + measureHeight - 8;
   const repeatCenter = notes.find(position => position.note.type === 'note')?.y ?? (barTop + barBottom) / 2;
@@ -121,7 +149,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
           ? `第 ${measure.number} 小节：点击设置循环终点，长按重新设起点`
           : `长按第 ${measure.number} 小节设置循环起点`
         : onMeasureClick ? `选择第 ${measure.number} 小节` : undefined}
-      className={onMeasureClick || onMeasureLongPress ? 'cursor-pointer' : undefined}
+      className={onMeasureClick || onMeasureLongPress ? 'score-measure cursor-pointer' : undefined}
     >
       {isLoopSelected && (
         <g pointerEvents="none">
@@ -277,14 +305,8 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
       })}
 
       {/* 编辑选区与播放状态独立，支持跨小节、双声部。 */}
-      {selectedSourceRange && notes.filter(({ note }) => {
-        const range = note.sourceRange;
-        return range && (selectedSourceRange.from === selectedSourceRange.to
-          ? selectedSourceRange.from >= range.from && selectedSourceRange.from < range.to
-          : selectedSourceRange.from < range.to && selectedSourceRange.to > range.from);
-      }).map(position => <rect key={`selection-${position.index}`} data-source-selected="true"
-        x={position.x - noteFontSize * 0.65} y={y + 4} width={noteFontSize * 1.3}
-        height={(layout.height ?? Math.max(60, noteFontSize * 3.3)) - 8}
+      {selections.map(({ left, right, count }, i) => <rect key={i} data-source-selected="true" data-note-count={count}
+        x={left} y={y + 4} width={Math.max(0, right - left)} height={measureHeight - 8}
         rx={4} fill={SCORE_COLORS.outline} opacity={0.16} pointerEvents="none" />)}
       {/* 音符 */}
       {notes.map((notePos) => (
@@ -299,6 +321,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
           beamGroup={notePos.beamGroup}
           noteFontSize={noteFontSize}
           compact={notePos.compact}
+          folkOffsetY={notePos.folkOffsetY}
           onClick={onNoteClick}
         />
       ))}

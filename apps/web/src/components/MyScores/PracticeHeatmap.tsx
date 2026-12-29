@@ -113,7 +113,7 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
   }, [downloadLog]);
 
   const cellClassName = useCallback((day: PracticeHeatmapDay) => [
-    'practice-heatmap-cell rounded-[2px] transition-shadow duration-150',
+    'practice-heatmap-cell ring-inset rounded-[2px] transition-shadow duration-150',
     day.isFuture ? 'invisible' : LEVEL_CLASSES[day.level],
     day.isToday || day.dateKey === hoveredDateKey
       ? 'ring-1 ring-link'
@@ -130,6 +130,11 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
     if (!day || day.isFuture) return;
     setHoveredDateKey(previous => (previous === dateKey ? previous : dateKey));
   }, [dayByDateKey]);
+
+  const lastHover = React.useRef(hoverSummary);
+  React.useEffect(() => {
+    if (hoverSummary) lastHover.current = hoverSummary;
+  }, [hoverSummary]);
 
   const handleGridPointerLeave = useCallback(() => {
     setHoveredDateKey(null);
@@ -151,12 +156,13 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
             </span>
           )}
         </div>
-        <div className="flex min-w-0 flex-col gap-0.5 text-xs sm:items-end sm:text-right">
-          {hoverSummary && (
-            <p data-practice-heatmap-hover="" aria-live="polite" className="text-ink">
-              {hoverSummary}
-            </p>
-          )}
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-xs">
+          <p data-practice-heatmap-hover="" aria-live="polite" aria-hidden={!hoverSummary}
+            className={`min-w-[9rem] text-right text-ink transition-[opacity,transform] duration-200 motion-reduce:transition-none ${
+              hoverSummary ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'
+            }`}>
+            {hoverSummary || lastHover.current}
+          </p>
           <p className="text-secondary">{summary}</p>
         </div>
       </div>
@@ -198,6 +204,7 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
           weeks={weeks}
           getCellClassName={cellClassName}
           bodyProps={{
+            className: 'practice-calendar-fit',
             role: 'img',
             'aria-label': ariaLabel,
             onPointerMove: handleGridPointerMove,
@@ -206,7 +213,7 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
         />
       </div>
 
-      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:pr-36 xl:pr-0">
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div className="flex items-center gap-1 text-[10px] text-secondary" aria-hidden="true">
           <span>少</span>
           {LEVEL_CLASSES.map((className, level) => (
@@ -231,7 +238,7 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
             onClick={handleDownload}
             variant="nude"
             size="sm"
-            className="text-secondary transition-colors hover:text-link"
+            className="text-[10px] font-normal text-secondary transition-colors hover:text-link focus-visible:text-link"
             aria-label="下载练习记录 JSON，仅含每个练习日期和当天练习遍数，不含曲谱、录音和练习曲目"
           >
             下载练习记录

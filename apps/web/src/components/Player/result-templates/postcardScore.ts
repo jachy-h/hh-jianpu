@@ -1,3 +1,4 @@
+import type { PlaybackLayoutMode } from '../../../features/time-score/layoutOptions';
 import {
   createLayout, getMeasureTimeSignatures, LAYOUT_TUNING,
   type LineLayout, type Measure, type MeasureLayout, type Score, type ScoreLayout, type TimeSignature,
@@ -29,6 +30,8 @@ export const DEFAULT_POSTCARD_SCORE_OPTIONS = {
 };
 
 interface PostcardScoreOptions {
+  readonly layoutMode?: PlaybackLayoutMode;
+  readonly respectSourceLineBreaks?: boolean;
   readonly paper: PostcardPaper;
   readonly margin: number;
   readonly noteSize: number;
@@ -187,18 +190,18 @@ export interface PracticePostcardPageOptions extends PostcardScoreOptions {
   readonly continuationScoreTop?: number;
 }
 
-function layoutNaturalFullScore(score: Score, format: PostcardFormat): ScoreLayout | null {
+function layoutFullScore(score: Score, format: PostcardFormat): ScoreLayout | null {
   const excerpt = cropExcerpt(score, 0, score.measures.length, format.showLyrics);
   const baseLayout = createLayout(excerpt, {
     width: format.layoutWidth,
-    layoutMode: 'natural',
+    layoutMode: format.layoutMode ?? 'natural',
     marginLeft: 8,
     marginTop: 1,
     noteFontSize: format.noteSize,
     lyricsOffset: 8,
     tuning: POSTCARD_TUNING,
     measuresPerLine: format.columns,
-    respectSourceLineBreaks: false,
+    respectSourceLineBreaks: format.respectSourceLineBreaks ?? false,
   });
   const spaced = spacePostcardLyrics(baseLayout, format.noteSize, format.spacing);
   const scale = (format.paper.width - 2 * format.margin) / format.layoutWidth;
@@ -243,7 +246,7 @@ export function createPracticePostcardPages(
   const headerScale = getPostcardPaperScale(options.paper);
   const fullScoreTop = options.fullScoreTop ?? POSTCARD_SCORE_TOP;
   const continuationScoreTop = options.continuationScoreTop ?? POSTCARD_COMPACT_SCORE_TOP;
-  const layout = layoutNaturalFullScore(score, format);
+  const layout = layoutFullScore(score, format);
   if (!layout?.lines.length) return [];
   const scale = (options.paper.width - 2 * options.margin) / format.layoutWidth;
   const pages: Array<Omit<PracticePostcardPage, 'pageCount'>> = [];

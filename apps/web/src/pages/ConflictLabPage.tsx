@@ -467,7 +467,7 @@ const ConflictLabPage: React.FC = () => {
               ) : (
                 <div className="conflict-copy-list" aria-label={COPY.copyListLabel}>
                   {pairs.map(({ copy, original }) => (
-                    <button
+                    <Button variant="unstyled"
                       key={copy.id}
                       type="button"
                       className={`conflict-copy-item${copy.id === rightId ? ' is-active' : ''}`}
@@ -481,7 +481,7 @@ const ConflictLabPage: React.FC = () => {
                         {' · '}
                         {original ? `${COPY.matchedTo}${original.title}` : COPY.unmatched}
                       </span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}

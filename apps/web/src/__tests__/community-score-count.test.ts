@@ -74,7 +74,7 @@ describe('社区曲谱标签筛选查询', () => {
     });
     expect(api.from).toHaveBeenCalledWith('community_score_feed');
     expect(api.select).toHaveBeenCalledWith(
-      'id,short_id,title,version,updated_at,nickname,source,tags,source_hash,created_at',
+      'id,short_id,title,version,updated_at,nickname,source,tags,source_hash,created_at,parent_id,parent_short_id,parent_version,parent_title',
       { count: 'exact' },
     );
     expect(builder.contains).toHaveBeenCalledWith('tags', ['古风']);
@@ -100,7 +100,7 @@ describe('社区曲谱标签筛选查询', () => {
     api.select.mockReturnValueOnce(next);
     await listCommunityScores(cursor, signal, '流行');
     expect(api.select).toHaveBeenLastCalledWith(
-      'id,short_id,title,version,updated_at,nickname,source,tags,source_hash,created_at',
+      'id,short_id,title,version,updated_at,nickname,source,tags,source_hash,created_at,parent_id,parent_short_id,parent_version,parent_title',
       undefined,
     );
     expect(next.contains).toHaveBeenCalledWith('tags', ['流行']);

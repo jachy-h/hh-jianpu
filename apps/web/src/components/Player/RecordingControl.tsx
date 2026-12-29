@@ -1,3 +1,10 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { useDialogFade } from '../ui/useDialogFade';
+import { OctaveControl } from '../InstrumentFollow/OctaveControl';
+import { InstrumentPicker } from './InstrumentPicker';
+import { isRecordingInstrument } from '../../services/recordingInstruments';
+import { fitRecordingInput, instrumentSettings, readRecordingInput, recordingRange, saveRecordingInput } from '../../services/recordingInput';
+import './recordingSetup.css';
 import type { PlaybackLayoutMode } from '../../features/time-score/layoutOptions';
 import Select from '../ui/Select';
 import { Button } from '../ui/shadcn';
@@ -72,6 +79,7 @@ const DELETE_MENU_HEIGHT = 112;
 const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, active, onDelete, onSelect, onPlaybackState }) => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
+  const fade = useDialogFade();
   const deleteMenuRef = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -279,8 +287,9 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
           ✕
         </Button>
       </Tooltip>
-      {deleteMenu && typeof document !== 'undefined' && createPortal(
-        <div
+      {typeof document !== 'undefined' && createPortal(
+        <AnimatePresence>
+        {deleteMenu && <motion.div {...fade}
           ref={deleteMenuRef}
           role="dialog"
           aria-label="删除录音确认"
@@ -318,7 +327,8 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
               删除
             </Button>
           </div>
-        </div>,
+        </motion.div>}
+        </AnimatePresence>,
         document.body,
       )}
     </div>
@@ -408,13 +418,31 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
   const [layoutPromptOpen, setLayoutPromptOpen] = useState(false);
   const [keyPrompt, setKeyPrompt] = useState<KeyPromptState | null>(null);
   const [currentInstrumentKey, setCurrentInstrumentKey] = useState<KeyName>(() => readLastInstrumentKey() ?? 'C');
+  const [draftInput, setDraftInput] = useState(readRecordingInput);
+  const confirmedInput = useRef(draftInput);
   const [draftInstrumentKey, setDraftInstrumentKey] = useState<KeyName>('C');
   const [dontRemindToday, setDontRemindToday] = useState(false);
   const [recordingKey, setRecordingKey] = useState<KeyName | null>(null);
+  const range = recordingRange(draftInput, draftInstrumentKey);
   const pendingRecordingKeyRef = useRef<KeyName | null>(null);
   const scoreKey = score?.metadata.key;
 
-  // 时值排版的横轴严格按拍长，更适合对照录音音高。
+  function selectInstrument(id: string) {
+    if (!isRecordingInstrument(id)) return;
+    const { key, octave } = instrumentSettings(id);
+    setDraftInstrumentKey(key);
+    setDraftInput(fitRecordingInput({ ...draftInput, instrument: id, octave }, key));
+  }
+
+  function selectKey(key: KeyName, input = draftInput) {
+    setDraftInstrumentKey(key);
+    setDraftInput(fitRecordingInput(input, key));
+  }
+
+  function beginWithInput(key?: KeyName) {
+    toggleRecording(key, key ? fitRecordingInput(confirmedInput.current, key) : confirmedInput.current);
+  }
+
   const startRecordingFlow = (key?: KeyName) => {
     pendingRecordingKeyRef.current = key ?? null;
     setRecordingKey(key ?? null);
@@ -422,7 +450,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
       setLayoutPromptOpen(true);
       return;
     }
-    toggleRecording(key);
+    beginWithInput(key);
   };
 
   // 录音结束后恢复原曲谱调号提示。
@@ -459,7 +487,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
       return;
     }
 
-    setDraftInstrumentKey(readLastInstrumentKey() ?? currentKey);
+    selectKey(readLastInstrumentKey() ?? currentKey, confirmedInput.current);
     setDontRemindToday(false);
     setKeyPrompt({ mode: 'record', currentKey, scoreId: store.currentScoreId });
   };
@@ -471,7 +499,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
     if (!currentScore) return;
     const currentKey = currentScore.metadata.key;
     const skip = readTodayKeyPromptSkip(store.currentScoreId);
-    setDraftInstrumentKey(readEffectiveInstrumentKey(currentKey, store.currentScoreId));
+    selectKey(readEffectiveInstrumentKey(currentKey, store.currentScoreId), confirmedInput.current);
     setDontRemindToday(skip !== null && skip.scoreKey === currentKey);
     setKeyPrompt({ mode: 'switch', currentKey, scoreId: store.currentScoreId });
   };
@@ -487,6 +515,9 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
   const confirmKeyPrompt = () => {
     if (!keyPrompt) return;
     const prompt = keyPrompt;
+    window.dispatchEvent(new Event('follow:pause-input'));
+    confirmedInput.current = draftInput;
+    saveRecordingInput(draftInput, draftInstrumentKey);
     saveInstrumentKeyChoice(prompt.scoreId, prompt.currentKey, draftInstrumentKey, dontRemindToday);
     setCurrentInstrumentKey(draftInstrumentKey);
     setKeyPrompt(null);
@@ -500,12 +531,12 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
   const confirmLayoutSwitch = () => {
     onLayoutModeChange('time');
     setLayoutPromptOpen(false);
-    toggleRecording(pendingRecordingKeyRef.current ?? undefined);
+    beginWithInput(pendingRecordingKeyRef.current ?? undefined);
   };
 
   const keepLayoutAndRecord = () => {
     setLayoutPromptOpen(false);
-    toggleRecording(pendingRecordingKeyRef.current ?? undefined);
+    beginWithInput(pendingRecordingKeyRef.current ?? undefined);
   };
 
   // 开始新录音时暂停之前的试听，避免麦克风录入扬声器声音。
@@ -655,78 +686,93 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
         onClose={cancelKeyPrompt}
         onConfirm={confirmKeyPrompt}
         labelledBy="recording-key-title"
-        className="max-w-md"
+        className="max-w-[520px]"
       >
-        <div className="overflow-y-auto p-5">
-          <h2 id="recording-key-title" className="text-base font-semibold">录音前确认调号</h2>
-          <p className="mt-1 text-sm leading-relaxed text-played">
-            对照曲谱的调和乐器实际演奏的调，避免录完才发现对不上。
-          </p>
-
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <div className="rounded-xl border border-barline bg-canvas px-3 py-2">
-              <div className="text-xs text-played">当前曲谱调号</div>
-              <div className="mt-0.5 text-xl font-semibold tabular-nums">{keyPrompt?.currentKey ?? '—'} 调</div>
-            </div>
-            <div className="rounded-xl border border-barline px-3 py-2">
-              <label htmlFor="recording-instrument-key" className="text-xs text-played">乐器的调</label>
+        <div className="overflow-y-auto p-4 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="recording-key-title" className="flex items-center gap-2 text-lg font-semibold">
+              <MicrophoneIcon />录音设置
+            </h2>
+            <span className="text-sm text-played">曲谱调号<strong className="ml-2 text-ink">{keyPrompt?.currentKey} 调</strong></span>
+          </div>
+          <div className="mt-5 grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-3">
+            <InstrumentPicker recording value={draftInput.instrument} change={selectInstrument} />
+            <div>
+              <label htmlFor="recording-instrument-key" className="block text-sm font-medium">乐器调号</label>
               <Select<KeyName>
                 id="recording-instrument-key"
                 value={draftInstrumentKey}
-                onChange={setDraftInstrumentKey}
+                onChange={key => selectKey(key)}
                 options={KEY_OPTIONS.map(key => ({ value: key, label: key }))}
-                className="mt-0.5 font-semibold"
+                className="mt-2 font-semibold"
               />
             </div>
           </div>
 
-          {keyPrompt && needsKeyChange(keyPrompt.currentKey, draftInstrumentKey) ? (
-            <p className="mt-3 rounded-lg border border-divider bg-warning-soft px-3 py-2 text-sm leading-relaxed text-warning">
-              {`仅本次按 ${draftInstrumentKey} 调录音，原曲谱保持不变，不会另存。`}
-            </p>
-          ) : (
-            <p className="mt-3 rounded-lg border border-divider bg-canvas px-3 py-2 text-sm leading-relaxed text-played">
-              {keyPrompt?.mode === 'switch' ? '调号一致，确认后保存乐器调号。' : '调号一致，确认后直接开始录音。'}
+          {keyPrompt && needsKeyChange(keyPrompt.currentKey, draftInstrumentKey) && (
+            <p role="status" className="mt-2 text-xs leading-relaxed text-played">
+              按 {draftInstrumentKey} 调录音和评分，原曲谱保持不变。
             </p>
           )}
-
-          <div className="mt-4 flex items-center gap-2 text-sm">
-            <input
-              id="recording-key-dont-remind"
-              type="checkbox"
-              checked={dontRemindToday}
-              onChange={event => setDontRemindToday(event.target.checked)}
-              disabled={!keyPrompt?.scoreId}
-              className="h-4 w-4 accent-focus disabled:cursor-not-allowed"
-            />
-            <label htmlFor="recording-key-dont-remind" className="cursor-pointer select-none">
-              本曲谱今天不再提示
-            </label>
+          {keyPrompt && <div className="recording-setup mt-4">
+            <OctaveControl recording noiseSuppression={draftInput.noiseSuppression}
+              key={draftInput.instrument + draftInstrumentKey + draftInput.noiseSuppression}
+              instrument={draftInput.instrument} tone={draftInstrumentKey} offset={draftInput.octave}
+              min={range.min} max={range.max} holeShift={range.shift}
+              stop={() => useStore.getState().stop()}
+              apply={octave => setDraftInput(current => ({ ...current, octave }))} />
+          </div>}
+          <label className="flex cursor-pointer items-center justify-between mt-5 gap-3 border-y border-divider py-4">
+            <span className="text-sm font-medium">杂音过滤
+              <span className="mt-1 block text-xs font-normal leading-relaxed text-played">
+                减少环境噪声。若长音或尾音变弱，可关闭。
+              </span>
+            </span>
+            <input type="checkbox" role="switch" aria-label="杂音过滤"
+              checked={draftInput.noiseSuppression}
+              onChange={event => setDraftInput({ ...draftInput, noiseSuppression: event.target.checked })}
+              className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full bg-played p-1 before:block before:size-4 before:rounded-full before:bg-white checked:bg-[#295eff] checked:before:translate-x-5" />
+          </label>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-sm">
+                <input
+                  id="recording-key-dont-remind"
+                  type="checkbox"
+                  checked={dontRemindToday}
+                  onChange={event => setDontRemindToday(event.target.checked)}
+                  disabled={!keyPrompt?.scoreId}
+                  className="h-4 w-4 accent-focus disabled:cursor-not-allowed"
+                />
+                <label htmlFor="recording-key-dont-remind" className="cursor-pointer select-none">
+                  本曲谱今天不再提示
+                </label>
+              </div>
+              {!keyPrompt?.scoreId && (
+                <p className="mt-1 text-xs text-played">保存曲谱后可用。</p>
+              )}
+            </div>
+            <div className="ml-auto flex gap-2">
+              <Button variant="outline" size={null}
+                type="button"
+                onClick={cancelKeyPrompt}
+                className="secondary-control rounded-lg px-3 py-2 text-sm"
+              >
+                取消
+              </Button>
+              <Button variant="default" size={null}
+                type="button"
+                data-modal-autofocus
+                onClick={confirmKeyPrompt}
+                className="primary-action rounded-lg px-4 py-2 text-sm font-semibold"
+              >
+                {keyPrompt?.mode === 'switch'
+                  ? '确定'
+                  : keyPrompt && needsKeyChange(keyPrompt.currentKey, draftInstrumentKey)
+                    ? `按 ${draftInstrumentKey} 调录音`
+                    : '开始录音'}
+              </Button>
           </div>
-          {!keyPrompt?.scoreId && (
-            <p className="mt-1 text-xs text-played">曲谱保存后才能按曲谱记住今天的设置。</p>
-          )}
-
-          <div className="mt-5 flex justify-end gap-2">
-            <Button variant="outline" size={null}
-              type="button"
-              onClick={cancelKeyPrompt}
-              className="secondary-control rounded-lg px-3 py-2 text-sm"
-            >
-              取消
-            </Button>
-            <Button variant="default" size={null}
-              type="button"
-              data-modal-autofocus
-              onClick={confirmKeyPrompt}
-              className="primary-action rounded-lg px-4 py-2 text-sm font-semibold"
-            >
-              {keyPrompt?.mode === 'switch'
-                ? '确定'
-                : keyPrompt && needsKeyChange(keyPrompt.currentKey, draftInstrumentKey)
-                  ? `按 ${draftInstrumentKey} 调录音`
-                  : '开始录音'}
-            </Button>
           </div>
         </div>
       </Modal>

@@ -10,7 +10,7 @@ const EditorPage = lazy(() => import('./pages/EditorPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
 const ChangelogPage = lazy(() => import('./pages/ChangelogPage'));
 const editorRoute = (
-  <Suspense fallback={<LoadingState label="正在打开曲谱…" overlay />}>
+  <Suspense fallback={<LoadingState overlay />}>
     <EditorPage />
   </Suspense>
 );
@@ -39,10 +39,10 @@ const App: React.FC = () => {
         <Route path="/edit/*" element={<LegacyEditRedirect />} />
 
         {/* 帮助页 */}
-        <Route path="/help" element={<Suspense fallback={<div role="status">加载中…</div>}><HelpPage /></Suspense>} />
+        <Route path="/help" element={<Suspense fallback={<LoadingState overlay />}><HelpPage /></Suspense>} />
 
         {/* 更新日志 */}
-        <Route path="/changelog" element={<Suspense fallback={<div role="status">加载中…</div>}><ChangelogPage /></Suspense>} />
+        <Route path="/changelog" element={<Suspense fallback={<LoadingState overlay />}><ChangelogPage /></Suspense>} />
 
         {/* 其他路由重定向到首页 */}
         <Route path="*" element={<Navigate to="/" replace />} />

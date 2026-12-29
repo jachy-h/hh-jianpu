@@ -1,5 +1,5 @@
 import Select from '../../components/ui/Select';
-import { Button } from '../../components/ui/shadcn';
+import { Button, Input } from '../../components/ui/shadcn';
 import React, { useRef, useState } from 'react';
 import { parse } from '@hh-jianpu/core';
 import { base64, type LabImage, type RecognitionDraft } from './recognition';
@@ -111,8 +111,8 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
         <details className="recognition-calibration-options" ref={options}>
           <summary>可选信息与待校对素材</summary>
           <div className="recognition-row-review">
-            <label>曲目或编配 <input name="song" maxLength={120} placeholder={suggestedTitle || '自动命名'} /></label>
-            <label>来源组 <input name="origin" maxLength={120} placeholder="例如同一本谱集" /></label>
+            <label>曲目或编配 <Input name="song" maxLength={120} placeholder={suggestedTitle || '自动命名'} /></label>
+            <label>来源组 <Input name="origin" maxLength={120} placeholder="例如同一本谱集" /></label>
             <div className="recognition-select">
               <label htmlFor="calibration-kind">图片类型</label>
               <Select id="calibration-kind" size="sm" value={kind} onChange={setKind} options={[
@@ -124,8 +124,8 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
           <p className="recognition-hint">同一曲目或谱集有多张图时，填写相同的名称，方便评测时分到同一组。</p>
           <div className="recognition-row-review">
             <label><input type="checkbox" name="lyrics" /> 歌词也已核对</label>
-            <label>跳过无法录入的小节 <input name="exclusions" placeholder="填预览中的编号，如 12, 14" /></label>
-            <label>整页校对用时（分钟）<input name="minutes" inputMode="decimal" placeholder="例如 2.5" /></label>
+            <label>跳过无法录入的小节 <Input name="exclusions" placeholder="填预览中的编号，如 12, 14" /></label>
+            <label>整页校对用时（分钟）<Input name="minutes" inputMode="decimal" placeholder="例如 2.5" /></label>
           </div>
           <Button variant="unstyled" size={null} type="submit" value="draft" className="recognition-action" disabled={!available || busy || saving}>保存待校对素材</Button>
         </details>

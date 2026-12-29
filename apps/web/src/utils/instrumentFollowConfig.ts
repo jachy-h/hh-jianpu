@@ -18,7 +18,7 @@ export const MICROPHONE_AUDIO_UNAVAILABLE_MESSAGE = '当前浏览器无法分析
 
 export const INSTRUMENT_FOLLOW_MODE_LABELS = {
   audition: '试听',
-  practice: '练习',
+  practice: '测音',
   calibrate: '定调',
   follow: '跟练',
 } as const;
@@ -73,9 +73,9 @@ export const CALIBRATION_INSTRUMENTS: Readonly<Record<CalibrationInstrumentKind,
     tonicOffsetSemitones: 0,
     baseName: '基准音',
     steps: [
-      { referenceMidi: 60, offsetSemitones: 0, title: '第 1 音 · 第 1 孔吹气', instruction: '第 1 孔吹气，不按推键，吹中音 1，保持约 1 秒。' },
-      { referenceMidi: 62, offsetSemitones: 2, title: '第 2 音 · 第 1 孔吸气', instruction: '第 1 孔吸气，不按推键，吹中音 2，保持约 1 秒。' },
-      { referenceMidi: 72, offsetSemitones: 12, title: '第 3 音 · 第 5 孔吹气', instruction: '第 5 孔吹气，不按推键，吹高音 1，保持约 1 秒。' },
+      { referenceMidi: 60, offsetSemitones: 0, title: '第 1 音 · 第 1 孔吹气', instruction: '第 1 孔吹气，保持约 1 秒。' },
+      { referenceMidi: 62, offsetSemitones: 2, title: '第 2 音 · 第 1 孔吸气', instruction: '第 1 孔吸气，吹中音 2，保持约 1 秒。' },
+      { referenceMidi: 72, offsetSemitones: 12, title: '第 3 音 · 第 5 孔吹气', instruction: '第 5 孔吹气，保持约 1 秒。' },
     ],
   },
 };
@@ -96,7 +96,7 @@ export const CALIBRATION_RULES = {
 } as const;
 
 export const CALIBRATION_TEXT = {
-  intro: '选择乐器后按引导吹奏 3 个参考音。定调只按吹出的相对音程判断，不读取也不显示预设调；只识别当前这一次，不保存结果，也不改变试听、练习和跟练的调或指法。',
+  intro: '选择乐器后按引导吹奏 3 个参考音。定调只按吹出的相对音程判断，不读取也不显示预设调；只识别当前这一次，不保存结果，也不改变试听、测音和跟练的调或指法。',
   startMic: '开启麦克风开始定调',
   continueMic: '继续定调',
   stopMic: '关闭麦克风',
@@ -142,7 +142,7 @@ export const FOLLOW_GUIDE_TEXT = {
   low: (cents: number) => `比目标低 ${cents} 音分`,
   octaveHigh: '比目标高八度',
   octaveLow: '比目标低八度',
-  hint: '吹奏时背景会随音高变化：偏高向上流动、偏低向下流动、对准时柔和呼吸，方便边吹边调整。',
+  hint: '虚线表示目标音，曲线显示输入音与当时目标的偏差。线上偏高，线下偏低。',
 } as const;
 
 export const SCORE_FOLLOW_RULES = {
@@ -150,7 +150,7 @@ export const SCORE_FOLLOW_RULES = {
   stableFrameCount: 3,
   /** 稳定窗口内允许的最大音高跨度（半音）。 */
   stableSpanSemitones: 0.35,
-  /** 同音反复需要至少连续静音/无音高的帧数（约 120 ms）。 */
+  /** 同音反复需要至少连续静音/无音高的帧数（快速采样下约 32 ms）。 */
   minGapFrames: 2,
   /** 持续音能量降到峰值以下该比例时，视为可能换气/重新起音。 */
   energyDipRatio: 0.35,
@@ -188,7 +188,7 @@ export const SCORE_FOLLOW_TEXT = {
   octaveLow: '检测到低一个八度，检查气息与指法。',
   sameNoteRetrigger: '同音反复需要断开再重新起音，或点「跳过此音」。',
   offsetHint: '结果只判断音序；节奏、时值和速度不影响进度。',
-  calibrationHint: '定调结果不会自动用于跟练；这里按当前预设调与指法表识别。',
+  calibrationHint: '定调结果不会自动用于跟练；跟练按当前中音 1 和指法表识别。',
 } as const;
 
 /** 口哨练习模式的参考音域（不由此推断实际口哨音域）。 */
@@ -197,7 +197,7 @@ export const WHISTLE_PRACTICE_MAX_MIDI = 84;
 
 export const WHISTLE_TEXT = {
   modeTitle: '定调 · 口哨音域测试',
-  intro: '口哨没有固定调，不需要选择调。这里测试你实际能稳定吹出哪些音：从最容易吹出的音开始，逐级向低、向高扩展，每个音保持约半秒。结果只在本次显示，不保存，不改变试听、练习和跟练，也不做移调。',
+  intro: '口哨没有固定调，不需要选择调。这里测试你实际能稳定吹出哪些音：从最容易吹出的音开始，逐级向低、向高扩展，每个音保持约半秒。结果只在本次显示，不保存，不改变试听、测音和跟练，也不做移调。',
   startMic: '开启麦克风开始测试',
   continueMic: '继续测试',
   stopMic: '关闭麦克风',
@@ -217,13 +217,13 @@ export const WHISTLE_TEXT = {
   countLabel: (count: number) => `共覆盖 ${count} 个半音`,
   missing: (notes: string) => `覆盖范围内未检测到：${notes}`,
   noMissing: '最低到最高之间的半音均已稳定覆盖。',
-  noStoreNote: '结果不会保存，离开定调模式或切换乐器后即清空；不改变试听、练习和跟练，也不做移调。',
+  noStoreNote: '结果不会保存，离开定调模式或切换乐器后即清空；不改变试听、测音和跟练，也不做移调。',
   singleNote: '目前只记录到 1 个音；可以继续向低、向高扩展后重新完成测试。',
   noFingering: '口哨无需指法图',
   fingeringHint: '口哨靠气流与舌位控制音高，没有孔位或按键指法；可先在「定调」中测试能覆盖哪些音。',
   cardTitle: '口哨测试说明',
   cardNote: '这里只测试本次稳定吹出的实际音高，不推断调，也不保存。',
   practiceHint: '口哨没有指法图；可在「定调」中测试实际能覆盖的音。',
-  noApplyHint: '与定调、试听、练习、跟练互不影响，也不做移调。',
+  noApplyHint: '与定调、试听、测音、跟练互不影响，也不做移调。',
   targetLabel: '当前目标',
 } as const;

@@ -1,3 +1,6 @@
+import { MonitorKeyboard } from '../components/InstrumentFollow/MonitorKeyboard';
+import { PitchTrace, tracePath } from '../components/InstrumentFollow/PitchTrace';
+import { InstrumentPractice } from '../components/InstrumentFollow/InstrumentPractice';
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -24,13 +27,17 @@ describe('乐器跟谱工作台布局', () => {
     expect(html).toContain('class="instrument-field instrument-field-instrument"');
     expect(html).toContain('class="instrument-instrument-options" role="group" aria-labelledby="instrument-select-label"');
     expect(html).toContain('id="instrument-select-label">选择乐器</span>');
-    for (const label of ['12 孔半音阶口琴', '八孔洞箫', '六孔笛子', '口哨']) {
+    for (const label of ['十二孔口琴', '八孔洞箫', '六孔笛子', '口哨']) {
       expect(html).toContain(`aria-label="${label}"`);
     }
-    expect(html).toContain('aria-pressed="true" aria-label="12 孔半音阶口琴"');
+    expect(html).toContain('aria-pressed="true" aria-label="十二孔口琴"');
     expect(html).toContain('class="instrument-field instrument-field-tuning"');
-    expect(html).toContain('12 孔半音阶标准调音 · 1=C');
+    expect(html).toContain('十二孔自然音 · 1=C');
     expect(html).toContain('class="instrument-field instrument-field-score"');
+    const octave = html.split('class="octave-control"')[1].split('class="instrument-workspace"')[0];
+    expect(octave).toContain('data-hh-select');
+    expect(octave).toContain('aria-label="中音 1"');
+    expect(octave).not.toContain('<select aria-label="中音 1"');
     expect(html).not.toContain('id="instrument-select"');
   });
 
@@ -70,7 +77,7 @@ describe('乐器跟谱工作台布局', () => {
     expect(html).toContain('跟练指法');
   });
 
-  it('跟练主舞台包含背景引导层，默认中性且位于内容之前', () => {
+  it('跟练卡片外独立展示目标线和输入音曲线', () => {
     const score = scoreOf('调号：G\n拍号：4/4\nQ 5, 6, 1 2 |');
     const html = renderToStaticMarkup(createElement(InstrumentScoreFollow, {
       score,
@@ -79,21 +86,11 @@ describe('乐器跟谱工作台布局', () => {
       tuning: getFollowTuning('xiao-g'),
       title: '基础练习',
     }));
-    const guide = html.indexOf('class="follow-pitch-guide"');
-    const header = html.indexOf('class="follow-score-header"');
-    const hud = html.indexOf('class="follow-hud"');
-    const sheet = html.indexOf('class="instrument-follow-score"');
-    expect(guide).toBeGreaterThan(-1);
-    expect(guide).toBeLessThan(header);
-    expect(header).toBeLessThan(hud);
-    expect(hud).toBeLessThan(sheet);
-    const tag = html.slice(guide, html.indexOf('>', guide));
-    expect(tag).toContain('aria-hidden="true"');
-    expect(tag).toContain('data-direction="idle"');
-    expect(tag).not.toContain('data-octave');
-    expect(tag).toContain('--follow-guide-strength:0');
-    expect(html).toContain('follow-pitch-guide-wash');
-    expect(html).toContain('follow-pitch-guide-flow');
+    expect(html).not.toContain('follow-pitch-guide');
+    expect(html).toContain('目标音与输入音曲线');
+    expect(html).toContain('杂音过滤强度');
+    expect(html).toContain('目标音 D4');
+    expect(html).toContain('<line');
     expect(html).toContain(FOLLOW_GUIDE_TEXT.hint);
     expect(html).not.toContain('follow-live-guide');
     expect(html).not.toContain('已对准');
@@ -109,4 +106,35 @@ describe('乐器跟谱工作台布局', () => {
     expect(html).toContain('六孔笛子参考指法');
     expect(html).not.toContain('选择调');
   });
+});
+
+it('音准练习直接监测，不要求选择目标音', () => {
+  const html = renderToStaticMarkup(createElement(InstrumentPractice));
+  expect(html).toContain('最近 10 秒');
+  expect(html).toContain('杂音过滤强度');
+  expect(html).toContain('开启麦克风');
+  expect(html).not.toContain('选择练习音');
+});
+it('音高图按时间从左向右绘制，静音断开', () => {
+  const path = tracePath([0,1,null,-1].map((value,i)=>({time:i*100,value})), 4, 0, 1);
+  expect(path).toBe('M555.0,100.0 C562.5,100.0 562.5,70.0 570.0,70.0 M600.0,130.0');
+});
+
+it('输入进入目标范围时显示触点，偏离或静音时消失', () => {
+  const render = (value: number|null) => renderToStaticMarkup(createElement(PitchTrace, {
+    points: [{time:0, value}], seconds:4, target:72,
+  }));
+  expect(render(0.19)).toContain('class="pitch-contact"');
+  expect(render(0.21)).not.toContain('class="pitch-contact"');
+  expect(render(null)).not.toContain('class="pitch-tip"');
+});
+
+it('测音键盘显示 C2 至 C6，目标与实测音独立标记', () => {
+  const html = renderToStaticMarkup(createElement(MonitorKeyboard, {detected:73,target:72,onTarget:()=>{}}));
+  expect(html.match(/class="monitor-white"/g)).toHaveLength(29);
+  expect(html.match(/class="monitor-black"/g)).toHaveLength(20);
+  expect(html).toContain('aria-label="C5" title="C5" aria-pressed="true"');
+  expect(html).toContain('aria-label="C♯5" title="C♯5" aria-pressed="false" aria-current="true"');
+  expect(html).toContain('aria-label="C2"');
+  expect(html).toContain('aria-label="C6"');
 });

@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
-import { Button } from '../ui/shadcn';
 import './LabHeader.css';
 
 interface LabHeaderProps {
@@ -14,19 +12,13 @@ interface LabHeaderProps {
 export function LabHeader({ title, description, actions, home = false }: LabHeaderProps) {
   return (
     <header className="lab-page-heading">
-      <Button asChild variant="ghost" size="sm" className="lab-page-back">
-        {home ? (
-          <a href="/">
-            <ArrowLeft size={15} aria-hidden />
-            返回首页
-          </a>
-        ) : (
-          <Link to="/labs">
-            <ArrowLeft size={15} aria-hidden />
-            返回实验室
-          </Link>
-        )}
-      </Button>
+      <nav aria-label="面包屑" className="lab-breadcrumb">
+        <ol>
+          <li><a href="/">首页</a></li>
+          {!home && <li><Link to="/labs">实验室</Link></li>}
+          <li aria-current="page">{title}</li>
+        </ol>
+      </nav>
       <div className="lab-page-heading-row">
         <div>
           <h1>{title}</h1>

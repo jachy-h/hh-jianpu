@@ -13,6 +13,7 @@ interface NoteViewProps {
   isPlayed: boolean;
   beamGroup?: number;
   noteFontSize?: number;
+  folkOffsetY?: number;
   compact?: NotePosition['compact'];
   onClick?: (index: number) => void;
 }
@@ -35,7 +36,7 @@ function getNoteDisplay(note: NoteElement): string {
   }
 }
 
-const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlayed, beamGroup, noteFontSize = 18, compact, onClick }) => {
+const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlayed, beamGroup, noteFontSize = 18, compact, folkOffsetY = 0, onClick }) => {
   const display = getNoteDisplay(note);
 
   // 确定样式类
@@ -60,11 +61,11 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
       >
         <text
           x={x}
-          y={y - 8}
+          y={y - 8 - (note.barlineSide ? 0 : noteFontSize * 0.18)}
           textAnchor="middle"
           dominantBaseline="central"
           fontFamily="'JetBrains Mono', monospace"
-          fontSize={noteFontSize + 2}
+          fontSize={noteFontSize * 0.85}
           fontWeight={600}
           fill={fillColor}
         >
@@ -193,7 +194,7 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
       {/* 短顿音实心倒三角 */}
       {note.type === 'note' && folkLayout(note, metrics.fontSize).map(mark => (
         <text key={mark.name} fill={fillColor} textAnchor="middle" dominantBaseline="central"
-          fontSize={mark.size} transform={'translate(' + (x + mark.x) + ' ' + (y + mark.y) + ') rotate(' + mark.angle + ')'}>
+          fontSize={mark.size} transform={'translate(' + (x + mark.x) + ' ' + (y + mark.y + folkOffsetY) + ') rotate(' + mark.angle + ')'}>
           {mark.name}
         </text>
       ))}

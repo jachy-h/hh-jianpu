@@ -1,3 +1,4 @@
+import ZenButton from './ZenButton';
 import { SCORE_FONT_RANGE } from '../../services/playbackPreferences';
 import { PlaybackSettings, StartPlaybackButton } from './PlaybackSettings';
 import { LoopPracticeControl } from './LoopPracticeControl';
@@ -60,6 +61,7 @@ interface PlayerBarProps {
   onPlayDelayChange: (beats: number) => void;
   loopSelection?: { startMeasure: number; endMeasure: number | null } | null;
   loopModeActive?: boolean;
+  onEnterZen: () => void;
   onToggleLoopMode?: () => void;
   onClearLoopSelection?: () => void;
   /** 移动端播放条使用的当前小节与总小节数。 */
@@ -121,6 +123,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   onPlayDelayChange,
   loopSelection = null,
   loopModeActive = false,
+  onEnterZen,
   onToggleLoopMode,
   onClearLoopSelection,
   currentMeasure = 0,
@@ -164,6 +167,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   if (isMobile) {
     return (
       <MobilePlayerBar
+        onEnterZen={onEnterZen}
         playButtonRef={playButtonRef}
         recordingControlRef={recordingControlRef}
         status={status}
@@ -219,7 +223,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   return (
     <div
       data-page-pet-floor
-      className={`fixed inset-x-0 bottom-0 z-40 flex items-center justify-center border-t border-divider bg-control px-2 pt-1.5 transition-transform duration-300 ease-in-out sm:gap-2 sm:px-2 sm:pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] sm:pb-2 ${
+      className={`relative z-40 flex shrink-0 items-center justify-center border-t border-divider bg-control px-2 pt-1.5 transition-transform duration-300 ease-in-out sm:gap-2 sm:px-2 sm:pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] sm:pb-2 ${
         isCollapsed ? "translate-y-full" : "translate-y-0"
       }`}
     >
@@ -290,6 +294,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         </Tooltip>
 
         {onToggleLoopMode && <LoopPracticeControl active={loopModeActive} onToggle={onToggleLoopMode} />}
+        <ZenButton onClick={onEnterZen} />
 
 
       </div>
@@ -355,7 +360,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                 ) : null}
           >
             <div className="grid gap-5">
-          <fieldset>
+          <fieldset hidden>
               <legend className="mb-2 text-sm font-semibold">{STAFF_SHEET_COPY.label}</legend>
               <div className="grid grid-cols-3 gap-2">
                 {(['jianpu', 'staff', 'both'] as const).map(mode => (
@@ -412,8 +417,8 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
                       <legend className="mb-2 text-sm font-semibold">排版模式</legend>
                       <div className="grid gap-2">
                         {LAYOUT_OPTIONS.map(option =>
-                          <label key={option.value} className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-1.5 ${layoutMode === option.value ? 'border-select-border bg-selection hover:bg-selection-hover' : 'border-control-border bg-control hover:bg-selection'}`}>
-                            <input type="radio" name="layout-mode" value={option.value} checked={layoutMode === option.value} onChange={() => onLayoutModeChange(option.value)} className="mt-0.5 accent-link" />
+                          <label key={option.value} className={`flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-1.5 ${layoutMode === option.value ? 'border-select-border bg-selection hover:bg-selection-hover' : 'border-control-border bg-control hover:bg-selection'}`}>
+                            <input type="radio" name="layout-mode" value={option.value} checked={layoutMode === option.value} onChange={() => onLayoutModeChange(option.value)} className="size-3.5 shrink-0 accent-link" />
                             <span className="min-w-0"><span className="block text-sm font-medium">{option.label}</span><span className="mt-0.5 block text-[11px] leading-4 text-played">{option.description}</span></span>
                           </label>)}
                       </div>

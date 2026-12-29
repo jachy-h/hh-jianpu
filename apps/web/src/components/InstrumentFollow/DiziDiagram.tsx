@@ -1,3 +1,4 @@
+import { Button } from '../ui/shadcn';
 import { useMemo, useState, type FC } from 'react';
 import type { FollowTuning } from '../../utils/followInstruments';
 import { createPreviewGroups } from '../../utils/instrumentPractice';
@@ -16,6 +17,7 @@ function describeHoles({ openHoles, halfHoles }: DiziFingering): string {
 }
 
 interface DiziDiagramProps {
+  readonly offset?: number;
   readonly note: FollowPitch | null;
   readonly playing: boolean;
   readonly busy: boolean;
@@ -23,9 +25,9 @@ interface DiziDiagramProps {
   readonly tuning: FollowTuning;
 }
 
-export const DiziDiagram: FC<DiziDiagramProps> = ({ note, playing, busy, practicing = false, tuning }) => {
+export const DiziDiagram: FC<DiziDiagramProps> = ({ note, playing, busy, practicing = false, offset = 0, tuning }) => {
   const [previewMidi, setPreviewMidi] = useState(62);
-  const previewGroups = useMemo(() => createPreviewGroups(tuning.key, DIZI_PREVIEW_NOTES), [tuning.key]);
+  const previewGroups = useMemo(() => createPreviewGroups(tuning.key, DIZI_PREVIEW_NOTES, offset), [tuning.key, offset]);
   const previewNotation = useMemo(
     () => new Map(previewGroups.flatMap(group => group.notes.map(({ midi, notation }) => [midi, notation]))),
     [previewGroups],
@@ -84,10 +86,10 @@ export const DiziDiagram: FC<DiziDiagramProps> = ({ note, playing, busy, practic
             <span>{group.label}</span>
             <div className="dizi-preview-buttons">
               {group.notes.map(({ midi: fingeringMidi, notation: fingeringNote }) => (
-                <button type="button" key={fingeringMidi} aria-pressed={fingeringMidi === previewMidi}
+                <Button variant="unstyled" type="button" key={fingeringMidi} aria-pressed={fingeringMidi === previewMidi}
                   onClick={() => setPreviewMidi(fingeringMidi)}>
                   <JianpuNote note={fingeringNote} />
-                </button>
+                </Button>
               ))}
             </div>
           </div>

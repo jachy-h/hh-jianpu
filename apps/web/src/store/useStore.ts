@@ -33,6 +33,7 @@ import { createPlaybackPracticeClock } from '../services/playbackPracticeClock';
 import { rememberPracticeAccount } from '../services/practiceAccount';
 import { notifyPracticeChanged } from '../services/practiceSync';
 import { scoreSourceHash } from '../services/scoreHash';
+import { communityPracticeLinkForScore, isCommunitySubscriberLocked } from '../services/communityScoreLink';
 import { appendRecognizedScore } from '../services/scoreSource';
 import { recordSiteUsageUse } from '../services/communityUsageStats';
 import { beginProductTask, finishProductTask, type ProductAttempt } from '../services/productAnalytics';
@@ -345,10 +346,18 @@ export const useStore = create<AppState>((set, get) => {
     });
   };
 
+  const isSubscriberLocked = (scoreId: string | null): boolean => (
+    scoreId !== null && isCommunitySubscriberLocked(findMyScore(scoreId))
+  );
+
   const commitEdit = (
     edit: { source: string; targetId: string | null },
     options?: { readonly allowDuplicate?: boolean },
   ): SaveCommitResult => {
+    if (isSubscriberLocked(edit.targetId)) {
+      set({ isAutoSaving: false, saveStatus: 'idle', saveError: null, duplicateScore: null });
+      return 'failed';
+    }
     if (!options?.allowDuplicate) {
       const duplicate = findIdenticalScore(edit.source, edit.targetId);
       if (duplicate) {
@@ -399,6 +408,7 @@ export const useStore = create<AppState>((set, get) => {
   };
 
   const queueSourceEdit = (s: string, immediatePreview = false): void => {
+    if (isSubscriberLocked(get().currentScoreId)) return;
     if (s !== get().source && (get().player.status !== 'idle' || get().isLoading || get().isMetronomeActive)) {
       get().stop();
     }
@@ -968,7 +978,13 @@ export const useStore = create<AppState>((set, get) => {
       markScoreOpened(found.id);
       get().player.setLoopRange(null);
       set({ loopSelection: null, loopModeActive: false });
-      set({ currentScoreId: found.id, communityPracticeScoreId: null, communityPracticeSourceHash: null, myScores: loadMyScores() });
+      const practiceLink = communityPracticeLinkForScore(found);
+      set({
+        currentScoreId: found.id,
+        communityPracticeScoreId: practiceLink?.scoreId ?? null,
+        communityPracticeSourceHash: practiceLink ? scoreSourceHash(found.source) : null,
+        myScores: loadMyScores(),
+      });
       get().setSourceImmediate(found.source);
       savePersistedState(buildPersistedState(found.source, get().tempo, get().playDelay, found.id));
     },
@@ -1003,6 +1019,7 @@ export const useStore = create<AppState>((set, get) => {
     renameScore: (id: string, title: string): RenameScoreResult => {
       if (!flushPendingEdit()) return { status: 'failed' };
       const existing = findMyScore(id);
+      if (isCommunitySubscriberLocked(existing)) return { status: 'failed' };
       if (!existing) return { status: 'failed' };
       const titleHeader = /^(\s*(?:标题|title)\s*[:：]).*$/mi;
       const hasTitleHeader = titleHeader.test(existing.source);
@@ -1112,6 +1129,7 @@ Q 1 2 3 1 |`;
     },
 
     saveAsNewScore: (source: string, titleSuffix?: string) => {
+      if (isSubscriberLocked(get().currentScoreId)) return;
       const attempt = beginProductTask('save');
       if (!flushPendingEdit()) {
         finishProductTask(attempt, 'failure', { reason: 'storage' });

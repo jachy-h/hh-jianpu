@@ -1,9 +1,9 @@
 import React from 'react';
 import { dashboardText as copy } from './dashboardConfig.js';
 
-const LoadingTag: React.FC = () => (
-  <span className="comic-loading-tag" aria-hidden="true">
-    <i className="comic-spinner" />
+export const LoadingTag: React.FC = () => (
+  <span className="comic-loading-tag">
+    <i className="comic-spinner" aria-hidden="true">♪</i>
     {copy.sectionLoading}
   </span>
 );

@@ -1,6 +1,6 @@
 import type { KeyName } from '@hh-jianpu/core';
 import { DIZI_EXAMPLE } from './diziFingering';
-import { HARMONICA_EXAMPLE } from './harmonicaFingering';
+import { TWELVE_HOLE_EXAMPLE } from './harmonicaFingering';
 import { XIAO_EXAMPLE } from './xiaoFingering';
 
 export type FollowInstrumentKind = 'harmonica' | 'xiao' | 'dizi' | 'whistle';
@@ -27,7 +27,7 @@ export interface FollowTuning {
 }
 
 export const FOLLOW_INSTRUMENTS: readonly FollowInstrument[] = [
-  { id: 'harmonica', label: '12 孔半音阶口琴', shortLabel: '口琴', cardTitle: '口琴吹吸' },
+  { id: 'harmonica', label: '十二孔口琴', shortLabel: '十二孔口琴', cardTitle: '口琴吹吸' },
   { id: 'xiao', label: '八孔洞箫', shortLabel: '洞箫', cardTitle: '洞箫指法' },
   { id: 'dizi', label: '六孔笛子', shortLabel: '笛子', cardTitle: '笛子指法' },
   { id: 'whistle', label: '口哨', shortLabel: '口哨', cardTitle: '口哨' },
@@ -39,9 +39,9 @@ export const FOLLOW_TUNINGS: readonly FollowTuning[] = [
     instrument: 'harmonica',
     key: 'C',
     label: 'C 调',
-    detail: '12 孔半音阶标准调音 · 1=C',
+    detail: '十二孔自然音 · 1=C',
     exampleTitle: '认识第 5 孔',
-    exampleSource: HARMONICA_EXAMPLE,
+    exampleSource: TWELVE_HOLE_EXAMPLE,
   },
   {
     id: 'xiao-g',

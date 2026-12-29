@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { LabHeader } from '../components/Labs/LabHeader';
 import { Button, Textarea } from '../components/ui/shadcn';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -170,11 +171,13 @@ export default function RecordingResultLabPage() {
 
   return (
     <main className="lab-shell result-lab">
-      {previewOpen && score && (
-        <RecordingResult clips={[]} onClose={() => setPreviewOpen(false)}
-          result={{ clipId: 'lab-preview', scoreId: 'lab-preview', scoreSnapshot: score,
-            createdAt: EXAMPLE_RESULT.createdAt, score: EXAMPLE_RESULT.score }} />
-      )}
+      <AnimatePresence>
+        {previewOpen && score && (
+          <RecordingResult clips={[]} onClose={() => setPreviewOpen(false)}
+            result={{ clipId: 'lab-preview', scoreId: 'lab-preview', scoreSnapshot: score,
+              createdAt: EXAMPLE_RESULT.createdAt, score: EXAMPLE_RESULT.score }} />
+        )}
+      </AnimatePresence>
       <LabHeader title={RESULT_LAB_TITLE} description="调整练习成绩与谱面的构图，预览并导出明信片。" />
       <div className="result-lab-workspace">
         <section className="result-lab-stage" aria-label={LAB_COPY.preview}>

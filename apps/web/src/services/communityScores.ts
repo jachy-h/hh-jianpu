@@ -24,7 +24,14 @@ export async function getCommunityClient(): Promise<SupabaseClient> {
   return clientPromise;
 }
 
-export interface CommunityScoreSummary {
+export interface CommunityScoreParentInfo {
+  readonly parent_id?: string | null;
+  readonly parent_short_id?: string | null;
+  readonly parent_version?: number | null;
+  readonly parent_title?: string | null;
+}
+
+export interface CommunityScoreSummary extends CommunityScoreParentInfo {
   readonly id: string;
   readonly short_id: string;
   readonly title: string;
@@ -92,12 +99,36 @@ export interface PublishRequest {
   readonly source: string;
   readonly tags: readonly string[];
   readonly submissionId: string;
+  /** fork 重新发布时携带来源社区曲谱与基于的版本。 */
+  readonly parent?: {
+    readonly scoreId: string;
+    readonly version: number;
+  };
+}
+
+export interface UpdateCommunityScoreRequest {
+  readonly scoreId: string;
+  readonly expectedVersion: number;
+  readonly title: string;
+  readonly source: string;
+  readonly tags: readonly string[];
+  readonly submissionId: string;
+}
+
+export interface CommunityScoreUpdateConflict extends CommunityScoreSummary {
+  readonly status: 'conflict';
+  readonly current_version: number;
 }
 
 export type PublishResult =
   | { readonly status: 'missing' }
+  | (CommunityScoreSummary & { readonly status: 'published'; readonly source_hash?: string | null; readonly owned?: boolean })
+  | (CommunityScoreSummary & { readonly status: 'duplicate'; readonly source_hash?: string | null; readonly owned?: boolean });
+
+export type UpdateCommunityScoreResult =
+  | { readonly status: 'missing' }
   | (CommunityScoreSummary & { readonly status: 'published'; readonly source_hash?: string | null })
-  | (CommunityScoreSummary & { readonly status: 'duplicate'; readonly source_hash?: string | null });
+  | CommunityScoreUpdateConflict;
 
 export interface CommunityAccountInfo {
   readonly userId: string;
@@ -167,7 +198,7 @@ export async function listCommunityScores(
   const client = await getCommunityClient();
   const tagFilter = typeof tag === 'string' ? tag.trim() : '';
   let query = client.from('community_score_feed')
-    .select('id,short_id,title,version,updated_at,nickname,source,tags,source_hash,created_at', cursor ? undefined : { count: 'exact' });
+    .select('id,short_id,title,version,updated_at,nickname,source,tags,source_hash,created_at,parent_id,parent_short_id,parent_version,parent_title', cursor ? undefined : { count: 'exact' });
   if (tagFilter) query = query.contains('tags', [tagFilter]);
   query = query
     .order('updated_at', { ascending: false })
@@ -203,7 +234,7 @@ export async function getCommunityScore(id: string, signal?: AbortSignal): Promi
   if (!byShortId && !COMMUNITY_UUID_PATTERN.test(id)) return null;
   const client = await getCommunityClient();
   const query = client.from('community_score_feed')
-    .select('id,short_id,title,version,updated_at,source,nickname,tags,source_hash,created_at')
+    .select('id,short_id,title,version,updated_at,source,nickname,tags,source_hash,created_at,parent_id,parent_short_id,parent_version,parent_title')
     .eq(byShortId ? 'short_id' : 'id', id);
   const { data, error } = await (signal ? query.abortSignal(signal) : query).maybeSingle();
   if (error) throw error;
@@ -220,7 +251,7 @@ export async function findCommunityScoreBySourceHash(
   if (!SOURCE_HASH_PATTERN.test(sourceHash)) return null;
   const client = await getCommunityClient();
   const query = client.from('community_score_feed')
-    .select('id,short_id,title,version,updated_at,source,nickname,tags,source_hash,created_at')
+    .select('id,short_id,title,version,updated_at,source,nickname,tags,source_hash,created_at,parent_id,parent_short_id,parent_version,parent_title')
     .eq('source_hash', sourceHash)
     .order('created_at', { ascending: true })
     .order('id', { ascending: true })
@@ -245,6 +276,24 @@ export async function publishCommunityScore(request: PublishRequest): Promise<Pu
     submission_id: request.submissionId,
     expected_id: null,
     expected_version: null,
+    score_tags: [...request.tags],
+    parent_id: request.parent?.scoreId ?? null,
+    parent_version: request.parent?.version ?? null,
+  }).abortSignal(AbortSignal.timeout(15000));
+  if (error) throw error;
+  return data;
+}
+
+/** 发布者按同一社区 ID 更新标题、谱文与标签；版本不匹配返回 conflict。 */
+export async function updateCommunityScore(request: UpdateCommunityScoreRequest): Promise<UpdateCommunityScoreResult> {
+  if (!COMMUNITY_UUID_PATTERN.test(request.scoreId)) return { status: 'missing' };
+  const client = await getCommunityClient();
+  const { data, error } = await client.rpc('update_my_community_score', {
+    target_id: request.scoreId,
+    expected_version: request.expectedVersion,
+    score_title: request.title,
+    score_source: request.source,
+    submission_id: request.submissionId,
     score_tags: [...request.tags],
   }).abortSignal(AbortSignal.timeout(15000));
   if (error) throw error;
@@ -419,7 +468,7 @@ export async function updateCommunityAvatarUrl(value: string): Promise<string> {
   return data;
 }
 
-export interface MyCommunityScoreSummary {
+export interface MyCommunityScoreSummary extends CommunityScoreParentInfo {
   readonly id: string;
   readonly short_id: string;
   readonly title: string;
@@ -457,6 +506,9 @@ export function parseMyCommunityScoreRows(data: unknown): readonly MyCommunitySc
     const tags = Array.isArray(record.tags)
       ? record.tags.filter((tag): tag is string => typeof tag === 'string')
       : null;
+    const parentVersion = typeof record.parent_version === 'number' && Number.isFinite(record.parent_version)
+      ? Math.floor(record.parent_version)
+      : null;
     rows.push({
       id: record.id,
       short_id: record.short_id,
@@ -465,6 +517,9 @@ export function parseMyCommunityScoreRows(data: unknown): readonly MyCommunitySc
       updated_at: record.updated_at,
       tags,
       source_hash: typeof record.source_hash === 'string' ? record.source_hash : '',
+      parent_id: typeof record.parent_id === 'string' ? record.parent_id : null,
+      parent_short_id: typeof record.parent_short_id === 'string' ? record.parent_short_id : null,
+      parent_version: parentVersion,
     });
   }
   return rows;

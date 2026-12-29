@@ -1,3 +1,4 @@
+import ZenButton from './ZenButton';
 import { SCORE_FONT_RANGE } from '../../services/playbackPreferences';
 import { DEFAULT_INSTRUMENT_ID } from '../../services/timbres';
 import { PlaybackSettings, StartPlaybackButton } from './PlaybackSettings';
@@ -62,6 +63,7 @@ interface MobilePlayerBarProps {
   onPlayDelayChange: (beats: number) => void;
   loopSelection?: { startMeasure: number; endMeasure: number | null } | null;
   loopModeActive?: boolean;
+  onEnterZen: () => void;
   onToggleLoopMode?: () => void;
   onClearLoopSelection?: () => void;
   currentMeasure: number;
@@ -141,6 +143,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
   onPlayDelayChange,
   loopSelection = null,
   loopModeActive = false,
+  onEnterZen,
   onToggleLoopMode,
   onClearLoopSelection,
   currentMeasure,
@@ -319,6 +322,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
 
           <div className="flex shrink-0 items-center justify-self-end gap-1">
             {onToggleLoopMode && <LoopPracticeControl active={loopModeActive} onToggle={onToggleLoopMode} />}
+            <ZenButton mobile onClick={onEnterZen} />
 
           </div>
         </div>
@@ -374,7 +378,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
           ) : null}
           >
             <div className="grid gap-5">
-          <fieldset>
+          <fieldset hidden>
             <legend className="mb-3 text-sm font-semibold">{STAFF_SHEET_COPY.label}</legend>
             <div className="grid grid-cols-3 gap-2">
               {(['jianpu', 'staff', 'both'] as const).map(mode => (
@@ -452,7 +456,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                   {LAYOUT_OPTIONS.map(option => (
                     <label
                       key={option.value}
-                      className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 ${
+                      className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 ${
                         layoutMode === option.value ? 'border-select-border bg-selection hover:bg-selection-hover' : 'border-control-border bg-control hover:bg-selection'
                       }`}
                     >
@@ -462,7 +466,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
                         value={option.value}
                         checked={layoutMode === option.value}
                         onChange={() => onLayoutModeChange(option.value)}
-                        className="mt-1 accent-link"
+                        className="size-3.5 shrink-0 accent-link"
                       />
                       <span>
                         <span className="block text-sm font-medium">{option.label}</span>

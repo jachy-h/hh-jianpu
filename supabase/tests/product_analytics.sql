@@ -79,6 +79,37 @@ $$;
 
 do $$
 declare
+  used_key bytea := product_analytics.browser_key(gen_random_uuid());
+  exported_key bytea := product_analytics.browser_key(gen_random_uuid());
+  visited_key bytea := product_analytics.browser_key(gen_random_uuid());
+  old_key bytea := product_analytics.browser_key(gen_random_uuid());
+  visit_id uuid := gen_random_uuid();
+  attempt_id uuid := gen_random_uuid();
+  recent_at timestamptz := now() - interval '1 day';
+  old_at timestamptz := now() - interval '8 days';
+  early jsonb;
+begin
+  insert into product_analytics.browsers (id, first_at, first_use, first_feature, last_at)
+  values
+    (used_key, recent_at, recent_at, 'play', recent_at),
+    (exported_key, recent_at, recent_at, 'export', recent_at),
+    (visited_key, recent_at, null, null, recent_at),
+    (old_key, old_at, old_at, 'play', old_at);
+  insert into product_analytics.events (browser, id, happened_at, received_at, visit, kind, phase, attempt, format)
+  values
+    (used_key, gen_random_uuid(), recent_at, recent_at, visit_id, 'play', 'success', attempt_id, null),
+    (exported_key, gen_random_uuid(), recent_at, recent_at, visit_id, 'export', 'success', attempt_id, 'png'),
+    (visited_key, gen_random_uuid(), recent_at, recent_at, visit_id, 'visit', 'seen', null, null),
+    (old_key, gen_random_uuid(), old_at, old_at, visit_id, 'play', 'success', attempt_id, null);
+  early := product_analytics.early_active();
+  assert (early #>> '{current}')::integer = 2, '早期近 7 日有效使用访客统计错误';
+  delete from product_analytics.events where browser in (used_key, exported_key, visited_key, old_key);
+  delete from product_analytics.browsers where id in (used_key, exported_key, visited_key, old_key);
+end;
+$$;
+
+do $$
+declare
   browser_key bytea := product_analytics.browser_key('5be4046d-ad6f-4bd9-805c-d45b79890d02');
   day constant date := '2039-11-18';
   base_at timestamptz := (day - 14 + time '17:00') at time zone 'Asia/Shanghai';
@@ -143,6 +174,7 @@ begin
   assert report #> '{acquisition,device}' = 'null'::jsonb, '公开快照泄露了小样本细分';
   assert report #>> '{shortfalls,acquisition,device}' = '19', '公开快照缺少样本缺口';
   assert report ? 'earlyActivation' and (report #>> '{earlyActivation,total}')::integer >= 0, '公开快照缺少早期观察值';
+  assert report ? 'earlyActive' and (report #>> '{earlyActive,current}')::integer >= 0, '公开快照缺少早期近 7 日有效使用访客';
   assert report #>> '{active,current}' = '20', '公开快照有效使用人数错误';
   assert not has_schema_privilege('anon', 'product_analytics', 'USAGE'), '访客可访问私有 schema';
   begin

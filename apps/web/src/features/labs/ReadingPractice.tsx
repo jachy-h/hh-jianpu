@@ -1,3 +1,4 @@
+import { Button } from '../../components/ui/shadcn';
 import { useEffect, useRef, useState } from 'react';
 import { RotateCcw, Volume2 } from 'lucide-react';
 import '../../components/MusicSymbol/MusicSymbol.css';
@@ -88,10 +89,10 @@ export function ReadingPractice() {
     <div className="reading-controls">
       <span>{treble ? '高音谱表 · C4–A5' : '低音谱表 · G2–E4'}</span>
       <div className="reading-tools">
-        {[false, true].map(high => <button key={String(high)} aria-pressed={treble === high}
-          onClick={() => high !== treble && reset(high)}>{high ? '高音' : '低音'}</button>)}
-        <button onClick={() => void play(note.midi)}><Volume2 size={17} />试听</button>
-        <button aria-label="重新开始" onClick={() => reset(treble)}><RotateCcw size={17} /></button>
+        {[false, true].map(high => <Button variant="unstyled" key={String(high)} aria-pressed={treble === high}
+          onClick={() => high !== treble && reset(high)}>{high ? '高音' : '低音'}</Button>)}
+        <Button variant="unstyled" onClick={() => void play(note.midi)}><Volume2 size={17} />试听</Button>
+        <Button variant="unstyled" aria-label="重新开始" onClick={() => reset(treble)}><RotateCcw size={17} /></Button>
       </div>
     </div>
     <section className="reading-session" aria-label="视谱答题">
@@ -105,9 +106,9 @@ export function ReadingPractice() {
         : picked === note.key ? `答对了！这是 ${note.label}` : `你选了 ${names[picked]}，正确答案是 ${note.label}`}</p>
       {audioError && <p role="alert">声音暂不可用，仍可看谱答题</p>}
       <div className="reading-keys">
-        {[...names].map((name, key) => <button key={name} aria-disabled={picked !== null}
+        {[...names].map((name, key) => <Button variant="unstyled" key={name} aria-disabled={picked !== null}
           className={picked === null ? '' : key === note.key ? 'right' : picked === key ? 'wrong' : ''}
-          onClick={() => answer(key)}>{name}</button>)}
+          onClick={() => answer(key)}>{name}</Button>)}
         {[1, 2, 4, 5, 6].map(i => <i aria-hidden key={i} style={{ left: `${i*100/7}%` }} />)}
       </div>
     </section>

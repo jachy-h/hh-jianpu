@@ -1,3 +1,5 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { useDialogFade } from '../ui/useDialogFade';
 import { Button } from '../ui/shadcn';
 import React, { useEffect, useRef, useState } from 'react';
 import type { PlaybackStatus } from '@hh-jianpu/core';
@@ -83,9 +85,11 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
   const shouldShowBeat = (isPlaying && currentBeat > 0) || (isMetronomeActive && countdownValue > 0);
 
   // 移动端默认收成一个轻量按钮，避免浮动节拍器遮挡曲谱或编辑器。
-  if (!isDesktop && !mobilePanelOpen) {
-    return (
-      <Tooltip content="节拍器" placement="top">
+  const fade = useDialogFade();
+  return (
+    <AnimatePresence>
+      {!isDesktop && !mobilePanelOpen && (
+      <Tooltip key="trigger" content="节拍器" placement="top">
         <Button variant="unstyled" size={null}
           type="button"
           onClick={() => setMobilePanelOpen(true)}
@@ -101,19 +105,15 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
           <span className="text-played">BPM</span>
         </Button>
       </Tooltip>
-    );
-  }
-
-  return (
-    <>
-      {!isDesktop && (
-        <div
+      )}
+      {!isDesktop && mobilePanelOpen && (
+        <motion.div key="backdrop" {...fade}
           className="fixed inset-0 z-40 bg-scrim/40"
           aria-hidden="true"
           onClick={() => setMobilePanelOpen(false)}
         />
       )}
-      <div ref={panelRef} className={`fixed z-50 flex flex-col items-end gap-2 ${position ? '' : isDesktop ? 'bottom-24 right-6' : 'bottom-[calc(4rem+env(safe-area-inset-bottom))] right-3'}`}
+      {(isDesktop || mobilePanelOpen) && <motion.div key="panel" {...fade} ref={panelRef} className={`fixed z-50 flex flex-col items-end gap-2 ${position ? '' : isDesktop ? 'bottom-24 right-6' : 'bottom-[calc(4rem+env(safe-area-inset-bottom))] right-3'}`}
         style={position ? { left: position.x, top: position.y } : undefined}
       onPointerDown={event => {
         if (event.button !== 0 || !(event.target as Element).closest('.cat-metronome')) return;
@@ -195,8 +195,8 @@ const Metronome: React.FC<MetronomeProps> = ({ tempo, status, onTempoChange, pra
           <span className="text-sm font-mono text-ink w-8 text-right">{tempo}</span>
         </div>
       </div>
-      </div>
-    </>
+      </motion.div>}
+    </AnimatePresence>
   );
 };
 

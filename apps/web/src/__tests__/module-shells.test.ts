@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -17,7 +18,7 @@ import {
 import { renderSiteSitemapXml } from '../scores/render';
 import { SITE_URL } from '../seoConfig';
 
-const webFile = (relativePath: string): string => new URL(`../../${relativePath}`, import.meta.url).pathname;
+const webFile = (relativePath: string): string => fileURLToPath(new URL(`../../${relativePath}`, import.meta.url));
 
 describe('Web 模块路由清单', () => {
   it('主应用与实验室入口各自归属唯一模块', () => {
@@ -51,6 +52,7 @@ describe('模块静态壳内容', () => {
     const html = renderLabsGalleryShell();
     expect(html).toContain('<h1>实验室</h1>');
     expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(18);
+    expect(html).toContain('href="/labs/reading"');
     expect(html).toContain('href="/classroom/"');
     expect(html).not.toContain('target="_blank"');
     expect(html).not.toContain('打开外部实验');
@@ -61,7 +63,11 @@ describe('模块静态壳内容', () => {
   it('按模块生成静态内容并只注入 #root 占位容器', () => {
     expect(createRouteStaticContent('/labs', 'labs')).toContain('labs-gallery-page');
     expect(createRouteStaticContent('/labs/staff', 'labs')).toContain('static-boot-shell');
-    expect(createRouteStaticContent('/', 'app')).toContain('static-boot-shell');
+    const boot = createRouteStaticContent('/', 'app');
+    expect(boot).toContain('static-boot-shell');
+    expect(boot).toContain('boot-ring');
+    expect(boot).toContain('♪');
+    expect(boot).toContain('>加载中<');
     const html = applyStaticShellContent('<div id="root"></div>', '<p>内容</p>');
     expect(html).toBe('<div id="root"><p>内容</p></div>');
   });

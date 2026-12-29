@@ -194,12 +194,13 @@ export function createCompactTimeSpacing(
   const details = measures.map(metric => {
     const groups: TimedNote[][] = [];
     const start = metric.rows.map(({ notes, measure }, voiceIndex) => {
+      const labels = labelsByVoice[voiceIndex] ??= [];
       const beams = new Map<number, TimedNote[]>();
       for (const entry of notes) {
         const { note, index, beamGroup } = entry.position;
         const width = cfg.timeNoteLabelWidth?.(note) ?? 0;
         if (width > 0) {
-          (labelsByVoice[voiceIndex] ??= []).push({
+          labels.push({
             index, beat: metric.startBeat + entry.beat, width,
             offset: entry.offset + (note.type === 'note' && note.isGrace ? createNoteMetrics(font).grace.offsetX : 0),
           });
@@ -224,16 +225,23 @@ export function createCompactTimeSpacing(
       return { inset: left + startPad, lastAttachment, endPad };
     });
     for (const group of groups) for (const entry of group) sizes.set(entry.position.index, minimum);
-    return { metric, groups, start, inset: Math.max(font * spacing.minInset, ...start.map(row => row.inset)) };
+    const lineStartInset = Math.max(0, ...start.map(row => row.inset));
+    return { metric, groups, start, lineStartInset, inset: Math.max(font * spacing.minInset, lineStartInset) };
   });
 
   // 零时值小节共用下一条有效时间线的起点。
   const defaultInset = font * spacing.minInset;
+  const baseInsets = details.map(detail => detail.inset);
+  const lineStartInsets = details.map(detail => detail.lineStartInset);
   for (let i = details.length - 1; i >= 0; i--) {
-    if (details[i].metric.duration === 0) details[i].inset = details[i + 1]?.inset ?? defaultInset;
+    if (details[i].metric.duration === 0) {
+      baseInsets[i] = baseInsets[i + 1] ?? defaultInset;
+      lineStartInsets[i] = lineStartInsets[i + 1] ?? defaultInset;
+    }
   }
-  const geometry = details.map(({ metric, inset, start, groups }, index) => {
-    const endInset = details[index + 1]?.inset ?? defaultInset;
+  const geometry = details.map(({ metric, start, groups }, index) => {
+    const inset = baseInsets[index];
+    const endInset = baseInsets[index + 1] ?? defaultInset;
     const hasEndAttachment = metric.duration > 0 && metric.rows.some(row => row.notes.some(entry =>
       entry.beat === metric.duration && (entry.position.note.type !== 'breath' || !entry.position.note.barlineSide)));
     const endAttachmentOffset = hasEndAttachment
@@ -242,11 +250,24 @@ export function createCompactTimeSpacing(
       const bands = rowIntervals(notes, displaySize, font, lyricScale, spacing.narrowLyricWidth, metric.duration, endAttachmentOffset);
       return requiredRatio(bands, metric.duration, inset, endInset + start[voiceIndex].endPad);
     }));
-    return { inset, endInset, endAttachmentOffset, ratio, groups };
+    return { inset, endInset, endAttachmentOffset, ratio, groups, tailDelta: 0, lastBeat: 0 };
   });
 
   let pixelsPerBeat = Math.max(font * spacing.minPixelsPerBeat, ...geometry.map(item => item.ratio()));
-  if (!labelPlacement(labelsByVoice, pixelsPerBeat)) {
+  if (cfg.timeLabelGap !== undefined) {
+    // 同拍倚音已由 offset 分开。异拍唱名直接求出满足单行净距的最小拍宽。
+    for (const labels of labelsByVoice) {
+      for (let i = 1; i < labels.length; i++) {
+        const a = labels[i - 1];
+        const b = labels[i];
+        const beats = b.beat - a.beat;
+        if (beats > EPSILON) {
+          const distance = (a.width + b.width) / 2 + cfg.timeLabelGap + a.offset - b.offset;
+          pixelsPerBeat = Math.max(pixelsPerBeat, distance / beats);
+        }
+      }
+    }
+  } else if (!labelPlacement(labelsByVoice, pixelsPerBeat)) {
     // 同拍唱名的水平偏移在度量阶段已经留足。增加拍宽只会分开不同时刻的唱名。
     let high = pixelsPerBeat;
     for (let attempt = 0; attempt < 32 && !labelPlacement(labelsByVoice, high); attempt++) high *= 2;
@@ -261,11 +282,11 @@ export function createCompactTimeSpacing(
 
   const widthAt = (metric: TimedMeasure, scale: number) => {
     const { inset, endInset } = geometry[metric.index];
-    return metric.duration * scale + inset - endInset;
+    return metric.duration * scale + inset - endInset + geometry[metric.index].tailDelta;
   };
   const linesAt = (scale: number) => groupMeasures(measures, available, maxMeasures, metric => widthAt(metric, scale),
     metric => cfg.respectSourceLineBreaks && metric.rows.some(row => Boolean(row.measure.lineBreakBefore)),
-    metric => geometry[metric.index].endInset);
+    metric => geometry[metric.index].endInset - geometry[metric.index].tailDelta);
   const widest = (lines: TimedMeasure[][], scale: number) => Math.max(0, ...lines.map(line =>
     line.reduce((width, item) => width + widthAt(item, scale), 0) + geometry[line[line.length - 1].index].endInset));
   const compactRatio = pixelsPerBeat;
@@ -305,7 +326,73 @@ export function createCompactTimeSpacing(
   const restoredRatio = Math.max(compactRatio, ...geometry.map(item => item.ratio()));
   if (labelPlacement(labelsByVoice, restoredRatio)) pixelsPerBeat = restoredRatio;
 
+  // 记录可见边缘，避免居中后小节线压住歌词或装饰音。
+  const edges = measures.map(({ rows, duration }, i) => {
+    const bands = rows.flatMap(({ notes }) => rowIntervals(notes, displaySize, font, lyricScale,
+      spacing.narrowLyricWidth, duration, geometry[i].endAttachmentOffset).flat());
+    return {
+      lastBeat: Math.max(...rows.flatMap(row => row.notes.filter(n => (n.position.durationBeats ?? 0) > 0).map(n => n.beat))),
+      left: Math.min(...bands.map(b => b.start * pixelsPerBeat + b.left)),
+      right: Math.max(...bands.map(b => (b.end - duration) * pixelsPerBeat + b.right)),
+    };
+  });
+  // 仅改变末音到下一小节起音的距离。断行时撤销行尾的跨小节补偿。
+  const gap = cfg.timeBarlineGap;
+  const ordinary = (i: number) => {
+    const prev = measures[i - 1];
+    const next = measures[i];
+    return prev.duration > 0 && next.duration > 0 && !geometry[i - 1].endAttachmentOffset
+      && !prev.rows.some(r => r.measure.repeatEnd || r.measure.finalBarline || r.measure.combinedRepeat)
+      && !next.rows.some(r => r.measure.repeatStart);
+  };
+  const padding = font * spacing.insetPadding;
+  const insets = new Map<number, number>();
+  for (let i = 1; i < measures.length; i++) {
+    if (!ordinary(i)) continue;
+    const { lastBeat, right } = edges[i - 1];
+    const left = edges[i].left;
+    if (!Number.isFinite(lastBeat) || !Number.isFinite(left)) continue;
+    if (gap === undefined) {
+      const inset = -(right + left) / 2;
+      if (inset + left >= padding) insets.set(i, inset);
+      continue;
+    }
+    const tail = (measures[i - 1].duration - lastBeat) * pixelsPerBeat;
+    // 歌词、倚音或大字号超出固定留白时，两边一起扩大以避免碰撞。
+    const inset = Math.max(gap, padding - left, padding + right + tail);
+    insets.set(i, inset);
+    geometry[i - 1].lastBeat = lastBeat;
+    geometry[i - 1].tailDelta = 2 * inset - tail;
+  }
+  // 行首小节只保留首拍符号所需的最小留白，贴近左侧小节线。行宽只由行首小节的内边距决定，
+  // 因此按当前换行结果更新行首内边距后重新分行，直到两者一致。
+  const applyInsets = (insets: readonly number[]) => {
+    geometry.forEach((item, index) => {
+      item.inset = insets[index];
+      item.endInset = insets[index + 1] ?? defaultInset;
+    });
+  };
+  let activeInsets = baseInsets;
+  applyInsets(activeInsets);
+  let lineStarts = new Set(linesAt(pixelsPerBeat).map(line => line[0].index));
+  for (let attempt = 0; attempt <= measures.length; attempt++) {
+    const nextInsets = measures.map((_, index) => lineStarts.has(index) ? lineStartInsets[index] : baseInsets[index]);
+    if (nextInsets.every((inset, index) => inset === activeInsets[index])) break;
+    activeInsets = nextInsets;
+    applyInsets(activeInsets);
+    lineStarts = new Set(linesAt(pixelsPerBeat).map(line => line[0].index));
+  }
+
   const lines = linesAt(pixelsPerBeat);
+  for (const line of lines) {
+    const last = geometry[line[line.length - 1].index];
+    last.tailDelta = 0;
+    if (!last.endAttachmentOffset) last.endInset = defaultInset;
+    for (const { index } of line.slice(1)) {
+      const inset = insets.get(index);
+      if (inset !== undefined) geometry[index].inset = geometry[index - 1].endInset = inset;
+    }
+  }
   const raisedLabels = new Set<number>();
   const labelsByIndex = labelsByVoice.map(labels => new Map(labels.map(label => [label.index, label])));
   for (const line of lines) {

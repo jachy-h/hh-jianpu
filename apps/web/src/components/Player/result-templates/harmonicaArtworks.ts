@@ -1,6 +1,6 @@
 import type { CatalogArtwork } from './artwork';
 import { HARMONICA_THEME } from './posterTheme';
-import harmonicaArtwork from './moonlit-harmonica.jpg';
+import harmonicaArtwork from './moonlit-harmonica.webp';
 // __ARTWORK_STUDIO_IMPORTS__
 
 export const HARMONICA_ARTWORKS: readonly CatalogArtwork[] = [

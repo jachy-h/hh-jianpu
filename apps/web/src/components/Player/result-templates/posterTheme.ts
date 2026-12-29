@@ -31,7 +31,7 @@ export const HARMONICA_THEME: PosterTheme = {
   legend: '#fff0c9',
 };
 
-/** 原有月下箫声插画（moonlit-roof.jpg）保留浅底深字主题。 */
+/** 原有月下箫声插画（moonlit-roof.webp）保留浅底深字主题。 */
 export const LEGACY_XIAO_THEME: PosterTheme = {
   ink: '#193246',
   averageInk: '#465768',

@@ -1,7 +1,9 @@
+import { useNoiseLevel } from './NoiseLevel';
+import { createToneGate } from '../../utils/toneGate';
 import { Button } from '../ui/shadcn';
 import {
   useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore,
-  type CSSProperties, type FC,
+  type FC,
 } from 'react';
 import type { Score } from '@hh-jianpu/core';
 import type { PitchDetection } from '../../services/pitch';
@@ -49,29 +51,15 @@ const FollowLiveReadout: FC<{ readonly store: LiveStore<FollowLiveState>; readon
   );
 };
 
-/** 跟练主舞台背景引导层：只订阅实时音高，按相对目标音的方向与强度驱动 CSS 动画。 */
-const FollowPitchBackground: FC<{ readonly store: LiveStore<FollowLiveState> }> = ({ store }) => {
-  const live = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
-  const guide = live.guide;
-  const style = {
-    '--follow-guide-strength': guide.strength,
-    '--follow-guide-duration': `${(2.6 - 1.1 * guide.strength).toFixed(2)}s`,
-  } as CSSProperties;
-  return (
-    <div
-      className="follow-pitch-guide"
-      aria-hidden="true"
-      data-direction={guide.direction}
-      data-octave={guide.octaveShift > 0 ? 'high' : guide.octaveShift < 0 ? 'low' : undefined}
-      style={style}
-    >
-      <span className="follow-pitch-guide-wash" />
-      <span className="follow-pitch-guide-flow" />
-    </div>
-  );
-};
+import { PitchTrace, usePitchTrace } from './PitchTrace';
+import { rangeOverlay } from './OctaveControl';
 
 interface InstrumentScoreFollowProps {
+  readonly onSetup?: () => void;
+  readonly autoStart?: boolean;
+  readonly summary?: string;
+  readonly offset?: number;
+  readonly skipped?: ReadonlySet<number>;
   readonly score: Score | null;
   readonly steps: readonly ScoreFollowStep[];
   readonly instrument: FollowInstrumentKind;
@@ -90,9 +78,10 @@ interface LastVoiced {
  * 不播放伴奏，不评分节奏；错音停住、漏音连续确认后跳转，并支持手动修正。
  */
 export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
-  score, steps, instrument, tuning, title, secondaryVoice = false,
+  score, steps, instrument, tuning, title, secondaryVoice = false, offset = 0, skipped, onSetup, autoStart, summary,
 }) => {
   const instrumentConfig = getFollowInstrument(instrument);
+  const hits = useRef(new Set<number>());
   const [progress, setProgressState] = useState<ScoreFollowProgress>(createScoreFollowProgress);
   const [feedback, setFeedback] = useState<ScoreFollowFeedback | null>(null);
   const [hasStarted, setHasStarted] = useState(false);
@@ -116,7 +105,12 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
     stepsRef.current = steps;
   }, [steps]);
 
-  const handleFrame = useCallback((detection: PitchDetection) => {
+  const noise = useNoiseLevel('follow');
+  const [gate] = useState(createToneGate);
+  const { samples, add, clear } = usePitchTrace(4);
+  const handleFrame = useCallback((frame: PitchDetection) => {
+    const midi = gate.accept(frame, noise.level);
+    const detection = { midi, rms: midi === null ? 0 : frame.rms };
     lastVoicedRef.current = detection.midi === null ? null : { midi: detection.midi, energy: detection.rms };
     const consumed = consumeFollowPitchFrame(
       detectorRef.current,
@@ -128,6 +122,7 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
     const currentSteps = stepsRef.current;
     const cursorBefore = progressRef.current.cursor;
     const targetBefore = cursorBefore < currentSteps.length ? currentSteps[cursorBefore]?.midi ?? null : null;
+    add(detection.midi === null || targetBefore === null ? null : detection.midi - targetBefore);
     const listeningNow = microphoneRef.current?.state === 'listening';
     const guideState = updateFollowPitchGuide(
       guideStateRef.current,
@@ -140,6 +135,10 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
 
     if (consumed.event && cursorBefore < currentSteps.length) {
       const next = updateScoreFollowProgress(progressRef.current, currentSteps, consumed.event, SCORE_FOLLOW_RULES);
+      if (next.progress.cursor > cursorBefore) {
+        hits.current.add(next.progress.cursor - 1);
+        if (next.progress.cursor > cursorBefore + 1 && progressRef.current.pending) hits.current.add(next.progress.cursor - 2);
+      }
       progressRef.current = next.progress;
       setProgressState(next.progress);
       setFeedback(next.feedback);
@@ -151,9 +150,12 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
       }
     }
     store.set({ midi: detection.midi, guide: guideState.guide });
-  }, [store]);
+  }, [store, add, gate, noise.level]);
 
-  const microphone = usePitchMicrophone({ onFrame: handleFrame });
+  const microphone = usePitchMicrophone({
+    onFrame: handleFrame, fastMonitor: true, settleFrames: 0,
+    minCorrelation: noise.minCorrelation, maxFrequency: 2500,
+  });
   useEffect(() => {
     microphoneRef.current = microphone;
   }, [microphone]);
@@ -166,11 +168,13 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
     guideStateRef.current = EMPTY_FOLLOW_PITCH_GUIDE_STATE;
     lastVoicedRef.current = null;
     store.set(EMPTY_FOLLOW_LIVE);
+    clear();
+    hits.current.clear();
     setProgress(createScoreFollowProgress());
     setFeedback(null);
     setHasStarted(false);
     setPausedByHidden(false);
-  }, [setProgress, steps, store]);
+  }, [setProgress, steps, store, clear]);
 
   useEffect(() => {
     if (microphone.state === 'listening') return;
@@ -186,11 +190,23 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
     }
   }, [microphone.state, store]);
 
+  useEffect(() => {
+    if (!autoStart || !steps.length) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setHasStarted(true);
+      void microphoneRef.current?.start();
+    });
+    return () => { cancelled = true; };
+  }, [autoStart, steps]);
+
   const handleToggleMicrophone = () => {
     if (microphone.state === 'opening' || microphone.state === 'listening') {
       microphone.stop();
       return;
     }
+    if (onSetup && !hasStarted) { onSetup(); return; }
     if (steps.length === 0) return;
     setHasStarted(true);
     setPausedByHidden(false);
@@ -199,7 +215,9 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
   };
 
   const handleAction = (action: ScoreFollowAction) => {
+    clear();
     const next = applyScoreFollowAction(progressRef.current, action, stepsRef.current.length);
+    for (const index of hits.current) if (index >= next.cursor) hits.current.delete(index);
     setProgress(next);
     setFeedback(null);
     const listening = microphoneRef.current?.state === 'listening';
@@ -230,7 +248,7 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
   const scoreKey = score?.metadata.key ?? 'C';
   const unavailableMessage = score === null
     ? SCORE_FOLLOW_TEXT.parseFallback
-    : steps.length === 0 ? SCORE_FOLLOW_TEXT.noSteps : null;
+    : steps.length === 0 ? (summary ? '没有可跟练的音符，请重新设置调号或音符范围。' : skipped?.size ? '没有可评分的音符，请调整八度或调号。' : SCORE_FOLLOW_TEXT.noSteps) : null;
 
   const targetPitch = useMemo<FollowPitch | null>(() => targetStep ? {
     midi: targetStep.midi,
@@ -265,24 +283,28 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
     statusText = pausedByHidden ? SCORE_FOLLOW_TEXT.stoppedByHidden : SCORE_FOLLOW_TEXT.paused;
   }
 
-  const primaryLabel = opening ? '取消' : listening ? SCORE_FOLLOW_TEXT.stopMic : SCORE_FOLLOW_TEXT.startMic;
+  const primaryLabel = opening ? '取消' : listening ? SCORE_FOLLOW_TEXT.stopMic : hasStarted ? '继续跟练' : SCORE_FOLLOW_TEXT.startMic;
 
   return (
     <>
       <section className="instrument-stage instrument-follow-sheet follow-score-sheet" aria-labelledby="follow-score-title">
-        <FollowPitchBackground store={store} />
+
         <div className="follow-score-header">
           <h2 id="follow-score-title">{title}</h2>
+          {summary && <div>{summary} <Button variant="ghost" onClick={()=>{ microphone.stop(); onSetup?.(); }}>重新设置</Button></div>}
+          {completed && <p role="status">命中率 {Math.round(100 * hits.current.size / steps.length)}% · {hits.current.size} / {steps.length}（跳过的可演奏音计为未命中）</p>}
           {secondaryVoice && <p className="instrument-follow-note">{SCORE_FOLLOW_TEXT.secondaryVoice}</p>}
           <p className="follow-intro">{SCORE_FOLLOW_TEXT.intro}</p>
         </div>
 
         {unavailableMessage ? (
           <>
+            {onSetup && !summary && <Button variant="default" onClick={onSetup}>开始跟练</Button>}
             <p className="follow-feedback" data-kind="error" role="alert">{unavailableMessage}</p>
             {score && (
               <div className="instrument-follow-score">
                 <ScoreView
+                  notationOverlay={skipped && rangeOverlay(skipped)}
                   score={score}
                   currentNoteIndex={currentNoteIndex}
                   measuresPerLine={2}
@@ -304,7 +326,7 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
                       <strong>{SCORE_FOLLOW_TEXT.mismatch}</strong>
                       <p className="follow-mismatch-detail">
                         <span>听到</span>
-                        <JianpuNote note={followNotation(feedback.detectedMidi, scoreKey)} />
+                        <JianpuNote note={followNotation(feedback.detectedMidi - 12 * offset, scoreKey)} />
                         <strong>{formatFollowPitch(feedback.detectedMidi)}</strong>
                         <span>· 目标</span>
                         <JianpuNote note={targetStep.notation} />
@@ -355,6 +377,7 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
             {score && (
               <div className="instrument-follow-score">
                 <ScoreView
+                  notationOverlay={skipped && rangeOverlay(skipped)}
                   score={score}
                   currentNoteIndex={currentNoteIndex}
                   measuresPerLine={2}
@@ -369,11 +392,14 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
         )}
       </section>
 
-      <InstrumentDiagramCard
+      <aside className="follow-side">
+        {noise.control}
+        <LiveTrace store={store} samples={samples} target={targetStep?.midi ?? steps[steps.length-1]?.midi ?? 60}/>
+      <InstrumentDiagramCard offset={offset}
         titleId="follow-diagram-title"
         instrument={instrument}
         tuning={tuning}
-        title={instrument === 'whistle' ? `${instrumentConfig.cardTitle} · 跟练` : `${instrumentConfig.cardTitle} · 跟练指法`}
+        title={instrument === 'harmonica' ? '口琴指法' : instrument === 'whistle' ? `${instrumentConfig.cardTitle} · 跟练` : `${instrumentConfig.cardTitle} · 跟练指法`}
         note={targetPitch}
         busy
         practicing
@@ -381,6 +407,12 @@ export const InstrumentScoreFollow: FC<InstrumentScoreFollowProps> = ({
         emptyText={completed ? SCORE_FOLLOW_TEXT.complete : '当前没有可显示的指法。'}
         cardNote={instrument === 'whistle' ? WHISTLE_TEXT.noApplyHint : SCORE_FOLLOW_TEXT.calibrationHint}
       />
+      </aside>
     </>
   );
 };
+
+function LiveTrace({store, samples, target}: { store: LiveStore<FollowLiveState>; samples: ReturnType<typeof usePitchTrace>['samples']; target: number }) {
+  useSyncExternalStore(store.subscribe,store.getSnapshot,store.getSnapshot);
+  return <PitchTrace seconds={4} points={samples.current} target={target}/>;
+}

@@ -1,3 +1,5 @@
+import CommunityEmptyState from './CommunityEmptyState';
+import { AnimatePresence } from 'motion/react';
 import { Button } from '../ui/shadcn';
 import React, { useEffect, useState } from 'react';
 import {
@@ -149,7 +151,11 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
     ? [activeTag, ...availableTags]
     : availableTags;
 
-  if (!communityConfigured) return <p className="text-sm text-secondary">{copy.unavailable}</p>;
+  if (!communityConfigured) return (
+    <div role="status" className="rounded-xl border border-divider bg-score-paper py-3">
+      <CommunityEmptyState message={copy.unavailable} />
+    </div>
+  );
 
   return (
     <div className="space-y-4">
@@ -172,7 +178,7 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
         {filterTags.length > 0 && (
           <CommunityTagFilter tags={filterTags} activeTag={activeTag} onSelect={handleSelectTag} />
         )}
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <ul aria-busy={loading} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {entries.map((entry) => {
             const practiceSummary = practiceSummaries[entry.id];
             return (
@@ -197,6 +203,18 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
                 <p className="w-full truncate text-xs text-secondary">
                   {formatCommunitySharerName(entry.nickname)} · {formatCommunityDay(entry.updated_at)}
                 </p>
+                {(entry.parent_short_id || entry.parent_version) && (
+                  <Button
+                    variant="unstyled"
+                    size={null}
+                    type="button"
+                    disabled={!entry.parent_short_id}
+                    onClick={() => entry.parent_short_id && onOpen(entry.parent_short_id)}
+                    className="mt-0.5 w-full truncate text-left text-[11px] text-link transition-colors enabled:hover:underline disabled:text-secondary"
+                  >
+                    {copy.communityLineageLabel(entry.parent_title, entry.parent_short_id, entry.parent_version)}
+                  </Button>
+                )}
                 <div className="mt-1 flex items-center justify-between gap-2">
                   <CommunityTagList tags={entry.tags} />
                 </div>
@@ -210,9 +228,8 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
             ),
           )}
         </ul>
-        {loading && <span className="sr-only" role="status">{copy.loading}</span>}
         {!loading && !failed && entries.length === 0 && (
-          <p className="text-sm text-secondary">{activeTag ? copy.tagFilterEmpty : copy.empty}</p>
+          <CommunityEmptyState message={activeTag ? copy.tagFilterEmpty : copy.empty} />
         )}
         {failed && (
           <div className="flex flex-wrap items-center gap-2">
@@ -227,23 +244,25 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
         )}
       </section>
 
-      {showAccount && (
-        <CommunityAccountDialog
-          onClose={() => {
-            setShowAccount(false);
-            onPracticeSharingChanged?.();
-          }}
-          onNicknameChanged={() => {
-            handleRequest();
-            onPracticeSharingChanged?.();
-          }}
-          onScoresChanged={() => {
-            handleRequest();
-            setTagsVersion(previous => previous + 1);
-          }}
-          onPracticeSharingChanged={onPracticeSharingChanged}
-        />
-      )}
+      <AnimatePresence>
+        {showAccount && (
+          <CommunityAccountDialog
+            onClose={() => {
+              setShowAccount(false);
+              onPracticeSharingChanged?.();
+            }}
+            onNicknameChanged={() => {
+              handleRequest();
+              onPracticeSharingChanged?.();
+            }}
+            onScoresChanged={() => {
+              handleRequest();
+              setTagsVersion(previous => previous + 1);
+            }}
+            onPracticeSharingChanged={onPracticeSharingChanged}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 };

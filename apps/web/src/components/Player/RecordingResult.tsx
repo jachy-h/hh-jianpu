@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { CircleX } from 'lucide-react';
 import { Button } from '../ui/shadcn';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -62,7 +63,7 @@ function fireConfetti() {
 }
 
 export const RecordingResult: React.FC<RecordingResultProps> = ({ result, clips, onClose }) =>
-  result ? <RecordingResultDialog key={result.clipId} result={result} clips={clips} onClose={onClose} /> : null;
+  <AnimatePresence>{result && <RecordingResultDialog key={result.clipId} result={result} clips={clips} onClose={onClose} />}</AnimatePresence>;
 
 const RecordingResultDialog: React.FC<RecordingResultProps & { result: RecordingResultState }> = ({ result, clips, onClose }) => {
   const [defaults, setDefaults] = useState(loadRecordingResultDefaults);

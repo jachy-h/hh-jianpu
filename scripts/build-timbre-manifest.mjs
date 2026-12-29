@@ -83,7 +83,7 @@ const serialized = `${JSON.stringify(manifest, null, 2)}\n`;
 
 if (process.argv.includes('--check')) {
   const existing = await readFile(OUTPUT, 'utf8').catch(() => '');
-  if (existing !== serialized) {
+  if (existing.replace(/\r\n/g, '\n') !== serialized) {
     console.error('音色清单已过期，请运行 pnpm manifest:timbres 重新生成。');
     process.exit(1);
   }

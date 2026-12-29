@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Music2, PanelsTopLeft, X } from 'lucide-react';
 import { InstrumentPicker } from './InstrumentPicker';
-import { Button } from '../ui/shadcn';
+import { Button, Input } from '../ui/shadcn';
 import { PLAYBACK_START_COPY } from './playbackStartConfig';
 
 interface Props {
@@ -71,7 +71,7 @@ export function PlaybackSettings(props: Props) {
           {[{ label: '播放设置', Icon: Music2 }, { label: '谱面排版', Icon: PanelsTopLeft }].map(({ label, Icon }, index) => (
             <Button key={label} variant="unstyled" size={null} type="button" aria-pressed={layout === Boolean(index)}
               onClick={() => setLayout(Boolean(index))}
-              className="relative flex items-center gap-2 py-4 text-sm font-semibold text-secondary aria-pressed:text-link">
+              className="relative flex items-center gap-2 py-4 pr-3 text-sm font-semibold text-secondary aria-pressed:text-link">
               <Icon size={16} />{label}
               {layout === Boolean(index) && (
                 <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-link" />
@@ -89,7 +89,7 @@ export function PlaybackSettings(props: Props) {
             <div className="flex flex-col justify-between gap-2 text-sm font-medium">
               <label className="flex items-center justify-between">播放速度
                 <span className="flex items-center gap-2 text-link">
-                  <input type="number" inputMode="numeric" min={40} max={240}
+                  <Input type="number" inputMode="numeric" min={40} max={240}
                     className="h-9 w-20 rounded-md border border-divider bg-paper px-2 text-center tabular-nums"
                     value={draftBpm ?? bpm}
                     onFocus={event => event.currentTarget.select()}

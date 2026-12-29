@@ -1,3 +1,4 @@
+import LoadingNote from '../components/ui/LoadingNote';
 import { createTimbrePlayer } from '../services/timbrePlayer';
 import { LabHeader } from '../components/Labs/LabHeader';
 import React, { useEffect, useRef, useState } from 'react';
@@ -130,7 +131,7 @@ const TimbreLabPage: React.FC = () => {
 
   const previewAction = (id: string) => {
     if (preview?.id !== id) return '试听';
-    if (preview.status === 'loading') return '正在加载';
+    if (preview.status === 'loading') return '加载中';
     return preview.status === 'playing' ? '暂停' : '继续';
   };
 
@@ -161,9 +162,9 @@ const TimbreLabPage: React.FC = () => {
               ]}
             />
           </div>
-          <Button type="button" disabled={jpwAction === '正在加载'} onClick={() => void handlePreview(preset)}>
-            {jpwAction === '暂停' ? <Pause size={16} /> : <Play size={16} />}
-            {jpwAction} {chosen.number} {chosen.label}
+          <Button type="button" disabled={jpwAction === '加载中'} onClick={() => void handlePreview(preset)}>
+            {jpwAction === '加载中' ? <LoadingNote small /> : jpwAction === '暂停' ? <Pause size={16} /> : <Play size={16} />}
+            {jpwAction === '加载中' ? jpwAction : [jpwAction, chosen.number, chosen.label].join(' ')}
           </Button>
         </div>
         {directoryError && <p role="status">{directoryError} <a href="/">检查存储位置</a></p>}

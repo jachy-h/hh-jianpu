@@ -1,3 +1,4 @@
+import { Button } from '../components/ui/shadcn';
 import React, {
   useCallback,
   useEffect,
@@ -242,7 +243,7 @@ export const MetricHelp: React.FC<{
   const classes = ['comic-metric-help', className].filter(Boolean).join(' ');
   return (
     <>
-      <button
+      <Button variant="unstyled"
         type="button"
         ref={triggerRef}
         className={classes}
@@ -256,7 +257,7 @@ export const MetricHelp: React.FC<{
       >
         <span className="comic-metric-help-text">{children}</span>
         <span className="comic-metric-help-mark" aria-hidden="true">?</span>
-      </button>
+      </Button>
       {tooltip}
     </>
   );

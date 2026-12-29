@@ -7,15 +7,14 @@ const PANEL_STATE_STORAGE_KEY = 'hh-jianpu:editor-panel-state';
 
 type PanelState = 'collapsed' | 'expanded';
 
-const getInitialPanelState = (): PanelState => {
-  if (typeof window === 'undefined') return 'collapsed';
+const getInitialPanelState = (initial: PanelState): PanelState => {
+  if (typeof window === 'undefined') return initial;
 
   try {
-    return window.sessionStorage.getItem(PANEL_STATE_STORAGE_KEY) === 'expanded'
-      ? 'expanded'
-      : 'collapsed';
+    const saved = window.sessionStorage.getItem(PANEL_STATE_STORAGE_KEY);
+    return saved === 'expanded' || saved === 'collapsed' ? saved : initial;
   } catch {
-    return 'collapsed';
+    return initial;
   }
 };
 
@@ -34,6 +33,7 @@ interface ResizablePanelsProps {
   minRightWidth?: number;
   defaultLeftWidth?: number;
   defaultExpanded?: boolean;
+  expandRequest?: object | null;
   focusedPanel?: 'editor' | 'preview' | null;
   /** 编辑区折叠状态变化时通知父组件，供进入页面时决定默认焦点。 */
   onCollapsedChange?: (collapsed: boolean) => void;
@@ -62,23 +62,23 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   defaultLeftWidth = 50, // 默认 50%
   defaultExpanded = false,
   focusedPanel,
+  expandRequest,
   onCollapsedChange,
   animateSwitch = false,
   collapseAt,
   warm = false,
 }) => {
-  const [panelState, setPanelState] = useState<PanelState>(() => defaultExpanded ? 'expanded' : getInitialPanelState());
-  const isCollapsed = panelState === 'collapsed';
+  const [panelState, setPanelState] = useState<PanelState>(() => defaultExpanded ? 'expanded' : getInitialPanelState(warm ? 'expanded' : 'collapsed'));
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const isCollapsed = dragWidth === null && panelState === 'collapsed';
   const [hasOpenedEditor, setHasOpenedEditor] = useState(!isCollapsed);
-  const [hasToggledEditor, setHasToggledEditor] = useState(false);
   const [leftWidth, setLeftWidth] = useState(defaultLeftWidth);
-  const [isDragging, setIsDragging] = useState(false);
+  const isDragging = dragWidth !== null;
   const [mobilePanel, setMobilePanel] = useState<'editor' | 'preview'>(() =>
-    defaultExpanded || getInitialPanelState() === 'expanded' ? 'editor' : 'preview'
+    isCollapsed ? 'preview' : 'editor'
   );
   const containerRef = useRef<HTMLDivElement>(null);
   const edgeBorder = warm ? 'border-divider' : 'border-barline';
-  const activePanelAnimation = animateSwitch && hasToggledEditor ? ' hh-score-view-enter' : '';
   const dragTone = warm ? 'bg-divider hover:bg-selection-hover' : 'bg-barline hover:bg-selection-hover';
 
   useEffect(() => {
@@ -86,8 +86,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   }, [isCollapsed, onCollapsedChange]);
 
   const handleToggleEditor = useCallback(() => {
-    setIsDragging(false);
-    setHasToggledEditor(true);
+    setDragWidth(null);
     const nextState = panelState === 'collapsed' ? 'expanded' : 'collapsed';
     if (nextState === 'expanded') setHasOpenedEditor(true);
     setPanelState(nextState);
@@ -97,71 +96,54 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
 
   const handleMobilePanelChange = useCallback((panel: 'editor' | 'preview') => {
     setMobilePanel(panel);
-    setHasToggledEditor(true);
     const nextState = panel === 'preview' ? 'collapsed' : 'expanded';
     if (nextState === 'expanded') setHasOpenedEditor(true);
     setPanelState(nextState);
     savePanelState(nextState);
   }, []);
 
-  const handleMouseDown = useCallback(() => {
-    setIsDragging(true);
-  }, []);
-
-  const handleMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (!isDragging || !containerRef.current) return;
-
-      const container = containerRef.current;
-      const containerRect = container.getBoundingClientRect();
-      const containerWidth = containerRect.width;
-
-      // 计算新的左侧面板百分比
-      const newLeftPx = e.clientX - containerRect.left;
-      if (collapseAt !== undefined && newLeftPx <= collapseAt) {
-        handleToggleEditor();
-        return;
-      }
-      const newLeftPercent = (newLeftPx / containerWidth) * 100;
-
-      // 计算最小宽度对应的百分比
-      const minLeftPercent = (minLeftWidth / containerWidth) * 100;
-      const minRightPercent = (minRightWidth / containerWidth) * 100;
-      const maxLeftPercent = 100 - minRightPercent;
-
-      // 限制在合理范围内
-      const clampedPercent = Math.max(
-        minLeftPercent,
-        Math.min(maxLeftPercent, newLeftPercent)
-      );
-
-      setLeftWidth(clampedPercent);
-    },
-    [isDragging, minLeftWidth, minRightWidth, collapseAt, handleToggleEditor]
-  );
-
-  const handleMouseUp = useCallback(() => {
-    setIsDragging(false);
-  }, []);
-
   useEffect(() => {
-    if (isDragging) {
-      document.addEventListener('mousemove', handleMouseMove);
-      document.addEventListener('mouseup', handleMouseUp);
-      document.body.style.cursor = 'col-resize';
-      document.body.style.userSelect = 'none';
+    if (expandRequest) handleMobilePanelChange('editor');
+  }, [expandRequest, handleMobilePanelChange]);
 
-      return () => {
-        document.removeEventListener('mousemove', handleMouseMove);
-        document.removeEventListener('mouseup', handleMouseUp);
-        document.body.style.cursor = '';
-        document.body.style.userSelect = '';
-      };
+  const drag = useRef<{ id: number; offset: number; closed: boolean } | null>(null);
+
+  const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || drag.current) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      id: event.pointerId,
+      offset: event.clientX - event.currentTarget.getBoundingClientRect().left,
+      closed: isCollapsed,
+    };
+  };
+
+  const resize = (event: React.PointerEvent<HTMLDivElement>, released: boolean) => {
+    const start = drag.current;
+    if (!start || event.pointerId !== start.id || !containerRef.current) return;
+    const { left, width } = containerRef.current.getBoundingClientRect();
+    if (!width) return;
+    const x = event.clientX - left - start.offset;
+    const threshold = start.closed ? 40 : collapseAt;
+    // 拖动中允许低于最小编辑宽度，松手时才收起或吸附到可用宽度。
+    const min = released || threshold === undefined ? minLeftWidth : 0;
+    const px = Math.max(0, Math.min(width - minRightWidth - 4, Math.max(min, x)));
+    if (!released) {
+      if (start.closed && x <= 0 && !isDragging) return;
+      setHasOpenedEditor(true);
+      setDragWidth(px * 100 / width);
+      return;
     }
-  }, [isDragging, handleMouseMove, handleMouseUp]);
+    drag.current = null;
+    setDragWidth(null);
+    const closed = threshold !== undefined && x <= threshold;
+    if (!closed) setLeftWidth(px * 100 / width);
+    if (closed !== start.closed) handleMobilePanelChange(closed ? 'preview' : 'editor');
+  };
 
   return (
-    <div ref={containerRef} className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden md:flex-row">
+    <div ref={containerRef} className="editor-panels relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden md:flex-row">
       {focusedPanel !== undefined && (
         <span className="sr-only" role="status">
           {focusedPanel === 'editor' ? '焦点在编辑区' : focusedPanel === 'preview' ? '焦点在播放区' : '焦点在两区之外'}
@@ -202,29 +184,39 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
         data-slide={animateSwitch && !isDragging}
         data-collapsed={isCollapsed}
         aria-labelledby="panel-tab-editor"
-        className={`${mobilePanel === 'editor' ? 'block' : 'hidden'} w-full min-w-0 flex-1 md:flex-none ${isCollapsed ? 'md:hidden' : 'md:block'} md:w-[var(--panel-width)] border-r ${edgeBorder} min-h-0 md:pt-11${isCollapsed ? '' : activePanelAnimation}`}
-        style={{ '--panel-width': `${leftWidth}%` } as React.CSSProperties}
+        className={`${mobilePanel === 'editor' ? 'block' : 'hidden'} w-full min-w-0 flex-1 md:flex-none ${isCollapsed ? 'md:hidden' : 'md:block'} md:w-[var(--panel-width)] border-r ${edgeBorder} min-h-0 md:pt-11${isDragging ? ' overflow-hidden' : ''}`}
+        style={{ '--panel-width': `${dragWidth ?? leftWidth}%` } as React.CSSProperties}
       >
-        {hasOpenedEditor && left}
+        {hasOpenedEditor && (
+          <div className="h-full" style={isDragging || animateSwitch ? { minWidth: minLeftWidth } : undefined}>{left}</div>
+        )}
       </div>
 
       {/* 分隔线（可拖动） */}
       <div
         className={`
-          hidden ${isCollapsed ? '' : 'md:flex'} shrink-0 w-1 ${dragTone} cursor-col-resize
-          transition-colors duration-150 relative group
+          hidden ${isCollapsed ? (warm ? 'md:flex absolute inset-y-0 left-0 z-30 w-2 bg-transparent hover:bg-selection' : '') : `md:flex relative w-1 ${dragTone}`} shrink-0 cursor-col-resize
+          transition-colors duration-150 group touch-none select-none z-30
           ${isDragging ? 'bg-brand' : ''}
         `}
-        onMouseDown={handleMouseDown}
+        title={isCollapsed ? '向右拖动展开编辑区' : '拖动调整编辑区宽度'}
+        onPointerDown={startDrag}
+        onPointerMove={event => resize(event, false)}
+        onPointerUp={event => resize(event, true)}
+        onLostPointerCapture={event => {
+          if (drag.current?.id !== event.pointerId) return;
+          drag.current = null;
+          setDragWidth(null);
+        }}
       >
-        {focusedPanel !== undefined && (
+        {!isCollapsed && focusedPanel !== undefined && (
           <>
             <PanelFocusLight active={focusedPanel === 'editor'} className="absolute right-full top-3 z-10 mr-2" />
             <PanelFocusLight active={focusedPanel === 'preview'} className="absolute left-full top-3 z-10 ml-2" />
           </>
         )}
         {/* 拖动提示（悬停时显示） */}
-        <div className="absolute inset-0 flex items-center justify-center">
+        <div className="absolute -inset-x-1 inset-y-0 flex items-center justify-center">
           <div className="w-1 h-12 bg-brand rounded opacity-0 group-hover:opacity-100 transition-opacity" />
         </div>
       </div>
@@ -233,7 +225,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
       <div
         id="panel-preview"
         aria-labelledby="panel-tab-preview"
-        className={`${mobilePanel === 'preview' ? 'block' : 'hidden'} w-full min-w-0 flex-1 overflow-hidden p-2 sm:p-4 min-h-0 md:block md:w-auto ${isCollapsed ? `md:pt-12${activePanelAnimation}` : ''}`}
+        className={`${mobilePanel === 'preview' ? 'block' : 'hidden'} w-full min-w-0 flex-1 overflow-hidden p-2 sm:p-4 min-h-0 md:block md:w-auto ${isCollapsed ? 'md:pt-12' : ''}`}
 
       >
         {right}

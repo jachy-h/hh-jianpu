@@ -1,3 +1,5 @@
+import CommunityEmptyState from './CommunityEmptyState';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import ButtonTip from '../ui/ButtonTip';
@@ -228,9 +230,9 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
                 aria-label={copy.prevDay}
                 disabled={!canPrevDay}
                 onClick={onPrevDay}
-                className="shrink-0 rounded px-1 text-base leading-none text-secondary transition-colors enabled:hover:bg-selection enabled:hover:text-link disabled:cursor-not-allowed disabled:opacity-30"
+                className="inline-flex size-5 shrink-0 items-center justify-center rounded text-secondary transition-colors enabled:hover:bg-selection enabled:hover:text-link disabled:cursor-not-allowed disabled:opacity-30"
               >
-                ‹
+                <ChevronLeft size={14} aria-hidden />
               </Button>
             </Tooltip>
             <p aria-live="polite" className="min-w-[180px] text-xs text-secondary">
@@ -252,9 +254,9 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
                 aria-label={copy.nextDay}
                 disabled={!canNextDay}
                 onClick={onNextDay}
-                className="shrink-0 rounded px-1 text-base leading-none text-secondary transition-colors enabled:hover:bg-selection enabled:hover:text-link disabled:cursor-not-allowed disabled:opacity-30"
+                className="inline-flex size-5 shrink-0 items-center justify-center rounded text-secondary transition-colors enabled:hover:bg-selection enabled:hover:text-link disabled:cursor-not-allowed disabled:opacity-30"
               >
-                ›
+                <ChevronRight size={14} aria-hidden />
               </Button>
             </Tooltip>
           </div>
@@ -286,7 +288,15 @@ export const CommunityPracticeCalendarView: React.FC<CommunityPracticeCalendarVi
             role={status === 'error' ? 'alert' : 'status'}
             className="flex min-h-[122px] flex-col items-center justify-center gap-2 text-center text-[13px] text-secondary"
           >
-            <p>{noticeText}</p>
+            {status === 'loading' ? (
+              <div className="w-full space-y-2" aria-busy="true">
+                <span className="sr-only">{noticeText}</span>
+                <div className="community-skeleton-bar h-3 w-1/3 rounded" />
+                <div className="community-skeleton-bar h-24 rounded-md" />
+              </div>
+            ) : (
+              <CommunityEmptyState calendar message={noticeText} />
+            )}
             {status === 'error' && (
               <ButtonTip
                 type="button"
@@ -352,9 +362,8 @@ export interface CommunityPracticeAboutDialogProps {
 export const CommunityPracticeAboutDialog: React.FC<CommunityPracticeAboutDialogProps> = ({
   open, onClose,
 }) => {
-  if (!open) return null;
   return (
-    <Modal open onClose={onClose} labelledBy="community-practice-about-title" className="max-w-md">
+    <Modal open={open} onClose={onClose} labelledBy="community-practice-about-title" className="max-w-md">
       <div className="space-y-3 p-5 text-sm">
         <h2 id="community-practice-about-title" className="text-base font-semibold text-ink">
           {copy.aboutTitle}

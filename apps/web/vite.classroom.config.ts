@@ -15,15 +15,16 @@ export default defineConfig({
     alias: { '@': '/src' },
   },
   build: {
-    outDir: 'dist/classroom-assets',
-    emptyOutDir: true,
+    // 主站构建已清空 dist。共享同名内容哈希资源，保留独立教室入口。
+    outDir: 'dist',
+    emptyOutDir: false,
     cssCodeSplit: false,
     rollupOptions: {
       input: resolve(ROOT, 'src/classroom/client.tsx'),
       output: {
-        entryFileNames: 'classroom.js',
-        chunkFileNames: 'chunks/[name]-[hash].js',
-        assetFileNames: asset => asset.name?.endsWith('.css') ? 'classroom.css' : 'assets/[name]-[hash][extname]',
+        entryFileNames: 'classroom-assets/classroom.js',
+        chunkFileNames: 'classroom-assets/chunks/[name]-[hash].js',
+        assetFileNames: asset => asset.name?.endsWith('.css') ? 'classroom-assets/classroom.css' : 'assets/[name]-[hash][extname]',
         inlineDynamicImports: true,
       },
     },

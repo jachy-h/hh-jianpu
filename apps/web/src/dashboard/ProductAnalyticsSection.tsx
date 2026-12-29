@@ -1,3 +1,5 @@
+import { LoadingTag } from './DashboardSkeletons.js';
+import { Button } from '../components/ui/shadcn';
 import React, { useEffect, useState } from 'react';
 import { MetricCard, MetricHelp } from './MetricHelp.js';
 import { remainingSamples } from './dashboardShortfall.js';
@@ -121,6 +123,9 @@ const SourceSummary: React.FC<{
 
 export const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }> = ({ report }) => {
   const shortfalls = report.shortfalls;
+  const earlyActive = !report.hasFullWindow && report.earlyActive && Number.isFinite(report.earlyActive.current)
+    ? report.earlyActive
+    : null;
   const earlyActivation = report.earlyActivation;
   const earlyActivationReady = Boolean(!report.hasActivationWindow && earlyActivation && earlyActivation.total >= 20);
   const earlyActivationShortfall = earlyActivation && earlyActivation.total > 0 && earlyActivation.total < 20
@@ -145,7 +150,8 @@ export const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }
         <dl className="comic-stats comic-product-stats">
           <MetricCard metric="productActive" className="comic-stat">
             <dt>{copy.active}</dt>
-            <dd>{numberFormat.format(report.active.current)}</dd>
+            <dd>{numberFormat.format(earlyActive ? earlyActive.current : report.active.current)}</dd>
+            {earlyActive && <small>{copy.earlyActiveHint}</small>}
             {report.hasPriorWindow && <small>{copy.previous(numberFormat.format(report.active.previous))}</small>}
           </MetricCard>
           <MetricCard metric="productRetentionRate" className="comic-stat">
@@ -346,7 +352,7 @@ export const ProductAnalyticsSection: React.FC<{ readonly config: OnlineStatsCon
     };
   }, [config]);
 
-  const message = status === 'loading' ? copy.loading
+  const message = status === 'loading' ? <LoadingTag />
     : status === 'error' ? report ? copy.stale : copy.failure
       : !report ? copy.empty
         : Date.now() - Date.parse(report.generatedAt) > 2 * 60 * 60 * 1000 ? copy.stale : null;
@@ -355,7 +361,7 @@ export const ProductAnalyticsSection: React.FC<{ readonly config: OnlineStatsCon
     <section aria-labelledby="product-analytics-heading" className="comic-panel comic-panel--compact">
       <div className="comic-panel-head comic-product-panel-head">
         <h2 id="product-analytics-heading" className="comic-panel-title">
-          <button
+          <Button variant="unstyled"
             type="button"
             className="comic-panel-toggle"
             aria-expanded={expanded}
@@ -364,7 +370,7 @@ export const ProductAnalyticsSection: React.FC<{ readonly config: OnlineStatsCon
           >
             <span className="comic-panel-toggle-mark" aria-hidden="true">{expanded ? '▾' : '▸'}</span>
             {copy.title}
-          </button>
+          </Button>
         </h2>
         <p className="comic-panel-meta comic-product-notice">
           <span className="comic-tag comic-tag--debug">{copy.debugging}</span>

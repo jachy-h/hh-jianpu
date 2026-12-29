@@ -15,6 +15,7 @@ import {
 import { createTimedScoreId } from '@hh-jianpu/score-library';
 import { isLegacyLocalScoreId, legacyLocalScoreIdCandidate } from './legacyScoreId';
 import { scoreSourceHash } from '../scoreHash';
+import { normalizeScoreCommunityLink, type ScoreCommunityLink, type CommunityScoreParentLink } from '../communityScoreLink';
 import {
   getActiveDirectoryHandle,
   getSavedDirectoryHandle,
@@ -345,6 +346,20 @@ export function findMyScoreBySourceHash(sourceHash: string): MyScore | null {
   return loadMyScores().find((score) => scoreSourceHash(score.source) === sourceHash) ?? null;
 }
 
+/** 按绑定的社区曲谱 ID 查找本地曲谱；优先返回订阅/发布者副本。 */
+export function findMyScoreByCommunityId(communityScoreId: string): MyScore | null {
+  const matches = loadMyScores().filter(score => score.community?.scoreId === communityScoreId);
+  return matches.find(score => score.community?.role !== 'fork')
+    ?? matches[0]
+    ?? null;
+}
+
+/** 查找与社区源码一致且尚未关联任何社区曲谱的本地谱。 */
+export function findUnlinkedMyScoreBySourceHash(sourceHash: string): MyScore | null {
+  if (!/^[0-9a-f]{64}$/.test(sourceHash)) return null;
+  return loadMyScores().find(score => !score.community && scoreSourceHash(score.source) === sourceHash) ?? null;
+}
+
 export function serializeMyScoresBackup(scores: MyScore[] = loadMyScores()): string {
   return '// 哈哈简谱曲谱备份，可通过“导入曲谱”恢复。\n'
     + JSON.stringify({
@@ -393,7 +408,7 @@ export function importScoreFile(text: string): { imported: number; skipped: numb
       skipped++;
       continue;
     }
-    let item: MyScore = rawItem;
+    let item: MyScore = normalizeStoredScore(rawItem);
     if (isLegacyLocalScoreId(item.id)) {
       const resolved = resolveScoreAlias(item.id, aliases);
       if (resolved !== item.id) {
@@ -414,10 +429,14 @@ export function importScoreFile(text: string): { imported: number; skipped: numb
       importedIds.push(item.id);
       imported++;
     } else if (current.source === item.source && current.title === item.title) {
+      if (!current.community && item.community) {
+        byId.set(current.id, { ...current, community: item.community });
+      }
       skipped++;
     } else {
+      const { community: _importedCommunity, ...itemBase } = item;
       const duplicate: MyScore = {
-        ...item,
+        ...itemBase,
         id: generateId(new Set(byId.keys())),
         title: `${item.title}（导入副本）`,
         createdAt: Date.now(),
@@ -532,7 +551,7 @@ async function readScoreEntries(
       const file = await (fileEntry as FileSystemFileHandle).getFile();
       const score = parseScoreJsonc(await file.text());
       if (!isBackupScore(score) || deletedIds.has(score.id) || aliasIds.has(score.id)) continue;
-      result.push(score);
+      result.push(normalizeStoredScore(score));
     } catch {
       // 跳过格式错误的文件
     }
@@ -719,6 +738,79 @@ export function updateMyScore(
   return scores[index];
 }
 
+function mutateMyScore(id: string, mutate: (score: MyScore) => MyScore | null): MyScore | null {
+  const resolved = resolveScoreId(id);
+  const scores = readWritableScoreLibrary();
+  const index = scores.findIndex(score => score.id === resolved || score.id === id);
+  if (index === -1) return null;
+  const next = mutate(scores[index]);
+  if (!next) return null;
+  scores[index] = next;
+  persistMyScores(scores);
+  return next;
+}
+
+/** 写入或移除本地曲谱的社区关联。 */
+export function setScoreCommunityLink(id: string, link: ScoreCommunityLink | null): MyScore | null {
+  const normalized = link ? normalizeScoreCommunityLink(link) ?? null : null;
+  return mutateMyScore(id, (score) => {
+    if (!normalized) {
+      const { community: _removed, ...rest } = score;
+      return { ...rest, updatedAt: Date.now() };
+    }
+    return { ...score, community: normalized };
+  });
+}
+
+/**
+ * 订阅副本自动更新：仅当仍为 subscriber 且本地源码未被改动时原子替换标题与谱文，
+ * 保留本地曲谱 ID、创建时间、练习统计与关联父级信息。
+ */
+export function applyCommunityUpdate(
+  id: string,
+  update: {
+    readonly title: string;
+    readonly source: string;
+    readonly version: number;
+    readonly sourceHash: string;
+    readonly shortId?: string;
+    readonly tags?: readonly string[];
+    readonly parent?: CommunityScoreParentLink;
+  },
+): MyScore | null {
+  return mutateMyScore(id, (score) => {
+    const link = score.community;
+    if (!link || link.role !== 'subscriber') return null;
+    if (scoreSourceHash(score.source) !== link.sourceHash) return null;
+    const nextLink = normalizeScoreCommunityLink({
+      ...link,
+      ...(update.shortId ? { shortId: update.shortId } : {}),
+      version: update.version,
+      sourceHash: update.sourceHash,
+      syncedTitle: update.title,
+      ...(update.tags ? { syncedTags: update.tags } : {}),
+      ...(update.parent ? { parent: update.parent } : {}),
+    });
+    if (!nextLink) return null;
+    return {
+      ...score,
+      title: update.title,
+      source: update.source,
+      updatedAt: Date.now(),
+      community: nextLink,
+    };
+  });
+}
+
+/** 确认修改订阅副本：原地转为 fork，不再自动跟随社区更新，保留来源信息。 */
+export function forkCommunityScore(id: string): MyScore | null {
+  return mutateMyScore(id, (score) => {
+    const link = score.community;
+    if (!link || link.role !== 'subscriber') return null;
+    return { ...score, community: { ...link, role: 'fork' } };
+  });
+}
+
 /**
  * 保存实验室预览中的曲谱修改：浏览器谱库已有同 ID 时直接更新；
  * 仅来自目录预览、尚未缓存到浏览器时按原 ID 补写，再走既有文件夹同步。
@@ -848,7 +940,12 @@ async function readManagedDirectoryScores(handle: FileSystemDirectoryHandle): Pr
 function mergeSameScore(base: MyScore, incoming: MyScore): MyScore {
   const chosen = scoreActivityAt(incoming) > scoreActivityAt(base) ? incoming : base;
   const lastOpenedAt = Math.max(base.lastOpenedAt ?? 0, incoming.lastOpenedAt ?? 0);
-  return lastOpenedAt > 0 ? { ...chosen, lastOpenedAt } : chosen;
+  const community = chosen.community ?? base.community ?? incoming.community;
+  return {
+    ...chosen,
+    ...(lastOpenedAt > 0 ? { lastOpenedAt } : {}),
+    ...(community ? { community } : {}),
+  };
 }
 
 /** 给实验预览读取已有曲谱，不改本地缓存、目录内容或存储设置。 */
@@ -954,8 +1051,9 @@ function mergeScannedScores(
         continue;
       }
       const now = Date.now();
+      const { community: _staleCommunity, ...staleBase } = stale;
       const conflictCopy: MyScore = {
-        ...stale,
+        ...staleBase,
         id: generateId(new Set(mergeMap.keys())),
         title: `${stale.title}（冲突副本）`,
         createdAt: now,
@@ -969,6 +1067,28 @@ function mergeScannedScores(
     }
   }
   return { scores: [...mergeMap.values()], conflictCopies };
+}
+
+/** 同名同谱文合并后，把被合并副本上的社区关联迁移到保留的 canonical 曲谱。 */
+function restoreCommunityLinks(
+  kept: readonly MyScore[],
+  original: readonly MyScore[],
+  aliases: Readonly<Record<string, string>>,
+): MyScore[] {
+  const linksByCanonical = new Map<string, ScoreCommunityLink>();
+  for (const score of original) {
+    if (!score.community) continue;
+    const canonical = aliases[score.id] ?? score.id;
+    const existing = linksByCanonical.get(canonical);
+    if (!existing || score.community.version > existing.version) {
+      linksByCanonical.set(canonical, score.community);
+    }
+  }
+  return kept.map((score) => {
+    if (score.community) return score;
+    const community = linksByCanonical.get(score.id);
+    return community ? { ...score, community } : score;
+  });
 }
 
 /**
@@ -988,7 +1108,7 @@ export function reconcileLocalScores(): MyScore[] {
     consolidatePracticeBaselines(cluster.aliases);
   }
   const seeds = collectPracticeSeeds(scores);
-  const next = applyPracticeCounts(cluster.kept, seeds)
+  const next = applyPracticeCounts(restoreCommunityLinks(cluster.kept, scores, cluster.aliases), seeds)
     .sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a));
   if (cluster.removedIds.length > 0 || JSON.stringify(next) !== JSON.stringify(scores)) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -1074,7 +1194,8 @@ export async function scanScoresFromFileSystem(): Promise<FilesystemScanResult> 
     const migratedKept = migrateLegacyScoreLibrary(cluster.kept);
 
     const seeds = collectPracticeSeeds(mergedResult.scores);
-    const merged = applyPracticeCounts(migratedKept, seeds)
+    const linkedKept = restoreCommunityLinks(migratedKept, mergedResult.scores, cluster.aliases);
+    const merged = applyPracticeCounts(linkedKept, seeds)
       .sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a));
 
     saveKnownScoreIds(new Set([

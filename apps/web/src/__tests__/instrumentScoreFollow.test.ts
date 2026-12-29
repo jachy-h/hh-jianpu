@@ -1,3 +1,5 @@
+import { detectPitch } from '../services/pitch';
+import { createToneGate } from '../utils/toneGate';
 import { describe, expect, it } from 'vitest';
 import { parse, type Score } from '@hh-jianpu/core';
 import {
@@ -245,4 +247,23 @@ describe('跟练进度状态机', () => {
     expect(progress.cursor).toBe(realSteps.length);
     expect(progress.pending).toBeNull();
   });
+});
+
+it('快速跟练在连续换音时识别每个 96ms 音，强过滤下不重复推进', () => {
+  const gate = createToneGate();
+  const input = [72,74,72,76,74,72];
+  const rate = 24000;
+  const audio = new Float32Array(6 * 384 * input.length);
+  input.forEach((midi,i) => {
+    for(let j=0;j<2304;j++) audio[i*2304+j] = 0.16*Math.sin(2*Math.PI*440*2**((midi-69)/12)*j/rate);
+  });
+  let state = EMPTY_FOLLOW_DETECTOR_STATE;
+  const events:number[] = [];
+  for(let end=768;end<=audio.length;end+=384) {
+    const signal = detectPitch(audio.subarray(end-512,end),rate,{minCorrelation:0.88,maxFrequency:2500,checkHarmonics:true});
+    const result = consumeFollowPitchFrame(state,frame(gate.accept(signal,'strong'),signal.rms));
+    state = result.state;
+    if(result.event) events.push(result.event.midi);
+  }
+  expect(events).toEqual(input);
 });

@@ -24,6 +24,8 @@ export function PracticeCalendarGrid<T extends PracticeCalendarDayBase>({
   getDayTooltip,
   bodyProps,
 }: PracticeCalendarGridProps<T>): React.ReactElement {
+  // 可见范围可能从月末或年末开始。两列仅 24px，首个标签需给下一个标签留出三列。
+  const thirdMonday = weeks[2]?.days[0]?.date;
   return (
     <div className="w-max" {...bodyProps}>
       {/* 年份：年份发生变化的那一周标出，方便跨年查看。 */}
@@ -42,7 +44,7 @@ export function PracticeCalendarGrid<T extends PracticeCalendarDayBase>({
               className="relative h-3.5 text-[9px] leading-none text-secondary"
               style={{ width: PRACTICE_CALENDAR_CELL_SIZE }}
             >
-              {year !== previousYear && (
+              {year !== previousYear && (weekIndex > 0 || !thirdMonday || year === thirdMonday.getFullYear()) && (
                 <span className="absolute left-0 top-0 whitespace-nowrap">{year}</span>
               )}
             </div>
@@ -64,7 +66,7 @@ export function PracticeCalendarGrid<T extends PracticeCalendarDayBase>({
               className="relative h-3.5 text-[10px] leading-none text-secondary"
               style={{ width: PRACTICE_CALENDAR_CELL_SIZE }}
             >
-              {monthLabel && (
+              {monthLabel && (weekIndex > 0 || !thirdMonday || firstDay.date.getMonth() === thirdMonday.getMonth()) && (
                 <span className="absolute left-0 top-0 whitespace-nowrap">{monthLabel}</span>
               )}
             </div>

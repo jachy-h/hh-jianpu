@@ -18,7 +18,10 @@ export interface PitchMicrophoneOptions {
   readonly onFrame: (frame: PitchDetection) => void;
   /** 打开麦克风后先跳过的帧数，避免把残余声音当成稳定音。 */
   readonly settleFrames?: number;
+  readonly noiseSuppression?: boolean;
   readonly checkHarmonics?: boolean;
+  readonly fastMonitor?: boolean;
+  readonly minCorrelation?: number;
   readonly maxFrequency?: number;
   /** 页面切到后台时自动释放麦克风；默认开启。 */
   readonly closeOnHidden?: boolean;
@@ -49,7 +52,10 @@ function describeFailure(reason: unknown): string {
 export function usePitchMicrophone({
   onFrame,
   settleFrames = 2,
+  noiseSuppression = false,
   checkHarmonics = true,
+  fastMonitor,
+  minCorrelation,
   maxFrequency = 2500,
   closeOnHidden = true,
 }: PitchMicrophoneOptions): PitchMicrophoneController {
@@ -57,12 +63,14 @@ export function usePitchMicrophone({
   const [error, setError] = useState('');
   const active = useRef<Session | null>(null);
   const skipFrames = useRef(0);
+  const correlation = useRef(minCorrelation);
   const frameHandler = useRef(onFrame);
   const mounted = useRef(true);
 
   useEffect(() => {
     frameHandler.current = onFrame;
-  }, [onFrame]);
+    correlation.current = minCorrelation;
+  }, [onFrame, minCorrelation]);
 
   const failSession = useCallback((session: Session, reason: unknown) => {
     if (active.current !== session) return;
@@ -82,8 +90,15 @@ export function usePitchMicrophone({
     setState('idle');
   }, []);
 
+  useEffect(() => {
+    const pause = () => { if (active.current) stop(); };
+    window.addEventListener('follow:pause-input', pause);
+    return () => window.removeEventListener('follow:pause-input', pause);
+  }, [stop]);
+
   const start = useCallback(async () => {
     if (active.current) return;
+    window.dispatchEvent(new Event('follow:pause-input'));
     if (!navigator.mediaDevices?.getUserMedia) {
       setError(MICROPHONE_UNAVAILABLE_MESSAGE);
       setState('error');
@@ -97,7 +112,7 @@ export function usePitchMicrophone({
 
     try {
       session.stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false },
+        audio: { echoCancellation: false, autoGainControl: false, noiseSuppression },
       });
       if (active.current !== session) {
         releaseSession(session);
@@ -111,6 +126,8 @@ export function usePitchMicrophone({
       ));
       skipFrames.current = settleFrames;
       const sampler = createPitchSampler(session.stream, null, {
+        fastMonitor,
+        get minCorrelation() { return correlation.current; },
         maxFrequency,
         checkHarmonics,
         onSignalFrame: frame => {
@@ -134,7 +151,7 @@ export function usePitchMicrophone({
     } catch (reason) {
       failSession(session, reason);
     }
-  }, [checkHarmonics, failSession, maxFrequency, settleFrames]);
+  }, [checkHarmonics, failSession, maxFrequency, fastMonitor, noiseSuppression, settleFrames]);
 
   useEffect(() => {
     mounted.current = true;

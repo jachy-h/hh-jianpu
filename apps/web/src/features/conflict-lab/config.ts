@@ -4,7 +4,7 @@ export const CONFLICT_LAB_DESCRIPTION = '并排比较本地曲谱的原版与冲
 export const CONFLICT_COPY_SUFFIX = '（冲突副本）';
 
 export const CONFLICT_LAB_COPY = {
-  loading: '正在打开冲突对比…',
+  loading: '加载中',
   refresh: '刷新',
   refreshing: '读取中…',
   readingLocal: '正在读取本地曲谱…',

@@ -9,6 +9,7 @@ import { JianpuNote } from './JianpuNote';
 const FRONT_HOLES = [7, 6, 5, 4, 3, 2, 1];
 
 interface XiaoDiagramProps {
+  readonly offset?: number;
   readonly note: FollowPitch | null;
   readonly playing: boolean;
   readonly busy: boolean;
@@ -16,9 +17,9 @@ interface XiaoDiagramProps {
   readonly tuning: FollowTuning;
 }
 
-export const XiaoDiagram: FC<XiaoDiagramProps> = ({ note, playing, busy, practicing = false, tuning }) => {
+export const XiaoDiagram: FC<XiaoDiagramProps> = ({ note, playing, busy, practicing = false, offset = 0, tuning }) => {
   const [previewMidi, setPreviewMidi] = useState(62);
-  const previewGroups = useMemo(() => createPreviewGroups(tuning.key, XIAO_PREVIEW_NOTES), [tuning.key]);
+  const previewGroups = useMemo(() => createPreviewGroups(tuning.key, XIAO_PREVIEW_NOTES, offset), [tuning.key, offset]);
   const previewNotation = useMemo(
     () => new Map(previewGroups.flatMap(group => group.notes.map(({ midi, notation }) => [midi, notation]))),
     [previewGroups],

@@ -5,7 +5,7 @@ import {
   IN_TUNE_CENTS, WHISTLE_PRACTICE_MAX_MIDI, WHISTLE_PRACTICE_MIN_MIDI,
 } from './instrumentFollowConfig';
 import { followNotation, followOctaveLabel, type FollowPitch } from './instrumentFollow';
-import { getHarmonicaFingering, HARMONICA_PRACTICE_NOTES } from './harmonicaFingering';
+import { getHarmonicaFingering, NATURAL_NOTES } from './harmonicaFingering';
 import { getXiaoFingering, XIAO_MIN_PRACTICE_MIDI, XIAO_EXTENDED_PRACTICE_MIDI, XIAO_MAX_PRACTICE_MIDI } from './xiaoFingering';
 
 export type PracticeInstrument = FollowInstrumentKind;
@@ -38,13 +38,14 @@ export interface InstrumentPracticeData {
   readonly groups: readonly PracticeGroup[];
 }
 
-function createPracticeInstrument(key: KeyName, midis: readonly number[], extendedFrom = Infinity): InstrumentPracticeData {
+function createPracticeInstrument(key: KeyName, midis: readonly number[], extendedFrom = Infinity, offset = 0): InstrumentPracticeData {
   const notes = midis.map(midi => ({
     midi,
     notation: key === 'G' && (midi - 70) % 12 === 0
       ? { ...followNotation(midi, key), pitch: 3, accidental: 'flat' as const }
       : followNotation(midi, key),
   }));
+  for (const n of notes) n.notation.octave -= offset;
   const groups: (Omit<PracticeGroup, 'notes'> & { notes: FollowPitch[] })[] = [];
   for (const note of notes) {
     const extended = note.midi >= extendedFrom;
@@ -60,8 +61,8 @@ function createPracticeInstrument(key: KeyName, midis: readonly number[], extend
 }
 
 /** 单独查看指法时按八度分组，复用练习音的调号与降音拼写规则。 */
-export function createPreviewGroups(key: KeyName, midis: readonly number[]): readonly PracticeGroup[] {
-  return createPracticeInstrument(key, midis).groups;
+export function createPreviewGroups(key: KeyName, midis: readonly number[], offset = 0): readonly PracticeGroup[] {
+  return createPracticeInstrument(key, midis, Infinity, offset).groups;
 }
 
 const XIAO_PRACTICE_NOTES = Array.from(
@@ -74,12 +75,12 @@ export const WHISTLE_PRACTICE_NOTES = Array.from(
   (_, index) => WHISTLE_PRACTICE_MIN_MIDI + index,
 );
 
-function createTuningPractice(id: FollowTuningId): InstrumentPracticeData {
+export function createTuningPractice(id: FollowTuningId, offset = 0): InstrumentPracticeData {
   const { instrument, key } = getFollowTuning(id);
-  if (instrument === 'harmonica') return createPracticeInstrument(key, HARMONICA_PRACTICE_NOTES);
-  if (instrument === 'xiao') return createPracticeInstrument(key, XIAO_PRACTICE_NOTES, XIAO_EXTENDED_PRACTICE_MIDI);
-  if (instrument === 'whistle') return createPracticeInstrument(key, WHISTLE_PRACTICE_NOTES);
-  return createPracticeInstrument(key, DIZI_PRACTICE_NOTES);
+  if (instrument === 'harmonica') return createPracticeInstrument(key, [...NATURAL_NOTES].sort((a,b)=>a-b), Infinity, offset);
+  if (instrument === 'xiao') return createPracticeInstrument(key, XIAO_PRACTICE_NOTES, XIAO_EXTENDED_PRACTICE_MIDI, offset);
+  if (instrument === 'whistle') return createPracticeInstrument(key, WHISTLE_PRACTICE_NOTES.map(n => n + 12 * offset), Infinity, offset);
+  return createPracticeInstrument(key, DIZI_PRACTICE_NOTES, Infinity, offset);
 }
 
 export const TUNING_PRACTICE: Record<FollowTuningId, InstrumentPracticeData> = {
@@ -131,7 +132,7 @@ export function getPracticeFeedback(midi: number, target: FollowPitch, key: KeyN
     octaveShift,
     notation: Number.isInteger(octaveDistance)
       ? { ...target.notation, octave: target.notation.octave + octaveDistance }
-      : followNotation(detectedMidi, key),
+      : followNotation(detectedMidi - 12 * (followNotation(target.midi, key).octave - target.notation.octave), key),
     status: octaveShift ? '错八度'
       : grade === 'wrong' ? '吹成了其他音'
       : grade === 'accurate' ? '音准'

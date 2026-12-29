@@ -1,3 +1,4 @@
+import { Problems } from '../components/Editor/Problems';
 import { Button } from '../components/ui/shadcn';
 import { useShallow } from 'zustand/react/shallow';
 import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
@@ -19,7 +20,8 @@ import { ShareCardButton } from '../components/ShareCard/ShareCardButton';
 import TopBar from '../components/Layout/TopBar';
 import TopBarActionButton from '../components/Layout/TopBarActionButton';
 import { beginProductTask, finishProductTask } from '../services/productAnalytics';
-import DirectoryPermissionHint from '../components/ui/DirectoryPermissionHint';
+import { FolderLock, FolderX, Check } from 'lucide-react';
+import Tooltip from '../components/ui/Tooltip';
 import LoadingDialog from '../components/ui/LoadingDialog';
 import LoadingState from '../components/ui/LoadingState';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -39,6 +41,10 @@ import {
   retryFilesystemSync, subscribeFilesystemSync, type FilesystemSyncState,
 } from '../services/myScores';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
+import Modal from '../components/ui/Modal';
+import { forkCommunityScore } from '../services/myScores';
+import { hasLocalCommunityChanges, isCommunitySubscriberLocked } from '../services/communityScoreLink';
+import { communityText as communityCopy } from '../communityScoresConfig';
 
 const Editor = lazy(() => import('../components/Editor/Editor'));
 const ImageImportModal = lazy(() => import('../components/ImageImport/ImageImportModal').then(module => ({ default: module.ImageImportModal })));
@@ -103,7 +109,9 @@ const EditorPage: React.FC = () => {
     view: 'read' | 'edit';
     animate: boolean;
   }>({ view: openEditor ? 'edit' : 'read', animate: false });
-  const { routeStatus, communityTags, communityTitle, handleRouteRetry } = useEditorScoreRoute();
+  const {
+    routeStatus, communityTags, communityTitle, communityNotice, handleRouteRetry, handleDetachCommunity,
+  } = useEditorScoreRoute(useStore.getState);
   const [mobileChromeVisible, setMobileChromeVisible] = useState(true);
   const [currentMeasure, setCurrentMeasure] = useState(0);
   const [followMode, setFollowMode] = useState<FollowMode>(loadFollowMode);
@@ -144,6 +152,9 @@ const EditorPage: React.FC = () => {
     setPlayDelay,
     lastSavedAt,
     saveAsNewScore,
+    myScores,
+    currentScoreId,
+    refreshMyScores,
     noteFontSize,
     hasCustomNoteFontSize,
     setNoteFontSize,
@@ -189,6 +200,9 @@ const EditorPage: React.FC = () => {
     setPlayDelay: state.setPlayDelay,
     lastSavedAt: state.lastSavedAt,
     saveAsNewScore: state.saveAsNewScore,
+    myScores: state.myScores,
+    currentScoreId: state.currentScoreId,
+    refreshMyScores: state.refreshMyScores,
     noteFontSize: state.noteFontSize,
     hasCustomNoteFontSize: state.hasCustomNoteFontSize,
     setNoteFontSize: state.setNoteFontSize,
@@ -200,15 +214,54 @@ const EditorPage: React.FC = () => {
     clearLoopSelection: state.clearLoopSelection,
   })));
 
-  const [isImageImportOpen, setIsImageImportOpen] = useState(false);
+  const [isImageImportOpen, setIsImageImportOpen] = useState<boolean | null>(null);
   const [pastedImage, setPastedImage] = useState<File | null>(null);
   const [importedImage, setImportedImage] = useState<{ url: string; name: string } | null>(null);
   const [importedImageCollapsed, setImportedImageCollapsed] = useState(false);
   const [isShareCardOpen, setIsShareCardOpen] = useState<boolean | null>(null);
+  const [isCommunityEditConfirmOpen, setIsCommunityEditConfirmOpen] = useState(false);
   const [isEditorFocused, setIsEditorFocused] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [zen, setZen] = useState(false);
+  const enterZen = () => {
+    setZen(true);
+    // 仅在用户点击时申请全屏。浏览器拒绝时仍可在窗口内读谱。
+    if (!document.fullscreenElement && document.fullscreenEnabled) {
+      void pageRef.current?.requestFullscreen?.().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    const syncFullscreen = () => {
+      if (!document.fullscreenElement) setZen(false);
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  useEffect(() => {
+    if (!zen) return;
+    focusPlaybackArea();
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setZen(false);
+    };
+    window.addEventListener('keydown', handleEscape, true);
+    const page = pageRef.current;
+    return () => {
+      window.removeEventListener('keydown', handleEscape, true);
+      if (page && document.fullscreenElement === page) {
+        void document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, [zen]);
+
   const [isPlaybackFocused, setIsPlaybackFocused] = useState(false);
   const [isWindowFocused, setIsWindowFocused] = useState(() => typeof document !== 'undefined' && document.hasFocus());
   const [isControlPinned] = useState(true);
+  const [problemRequest, setProblemRequest] = useState<{ error: (typeof parseErrors)[number] } | null>(null);
   const [isEditorPanelCollapsed, setIsEditorPanelCollapsed] = useState<boolean | null>(null);
   const [editorFocusRequest, setEditorFocusRequest] = useState(0);
   const pendingEntryFocusRef = useRef(true);
@@ -249,6 +302,41 @@ const EditorPage: React.FC = () => {
   const playButtonRef = useRef<HTMLButtonElement>(null);
   const recordingControlRef = useRef<RecordingControlHandle>(null);
   const pitchOverlay = getPitchOverlayStore();
+  const currentLocalScore = currentScoreId ? myScores.find(item => item.id === currentScoreId) ?? null : null;
+  const communityLink = currentLocalScore?.community ?? null;
+  const communityReadOnly = isCommunitySubscriberLocked(currentLocalScore);
+  const communityStatusText = communityLink
+    ? communityLink.role === 'owner'
+      ? communityCopy.communityOwnerStatus(
+        communityLink.version,
+        hasLocalCommunityChanges({ ...currentLocalScore!, source }),
+      )
+      : communityLink.role === 'subscriber'
+        ? communityCopy.communityUpdatedStatus(communityLink.shortId, communityLink.version)
+        : communityCopy.communityForkStatus(communityLink.shortId, communityLink.version)
+    : null;
+  const communityLineageText = communityLink?.parent
+    ? communityCopy.communityLineageLabel(null, communityLink.parent.shortId, communityLink.parent.version)
+    : null;
+  const requestCommunityEditConfirm = () => {
+    if (communityReadOnly) {
+      stop();
+      setIsCommunityEditConfirmOpen(true);
+      return true;
+    }
+    return false;
+  };
+  const handleConfirmCommunityEdit = () => {
+    if (!currentScoreId) return;
+    stop();
+    const forked = forkCommunityScore(currentScoreId);
+    if (!forked) return;
+    useStore.getState().setCommunityPracticeScoreId(null);
+    refreshMyScores();
+    setIsCommunityEditConfirmOpen(false);
+    if (isMobile) setMobileView({ view: 'edit', animate: true });
+    else setEditorFocusRequest(request => request + 1);
+  };
   // 供全局 paste 监听判断识图弹窗是否已打开，避免重复接管粘贴。
   const imageImportOpenRef = useRef(isImageImportOpen);
   imageImportOpenRef.current = isImageImportOpen;
@@ -262,12 +350,16 @@ const EditorPage: React.FC = () => {
       const file = clipboardImageFile(event.clipboardData);
       if (!file) return;
       event.preventDefault();
+      if (communityReadOnly) {
+        setIsCommunityEditConfirmOpen(true);
+        return;
+      }
       setPastedImage(file);
       setIsImageImportOpen(true);
     };
     window.addEventListener('paste', handlePaste);
     return () => window.removeEventListener('paste', handlePaste);
-  }, []);
+  }, [communityReadOnly]);
 
   // 识别原图只在本次编辑会话里保留，替换或离开页面时释放。
   useEffect(() => () => {
@@ -283,7 +375,7 @@ const EditorPage: React.FC = () => {
   useEffect(() => {
     setBrowseMeasure(null);
     setSheetLocate(null);
-    setIsImageImportOpen(false);
+    setIsImageImportOpen(null);
     setPastedImage(null);
   }, [location.pathname]);
 
@@ -357,14 +449,14 @@ const EditorPage: React.FC = () => {
 
   // 演奏时顶栏 3 秒后淡出，点按谱面可再次显示。
   useEffect(() => {
-    if (!isMobile || mobileView !== 'read' || playbackStatus !== 'playing') {
+    if (zen || !isMobile || mobileView !== 'read' || playbackStatus !== 'playing') {
       setMobileChromeVisible(true);
       return;
     }
     if (!mobileChromeVisible) return;
     const timer = window.setTimeout(() => setMobileChromeVisible(false), 3000);
     return () => window.clearTimeout(timer);
-  }, [isMobile, mobileView, playbackStatus, mobileChromeVisible]);
+  }, [isMobile, mobileView, playbackStatus, mobileChromeVisible, zen]);
 
   useWakeLock(isMobile && mobileView === 'read' && playbackStatus === 'playing');
 
@@ -501,6 +593,7 @@ const EditorPage: React.FC = () => {
   };
 
   const handleImageImportOpen = () => {
+    if (requestCommunityEditConfirm()) return;
     setPastedImage(null);
     setIsImageImportOpen(true);
   };
@@ -511,11 +604,13 @@ const EditorPage: React.FC = () => {
   };
 
   const editorContent = (
-    <Suspense fallback={<LoadingState label="正在加载编辑器…" />}>
+    <Suspense fallback={<LoadingState />}>
       <Editor
         value={source}
         onChange={setSource}
+        readOnly={communityReadOnly}
         parseErrors={parseErrors}
+        problemRequest={problemRequest}
         isAutoSaving={isAutoSaving}
         lastSavedAt={lastSavedAt}
         saveBlocked={saveStatus === 'duplicate'}
@@ -542,7 +637,7 @@ const EditorPage: React.FC = () => {
       {score ? (
         <>
           {/* 错误提示条 */}
-          {parseErrors.length > 0 && (
+          {!zen && isMobile && parseErrors.length > 0 && (
             <div className="space-y-1 border-l-4 border-error bg-error/10 px-4 py-3">
               {parseErrors.map((err, i) => (
                 <div key={i} className="text-sm text-error">
@@ -561,9 +656,9 @@ const EditorPage: React.FC = () => {
                   {...notes}
                   noteFontSize={jianpuNoteFontSize}
                   scrollToMeasure={sheetLocate?.measure ?? sync.scrollToMeasure}
-                  selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
-                  onSourceRangeSelect={isMobile ? undefined : sync.handleSourceRangeSelect}
-                  onClearSourceRange={isMobile ? undefined : sync.clearSourceRange}
+                  selectedSourceRange={isMobile || zen ? undefined : sync.selectedSourceRange}
+                  onSourceRangeSelect={isMobile || zen ? undefined : sync.handleSourceRangeSelect}
+                  onClearSourceRange={isMobile || zen ? undefined : sync.clearSourceRange}
                   onScrollMeasure={handlePreviewScroll}
                   onVisibleMeasureChange={handleVisibleMeasureChange}
                   onPlaybackMeasureChange={isMobile ? setCurrentMeasure : undefined}
@@ -616,9 +711,9 @@ const EditorPage: React.FC = () => {
                         {...notes}
                         noteFontSize={noteFontSize}
                         scrollToMeasure={sheetLocate?.measure ?? sync.scrollToMeasure}
-                        selectedSourceRange={isMobile ? undefined : sync.selectedSourceRange}
-                        onSourceRangeSelect={isMobile ? undefined : sync.handleSourceRangeSelect}
-                        onClearSourceRange={isMobile ? undefined : sync.clearSourceRange}
+                        selectedSourceRange={isMobile || zen ? undefined : sync.selectedSourceRange}
+                        onSourceRangeSelect={isMobile || zen ? undefined : sync.handleSourceRangeSelect}
+                        onClearSourceRange={isMobile || zen ? undefined : sync.clearSourceRange}
                         onScrollMeasure={handlePreviewScroll}
                         onVisibleMeasureChange={handleVisibleMeasureChange}
                         onPlaybackMeasureChange={isMobile ? setCurrentMeasure : undefined}
@@ -664,7 +759,7 @@ const EditorPage: React.FC = () => {
                   {STAFF_SHEET_COPY.loadingNotice}
                 </div>
               )}
-              {isStaffSheet && staffFailed && (
+              {!zen && isStaffSheet && staffFailed && (
                 <div
                   className="absolute inset-x-3 top-3 z-10 flex items-center justify-between gap-3 rounded-lg border border-divider bg-warning-soft px-3 py-2 text-xs text-warning shadow-sm"
                   role="alert"
@@ -684,7 +779,7 @@ const EditorPage: React.FC = () => {
         </>
       ) : (
         <div className="flex h-full items-center justify-center text-played">
-          {parseErrors.length > 0 ? (
+          {!zen && isMobile && parseErrors.length > 0 ? (
             <div className="space-y-2">
               {parseErrors.map((err, i) => (
                 <div key={i} className="text-sm text-error">
@@ -727,6 +822,23 @@ const EditorPage: React.FC = () => {
       {draftDownload}
     </span>
   );
+  const backupWarning = filesystemSync.status === 'error' && (
+    <span role="status" className="inline-flex shrink-0 items-center rounded-full bg-warning-soft text-xs text-warning">
+      <Tooltip placement="bottom" content={filesystemSync.permissionDenied
+        ? '浏览器需要重新获得文件夹访问权限。也可以在「我的谱子」中更改存储位置。'
+        : filesystemSync.error || '本地文件夹备份失败，请重试。'}>
+        <Button variant="unstyled" size={null} type="button"
+          className="inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 hover:brightness-90 focus-visible:ring-2 focus-visible:ring-focus"
+          onClick={() => void (filesystemSync.permissionDenied ? reauthorizeFilesystemSync() : retryFilesystemSync())}>
+          {filesystemSync.permissionDenied ? <FolderLock size={14} aria-hidden /> : <FolderX size={14} aria-hidden />}
+          <span>{filesystemSync.permissionDenied ? '文件夹待授权' : '文件夹备份失败'}</span>
+          <span className="border-l border-current/25 pl-1.5 font-semibold underline-offset-2 hover:underline">
+            {filesystemSync.permissionDenied ? '重新授权' : '重试'}
+          </span>
+        </Button>
+      </Tooltip>
+    </span>
+  );
   const handleReturnToReading = () => setMobileView({ view: 'read', animate: true });
   const mobilePanelClassName = `min-h-0 flex-1 overflow-hidden${animateMobileView ? ' hh-score-view-enter' : ''}`;
 
@@ -736,7 +848,7 @@ const EditorPage: React.FC = () => {
         <TopBar warm backTo="/" backLabel="我的谱子" />
         <main className="flex flex-1 items-center justify-center px-4">
           {routeStatus.phase === 'loading' ? (
-            <LoadingState label={scoreRouteText.loading} />
+            <LoadingState />
           ) : (
             <section role="alert" className="w-full max-w-sm rounded-lg border border-divider bg-score-paper px-5 py-5 text-center">
               <p className="text-sm text-ink">{routeStatus.message}</p>
@@ -767,7 +879,7 @@ const EditorPage: React.FC = () => {
   }
 
   return (
-    <div className="editor-page flex h-dvh flex-col overflow-hidden bg-canvas">
+    <div ref={pageRef} data-zen={zen || undefined} className="editor-page flex h-dvh flex-col overflow-hidden bg-canvas">
       {/* 顶部栏 */}
       <TopBar
         warm
@@ -779,6 +891,7 @@ const EditorPage: React.FC = () => {
           <span className="flex flex-wrap items-center gap-2 text-sm text-played">
             编辑简谱
             {saveErrorStatus}
+            {backupWarning}
           </span>
         ) : (
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -802,31 +915,17 @@ const EditorPage: React.FC = () => {
               <span className="text-xs text-secondary animate-pulse">保存中…</span>
             )}
             {saveStatus === 'saved' && !isAutoSaving && (
-              <span className="text-xs text-success">已保存</span>
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs text-success">
+                <Check size={13} aria-hidden />{filesystemSync.status === 'error' ? '浏览器已保存' : '已保存'}
+              </span>
             )}
             {saveErrorStatus}
             {filesystemSync.status === 'saving' && (
-              <span className="text-xs text-secondary">本地文件夹备份中…</span>
+              <span className="text-xs text-secondary">文件夹备份中…</span>
             )}
-            {filesystemSync.status === 'error' && filesystemSync.error && (
-              <span className="text-xs text-error" role="status">
-                {filesystemSync.permissionDenied ? (
-                  <>
-                    本地文件夹备份失败：<DirectoryPermissionHint
-                      message={filesystemSync.error}
-                      onReauthorize={() => void reauthorizeFilesystemSync()}
-                    />
-                  </>
-                ) : (
-                  <>
-                    本地文件夹备份失败：{filesystemSync.error}{' '}
-                    <Button variant="unstyled" size={null} onClick={() => void retryFilesystemSync()} className="underline hover:no-underline">重试</Button>
-                  </>
-                )}
-              </span>
-            )}
+            {backupWarning}
             {filesystemSync.status === 'saved' && (
-              <span className="text-xs text-success">本地文件夹备份已同步</span>
+              <span className="text-xs text-success">文件夹已同步</span>
             )}
           </span>
         )}
@@ -839,6 +938,7 @@ const EditorPage: React.FC = () => {
                 tip="编辑简谱源码"
                 onClick={() => {
                   stop();
+                  if (requestCommunityEditConfirm()) return;
                   setMobileView({ view: 'edit', animate: true });
                 }}
               />
@@ -867,11 +967,45 @@ const EditorPage: React.FC = () => {
         }
       />
 
+      {(communityLink || communityNotice) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-divider bg-score-paper px-3 py-1.5 text-xs text-secondary sm:px-4">
+          {communityStatusText && (
+            <span data-community-link-status="" className="min-w-0 break-words text-ink">
+              {communityStatusText}
+              {communityLineageText && <span className="text-secondary"> · {communityLineageText}</span>}
+            </span>
+          )}
+          {communityNotice && (
+            <span role="status" className={communityNotice.kind === 'updated' ? 'text-success' : 'text-warning'}>
+              {communityNotice.message}
+            </span>
+          )}
+          {communityNotice?.kind === 'removed' && (
+            <Button variant="unstyled" size={null}
+              type="button"
+              onClick={handleDetachCommunity}
+              className="rounded border border-divider px-2 py-0.5 text-xs font-medium text-link transition-colors hover:bg-selection"
+            >
+              {communityCopy.communityRemovedDetach}
+            </Button>
+          )}
+          {communityReadOnly && (
+            <Button variant="outline" size="sm"
+              type="button"
+              onClick={() => requestCommunityEditConfirm()}
+              className="ml-auto"
+            >
+              {communityCopy.editConfirmContinue}
+            </Button>
+          )}
+        </div>
+      )}
+
       {/* 主内容区 */}
       <main className={`flex flex-1 flex-col overflow-hidden ${
-        isMobile && mobileView === 'edit'
-          ? ''
-          : 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-24'
+        !zen && isMobile && mobileView === 'read'
+          ? 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-24'
+          : ''
       }`}>
         {isMobile ? (
           mobileView === 'edit' ? (
@@ -879,38 +1013,44 @@ const EditorPage: React.FC = () => {
           ) : (
             <div
               key="read"
-              className={`${mobilePanelClassName} px-2 py-1`}
+              className={zen ? mobilePanelClassName : `${mobilePanelClassName} px-2 py-1`}
               onClick={(event) => {
                 const target = event.target;
                 // 小节/音符在循环模式下是按钮，点它们只设置循环，不切换顶栏。
                 if (target instanceof Element && target.closest('[role="button"]')) return;
-                setMobileChromeVisible(visible => !visible);
+                if (zen) setZen(false);
+                else setMobileChromeVisible(visible => !visible);
               }}
             >
               {scoreContent}
             </div>
           )
         ) : (
-          <div className="flex-1 overflow-hidden">
-            <ResizablePanels
-              defaultExpanded={openEditor}
-              left={editorContent}
-              right={scoreContent}
-              focusedPanel={focusedPanel}
-              onCollapsedChange={setIsEditorPanelCollapsed}
-              animateSwitch
-              collapseAt={225}
-              warm
-              minLeftWidth={300}
-              minRightWidth={300}
-              defaultLeftWidth={35}
-            />
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="min-h-0 flex-1">
+              <ResizablePanels
+                expandRequest={problemRequest}
+                defaultExpanded={openEditor}
+                left={editorContent}
+                right={scoreContent}
+                focusedPanel={focusedPanel}
+                onCollapsedChange={setIsEditorPanelCollapsed}
+                animateSwitch
+                collapseAt={150}
+                warm
+                minLeftWidth={300}
+                minRightWidth={300}
+                defaultLeftWidth={35}
+              />
+            </div>
+            <Problems key={currentScoreId ?? location.pathname} errors={parseErrors} onLocate={error => setProblemRequest({ error })} />
           </div>
         )}
 
         {/* 播放控制栏 */}
         {(!isMobile || mobileView === 'read') && (
           <PlayerBar
+            onEnterZen={enterZen}
             instrumentId={instrumentId}
             instrumentProgress={isUsingFallbackInstrument ? null : instrumentProgress}
             isUsingFallbackInstrument={isUsingFallbackInstrument}
@@ -968,10 +1108,10 @@ const EditorPage: React.FC = () => {
 
 
       {/* 图片导入模态框 */}
-      {isImageImportOpen && (
-        <Suspense fallback={<LoadingDialog onClose={handleImageImportClose} />}>
+      {isImageImportOpen !== null && (
+        <Suspense fallback={isImageImportOpen && <LoadingDialog onClose={handleImageImportClose} />}>
           <ImageImportModal
-            isOpen
+            isOpen={isImageImportOpen}
             onClose={handleImageImportClose}
             initialFile={pastedImage}
             onApplied={handleImageApplied}
@@ -980,7 +1120,7 @@ const EditorPage: React.FC = () => {
       )}
 
       {/* 识别原图浮窗：可拖动、缩放、折叠，方便对照校谱 */}
-      {importedImage && (
+      {!zen && importedImage && (
         <FloatingScoreImage
           url={importedImage.url}
           name={importedImage.name}
@@ -989,6 +1129,34 @@ const EditorPage: React.FC = () => {
           onClose={() => setImportedImage(null)}
         />
       )}
+
+      <Modal
+        open={isCommunityEditConfirmOpen}
+        onClose={() => setIsCommunityEditConfirmOpen(false)}
+        labelledBy="community-edit-confirm-title"
+        className="max-w-sm"
+      >
+        <div className="space-y-4 p-5">
+          <h3 id="community-edit-confirm-title" className="text-base font-semibold text-ink">
+            {communityCopy.editConfirmTitle}
+          </h3>
+          <p className="text-sm leading-6 text-secondary">{communityCopy.editConfirmBody}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" size="sm"
+              type="button"
+              onClick={() => setIsCommunityEditConfirmOpen(false)}
+            >
+              {communityCopy.editConfirmCancel}
+            </Button>
+            <Button variant="default" size="sm"
+              type="button"
+              onClick={handleConfirmCommunityEdit}
+            >
+              {communityCopy.editConfirmContinue}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* 分享卡 */}
       {score && isShareCardOpen !== null && (

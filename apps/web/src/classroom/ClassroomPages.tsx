@@ -347,7 +347,7 @@ export const ClassroomHarmonicaPage: React.FC = () => (
         <li><strong>孔位：</strong>从低音到高音排列第 1 到第 12 孔，先找第 5 孔作为入门基准。</li>
       </ul>
       <div className="classroom-diagram-card">
-        <HarmonicaDiagram note={null} playing={false} />
+        <HarmonicaDiagram chromatic note={null} playing={false} />
       </div>
     </section>
 

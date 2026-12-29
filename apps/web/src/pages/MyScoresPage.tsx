@@ -1,3 +1,4 @@
+import { AnimatePresence } from 'motion/react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/Tabs';
 import { Button, Input } from '../components/ui/shadcn';
 import React, { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
@@ -11,13 +12,12 @@ import { ScoreLibrarySaveModal } from '../components/ScoreLibrarySave';
 import TopBar from '../components/Layout/TopBar';
 import ButtonTip from '../components/ui/ButtonTip';
 import Tooltip from '../components/ui/Tooltip';
-import DirectoryPermissionHint from '../components/ui/DirectoryPermissionHint';
+import { FolderOpen, HardDrive, TriangleAlert, X } from 'lucide-react';
 import LoadingDialog from '../components/ui/LoadingDialog';
 import Modal from '../components/ui/Modal';
 import PracticeTrend from '../components/MyScores/PracticeTrend';
 import MyScoresPracticePanel from '../components/MyScores/MyScoresPracticePanel';
 import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from '../components/CommunityScores/CommunityScoreSkeleton';
-import SiteViewCount from '../components/SiteViews/SiteViewCount';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
 import { buildPracticeHeatmap, clearPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
@@ -31,7 +31,8 @@ import { usePersonalPracticeState } from '../hooks/usePersonalPracticeState';
 import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
 import { searchScoreCatalog } from '../services/scoreCatalogSearch';
 import type { MyScore } from '../services/myScores';
-import { COMMUNITY_TAB_ID, communityText, shouldShowCommunityPracticeCalendar } from '../communityScoresConfig';
+import { COMMUNITY_TAB_ID, communityText } from '../communityScoresConfig';
+import { hasLocalCommunityChanges } from '../services/communityScoreLink';
 import { communityConfigured, countCommunityScores } from '../services/communityScores';
 import { communityScorePath, libraryScorePath, myScorePath, scoreNewPath } from '../services/scoreRoutes';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
@@ -94,6 +95,7 @@ const MyScoresPage: React.FC = () => {
   })));
 
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [includeRecordings, setIncludeRecordings] = useState(false);
   const [deleteRecordingCount, setDeleteRecordingCount] = useState<number | null>(null);
   const [isCountingRecordings, setIsCountingRecordings] = useState(false);
   const deleteCountRequestRef = useRef(0);
@@ -197,6 +199,7 @@ const MyScoresPage: React.FC = () => {
   // ---- 放弃存储确认弹框 ----
   const [isAbandonDialogOpen, setIsAbandonDialogOpen] = useState(false);
   const [abandonInput, setAbandonInput] = useState('');
+  const [abandonError, setAbandonError] = useState(false);
   const [isAbandoning, setIsAbandoning] = useState(false);
 
   // 路由提示只读取一次，并清除历史状态，刷新后不再重复出现。
@@ -309,8 +312,10 @@ const MyScoresPage: React.FC = () => {
   }, []);
 
   // ---- 删除 ----
+  const deleteTarget = deleteConfirmId ? myScores.find(score => score.id === deleteConfirmId) : null;
   const handleDeleteClick = useCallback((id: string) => {
     const request = ++deleteCountRequestRef.current;
+    setIncludeRecordings(false);
     setDeleteConfirmId(id);
     setDeleteRecordingCount(null);
     setIsCountingRecordings(true);
@@ -321,7 +326,7 @@ const MyScoresPage: React.FC = () => {
       })
       .catch(() => {
         if (request !== deleteCountRequestRef.current) return;
-        setDeleteRecordingCount(0);
+        setDeleteRecordingCount(null);
       })
       .finally(() => {
         if (request === deleteCountRequestRef.current) setIsCountingRecordings(false);
@@ -488,7 +493,7 @@ const MyScoresPage: React.FC = () => {
 
   // ---- 放弃存储 ----
   const handleAbandonStorage = useCallback(async () => {
-    if (abandonInput !== 'DELETE') return;
+    if (isAbandoning || abandonInput !== 'DELETE') return;
     setIsAbandoning(true);
     try {
       await abandonStorage();
@@ -503,11 +508,11 @@ const MyScoresPage: React.FC = () => {
       setAbandonInput('');
       refreshMyScores();
     } catch {
-      setStorageError('放弃存储失败，请重试');
+      setAbandonError(true);
     } finally {
       setIsAbandoning(false);
     }
-  }, [abandonInput, refreshMyScores]);
+  }, [abandonInput, isAbandoning, refreshMyScores]);
 
   const handleLoadLibraryScore = useCallback((categoryId: string, scoreId: string) => {
     navigate(libraryScorePath(categoryId, scoreId));
@@ -572,7 +577,7 @@ const MyScoresPage: React.FC = () => {
                   <Button variant="unstyled" size={null}
                     type="button"
                     onClick={() => navigate('/help')}
-                    className="rounded-lg border border-divider bg-control px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-link/40 hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                    className="rounded-md border border-divider bg-control px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-link/40 hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
                   >
                     看帮助
                   </Button>
@@ -754,8 +759,7 @@ const MyScoresPage: React.FC = () => {
             >
               {!isSearching && libraryTab === COMMUNITY_TAB_ID && (
                 <Suspense fallback={(
-                  <div>
-                    <span className="sr-only" role="status">{communityText.loading}</span>
+                  <div role="status" aria-label={communityText.loading} aria-busy="true">
                     <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
                       {Array.from({ length: COMMUNITY_SKELETON_COUNT }, (_, index) => (
                         <CommunityScoreSkeletonItem key={index} index={index} />
@@ -781,7 +785,7 @@ const MyScoresPage: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                 <div className="flex flex-wrap items-center gap-2">
                   {myScores.length > 0 && (
-                    <span className="pl-4 text-xs text-secondary">
+                    <span className="text-xs text-secondary">
                       共 {myScores.length} 首
                     </span>
                   )}
@@ -799,42 +803,29 @@ const MyScoresPage: React.FC = () => {
                     导入曲谱
                   </ButtonTip>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Tooltip
-                    placement="bottom"
-                    content={
-                      storageLocation.type === 'localStorage'
-                        ? '数据存储在浏览器 localStorage 中'
-                        : `已同步至本地目录「${storageLocation.directoryName}」（受浏览器安全限制，仅可显示目录名，不含完整路径）`
-                    }
-                  >
-                    <span className="text-xs text-secondary select-none hidden sm:inline">
+                <div className="flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-divider bg-paper py-1 pl-3 pr-2 text-xs">
+                  <Tooltip placement="bottom" content={storageLocation.type === 'localStorage'
+                    ? '曲谱保存在当前浏览器中'
+                    : '存储位置：本地文件夹「' + storageLocation.directoryName + '」'}>
+                    <span className="inline-flex min-w-0 items-center gap-1.5 text-secondary">
                       {storageLocation.type === 'localStorage'
-                        ? '浏览器缓存(默认)'
-                        : <>
-                          📁 {storageLocation.directoryName}
-                          <ButtonTip
-                            tipContent="删除所有本地存储内容并清空存储设置（不可恢复）"
-                            position="top"
-                            onClick={() => { setIsAbandonDialogOpen(true); setAbandonInput(''); }}
-                            variant="ghost"
-                            size="sm"
-                            className="ml-2 text-secondary hover:text-secondary"
-                          >×</ButtonTip></>
-                        }
+                        ? <><HardDrive size={15} aria-hidden />浏览器存储</>
+                        : <><FolderOpen size={15} className="shrink-0" aria-hidden />
+                          <span className="max-w-[min(9rem,28vw)] truncate">{storageLocation.directoryName}</span></>}
                     </span>
                   </Tooltip>
-                  <ButtonTip
-                    tipContent="更改数据存储位置（需要 Chrome / Edge 86+ 支持）"
-                    position="top"
-                    onClick={handleChangeStorage}
-                    disabled={isChangingStorage}
-                    variant="nude"
-                    size="sm"
-                    className="text-xs text-secondary hover:text-link transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-                  >
+                  <span aria-hidden className="h-4 w-px shrink-0 bg-divider" />
+                  <Button variant="unstyled" size={null} type="button" onClick={handleChangeStorage} disabled={isChangingStorage}
+                    className="min-h-6 shrink-0 rounded px-1 font-medium text-link hover:bg-selection disabled:opacity-50">
                     {isChangingStorage ? '选择中…' : '更改存储位置'}
-                  </ButtonTip>
+                  </Button>
+                  {storageLocation.type !== 'localStorage' && (
+                    <Button variant="unstyled" size={null} type="button" disabled={isChangingStorage}
+                      onClick={() => { setIsAbandonDialogOpen(true); setAbandonInput(''); setAbandonError(false); }}
+                      className="min-h-6 shrink-0 rounded px-1 text-secondary hover:bg-error-soft hover:text-error">
+                      放弃存储
+                    </Button>
+                  )}
                 </div>
               </div>
               {backupMessage && <p className="mb-3 text-xs text-secondary" role="status">{backupMessage}</p>}
@@ -852,26 +843,23 @@ const MyScoresPage: React.FC = () => {
                 </div>
               )}
               {storageError && (
-                <div className="mb-3 px-3 py-2 text-xs text-warning bg-warning-soft border border-divider rounded-lg flex items-start gap-2">
-                  <span className="flex-shrink-0 mt-0.5">⚠️</span>
-                  <span>
-                    {directoryPermissionDenied ? (
-                      <DirectoryPermissionHint
-                        message={storageError}
-                        onReauthorize={() => void handleReauthorizeDirectory()}
-                      />
-                    ) : storageError}
+                <div className="mb-3 flex items-center gap-2 rounded-lg border border-divider bg-warning-soft py-2 pl-3 pr-2 text-xs leading-5 text-warning">
+                  <TriangleAlert size={16} className="shrink-0" aria-hidden />
+                  <span role="status" className="min-w-0 flex-1 break-words">
+                    {directoryPermissionDenied
+                      ? '需要文件夹访问权限才能继续备份。你也可以更改存储位置。'
+                      : storageError}
                   </span>
-                  <ButtonTip
-                    tipContent="关闭提示"
-                    position="left"
-                    onClick={() => setStorageError(null)}
-                    variant="ghost"
-                    className="ml-auto flex-shrink-0 text-warning hover:text-warning"
-                    aria-label="关闭"
-                  >
-                    ✕
-                  </ButtonTip>
+                  {directoryPermissionDenied && (
+                    <Button variant="unstyled" size={null} type="button" onClick={() => void handleReauthorizeDirectory()}
+                      className="shrink-0 rounded-md border border-current/30 px-2 py-1 font-medium hover:bg-paper/60">
+                      重新授权
+                    </Button>
+                  )}
+                  <Button variant="unstyled" size={null} type="button" aria-label="关闭提示" onClick={() => setStorageError(null)}
+                    className="grid size-7 shrink-0 place-items-center rounded-md hover:bg-paper/60">
+                    <X size={15} aria-hidden />
+                  </Button>
                 </div>
               )}
 
@@ -897,12 +885,19 @@ const MyScoresPage: React.FC = () => {
                 ) : <ul ref={listRef} className="space-y-2">
                   {visibleScores.map((score) => {
                     const isActive = score.id === currentScoreId;
-                    const isConfirmingDelete = deleteConfirmId === score.id;
                     const activity = activityMarkers.get(score.id) ?? null;
                     const practicedAt = score.lastPracticedAt ?? 0;
                     const practiceIsLatest = practicedAt > score.updatedAt;
                     const latestAt = practiceIsLatest ? practicedAt : score.updatedAt;
                     const milestone = formatScoreMilestone(score.practiceCount);
+                    const community = score.community;
+                    const communityStatus = community
+                      ? community.role === 'owner'
+                        ? communityText.communityOwnerStatus(community.version, hasLocalCommunityChanges(score))
+                        : community.role === 'subscriber'
+                          ? communityText.communityUpdatedStatus(community.shortId, community.version)
+                          : communityText.communityForkStatus(community.shortId, community.version)
+                      : null;
 
                     return (
                       <li
@@ -949,6 +944,11 @@ const MyScoresPage: React.FC = () => {
                             <p className="mt-0.5 text-xs text-secondary">
                               {practiceIsLatest ? '练习于' : '更新于'} {formatTime(latestAt)}
                             </p>
+                            {communityStatus && (
+                              <p data-community-local-status="" className="mt-0.5 text-[11px] leading-4 text-secondary">
+                                {communityStatus}
+                              </p>
+                            )}
                           </div>
                         </div>
 
@@ -967,92 +967,16 @@ const MyScoresPage: React.FC = () => {
                               存入曲谱库
                             </ButtonTip>
                           )}
-                          {isConfirmingDelete ? (
-                            isCountingRecordings ? (
-                              <>
-                                <span className="w-full text-right text-xs text-secondary sm:mr-1 sm:w-auto">
-                                  正在检查录音…
-                                </span>
-                                <ButtonTip
-                                  tipContent="取消删除"
-                                  position="top"
-                                  onClick={resetDeletePrompt}
-                                  variant="secondary"
-                                  size="sm"
-                                >
-                                  取消
-                                </ButtonTip>
-                              </>
-                            ) : deleteRecordingCount && deleteRecordingCount > 0 ? (
-                              <>
-                                <span className="w-full text-right text-xs leading-5 text-error sm:mr-1 sm:w-auto">
-                                  这首谱子有 {deleteRecordingCount} 条录音，是否一起删除？
-                                </span>
-                                <ButtonTip
-                                  tipContent="删除曲谱，并删除它的全部录音"
-                                  position="top"
-                                  onClick={() => handleDeleteConfirm(score.id, true)}
-                                  variant="danger"
-                                  size="sm"
-                                >
-                                  一起删除
-                                </ButtonTip>
-                                <ButtonTip
-                                  tipContent="只删除曲谱，录音保留在右上角「我的练习」中"
-                                  position="top"
-                                  onClick={() => handleDeleteConfirm(score.id, false)}
-                                  variant="secondary"
-                                  size="sm"
-                                >
-                                  保留录音
-                                </ButtonTip>
-                                <ButtonTip
-                                  tipContent="取消删除"
-                                  position="top"
-                                  onClick={resetDeletePrompt}
-                                  variant="ghost"
-                                  size="sm"
-                                >
-                                  取消
-                                </ButtonTip>
-                              </>
-                            ) : (
-                              <>
-                                <span className="w-full text-right text-xs text-error sm:mr-1 sm:w-auto">
-                                  确认删除？
-                                </span>
-                                <ButtonTip
-                                  tipContent="确认删除"
-                                  position="top"
-                                  onClick={() => handleDeleteConfirm(score.id, true)}
-                                  variant="danger"
-                                  size="sm"
-                                >
-                                  删除
-                                </ButtonTip>
-                                <ButtonTip
-                                  tipContent="取消删除"
-                                  position="top"
-                                  onClick={resetDeletePrompt}
-                                  variant="secondary"
-                                  size="sm"
-                                >
-                                  取消
-                                </ButtonTip>
-                              </>
-                            )
-                          ) : (
-                            <ButtonTip
-                              tipContent="删除"
-                              position="top"
-                              onClick={() => handleDeleteClick(score.id)}
-                              variant="ghost"
-                              size="sm"
-                              className="text-secondary border border-divider hover:border-divider hover:bg-error-soft hover:text-error"
-                            >
-                              删除
-                            </ButtonTip>
-                          )}
+                          <ButtonTip
+                            tipContent="删除"
+                            position="top"
+                            onClick={() => handleDeleteClick(score.id)}
+                            variant="ghost"
+                            size="sm"
+                            className="text-secondary border border-divider hover:border-divider hover:bg-error-soft hover:text-error"
+                          >
+                            删除
+                          </ButtonTip>
                         </div>
                       </li>
                     );
@@ -1078,9 +1002,6 @@ const MyScoresPage: React.FC = () => {
               onRetryPersonal={() => { void import('../services/practicePersonal').then(module => module.syncPersonalPracticeNow()).catch(() => undefined); }}
               communityRefreshKey={communityPracticeRefreshKey}
             />
-
-            {/* 站点累计浏览：只在社区分享分类下展示，接口失败时只保留占位 */}
-            {shouldShowCommunityPracticeCalendar(libraryTab, isSearching) && <SiteViewCount />}
           </div>
         </div>
       </main>
@@ -1092,100 +1013,129 @@ const MyScoresPage: React.FC = () => {
         </p>
       </footer> */}
 
+      <Modal open={!!deleteTarget} onClose={resetDeletePrompt} labelledBy="delete-score-title"
+        describedBy="delete-score-desc" className="max-w-sm">
+        {deleteTarget && <div className="overflow-y-auto p-5">
+          <h3 id="delete-score-title" className="text-lg font-semibold">删除这首曲谱？</h3>
+          <p className="mt-3 break-words text-sm font-medium">《{deleteTarget.title || '未命名曲谱'}》</p>
+          <p id="delete-score-desc" role="status" className="mt-2 text-sm leading-6 text-secondary">
+            {isCountingRecordings ? '正在检查录音…'
+              : deleteRecordingCount === null ? '未能读取录音数量。仅删除曲谱，保留所有录音。'
+              : deleteRecordingCount === 0 ? '曲谱删除后无法恢复。'
+              : includeRecordings ? '曲谱和录音删除后均无法恢复。'
+              : '曲谱删除后无法恢复。录音仍可在「我的练习」中查看。'}
+          </p>
+          {!!deleteRecordingCount && !isCountingRecordings && (
+            <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" checked={includeRecordings}
+                onChange={event => setIncludeRecordings(event.target.checked)} />
+              同时删除 {deleteRecordingCount} 条录音
+            </label>
+          )}
+          <div className="mt-5 flex justify-end gap-2">
+            <Button type="button" variant="outline" data-modal-autofocus onClick={resetDeletePrompt}>取消</Button>
+            <Button type="button" variant="destructive" className="danger-action" disabled={isCountingRecordings}
+              onClick={() => handleDeleteConfirm(deleteTarget.id, includeRecordings && !!deleteRecordingCount)}>
+              {includeRecordings ? '删除曲谱和录音' : '删除曲谱'}
+            </Button>
+          </div>
+        </div>}
+      </Modal>
+
       {/* 放弃存储确认弹框 */}
       <Modal
         open={isAbandonDialogOpen}
-        onClose={() => { setIsAbandonDialogOpen(false); setAbandonInput(''); }}
-        onConfirm={() => void handleAbandonStorage()}
+        onClose={() => { if (!isAbandoning) { setIsAbandonDialogOpen(false); setAbandonInput(''); } }}
         labelledBy="abandon-storage-title"
-        className="max-w-sm"
+        describedBy="abandon-storage-desc"
+        className="max-w-md"
       >
-          <div className="overflow-y-auto space-y-4 p-6">
-            <div className="flex items-start gap-3">
-              <span className="text-2xl">⚠️</span>
-              <div>
-                <h3 id="abandon-storage-title" className="font-semibold text-ink">放弃存储</h3>
-                <p className="text-sm text-secondary mt-1">
-                  此操作将<strong>删除本地目录中所有曲谱文件</strong>，并清除浏览器中的所有曲谱数据与存储设置。
-                  <br />此操作<strong>不可恢复</strong>。
-                </p>
-                {personalPractice.pendingCount > 0 && (
-                  <p role="alert" className="mt-2 rounded-md bg-warning-soft px-2.5 py-2 text-xs leading-5 text-error">
-                    还有 {personalPractice.pendingCount} 条个人练习记录尚未上传，放弃后这些待传记录将无法恢复；已同步的个人练习历史仍保留在云端。
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm text-secondary">
-                请输入 <span className="font-mono font-bold text-error">DELETE</span> 以确认：
-              </label>
-              <Input
-                data-modal-autofocus
-                type="text"
-                value={abandonInput}
-                onChange={(e) => setAbandonInput(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') void handleAbandonStorage(); }}
-                placeholder="DELETE"
-                className="w-full rounded-lg border border-divider bg-score-paper px-3 py-2 text-sm outline-none focus:border-error focus:ring-2 focus:ring-error"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-1">
-              <Button variant="unstyled" size={null}
-                onClick={() => { setIsAbandonDialogOpen(false); setAbandonInput(''); }}
-                className="rounded-lg border border-divider px-4 py-2 text-sm text-secondary transition-colors hover:bg-control"
-              >
-                取消
-              </Button>
-              <Button variant="destructive" size={null}
-                onClick={() => void handleAbandonStorage()}
-                disabled={abandonInput !== 'DELETE' || isAbandoning}
-                className="px-4 py-2 text-sm rounded-lg danger-action"
-              >
-                {isAbandoning ? '删除中…' : '确认放弃'}
-              </Button>
+        <form className="overflow-y-auto p-5 sm:p-6" onSubmit={event => {
+          event.preventDefault();
+          void handleAbandonStorage();
+        }}>
+          <h3 id="abandon-storage-title" className="text-lg font-semibold text-ink">放弃存储并删除本地数据？</h3>
+          <p id="abandon-storage-desc" className="mt-2 text-sm leading-6 text-secondary">
+            此操作无法撤销。请先备份需要保留的曲谱和录音。
+          </p>
+          <div className="my-4 space-y-3 rounded-lg bg-error-soft p-4 text-sm leading-5">
+            {storageLocation.type !== 'localStorage' && <div>
+              <p className="break-all font-semibold text-error">本地目录「{storageLocation.directoryName}」</p>
+              <p className="mt-1">删除应用登记的曲谱、练习记录文件和整个「录音」文件夹，包括其中的其他文件。</p>
+            </div>}
+            <div>
+              <p className="font-semibold text-error">当前浏览器</p>
+              <p className="mt-1">清除曲谱、录音、本地练习数据和存储设置。</p>
             </div>
           </div>
+          {personalPractice.pendingCount > 0 && (
+            <p role="alert" className="mb-4 text-sm text-error">
+              {personalPractice.pendingCount} 条未上传的练习记录将丢失，已同步的个人练习历史仍保留在云端。
+            </p>
+          )}
+          <label htmlFor="abandon-confirm" className="text-sm">输入 <strong className="font-mono tracking-wider">DELETE</strong> 确认删除</label>
+          <Input id="abandon-confirm" data-modal-autofocus type="text" autoComplete="off" spellCheck={false}
+            disabled={isAbandoning} value={abandonInput} onChange={event => setAbandonInput(event.target.value)}
+            placeholder="请输入大写字母" className="mt-2 w-full font-mono" />
+          {abandonError && !isAbandoning && <p role="alert" className="mt-2 text-sm text-error">放弃存储失败，请重试。</p>}
+          <div className="mt-5 flex justify-end gap-2">
+            <Button type="button" variant="outline" disabled={isAbandoning}
+              onClick={() => { setIsAbandonDialogOpen(false); setAbandonInput(''); }}>取消</Button>
+            <Button type="submit" variant="destructive" className="danger-action"
+              disabled={abandonInput !== 'DELETE' || isAbandoning}>
+              {isAbandoning ? '删除中…' : '删除本地数据'}
+            </Button>
+          </div>
+        </form>
       </Modal>
 
-      {isImportOpen && (
-        <Suspense fallback={<LoadingDialog onClose={() => setIsImportOpen(false)} />}>
-          <ScoreImportModal onClose={() => setIsImportOpen(false)} onImport={handleImportScore} />
-        </Suspense>
-      )}
+      <AnimatePresence>
+        {isImportOpen && (
+          <Suspense fallback={<LoadingDialog onClose={() => setIsImportOpen(false)} />}>
+            <ScoreImportModal onClose={() => setIsImportOpen(false)} onImport={handleImportScore} />
+          </Suspense>
+        )}
+      </AnimatePresence>
 
-      {librarySaveTarget && libraryCategories && (
-        <ScoreLibrarySaveModal
-          title={librarySaveTarget.title}
-          source={librarySaveTarget.source}
-          categories={libraryCategories}
-          onClose={() => setLibrarySaveTarget(null)}
-          onSaved={handleLibrarySaved}
-        />
-      )}
-
-      {shareTarget && (
-        <Suspense fallback={<LoadingDialog onClose={() => setShareTarget(null)} />}>
-          <CommunityShareDialog
-            score={shareTarget}
-            onClose={() => {
-              setShareTarget(null);
-              refreshCommunityScoreCount();
-            }}
-            onPracticeCard={handlePracticeCard}
-            onViewCommunity={handleViewCommunity}
-            onReturnToEdit={handleReturnToEdit}
-            onOpenPublished={handleOpenPublished}
+      <AnimatePresence>
+        {librarySaveTarget && libraryCategories && (
+          <ScoreLibrarySaveModal
+            title={librarySaveTarget.title}
+            source={librarySaveTarget.source}
+            categories={libraryCategories}
+            onClose={() => setLibrarySaveTarget(null)}
+            onSaved={handleLibrarySaved}
           />
-        </Suspense>
-      )}
+        )}
+      </AnimatePresence>
 
-      {shareCard && (
-        <Suspense fallback={<LoadingDialog onClose={() => setShareCard(null)} />}>
-          <ShareCardModal isOpen onClose={() => setShareCard(null)} score={shareCard.score}
-            fallbackTitle={shareCard.title} />
-        </Suspense>
-      )}
+      <AnimatePresence>
+        {shareTarget && (
+          <Suspense fallback={<LoadingDialog onClose={() => setShareTarget(null)} />}>
+            <CommunityShareDialog
+              score={shareTarget}
+              onClose={() => {
+                setShareTarget(null);
+                refreshMyScores();
+                refreshCommunityScoreCount();
+              }}
+              onPracticeCard={handlePracticeCard}
+              onViewCommunity={handleViewCommunity}
+              onReturnToEdit={handleReturnToEdit}
+              onOpenPublished={handleOpenPublished}
+            />
+          </Suspense>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {shareCard && (
+          <Suspense fallback={<LoadingDialog onClose={() => setShareCard(null)} />}>
+            <ShareCardModal isOpen onClose={() => setShareCard(null)} score={shareCard.score}
+              fallbackTitle={shareCard.title} />
+          </Suspense>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
