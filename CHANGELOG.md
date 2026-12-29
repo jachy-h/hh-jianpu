@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.2] - 2026-12-29
+
 ### Added
 - 帮助页新增产品介绍与常见问题，生成 FAQPage 结构化数据；首页与实验室页补充站点图标、manifest、Open Graph 信息及 SoftwareApplication JSON-LD。
 - 首页、Readme 与包信息补充开源许可、产品定义、中英文功能说明及关键词。
