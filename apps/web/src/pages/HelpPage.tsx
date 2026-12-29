@@ -12,8 +12,8 @@ import { productAnalyticsText } from '../productAnalyticsConfig';
 const SECTIONS = [
   { id: 'start', title: '先试一首', hint: '第一次使用，从这里开始' },
   { id: 'write', title: '怎么写谱', hint: '音符、节奏和歌词' },
-  { id: 'save', title: '保存与备份', hint: '用本地文件夹备份曲谱' },
   { id: 'symbols', title: '符号速查', hint: '完整释义与键盘位置' },
+  { id: 'save', title: '保存与备份', hint: '用本地文件夹备份曲谱' },
   { id: 'practice', title: '怎么练习', hint: '慢放、循环和移调' },
   { id: 'faq', title: '遇到问题', hint: '声音、拍数和显示' },
 ] as const;
@@ -285,8 +285,13 @@ const HelpPage: React.FC = () => {
                 </div>
               </section>
 
+              <section {...sectionProps('symbols')} aria-labelledby="symbols-title">
+                <h2 id="symbols-title" className="text-xl font-semibold">03 <span className="ml-2">符号速查</span></h2>
+                <SymbolReference scrollContainerRef={mainRef} />
+              </section>
+
               <section {...sectionProps('save')} aria-labelledby="save-title">
-                <h2 id="save-title" className="text-xl font-semibold">03 <span className="ml-2">保存与备份</span></h2>
+                <h2 id="save-title" className="text-xl font-semibold">04 <span className="ml-2">保存与备份</span></h2>
                 <div className="mb-5 mt-5 rounded-xl border border-link/20 bg-link-soft px-5 py-4 text-sm leading-7">
                   <p className="font-medium">建议选择本地文件夹保存：本地文件夹备份正常时，误删浏览器数据也不会丢谱。</p>
                   <p className="mt-1 text-secondary">在支持文件夹选择的浏览器（如 Chrome / Edge 86+）中，打开首页「我的谱子 → 更改存储位置」，选择本地文件夹。曲谱会同步到文件夹的“曲谱”子目录，录音同步到“录音”子目录；清理浏览器网站数据后，磁盘上的文件仍在，重新授权原目录即可继续使用。</p>
@@ -311,11 +316,6 @@ const HelpPage: React.FC = () => {
                   <p>{productAnalyticsText.description}</p>
                   <p>{productAnalyticsText.scope}</p>
                 </Fold>
-              </section>
-
-              <section {...sectionProps('symbols')} aria-labelledby="symbols-title">
-                <h2 id="symbols-title" className="text-xl font-semibold">04 <span className="ml-2">符号速查</span></h2>
-                <SymbolReference scrollContainerRef={mainRef} />
               </section>
 
               <section {...sectionProps('practice')} aria-labelledby="practice-title">
