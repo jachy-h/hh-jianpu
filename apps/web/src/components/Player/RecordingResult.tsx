@@ -1,3 +1,5 @@
+import { EnhancementSwitch } from './EnhancementSwitch';
+import { useRecordingOutput } from './RecordingOutput';
 import { AnimatePresence } from 'motion/react';
 import { CircleX } from 'lucide-react';
 import { Button } from '../ui/shadcn';
@@ -94,6 +96,8 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
     () => hidden.chart ? [] : getRecordingResultHistory(result, clips),
     [hidden.chart, result, clips],
   );
+  const recorded = clips.find(clip => clip.id === result.clipId);
+  const output = useRecordingOutput(recorded);
   const resultClipId = result.clipId;
 
   useEffect(() => {
@@ -277,6 +281,7 @@ const RecordingResultDialog: React.FC<RecordingResultProps & { result: Recording
             <span>继续练习</span>
             <span className="practice-result-continue-keys" aria-hidden="true">回车 / 空格</span>
           </Button>
+          {recorded && <div className="flex items-center justify-center gap-4 py-1"><EnhancementSwitch />{output.download}</div>}
           <div className="practice-result-links">
             <RecordingScoreTip key={clipId}>
               <p>{partial && score.grade === 'keep-going' ? '这一段已经留下记录，下次再试试。' : score.message}</p>

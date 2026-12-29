@@ -38,6 +38,7 @@ export interface RecordingClip {
   readonly scoreId: string;
   /** 实际存放目录/浏览器索引使用的原始曲谱 ID，删除时用。 */
   readonly storageScoreId: string;
+  readonly blob: Blob;
   readonly url: string;
   readonly durationSec: number;
   readonly createdAt: number;
@@ -218,6 +219,7 @@ export function useRecording(): RecordingController {
       id: record.id,
       scoreId: record.scoreId,
       storageScoreId: record.storageScoreId,
+      blob: record.blob,
       url: URL.createObjectURL(record.blob),
       durationSec: record.durationSec,
       createdAt: record.createdAt,
@@ -275,6 +277,7 @@ export function useRecording(): RecordingController {
         id,
         scoreId: canonicalScoreId,
         storageScoreId: canonicalScoreId,
+        blob,
         url: URL.createObjectURL(blob),
         durationSec,
         createdAt,
@@ -637,6 +640,7 @@ export function useRecording(): RecordingController {
         id: record.id,
         scoreId: record.scoreId,
         storageScoreId: record.storageScoreId,
+        blob: record.blob,
         url: URL.createObjectURL(record.blob),
         durationSec: record.durationSec,
         createdAt: record.createdAt,

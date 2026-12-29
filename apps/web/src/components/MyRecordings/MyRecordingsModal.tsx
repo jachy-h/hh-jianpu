@@ -1,3 +1,5 @@
+import { EnhancementSwitch } from '../Player/EnhancementSwitch';
+import { audioName, enhancedBlob, useEnhancement } from '../Player/RecordingOutput';
 import { Button } from '../ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -38,6 +40,7 @@ interface RecordingEntry {
   readonly id: string;
   readonly scoreId: string;
   readonly storageScoreId: string;
+  readonly blob: Blob;
   readonly url: string;
   readonly durationSec: number;
   readonly createdAt: number;
@@ -282,6 +285,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
         id: record.id,
         scoreId: record.scoreId,
         storageScoreId: record.storageScoreId,
+        blob: record.blob,
         url: URL.createObjectURL(record.blob),
         durationSec: record.durationSec,
         createdAt: record.createdAt,
@@ -325,9 +329,53 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
     void loadEntries();
   }, [open, loadEntries, revokeUrls]);
 
-  const handleTogglePlay = (entry: RecordingEntry) => {
+  const enabled = useEnhancement(state => state.enabled);
+  const request = useRef({ token: 0 });
+  const [pending, setPending] = useState<string | null>(null);
+  const enhancedUrl = useRef<string | null>(null);
+  useEffect(() => {
+    setPending(null);
+    setPlayingId(null);
+    setCurrentSec(0);
+    const audio = audioRef.current;
+    const pendingRequest = request.current;
+    return () => {
+      pendingRequest.token++;
+      requestedPlayIdRef.current = null;
+      audio?.pause();
+      if (enhancedUrl.current) URL.revokeObjectURL(enhancedUrl.current);
+      enhancedUrl.current = null;
+    };
+  }, [enabled, open]);
+
+  const handleTogglePlay = async (entry: RecordingEntry, download = false) => {
     const audio = audioRef.current;
     if (!audio) return;
+    const token = ++request.current.token;
+    setPending(null);
+    let url = entry.url;
+    if (enabled && (download || playingId !== entry.id || audio.paused)) {
+      setPending(entry.id);
+      try {
+        const blob = await enhancedBlob(entry.blob);
+        if (token !== request.current.token) return;
+        url = URL.createObjectURL(blob);
+      } catch {
+        if (token !== request.current.token) return;
+        setError('美化失败，请关闭美化录音后使用原声');
+        return;
+      } finally {
+        if (token === request.current.token) setPending(null);
+      }
+    }
+    if (download) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = audioName(entry, enabled);
+      link.click();
+      if (enabled) window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      return;
+    }
     if (playingId === entry.id && !audio.paused) {
       requestedPlayIdRef.current = null;
       audio.pause();
@@ -338,9 +386,12 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
     requestedPlayIdRef.current = entry.id;
     setCurrentSec(0);
     setPlayingId(entry.id);
-    audio.src = entry.url;
+    if (enhancedUrl.current) URL.revokeObjectURL(enhancedUrl.current);
+    enhancedUrl.current = enabled ? url : null;
+    audio.src = url;
     audio.currentTime = 0;
     void audio.play().catch(() => {
+      if (request.current.token !== token) return;
       requestedPlayIdRef.current = null;
       setPlayingId(null);
       setError('这条录音暂时无法播放，请稍后重试');
@@ -349,6 +400,8 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
 
   const handleDelete = async (entry: RecordingEntry) => {
     if (deletingId || pendingDelete?.entry !== entry) return;
+    request.current.token++;
+    setPending(null);
     const deleteScore = deleteScoreChecked;
     setDeletingId(entry.id);
     setError(null);
@@ -420,6 +473,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
         </div>
       </div>
 
+      <div className="flex items-center gap-3 px-4 py-1"><EnhancementSwitch />{pending && <span role="status" className="text-xs text-secondary">美化中…</span>}</div>
       {loading ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 md:flex-row" aria-label={PRACTICE_HISTORY_COPY.loadingLabel} role="status">
           <div className="hidden w-44 shrink-0 space-y-1.5 md:block">
@@ -648,6 +702,9 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
                             )}
 
                             <div className="flex items-center gap-2">
+                              <Button variant="unstyled" size={null} type="button" className="shrink-0 text-xs text-link"
+                                disabled={pending === entry.id} aria-label={`下载录音${scoreLabel}${orderLabel}`}
+                                onClick={() => void handleTogglePlay(entry, true)}>下载</Button>
                               <Tooltip content={isPlaying ? '暂停试听' : '试听录音'} placement="top">
                                 <Button variant="unstyled" size={null}
                                   type="button"

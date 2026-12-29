@@ -1,3 +1,5 @@
+import { EnhancementSwitch } from './EnhancementSwitch';
+import { useRecordingOutput } from './RecordingOutput';
 import { AnimatePresence, motion } from 'motion/react';
 import { useDialogFade } from '../ui/useDialogFade';
 import { OctaveControl } from '../InstrumentFollow/OctaveControl';
@@ -86,6 +88,12 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
   const [deleteMenu, setDeleteMenu] = useState<{ left: number; top: number } | null>(null);
   const [deleteScoreChecked, setDeleteScoreChecked] = useState(false);
   const lastReportedTimeRef = useRef(-1);
+  const output = useRecordingOutput(clip);
+  useEffect(() => {
+    setPlaying(false);
+    setProgress(0);
+    lastReportedTimeRef.current = -1;
+  }, [output.url]);
   const hasPitch = clip.pitchTrack.length > 0;
   const ratedScore = useMemo(
     () => (score ? withScoreKey(score, clip.scoreKey) : null),
@@ -202,7 +210,8 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
     >
       <audio
         ref={audioRef}
-        src={clip.url}
+        src={output.url}
+        onEmptied={() => onPlaybackState(clip, false, 0)}
         data-clip-id={clip.id}
         preload="metadata"
         onPlay={() => {
@@ -227,9 +236,11 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
           if (!audio.paused) onPlaybackState(clip, true, audio.currentTime);
         }}
       />
+      {output.download}
       <Tooltip content={playing ? '暂停试听' : '试听录音'} placement="top">
         <Button variant="unstyled" size={null}
           type="button"
+          disabled={!output.url}
           onClick={handleToggle}
           aria-label={playing ? '暂停试听录音' : `试听录音 ${formatRecordingDuration(clip.durationSec)}`}
           className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${playing ? 'playback-button-active' : 'playback-button'}`}
@@ -562,7 +573,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
     <div ref={rootRef} className="relative">
       <div
         ref={stackRef}
-        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-3 z-10 flex max-h-[55vh] w-60 max-w-[calc(100vw-2rem)] flex-col-reverse gap-1.5 overflow-y-auto sm:absolute sm:bottom-full sm:left-0 sm:mb-16 lg:mb-2"
+        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-3 z-10 flex max-h-[55vh] w-72 max-w-[calc(100vw-2rem)] flex-col-reverse gap-1.5 overflow-y-auto sm:absolute sm:bottom-full sm:left-0 sm:mb-16 lg:mb-2"
       >
         {isRecording && (
           <div
@@ -598,6 +609,9 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
               {RECORDING_PITCH_LEGEND.actual}
             </span>
           </div>
+        )}
+        {!hideSavedClips && visibleClips.length > 0 && (
+          <div className="self-end rounded-xl border border-divider bg-score-paper px-3 py-1 shadow-sm"><EnhancementSwitch /></div>
         )}
         {!hideSavedClips && visibleClips.map(clip => (
           <RecordingClipItem
@@ -695,6 +709,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
             </h2>
             <span className="text-sm text-played">曲谱调号<strong className="ml-2 text-ink">{keyPrompt?.currentKey} 调</strong></span>
           </div>
+          <div className="mt-3"><EnhancementSwitch /></div>
           <div className="mt-5 grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-3">
             <InstrumentPicker recording value={draftInput.instrument} change={selectInstrument} />
             <div>

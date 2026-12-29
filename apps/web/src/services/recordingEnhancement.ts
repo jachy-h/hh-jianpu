@@ -1,0 +1,114 @@
+const SIZE = 1024;
+const HOP = SIZE / 2;
+const windowFn = Float64Array.from({ length: SIZE }, (_, i) => Math.sin(Math.PI * i / SIZE));
+const cos = Float64Array.from({ length: HOP }, (_, i) => Math.cos(2 * Math.PI * i / SIZE));
+const sin = Float64Array.from({ length: HOP }, (_, i) => Math.sin(2 * Math.PI * i / SIZE));
+
+// 原地基 2 FFT。逆变换的归一化合并到重叠相加步骤。
+function transform(real: Float64Array, imag: Float64Array, inverse: boolean) {
+  for (let i = 1, j = 0; i < SIZE; i++) {
+    let bit = HOP;
+    while (j & bit) { j ^= bit; bit >>= 1; }
+    j ^= bit;
+    if (i < j) {
+      [real[i], real[j]] = [real[j], real[i]];
+      [imag[i], imag[j]] = [imag[j], imag[i]];
+    }
+  }
+  for (let half = 1; half < SIZE; half *= 2) {
+    for (let start = 0; start < SIZE; start += half * 2) {
+      for (let i = start; i < start + half; i++) {
+        const k = (i - start) * HOP / half;
+        const s = inverse ? sin[k] : -sin[k];
+        const j = i + half;
+        const x = cos[k] * real[j] - s * imag[j];
+        const y = cos[k] * imag[j] + s * real[j];
+        real[j] = real[i] - x;
+        imag[j] = imag[i] - y;
+        real[i] += x;
+        imag[i] += y;
+      }
+    }
+  }
+}
+
+/** 用邻域频谱估计宽带气噪，保留突出的谐波和瞬态，保持采样点数不变。 */
+export function cleanChannel(input: Float32Array, rate: number): Float32Array {
+  const output = new Float32Array(input.length);
+  const real = new Float64Array(SIZE);
+  const imag = new Float64Array(SIZE);
+  const magnitude = new Float64Array(HOP + 1);
+  const prefix = new Float64Array(HOP + 2);
+  const gain = new Float64Array(HOP + 1).fill(1);
+  let previousEnergy = 0;
+  for (let start = -HOP; start < input.length; start += HOP) {
+    imag.fill(0);
+    for (let i = 0; i < SIZE; i++) real[i] = (input[start + i] ?? 0) * windowFn[i];
+    transform(real, imag, false);
+    for (let k = 0; k <= HOP; k++) {
+      magnitude[k] = Math.sqrt(real[k] ** 2 + imag[k] ** 2);
+      prefix[k + 1] = prefix[k] + magnitude[k];
+    }
+    const energy = prefix[HOP + 1];
+    const attack = energy > previousEnergy * 1.8;
+    previousEnergy = energy;
+    for (let k = 0; k <= HOP; k++) {
+      const lo = Math.max(0, k - 10);
+      const hi = Math.min(HOP + 1, k + 11);
+      const floor = (prefix[hi] - prefix[lo]) / (hi - lo);
+      const peak = Math.max(magnitude[k], magnitude[k - 1] ?? 0, magnitude[k + 1] ?? 0);
+      const tonal = Math.min(1, Math.max(0, (peak / (floor + 1e-10) - 1.3) / 2.5));
+      const hz = k * rate / SIZE;
+      // 高频宽带气流衰减较多，低频基音区和强起音保守处理。
+      const reduction = (0.24 + 0.29 * Math.min(1, hz / 3500)) * (attack ? 0.2 : 1);
+      const target = hz < 20 ? 0.2 : 1 - reduction * (1 - tonal);
+      gain[k] += (target - gain[k]) * (target > gain[k] ? 0.85 : 0.32);
+      real[k] *= gain[k];
+      imag[k] *= gain[k];
+      if (k > 0 && k < HOP) {
+        real[SIZE - k] = real[k];
+        imag[SIZE - k] = -imag[k];
+      }
+    }
+    transform(real, imag, true);
+    for (let i = Math.max(0, -start); i < SIZE && start + i < input.length; i++) {
+      output[start + i] += real[i] * windowFn[i] / SIZE;
+    }
+  }
+  return output;
+}
+
+/** 以原声道布局写入 16 位 PCM WAV，统一限制峰值以避免削波。 */
+export function renderRecording(channels: Float32Array[], rate: number): ArrayBuffer {
+  const stride = channels.length * 2;
+  const bytes = channels[0].length * stride;
+  const buffer = new ArrayBuffer(44 + bytes);
+  const view = new DataView(buffer);
+  const tag = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+  };
+  tag(0, 'RIFF');
+  view.setUint32(4, bytes + 36, true);
+  tag(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, channels.length, true);
+  view.setUint32(24, rate, true);
+  view.setUint32(28, rate * stride, true);
+  view.setUint16(32, stride, true);
+  view.setUint16(34, 16, true);
+  tag(36, 'data');
+  view.setUint32(40, bytes, true);
+  let peak = 1;
+  const cleaned = channels.map(channel => {
+    const samples = cleanChannel(channel, rate);
+    for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+    return samples;
+  });
+  cleaned.forEach((channel, c) => {
+    for (let i = 0; i < channel.length; i++) {
+      view.setInt16(44 + i * stride + c * 2, Math.round(channel[i] * 32767 / peak), true);
+    }
+  });
+  return buffer;
+}
