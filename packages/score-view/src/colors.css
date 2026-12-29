@@ -148,8 +148,8 @@
   --hh-progress-sixteenth-accent: #C97A16;
   --hh-progress-thirty-second-track: #FADDC2;
   --hh-progress-thirty-second-accent: #B55D0D;
-  --hh-progress-active-ring: #1E293B;
-  --hh-progress-active-glow: rgba(30, 41, 59, 0.28);
+  --hh-progress-active-ring: #64748B;
+  --hh-progress-active-glow: rgba(100, 116, 139, 0.22);
 }
 :root {
   --hh-rgb-tooltip-background: var(--hh-rgb-text-primary);
