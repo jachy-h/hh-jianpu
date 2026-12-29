@@ -19,6 +19,7 @@ export const LAB_MODULE_ROUTES: readonly string[] = [
   '/labs/accompaniment',
   '/labs/staff',
   '/labs/recording-enhancement',
+  '/labs/video',
   '/labs/reading',
   '/labs/solfege',
   '/labs/sing-score',

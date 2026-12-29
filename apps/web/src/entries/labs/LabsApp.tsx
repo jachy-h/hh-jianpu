@@ -22,6 +22,7 @@ const FolkLabPage = lazy(() => import('../../pages/FolkLabPage'));
 const TimbreLabPage = lazy(() => import('../../pages/TimbreLabPage'));
 const MusicSymbolLabPage = lazy(() => import('../../pages/MusicSymbolLabPage'));
 const RecordingEnhancementLabPage = lazy(() => import('../../pages/RecordingEnhancementLabPage'));
+const VideoLabPage = lazy(() => import('../../pages/VideoLabPage'));
 const ReadingPage = lazy(() => import('../../pages/ReadingPage'));
 const StaffLabPage = lazy(() => import('../../pages/StaffLabPage'));
 const SolfegeLabPage = lazy(() => import('../../pages/SolfegeLabPage'));
@@ -38,6 +39,7 @@ const LabsApp: React.FC = () => {
         <Route path="/labs" element={<Suspense fallback={<LoadingState overlay />}><LabsPage /></Suspense>} />
         <Route path={ACCOMPANIMENT_PATH} element={<Suspense fallback={<LoadingState overlay />}><AccompanimentLabPage /></Suspense>} />
         <Route path="/labs/recording-enhancement" element={<Suspense fallback={<LoadingState overlay />}><RecordingEnhancementLabPage /></Suspense>} />
+        <Route path="/labs/video" element={<Suspense fallback={<LoadingState overlay />}><VideoLabPage /></Suspense>} />
         <Route path="/labs/reading" element={<Suspense fallback={<LoadingState overlay />}><ReadingPage /></Suspense>} />
         <Route path="/labs/staff" element={<Suspense fallback={<LoadingState overlay />}><StaffLabPage /></Suspense>} />
         <Route path={SOLFEGE_LAB_PATH} element={<Suspense fallback={<LoadingState overlay />}><SolfegeLabPage /></Suspense>} />

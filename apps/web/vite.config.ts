@@ -7,7 +7,7 @@ import appVersion from './vite-plugin-app-version';
 import { createScoreLibraryMiddleware } from './server/score-library/api.mjs';
 import { createArtworkStudioMiddleware } from './server/artwork-studio/api.mjs';
 import { buildAnalyticsScriptTags } from './src/analyticsConfig';
-import { moduleForPathname } from './src/appRoutes';
+import { appShellOutputPath, LAB_MODULE_ROUTES, moduleForPathname } from './src/appRoutes';
 
 const dashboardHtmlPath = fileURLToPath(new URL('./dashboard-dist/index.html', import.meta.url));
 const appHtmlPath = fileURLToPath(new URL('./index.html', import.meta.url));
@@ -21,6 +21,19 @@ export default defineConfig(({ command }) => ({
     react(),
     {
       name: 'module-pages',
+      configurePreviewServer(server) {
+        // 静态预览需在 SPA 回退前命中实验室各自的入口，保留查询参数。
+        server.middlewares.use((req, _res, next) => {
+          if (req.url && (req.method === 'GET' || req.method === 'HEAD')) {
+            const [path] = req.url.split('?', 1);
+            const route = path.replace(/\/$/, '');
+            if (LAB_MODULE_ROUTES.includes(route)) {
+              req.url = '/' + appShellOutputPath(route) + req.url.slice(path.length);
+            }
+          }
+          next();
+        });
+      },
       configureServer(server) {
         // 实验室路径始终由 labs 入口 HTML 承载，避免落到主应用的 SPA 回退页。
         server.middlewares.use((req, res, next) => {

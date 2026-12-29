@@ -27,6 +27,7 @@ export interface LabExperiment {
 export const LAB_EXPERIMENTS: readonly LabExperiment[] = [
   { path: '/classroom/', title: '简谱教室', description: '零基础学简谱、简谱符号大全、时值与五线谱对照，以及口琴、洞箫教室，示例可直接试听。', tag: 'LEARN', cover: 'classroom', standalone: true },
   { path: '/labs/recording-enhancement', title: '声音增强', description: '选择练习录音，对比原声与美化效果，下载增强后的 WAV 文件。', tag: 'MUSIC', cover: 'enhancement' },
+  { path: '/labs/video', title: '制作视频', description: '剪辑演奏视频，叠加简谱，边听边标记翻页，直接在浏览器导出竖屏、横屏或方形 MP4。', tag: 'MUSIC', cover: 'video' },
   { path: '/labs/accompaniment', title: '一键伴奏', description: '选一段旋律，听古筝、古琴、钢琴和古典吉他的四种伴奏。', tag: 'MUSIC', cover: 'accompaniment' },
   { path: '/labs/conflicts', title: '冲突对比', description: '并排比较本地曲谱的原版与冲突副本，核对标题和谱文差异。', tag: 'LIBRARY', cover: 'conflicts' },
   { path: '/labs/sing-score', title: '唱谱', description: '选择真人采样或合成人声，按原谱音高和节奏唱出 do、re、mi。', tag: 'MUSIC', cover: 'singing' },

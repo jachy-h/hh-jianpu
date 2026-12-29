@@ -51,8 +51,10 @@ describe('模块静态壳内容', () => {
   it('实验室画廊静态内容覆盖全部实验与入口链接', () => {
     const html = renderLabsGalleryShell();
     expect(html).toContain('<h1>实验室</h1>');
-    expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(19);
+    expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(20);
     expect(html).toContain('href="/labs/recording-enhancement"');
+    expect(html).toContain('href="/labs/video"');
+    expect(html).toContain('制作视频');
     expect(html).toContain('href="/labs/reading"');
     expect(html).toContain('href="/classroom/"');
     expect(html).not.toContain('target="_blank"');

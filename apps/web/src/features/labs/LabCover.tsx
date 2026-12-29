@@ -6,6 +6,7 @@ export type LabCoverKind =
   | 'solfege'
   | 'singing'
   | 'enhancement'
+  | 'video'
   | 'reading'
   | 'staff'
   | 'artwork'
@@ -43,6 +44,17 @@ function renderArtwork(kind: LabCoverKind): React.ReactNode {
       return <g stroke="var(--hh-link)" strokeWidth="9" strokeLinecap="round">
         {[12, 26, 54, 28, 68, 112, 62, 36, 92, 156, 106, 58, 36, 78, 44, 20, 10].map((height, i) =>
           <path key={i} d={`M${56 + i * 18} ${125 - height / 2}v${height}`} />)}
+      </g>;
+    case 'video':
+      return <g>
+        <rect x="142" y="22" width="116" height="206" rx="10" fill="var(--hh-link)" />
+        <rect x="148" y="28" width="104" height="68" rx="5" fill="var(--hh-surface)" />
+        <g textAnchor="middle" fontSize="15" fill="var(--hh-text-primary)">
+          <text x="200" y="56">1 2 3 | 5 6</text><text x="200" y="80">6 5 3 | 2 1</text>
+        </g>
+        <path d="M187 125v38l32-19z" fill="var(--hh-surface)" />
+        <path d="M62 194H338" stroke="var(--hh-border)" strokeWidth="6" strokeLinecap="round" />
+        <path d="M172 180v28" stroke="var(--hh-accent)" strokeWidth="5" />
       </g>;
     case 'accompaniment':
       return <g transform="translate(200 125) rotate(-12)">

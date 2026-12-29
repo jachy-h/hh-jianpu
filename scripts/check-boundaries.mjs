@@ -11,10 +11,11 @@ const files = directory => fs.readdirSync(directory, { withFileTypes: true }).fl
 const check = (file, specifier) => {
   const relative = path.relative(root, file).replaceAll('\\', '/');
   const shared = relative.startsWith('packages/');
-  const app = relative.startsWith('apps/web/') ? 'web' : relative.startsWith('apps/minitool/') ? 'minitool' : null;
+  const app = relative.match(/^apps\/([^/]+)\//)?.[1];
   const resolved = specifier.startsWith('.') || path.isAbsolute(specifier) ? path.relative(root, path.resolve(path.dirname(file), specifier)).replaceAll('\\', '/') : specifier;
   if (shared && (/(^|\/)apps\//.test(resolved) || /@hh-jianpu\/(web|minitool)(\/|$)/.test(specifier))) failures.push(`${relative}: shared → app (${specifier})`);
-  if (app && (resolved.startsWith(`apps/${app === 'web' ? 'minitool' : 'web'}/`) || specifier.startsWith(`@hh-jianpu/${app === 'web' ? 'minitool' : 'web'}`))) failures.push(`${relative}: cross application import (${specifier})`);
+  const target = resolved.match(/^apps\/([^/]+)\//)?.[1] ?? specifier.match(/^@hh-jianpu\/(web|minitool)(?:\/|$)/)?.[1];
+  if (app && target && app !== target) failures.push(`${relative}: cross application import (${specifier})`);
   if (relative.startsWith('packages/core/') && (/^(react|react-dom|tone)(\/|$)/.test(specifier) || /score-(view|library)/.test(resolved))) failures.push(`${relative}: core platform/UI/resource dependency (${specifier})`);
   const ownPackage = relative.split('/').slice(0, 2).join('/');
   if (specifier.startsWith('.') && resolved.startsWith('packages/') && !resolved.startsWith(`${ownPackage}/`)
