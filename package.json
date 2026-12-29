@@ -32,8 +32,14 @@
   "keywords": [
     "jianpu",
     "numbered-musical-notation",
-    "music",
-    "sheet-music"
+    "music-notation",
+    "omr",
+    "sheet-music",
+    "music-editor",
+    "web-audio",
+    "react",
+    "typescript",
+    "open-source"
   ],
   "license": "AGPL-3.0-only",
   "devDependencies": {

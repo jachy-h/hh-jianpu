@@ -1,16 +1,33 @@
 # 🎵 哈哈简谱 (hh-jianpu)
 
-**把简谱写进浏览器，马上听见旋律。**
+**哈哈简谱（hh-jianpu，Add Seven - Numbered Musical Notation）** 是一个开源（AGPL-3.0-only）的网页端动态简谱工具：支持简谱文本编辑与实时排版、跟谱播放、慢放循环与移调，以及浏览器内图片识谱（OMR）；适用于音乐学习、课堂教学，以及口琴、竹笛、洞箫、笛子等乐器的跟谱练习，可在电脑、平板和手机浏览器中使用，无需安装。
 
-哈哈简谱是一个网页端动态简谱工具：输入或粘贴简谱文本，就能实时看到谱面、跟谱播放、循环练习、录音回看，还能把曲谱分享给朋友或生成练习卡。无需安装软件，电脑、平板和手机都能使用。
+- **在线使用 / 官网（Demo）**：<https://hh-jianpu.jinyu.cool/>
+- **开源仓库**：<https://github.com/jachy-h/hh-jianpu>
+- **许可**：AGPL-3.0-only
 
-👉 **在线使用**：<https://hh-jianpu.jinyu.cool/>
+## English
+
+**hh-jianpu (Add Seven - Numbered Musical Notation)** is an open-source (AGPL-3.0-only), browser-based dynamic jianpu (numbered musical notation) tool. It supports text-based jianpu editing with live layout, synchronized playback with note highlighting, slow practice, section looping, transposition, and in-browser optical music recognition (OMR) from jianpu images. It is designed for music learners, classroom teaching, and practice on instruments such as harmonica, bamboo flute (dizi), xiao, and tin whistle, and runs on desktop, tablet, and mobile browsers without installation.
+
+- **Live demo / website**: <https://hh-jianpu.jinyu.cool/>
+- **Source code**: <https://github.com/jachy-h/hh-jianpu>
+- **License**: AGPL-3.0-only
+
+**Core features**
+
+- Text-to-score jianpu editor with live rendering: lyrics, upper/lower duet voices, time-signature changes, repeats, slurs, ornaments, and Chinese folk performance symbols.
+- Synchronized playback with current note and measure highlighting, adjustable tempo, metronome, pre-count, and timbres; slow practice, section looping, transposition, and staff/jianpu comparison.
+- In-browser OMR: paste or drop a jianpu screenshot, recognize it locally without uploading the image, preview the melody, then check and edit lyrics and notes.
+- Instrument practice for harmonica, bamboo flute, xiao, and tin whistle with fingering diagrams and microphone pitch feedback, plus recording score and practice history.
+- Practice card export (PNG, PDF, or A4 print), community score sharing, local browser storage, and local folder backup.
+- Classroom pages and experimental labs for solfege, sight-singing, accompaniment, timbre preview, and score layout.
 
 ---
 
 ## ✨ 主要功能
 
-- **简谱编辑与预览**：纯文本输入，实时渲染；支持歌词、上下双声部、变拍号、反复、圆滑线、装饰音、民乐演奏符号等写法。
+- **简谱编辑与预览**：纯文本输入，实时渲染；支持歌词、上下双声部、变拍号、反复、圆滑线、装饰音、民乐演奏符号等写法，也支持五线谱与简谱对照。
 - **跟谱播放**：播放时高亮当前音符与小节，可调整速度、节拍器、预备拍和音色。内置钢琴、口琴、C 调口琴、古典吉他、小提琴等音色，采样不可用时会自动回退到合成音。
 - **练习工具**：慢速练习、选段循环、循环间歇、移调与指法查看、竹笛入门练习，以及口琴、洞箫、笛子的乐器跟谱。
 - **录音评分与回看**：用麦克风录制演奏，按音准、完整度和演奏覆盖率给出评分，并回看音高偏差与历次练习记录。
@@ -91,7 +108,7 @@ C 一 闪 一 闪 亮 晶 晶
 | 想上传图片识谱 | 进入「实验室 → 图片识谱」，粘贴或拖入截图即可，识别在浏览器内完成 |
 | 修改后找不到之前的版本 | 发布者可在「我的谱子 → 分享/打印」中把本地修改更新到原社区曲谱；其他人确认修改后会保存为自己的本地版本，社区原曲谱更新不会覆盖你的修改，需要时可重新分享为注明来源的新曲谱 |
 
-更多使用方法见应用内的「帮助」页面，或阅读[新手入门](docs/user-guide/getting-started.md)与[简谱语法指南](docs/user-guide/notation-syntax.md)。
+更多使用方法见应用内的「帮助」页面，或阅读[新手入门](docs/user-guide/getting-started.md)与[简谱语法指南](docs/user-guide/notation-syntax.md)。产品与功能常见问题见[帮助页「遇到问题」](https://hh-jianpu.jinyu.cool/help#faq)。
 
 ---
 
@@ -102,6 +119,14 @@ C 一 闪 一 闪 亮 晶 晶
 - [Jachy](https://github.com/jachy-h)（维护者）
 - [Dingbai](https://github.com/Dingbai)
 - dingye
+
+---
+
+## 🏷️ GitHub Topics 建议
+
+在 GitHub 仓库的 **About → Topics** 中建议添加：
+
+`jianpu` · `numbered-musical-notation` · `music-notation` · `omr` · `sheet-music` · `music-editor` · `web-audio` · `typescript` · `react` · `open-source`
 
 ---
 

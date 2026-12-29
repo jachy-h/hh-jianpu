@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import TopBar from '../components/Layout/TopBar';
 import SymbolReference from '../components/Help/SymbolReference';
 import ScorePlayground from '../components/Help/ScorePlayground';
+import { ProductFaqList } from '../components/Help/ProductFaq';
 import { HELP_PAGE_VERSION, HELP_PAGE_UPDATED_DATE } from '../config';
 import { RECORDING_COMPLETENESS_RULE, RECORDING_SCORE_RULE } from '../services/recordingScoreConfig';
 import { productAnalyticsText } from '../productAnalyticsConfig';
@@ -11,10 +12,10 @@ import { productAnalyticsText } from '../productAnalyticsConfig';
 const SECTIONS = [
   { id: 'start', title: '先试一首', hint: '第一次使用，从这里开始' },
   { id: 'write', title: '怎么写谱', hint: '音符、节奏和歌词' },
-  { id: 'practice', title: '怎么练习', hint: '慢放、循环和移调' },
   { id: 'save', title: '保存与备份', hint: '用本地文件夹备份曲谱' },
-  { id: 'faq', title: '遇到问题', hint: '声音、拍数和显示' },
   { id: 'symbols', title: '符号速查', hint: '完整释义与键盘位置' },
+  { id: 'practice', title: '怎么练习', hint: '慢放、循环和移调' },
+  { id: 'faq', title: '遇到问题', hint: '声音、拍数和显示' },
 ] as const;
 
 const FIRST_SCORE = `---
@@ -139,7 +140,7 @@ const HelpPage: React.FC = () => {
     if (!main) return;
     // 到达页尾时也要选中最后一节，兼容大屏上无法滚到顶部的短章节。
     if (main.scrollHeight - main.scrollTop - main.clientHeight <= 8) {
-      setActiveSection('symbols');
+      setActiveSection('faq');
       return;
     }
     const readingLine = main.getBoundingClientRect().top + Math.min(160, main.clientHeight / 4);
@@ -284,8 +285,41 @@ const HelpPage: React.FC = () => {
                 </div>
               </section>
 
+              <section {...sectionProps('save')} aria-labelledby="save-title">
+                <h2 id="save-title" className="text-xl font-semibold">03 <span className="ml-2">保存与备份</span></h2>
+                <div className="mb-5 mt-5 rounded-xl border border-link/20 bg-link-soft px-5 py-4 text-sm leading-7">
+                  <p className="font-medium">建议选择本地文件夹保存：本地文件夹备份正常时，误删浏览器数据也不会丢谱。</p>
+                  <p className="mt-1 text-secondary">在支持文件夹选择的浏览器（如 Chrome / Edge 86+）中，打开首页「我的谱子 → 更改存储位置」，选择本地文件夹。曲谱会同步到文件夹的“曲谱”子目录，录音同步到“录音”子目录；清理浏览器网站数据后，磁盘上的文件仍在，重新授权原目录即可继续使用。</p>
+                  <p className="mt-1 text-secondary">没有选择文件夹时，曲谱仍会自动保存到当前浏览器。清理网站数据前，请先选择本地文件夹备份，或手动复制谱文保存。</p>
+                </div>
+                <ol className="list-decimal space-y-3 pl-5 text-sm leading-7 text-secondary">
+                  <li><strong className="font-medium text-ink">备份到本地：</strong>在首页「我的谱子 → 更改存储位置」选择本地文件夹，曲谱会同步保存为可再次编辑的 JSONC 文件。</li>
+                  <li><strong className="font-medium text-ink">换设备：</strong>把曲谱文件传到新设备，在首页点击“导入曲谱”，在弹窗中选择文件或直接拖入文件。</li>
+                </ol>
+                <p className="my-4 text-xs leading-6 text-secondary">导入支持 JSON、JSONC 和旧版曲谱备份包。</p>
+                <Fold title="本地文件夹备份与保存失败">
+                  <p>选择文件夹后，曲谱保存在“曲谱”子目录，录音保存在“录音”子目录；旧版直接放在根目录的曲谱仍会正常读取。首次录音时也可以按提示选择文件夹。</p>
+                  <p>浏览器自动保存和本地文件夹备份各有状态：“浏览器已保存”不代表“本地文件夹备份已同步”。浏览器保存失败，点击“重试保存”；本地文件夹备份失败，点击“重试”。浏览器重启、清理网站数据或清除权限后，需要重新授权：点击提示中的“重新授权”，或到首页「我的谱子 → 更改存储位置」重新选择原文件夹，并在浏览器弹窗中允许编辑。不支持选择本地文件夹时，请手动复制谱文自行保存。</p>
+                  <p>编辑后如果和“我的谱子”里另一首曲谱逐字相同，自动保存会暂停并提示；内容仍保留在当前编辑器中，可点提示里的“保存”强制保存。另存为、移调、导入和目录恢复不受影响。</p>
+                  <p>导入的备份不包含录音；选择本地文件夹时，复制整个文件夹即可连同录音一起备份。</p>
+                  <p>重复导入相同曲谱会跳过；同一曲谱内容不同时，保留原谱并新增导入副本。文件夹与浏览器发生冲突时，会保留较旧内容为“冲突副本”，可核对后整理。</p>
+                </Fold>
+                <Fold title="开发者看板">
+                  <p>开发者看板随站点部署在 `/_/dashboard/`，访问 `/_` 会自动跳转进入，页面标题为「开发者看板」，采用紧凑的深色遥测主题与自绘统计图表（站点累计趋势、每日新增、近 7 日浏览与访问趋势、社区练习趋势、练习天数与每日分布）。页面右上角提供低对比度悬浮目录（宽屏常驻，窄屏收起为小号「目录」图标按钮），可快速跳转到站点使用、产品使用和社区练习并高亮当前区块。打开后会通过 Supabase 公开只读统计 RPC 自动读取站点使用每日历史、近 7 日访问概览、社区公开练习汇总与最新结算的产品使用快照，并每 5 分钟自动重新读取更新数据（`/_/dashboard` 只是入口，不是访问控制，此处统计为公开聚合信息），不提供刷新/清空/文件导入按钮；读取失败保留当前视图并在下一次自动重试，未配置在线统计时显示提示。站点快照按北京时间日期展示累计访客、有效使用访客、当日新增有效使用访客与访问转使用率（累计访客为 0 时不显示转换率）；以上指标按浏览器去重，同一浏览器只计一次；相邻快照显示净增量和区间，统计起点缺失/变化或累计值回退时中断比较。站点使用明细默认开启，展示浏览量、访问次数、跳出率、平均停留时长、页面浏览、来源、UTM、设备/浏览器/系统/屏幕/语言分组与 Web Vitals；只保存规范化枚举和分档，不保存完整 URL、查询参数、UA、IP 或地理位置，明细保留 90 天，关闭匿名使用统计后停止上报并清除本机标识。站点分组以图表展示次数与占比：页面浏览与 UTM 使用横向条形图，来源、设备、浏览器、操作系统、屏幕宽度与语言使用饼图，其中页面浏览与来源为第一行 2:1 布局、UTM 三项为第二行三列布局；页面浏览占比按浏览次数 ÷ 总浏览量计算，其余分组按分组访问次数 ÷ 总访问次数计算，小样本分组照常展示；悬停分组标题或图表元素时浮层显示次数、占比与总样本数量。图表支持悬停/点按显示明细，移动端长按不会选中文字；所有指标卡片、表头、图例和 Web Vitals 在悬停、键盘聚焦或点按时都会显示说明浮层，列出简短的解释与计算方式。访问转使用率不是用户留存，单曲练习人数变化只在本机保存曲谱 ID 与上次公开人数，不保存参与者资料。「产品使用」面板默认折叠并在标题旁提示「数据统计调试中」，点击标题展开；展开后展示最新结算的有效使用、留存率、来源统计、首次使用、次周留存率、回访访客和任务漏斗，并显示数据截止日与最近聚合时间；采集未满 7 天时不再显示「采集中」，缺失窗口按 0 处理：回访访客显示 0，分母为 0 的比率显示「—」；「近 7 日有效使用访客」先显示最近 7 个自然日（含今天）的滚动早期初步值并标注「早期数据 · 观察未满 7 天」，满 7 天后切换为完整结算快照，留存率仍按结算快照计算；「7 日首次使用率」先显示已观测浏览器的早期初步值并标注「观察未满 7 天」，满 7 天后切换为完整结算队列。细分样本少于 20 时显示「样本不足」，悬停（或聚焦/点按）指标说明浮层可查看还差多少个样本（会因此暴露 1–19 的精确样本数），原始事件、浏览器标识与账号资料不公开。</p>
+                </Fold>
+                <Fold title={productAnalyticsText.title}>
+                  <p>{productAnalyticsText.description}</p>
+                  <p>{productAnalyticsText.scope}</p>
+                </Fold>
+              </section>
+
+              <section {...sectionProps('symbols')} aria-labelledby="symbols-title">
+                <h2 id="symbols-title" className="text-xl font-semibold">04 <span className="ml-2">符号速查</span></h2>
+                <SymbolReference scrollContainerRef={mainRef} />
+              </section>
+
               <section {...sectionProps('practice')} aria-labelledby="practice-title">
-                <h2 id="practice-title" className="text-xl font-semibold">03 <span className="ml-2">怎么练习</span></h2>
+                <h2 id="practice-title" className="text-xl font-semibold">05 <span className="ml-2">怎么练习</span></h2>
                 <p className="mb-5 mt-3 text-sm leading-7 text-secondary">打开一首曲谱，在底部播放条调整。移动端点播放条右侧的上箭头展开完整设置。竹笛新手可以从首页“竹笛入门”的练习曲开始。</p>
                 <dl className="divide-y divide-divider text-sm">
                   {[
@@ -321,36 +355,12 @@ const HelpPage: React.FC = () => {
                 </Fold>
               </section>
 
-              <section {...sectionProps('save')} aria-labelledby="save-title">
-                <h2 id="save-title" className="text-xl font-semibold">04 <span className="ml-2">保存与备份</span></h2>
-                <div className="mb-5 mt-5 rounded-xl border border-link/20 bg-link-soft px-5 py-4 text-sm leading-7">
-                  <p className="font-medium">建议选择本地文件夹保存：本地文件夹备份正常时，误删浏览器数据也不会丢谱。</p>
-                  <p className="mt-1 text-secondary">在支持文件夹选择的浏览器（如 Chrome / Edge 86+）中，打开首页「我的谱子 → 更改存储位置」，选择本地文件夹。曲谱会同步到文件夹的“曲谱”子目录，录音同步到“录音”子目录；清理浏览器网站数据后，磁盘上的文件仍在，重新授权原目录即可继续使用。</p>
-                  <p className="mt-1 text-secondary">没有选择文件夹时，曲谱仍会自动保存到当前浏览器。清理网站数据前，请先选择本地文件夹备份，或手动复制谱文保存。</p>
-                </div>
-                <ol className="list-decimal space-y-3 pl-5 text-sm leading-7 text-secondary">
-                  <li><strong className="font-medium text-ink">备份到本地：</strong>在首页「我的谱子 → 更改存储位置」选择本地文件夹，曲谱会同步保存为可再次编辑的 JSONC 文件。</li>
-                  <li><strong className="font-medium text-ink">换设备：</strong>把曲谱文件传到新设备，在首页点击“导入曲谱”，在弹窗中选择文件或直接拖入文件。</li>
-                </ol>
-                <p className="my-4 text-xs leading-6 text-secondary">导入支持 JSON、JSONC 和旧版曲谱备份包。</p>
-                <Fold title="本地文件夹备份与保存失败">
-                  <p>选择文件夹后，曲谱保存在“曲谱”子目录，录音保存在“录音”子目录；旧版直接放在根目录的曲谱仍会正常读取。首次录音时也可以按提示选择文件夹。</p>
-                  <p>浏览器自动保存和本地文件夹备份各有状态：“浏览器已保存”不代表“本地文件夹备份已同步”。浏览器保存失败，点击“重试保存”；本地文件夹备份失败，点击“重试”。浏览器重启、清理网站数据或清除权限后，需要重新授权：点击提示中的“重新授权”，或到首页「我的谱子 → 更改存储位置」重新选择原文件夹，并在浏览器弹窗中允许编辑。不支持选择本地文件夹时，请手动复制谱文自行保存。</p>
-                  <p>编辑后如果和“我的谱子”里另一首曲谱逐字相同，自动保存会暂停并提示；内容仍保留在当前编辑器中，可点提示里的“保存”强制保存。另存为、移调、导入和目录恢复不受影响。</p>
-                  <p>导入的备份不包含录音；选择本地文件夹时，复制整个文件夹即可连同录音一起备份。</p>
-                  <p>重复导入相同曲谱会跳过；同一曲谱内容不同时，保留原谱并新增导入副本。文件夹与浏览器发生冲突时，会保留较旧内容为“冲突副本”，可核对后整理。</p>
-                </Fold>
-                <Fold title="开发者看板">
-                  <p>开发者看板随站点部署在 `/_/dashboard/`，访问 `/_` 会自动跳转进入，页面标题为「开发者看板」，采用紧凑的深色遥测主题与自绘统计图表（站点累计趋势、每日新增、近 7 日浏览与访问趋势、社区练习趋势、练习天数与每日分布）。页面右上角提供低对比度悬浮目录（宽屏常驻，窄屏收起为小号「目录」图标按钮），可快速跳转到站点使用、产品使用和社区练习并高亮当前区块。打开后会通过 Supabase 公开只读统计 RPC 自动读取站点使用每日历史、近 7 日访问概览、社区公开练习汇总与最新结算的产品使用快照，并每 5 分钟自动重新读取更新数据（`/_/dashboard` 只是入口，不是访问控制，此处统计为公开聚合信息），不提供刷新/清空/文件导入按钮；读取失败保留当前视图并在下一次自动重试，未配置在线统计时显示提示。站点快照按北京时间日期展示累计访客、有效使用访客、当日新增有效使用访客与访问转使用率（累计访客为 0 时不显示转换率）；以上指标按浏览器去重，同一浏览器只计一次；相邻快照显示净增量和区间，统计起点缺失/变化或累计值回退时中断比较。站点使用明细默认开启，展示浏览量、访问次数、跳出率、平均停留时长、页面浏览、来源、UTM、设备/浏览器/系统/屏幕/语言分组与 Web Vitals；只保存规范化枚举和分档，不保存完整 URL、查询参数、UA、IP 或地理位置，明细保留 90 天，关闭匿名使用统计后停止上报并清除本机标识。站点分组以图表展示次数与占比：页面浏览与 UTM 使用横向条形图，来源、设备、浏览器、操作系统、屏幕宽度与语言使用饼图，其中页面浏览与来源为第一行 2:1 布局、UTM 三项为第二行三列布局；页面浏览占比按浏览次数 ÷ 总浏览量计算，其余分组按分组访问次数 ÷ 总访问次数计算，小样本分组照常展示；悬停分组标题或图表元素时浮层显示次数、占比与总样本数量。图表支持悬停/点按显示明细，移动端长按不会选中文字；所有指标卡片、表头、图例和 Web Vitals 在悬停、键盘聚焦或点按时都会显示说明浮层，列出简短的解释与计算方式。访问转使用率不是用户留存，单曲练习人数变化只在本机保存曲谱 ID 与上次公开人数，不保存参与者资料。「产品使用」面板默认折叠并在标题旁提示「数据统计调试中」，点击标题展开；展开后展示最新结算的有效使用、留存率、来源统计、首次使用、次周留存率、回访访客和任务漏斗，并显示数据截止日与最近聚合时间；采集未满 7 天时不再显示「采集中」，缺失窗口按 0 处理：回访访客显示 0，分母为 0 的比率显示「—」；「近 7 日有效使用访客」先显示最近 7 个自然日（含今天）的滚动早期初步值并标注「早期数据 · 观察未满 7 天」，满 7 天后切换为完整结算快照，留存率仍按结算快照计算；「7 日首次使用率」先显示已观测浏览器的早期初步值并标注「观察未满 7 天」，满 7 天后切换为完整结算队列。细分样本少于 20 时显示「样本不足」，悬停（或聚焦/点按）指标说明浮层可查看还差多少个样本（会因此暴露 1–19 的精确样本数），原始事件、浏览器标识与账号资料不公开。</p>
-                </Fold>
-                <Fold title={productAnalyticsText.title}>
-                  <p>{productAnalyticsText.description}</p>
-                  <p>{productAnalyticsText.scope}</p>
-                </Fold>
-              </section>
-
               <section {...sectionProps('faq')} aria-labelledby="faq-title">
-                <h2 id="faq-title" className="mb-3 text-xl font-semibold">05 <span className="ml-2">遇到问题</span></h2>
+                <h2 id="faq-title" className="mb-3 text-xl font-semibold">06 <span className="ml-2">遇到问题</span></h2>
+                <div className="mb-6 rounded-xl border border-divider bg-score-paper px-4 py-4">
+                  <ProductFaqList />
+                </div>
+                <h3 className="mb-1 text-sm font-semibold">使用排查</h3>
                 <Fold title="点击播放，为什么没有声音？">
                   <p>先检查设备和浏览器音量，以及声部是否静音。如果编辑器提示错误，先按提示修正再播放。</p>
                   <p>曲谱列表和编辑器会提前加载所选音色。点击播放后，如果采样加载失败或 2 秒内仍未就绪，本次会使用合成音。再次从头播放时，播放器会优先使用你选择的音色。</p>
@@ -385,10 +395,7 @@ const HelpPage: React.FC = () => {
                   <p>识别完成后可以选择替换或追加到编辑器，再对照原图手动修正。</p>
                 </Fold>
               </section>
-              <section {...sectionProps('symbols')} aria-labelledby="symbols-title">
-                <h2 id="symbols-title" className="text-xl font-semibold">06 <span className="ml-2">符号速查</span></h2>
-                <SymbolReference scrollContainerRef={mainRef} />
-              </section>
+
             </div>
             <a href="/labs/beat-visualizer" className="mt-8 inline-block text-link underline">节拍可视化实验室 →</a>
             <footer className="mt-12 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-divider pt-5 text-xs leading-6 text-secondary">

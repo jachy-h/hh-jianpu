@@ -88,6 +88,20 @@ describe('主应用静态壳', () => {
     expect(html).not.toContain('旧关键词');
   });
 
+  it('改写静态壳时按路由注入 JSON-LD：帮助页保留 FAQPage，其他页面只保留软件实体', () => {
+    const homeHtml = applyAppShellMetadata(SAMPLE_INDEX, buildAppShellMetadata('/'));
+    const homeJsonLd = JSON.parse(
+      homeHtml.match(/<script type="application\/ld\+json" data-seo-jsonld>([\s\S]*?)<\/script>/)![1]!,
+    ) as { '@graph': Array<{ '@type': string }> };
+    expect(homeJsonLd['@graph'].map(item => item['@type'])).toEqual(['SoftwareApplication']);
+    const helpHtml = applyAppShellMetadata(SAMPLE_INDEX, buildAppShellMetadata('/help'));
+    const helpJsonLd = JSON.parse(
+      helpHtml.match(/<script type="application\/ld\+json" data-seo-jsonld>([\s\S]*?)<\/script>/)![1]!,
+    ) as { '@graph': Array<{ '@type': string }> };
+    expect(helpJsonLd['@graph'].map(item => item['@type'])).toEqual(['SoftwareApplication', 'FAQPage']);
+    expect(helpHtml.match(/application\/ld\+json/g)).toHaveLength(1);
+  });
+
   it('404 回退页加载主应用并标记 noindex', () => {
     const html = createAppFallbackHtml(SAMPLE_INDEX);
     expect(html).toContain('<meta name="robots" content="noindex" />');

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { canonicalUrlForPath, resolveRouteSeo } from '../seoConfig';
+import { buildSiteJsonLd } from '../geoJsonLd';
+import { FAQ_PAGE_URL, canonicalUrlForPath, resolveRouteSeo } from '../seoConfig';
 
 const setMetaContent = (name: string, content: string): void => {
   let meta = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
@@ -32,6 +33,17 @@ const setCanonical = (href: string): void => {
   link.href = href;
 };
 
+const setJsonLd = (includeFaq: boolean): void => {
+  let script = document.head.querySelector<HTMLScriptElement>('script[data-seo-jsonld]');
+  if (!script) {
+    script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.dataset.seoJsonld = '';
+    document.head.appendChild(script);
+  }
+  script.textContent = JSON.stringify(buildSiteJsonLd({ includeFaq }));
+};
+
 /**
  * 在真实路径路由下同步当前页面的 title、描述与 canonical 元信息。
  * 不修改可见页面；只影响浏览器标签页、分享预览和搜索引擎抓取。
@@ -50,6 +62,7 @@ export const RouteMetadata: React.FC = () => {
     setMetaContent('twitter:title', seo.title);
     setMetaContent('twitter:description', seo.description);
     setCanonical(canonical);
+    setJsonLd(canonical === FAQ_PAGE_URL);
   }, [seo, canonical]);
 
   return null;

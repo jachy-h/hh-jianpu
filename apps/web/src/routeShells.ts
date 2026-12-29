@@ -2,7 +2,8 @@
 // routeShells.ts — 主应用真实路径静态壳的元信息处理
 // ============================================================
 import { appShellCanonicalPath } from './appRoutes';
-import { SITE_KEYWORDS, canonicalUrlForPath, resolveRouteSeo } from './seoConfig';
+import { buildSiteJsonLd } from './geoJsonLd';
+import { FAQ_PAGE_URL, SITE_KEYWORDS, canonicalUrlForPath, resolveRouteSeo } from './seoConfig';
 
 export interface AppShellMetadata {
   readonly title: string;
@@ -36,6 +37,14 @@ function upsertCanonical(html: string, canonical: string): string {
   return html.replace('</head>', `    ${tag}\n  </head>`);
 }
 
+function upsertJsonLd(html: string, data: Record<string, unknown>): string {
+  const pattern = /<script\s+(?=[^>]*\btype=["']application\/ld\+json["'])[^>]*>[\s\S]*?<\/script>/i;
+  const json = JSON.stringify(data).replace(/</g, '\\u003c');
+  const tag = `<script type="application/ld+json" data-seo-jsonld>${json}</script>`;
+  if (pattern.test(html)) return html.replace(pattern, tag);
+  return html.replace('</head>', `    ${tag}\n  </head>`);
+}
+
 export function buildAppShellMetadata(pathname: string): AppShellMetadata {
   const seo = resolveRouteSeo(pathname);
   return {
@@ -57,6 +66,7 @@ export function applyAppShellMetadata(html: string, metadata: AppShellMetadata):
   output = upsertMeta(output, 'property', 'og:url', metadata.canonical);
   output = upsertMeta(output, 'name', 'twitter:title', metadata.title);
   output = upsertMeta(output, 'name', 'twitter:description', metadata.description);
+  output = upsertJsonLd(output, buildSiteJsonLd({ includeFaq: metadata.canonical === FAQ_PAGE_URL }));
   if (metadata.robots) output = upsertMeta(output, 'name', 'robots', metadata.robots);
   return output;
 }

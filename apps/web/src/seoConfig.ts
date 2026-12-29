@@ -4,6 +4,13 @@
 
 export const SITE_URL = 'https://hh-jianpu.jinyu.cool/';
 export const SITE_NAME = '哈哈简谱';
+export const SITE_REPOSITORY_URL = 'https://github.com/jachy-h/hh-jianpu';
+export const SITE_LICENSE = 'AGPL-3.0-only';
+export const SITE_LICENSE_URL = 'https://www.gnu.org/licenses/agpl-3.0.html';
+export const FAQ_PAGE_PATH = '/help';
+export const FAQ_PAGE_URL = 'https://hh-jianpu.jinyu.cool/help';
+export const SITE_DEFINITION =
+  '哈哈简谱（hh-jianpu）是开源免费的网页端动态简谱工具，支持简谱编辑与实时排版、跟谱播放、慢放循环、移调和浏览器内图片识谱，适用于口琴、竹笛、洞箫等乐器练习与音乐教学。';
 
 export interface RouteSeo {
   readonly title: string;
@@ -11,8 +18,8 @@ export interface RouteSeo {
 }
 
 export const DEFAULT_SEO: RouteSeo = {
-  title: '哈哈简谱 - 在线简谱编辑器｜简谱制作、跟谱播放、图片识谱',
-  description: '哈哈简谱是免费的在线简谱编辑器：输入简谱文本实时排版，跟谱播放、慢放循环、图片识谱、练习卡打印与分享，电脑和手机均可使用。',
+  title: '哈哈简谱 - 开源在线动态简谱编辑器｜简谱制作、跟谱播放、图片识谱',
+  description: SITE_DEFINITION,
 };
 
 export const SITE_KEYWORDS = [
@@ -21,11 +28,11 @@ export const SITE_KEYWORDS = [
   '简谱软件',
   '简谱生成器',
   '简谱在线',
-  '图片识谱',
-  '简谱识别',
-  '五线谱转简谱',
+  '开源简谱',
   '动态简谱',
-  '简谱跟谱',
+  '简谱识别',
+  '图片识谱',
+  'OMR',
   '口琴简谱',
   '竹笛简谱',
   '洞箫简谱',

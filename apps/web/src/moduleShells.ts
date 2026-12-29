@@ -1,5 +1,8 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { categories, LAB_EXPERIMENTS } from './features/labs/gallery';
 import { LABS_BETA_LABEL, LABS_EXPERIMENT_NOTE } from './features/labs/config';
+import { ProductFaqSection, ProductIntroCard } from './components/Help/ProductFaq';
 import type { WebModuleId } from './appRoutes';
 
 /** 静态壳与 404 页面需要的 HTML 转义。 */
@@ -52,10 +55,29 @@ export function renderLabsGalleryShell(): string {
   ].join('');
 }
 
+/** 帮助页构建期静态内容：把产品定义与常见问题放进文档页，供不执行 JS 的爬虫读取。 */
+export function renderHelpStaticContent(): string {
+  return renderToStaticMarkup(
+    React.createElement(
+      'div',
+      { className: 'min-h-screen bg-canvas px-4 py-6' },
+      React.createElement(
+        'div',
+        { className: 'mx-auto max-w-3xl space-y-6' },
+        React.createElement(ProductIntroCard),
+        React.createElement(ProductFaqSection),
+      ),
+    ),
+  );
+}
+
 /** 按模块和路径生成构建期静态内容。 */
 export function createRouteStaticContent(pathname: string, moduleId: WebModuleId): string {
   if (moduleId === 'labs' && (pathname === '/labs' || pathname === '/labs/' || pathname === '/labs/index.html')) {
     return renderLabsGalleryShell();
+  }
+  if (moduleId === 'app' && (pathname === '/help' || pathname === '/help/' || pathname === '/help/index.html')) {
+    return renderHelpStaticContent();
   }
   return createBootShell();
 }

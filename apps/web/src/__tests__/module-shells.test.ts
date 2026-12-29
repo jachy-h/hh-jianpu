@@ -63,6 +63,11 @@ describe('模块静态壳内容', () => {
   it('按模块生成静态内容并只注入 #root 占位容器', () => {
     expect(createRouteStaticContent('/labs', 'labs')).toContain('labs-gallery-page');
     expect(createRouteStaticContent('/labs/staff', 'labs')).toContain('static-boot-shell');
+    const help = createRouteStaticContent('/help', 'app');
+    expect(help).toContain('product-intro-title');
+    expect(help).toContain('哈哈简谱（hh-jianpu）');
+    expect(help).toContain('product-faq-heading');
+    expect(help).toContain('<h3 class="text-sm font-medium text-ink">什么是哈哈简谱？</h3>');
     const boot = createRouteStaticContent('/', 'app');
     expect(boot).toContain('static-boot-shell');
     expect(boot).toContain('boot-ring');
