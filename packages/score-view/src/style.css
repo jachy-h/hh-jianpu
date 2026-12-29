@@ -193,9 +193,11 @@
   fill: none;
   stroke: var(--score-note-progress-border, var(--hh-progress-quarter-accent));
   stroke-width: 1.25;
+  stroke-opacity: 0.5;
 }
 .score-note-progress__bar[data-state='active'] .score-note-progress__border {
   stroke: var(--hh-progress-active-ring);
   stroke-width: 1.75;
+  stroke-opacity: 0.6;
   filter: drop-shadow(0 0 4px var(--hh-progress-active-glow));
 }
