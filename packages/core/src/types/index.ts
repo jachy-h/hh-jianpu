@@ -75,8 +75,8 @@ export interface Note extends SourceMappedElement, GroupedElement {
   isGrace?: boolean;
   /** 倚音类型：short=短倚音（双下划线），long=长倚音（单下划线） */
   graceType?: 'short' | 'long';
-  /** 波音类型：single=单波音(~)，double=复波音(~~)，lower=下波音(~.) */
-  trillType?: 'single' | 'double' | 'lower';
+  /** 波音类型：single=单波音(~)，double=复波音(~~)，lower=下波音(~.)，sustained=持续颤音(tr) */
+  trillType?: 'single' | 'double' | 'lower' | 'sustained';
   /** 短顿音：保留记谱时值，只缩短实际发声时长 */
   folk?: import('../folk.js').FolkMark[];
   articulation?: 'staccatissimo';
@@ -103,6 +103,8 @@ export interface Rest extends SourceMappedElement, GroupedElement {
 /** 延音线（连接前一个音，表示延长） */
 export interface Tie extends SourceMappedElement, GroupedElement {
   type: 'tie';
+  /** 跨小节延续的颤音，在新小节续画波浪线。 */
+  continuesTrill?: boolean;
   duration: Duration;
 }
 

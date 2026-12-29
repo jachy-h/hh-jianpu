@@ -102,6 +102,7 @@ export const SYMBOL_GROUPS: readonly SymbolGroup[] = [
     { symbol: 'V', name: '换气（另一写法）', description: '大写 V，与小写 v 含义相同。', example: '1 2 V 3 4', input: 'V' },
     { symbol: '!', name: '短顿音', description: '占拍不变，只发声原时长的四分之一。', example: '5!', input: '!' },
     { symbol: '^', name: '倚音', description: '写在倚音前，必须带 / 或 //，从主音借时。', example: '^3/ 5', input: '^' },
+    { symbol: 'tr', name: '持续颤音', description: '主音与调内上邻音快速交替，延长线内持续，占拍不变。', example: 'tr5 - - -', input: 'tr' },
     { symbol: '~', name: '单波音', description: '写在主音前，占拍不变。', example: '~1', input: '~' },
     { symbol: '~~', name: '复波音', description: '连续写两个 ~，占拍不变。', example: '~~2', input: '~~' },
     { symbol: '~.', name: '下波音', description: '先写波浪号，再写句号。', example: '~.3', input: '~.' },

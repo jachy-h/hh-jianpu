@@ -263,6 +263,8 @@ function tokenizeBody(stream: StringStream): string | null {
     return 'meta'; // → tags.meta（天蓝）
   }
 
+  if (stream.match(/^tr/)) return 'meta';
+
   // 波音 ~
   if (ch === '~') {
     stream.next();

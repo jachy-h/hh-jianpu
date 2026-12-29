@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { scheduleNotes, selectMeasureSegment, noteToFrequency } from '../player/index';
+import { parse } from '../parser/parser';
 import type { Score, Note } from '../types/index';
 
 describe('Player', () => {
@@ -21,6 +22,32 @@ describe('Player', () => {
       },
     ],
   };
+
+  it('tr7 按 D 调跨八度，延长线内连续交替且下一音准时开始', () => {
+    const result = parse('Q tr7 - - 2 |');
+    expect(result.errors).toEqual([]);
+    const score = result.score!;
+    const events = scheduleNotes({ ...score, metadata: { ...score.metadata, key: 'D' } }, 120);
+    const trill = events.slice(0, -1);
+    expect(trill.length).toBeGreaterThan(scheduleNotes(parse('Q tr7 |').score!, 120).length);
+    expect(trill.length % 2).toBe(1);
+    trill.forEach((event, i) => {
+      expect(event.frequency).toBeCloseTo(i % 2 ? 587.33 : 554.365, 2);
+      expect(event.index).toBe(Math.floor(event.startTime * 2));
+      expect(event.startTime + event.duration).toBeCloseTo(events[i + 1].startTime);
+    });
+    expect(events[events.length - 1].startTime).toBeCloseTo(1.5);
+  });
+
+  it('跨小节的 tr5 在第二小节继续绘制波浪线，选段从零拍发声', () => {
+    const score = parse('Q tr5 - - - | - - 3 4 |').score!;
+    expect(score.measures[1].notes[0]).toMatchObject({ type: 'tie', continuesTrill: true });
+    const events = scheduleNotes(score, 120);
+    const first = events.find(event => event.measureNumber === 2)!;
+    expect(first.startBeat).toBe(4);
+    expect(first.frequency).toBeCloseTo(392, 1);
+    expect(events.find(event => event.index === 6)?.startBeat).toBe(6);
+  });
 
   describe('scheduleNotes', () => {
     it('should create scheduled notes with correct timing', () => {

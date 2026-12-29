@@ -6,6 +6,7 @@ import { SCORE_COLORS } from './score-colors.js';
 
 interface NoteViewProps {
   note: NoteElement;
+  trillWidth?: number;
   x: number;
   y: number;
   index: number;
@@ -38,7 +39,7 @@ function getNoteDisplay(note: NoteElement): string {
   }
 }
 
-const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlayed, suppressActiveHighlight = false, beamGroup, noteFontSize = 18, compact, folkOffsetY = 0, onClick }) => {
+const NoteView: React.FC<NoteViewProps> = ({ note, x, y, trillWidth, index, isActive, isPlayed, suppressActiveHighlight = false, beamGroup, noteFontSize = 18, compact, folkOffsetY = 0, onClick }) => {
   const display = getNoteDisplay(note);
 
   // 确定样式类
@@ -100,6 +101,10 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
 
   // 波音折线的位置与宽度随字号缩放。
   const trillBaseY = y - metrics.trill.baseOffset;
+  const waveWidth = trillWidth ?? noteFontSize;
+  const waves = Math.max(1, Math.round(waveWidth / (noteFontSize * 0.44)));
+  const quarter = waveWidth / (4 * waves);
+  const wave = `q${quarter} ${-metrics.trill.amplitude} ${2 * quarter} 0 t${2 * quarter} 0 `;
   const trillValleyY = trillBaseY + metrics.trill.amplitude;
   const createTrillPath = (halfWidth: number, step: number): string => {
     const segments = Math.max(2, Math.round((halfWidth * 2) / step));
@@ -140,6 +145,14 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
         />
       )}
 
+      {(trillWidth !== undefined || (note.type === 'note' && note.trillType === 'sustained')) && (
+        <g transform={`translate(${x} ${trillBaseY - Math.max(0, note.type === 'note' ? note.octave : 0) * metrics.octaveDot.step})`}>
+          {note.type === 'note' && <text x={0} y={metrics.trill.amplitude} textAnchor="end" fill={fillColor}
+            fontFamily="Georgia, serif" fontStyle="italic" fontWeight="bold" fontSize={noteFontSize * 0.72}>tr</text>}
+          <path d={`M0 0 ${wave.repeat(waves)}`}
+            stroke={fillColor} strokeWidth={metrics.trill.strokeWidth} fill="none" />
+        </g>
+      )}
       {/* 波音符号（在音符上方） */}
       {hasTrill && note.type === 'note' && (
         <>

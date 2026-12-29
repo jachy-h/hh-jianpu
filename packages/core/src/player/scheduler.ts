@@ -369,7 +369,7 @@ function scheduleWrittenNotes(score: Score, tempoOverride?: number, resets = new
         frequency = noteToFrequency(note, keyOffset);
         
         // 波音处理：在主音符之前快速播放相邻音
-        if (note.trillType) {
+        if (note.trillType && note.trillType !== 'sustained') {
           const trillDuration = 0.05; // 每个波音音符50ms
           const neighborDegree = note.trillType === 'lower' ? note.pitch - 2 : note.pitch;
           const neighborPitch = ((neighborDegree % 7) + 7) % 7 + 1;
@@ -472,11 +472,48 @@ function scheduleWrittenNotes(score: Score, tempoOverride?: number, resets = new
     }
   }
 
-  return scheduled.map((event): ScheduledNote => ({
+  // 合并延长线后再展开颤音。各段沿用自己的谱面索引，选段与高亮仍按原谱定位。
+  const expanded: typeof scheduled = [];
+  for (let i = 0; i < scheduled.length; i++) {
+    const event = scheduled[i];
+    const main = event.note;
+    if (main.type !== 'note' || main.trillType !== 'sustained' || event.frequency === null) {
+      expanded.push(event);
+      continue;
+    }
+    const upper = noteToFrequency({
+      ...main, pitch: main.pitch % 7 + 1, octave: main.octave + (main.pitch === 7 ? 1 : 0),
+      accidental: undefined,
+    }, keyOffset);
+    const end = event.startTime + event.duration;
+    // 每段从主音开始，中间段用偶数个音承接下一拍，末段用奇数个音落回主音。
+    // 在延长线边界准确换段，保证跨小节选段播放也能从第一拍开始。
+    for (;;) {
+      const owner = scheduled[i];
+      const next = scheduled[i + 1];
+      const continues = next?.continuationFrequency != null && next.startTime < end - 1e-8;
+      const segmentEnd = continues ? next.startTime : end;
+      const duration = segmentEnd - owner.startTime;
+      const tail = continues ? 0 : 1;
+      const count = 2 * Math.max(1, Math.round((duration / 0.08 - tail) / 2)) + tail;
+      const step = duration / count;
+      for (let j = 0; j < count; j++) {
+        expanded.push({
+          ...event, index: owner.index, startTime: owner.startTime + j * step, duration: step,
+          frequency: j % 2 ? upper : event.frequency,
+        });
+      }
+      if (!continues) break;
+      i++;
+    }
+  }
+
+  return expanded.map((event): ScheduledNote => ({
     ...event,
     startBeat: event.startTime / secondsPerBeat,
     durationBeats: event.duration / secondsPerBeat,
     soundingDurationBeats: event.frequency === null ? 0
+      : event.note.type === 'note' && event.note.trillType === 'sustained' ? event.duration / secondsPerBeat
       : event.note.type === 'note' && event.note.articulation === 'staccatissimo'
         ? event.duration / secondsPerBeat * 0.25
         : event.duration / secondsPerBeat > 1 || (event.note.type === 'note'

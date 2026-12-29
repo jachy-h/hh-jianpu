@@ -450,6 +450,7 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
         note.hasSpaceBefore = noteHasSpaceBefore;
         
         // 检查音符前是否有波音标记
+        let sustained = false;
         let trillCount = 0;
         let hasDotBeforeTrill = false;
         let checkIdx = i - 1;
@@ -465,6 +466,7 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
             }
             checkIdx--;
           } else if (prevToken.type === 'TRILL') {
+            sustained ||= prevToken.value === 'tr';
             trillCount++;
             checkIdx--;
           } else if (prevToken.type === 'OCTAVE_UP' || prevToken.type === 'OCTAVE_DOWN' || 
@@ -477,7 +479,9 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
         }
         
         // 设置波音类型
-        if (trillCount > 0) {
+        if (sustained) {
+          note.trillType = 'sustained';
+        } else if (trillCount > 0) {
           if (hasDotBeforeTrill) {
             note.trillType = 'lower'; // 下波音 ~.
           } else if (trillCount === 1) {
@@ -528,6 +532,10 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
           sourceRange: { from: token.offset, to: token.offset + token.value.length },
           duration: { base: 4, dots: 0 },
         };
+        const previousNotes = currentNotes.length ? currentNotes : measures[measures.length - 1]?.notes;
+        const previous = previousNotes?.[previousNotes.length - 1];
+        if ((previous?.type === 'note' && previous.trillType === 'sustained')
+          || (previous?.type === 'tie' && previous.continuesTrill)) tie.continuesTrill = true;
         currentNotes.push(tie);
         i++;
         break;
@@ -613,7 +621,10 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
           && !bodyTokens[i + 1]?.hasSpaceBefore;
         const excessTrill = token.type === 'TRILL' && bodyTokens[i + 1]?.type === 'TRILL'
           && bodyTokens[i + 2]?.type === 'TRILL';
-        if (!isPrefix || duplicateAccidental || excessTrill) {
+        const mixedTrill = token.type === 'TRILL' && bodyTokens.slice(i, next).some((part, offset) =>
+          (offset > 0 && part.type === 'TRILL' && (token.value === 'tr' || part.value === 'tr'))
+          || (token.value === 'tr' && part.type === 'DOT'));
+        if (!isPrefix || duplicateAccidental || excessTrill || mixedTrill) {
           errors.push({
             message: `修饰符 ${token.value} 必须紧邻有效音符`,
             position: { line: token.line, column: token.column, offset: token.offset },

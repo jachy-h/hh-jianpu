@@ -28,7 +28,7 @@ export type TokenType =
   | 'INTRO_END'      // ] 前奏结束
   | 'BREATH'         // v 换气记号
   | 'GRACE_PREFIX'   // ^ 倚音前缀
-  | 'TRILL'          // ~ 波音记号
+  | 'TRILL'          // ~ 波音、tr 持续颤音
   | 'MELODY_MARKER'  // Q 旋律标记
   | 'LYRICS_MARKER'  // C 歌词标记
   | 'LYRICS_TEXT'    // 歌词内容
@@ -544,6 +544,12 @@ export function tokenize(source: string): Token[] {
         hasSpaceBeforeNext = false;
       }
       // 波音记号
+      else if (lineContent.startsWith('tr', i)) {
+        tokens.push({ type: 'TRILL', value: 'tr', line, column, offset: baseOffset + i, hasSpaceBefore: hasSpaceBeforeNext });
+        hasSpaceBeforeNext = false;
+        i++;
+        column++;
+      }
       else if (ch === '~') {
         tokens.push({ 
           type: 'TRILL', 

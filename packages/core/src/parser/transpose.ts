@@ -108,7 +108,7 @@ function formatNote(note: Note): string {
   const slashes = Math.max(0, Math.log2(note.duration.base) - 2);
   const duration = slashes > 0 ? '/'.repeat(slashes) : '';
   const dot = note.dot ? '.' : '';
-  const ornament = note.isGrace ? '^' : note.trillType === 'single' ? '~' : note.trillType === 'double' ? '~~' : note.trillType === 'lower' ? '~.' : '';
+  const ornament = note.isGrace ? '^' : note.trillType === 'sustained' ? 'tr' : note.trillType === 'single' ? '~' : note.trillType === 'double' ? '~~' : note.trillType === 'lower' ? '~.' : '';
   const articulation = note.articulation === 'staccatissimo' ? '!' : '';
   return `${ornament}${accidental}${note.pitch}${octaveMark}${duration}${dot}${articulation}${note.folk?.map(writeFolk).join('') ?? ''}`;
 }

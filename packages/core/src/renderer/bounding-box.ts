@@ -89,7 +89,9 @@ export function calculateNoteBoundingBox(
     const trillExtent = metrics.trill.doubleHalfWidth + metrics.trill.strokeWidth / 2;
     right = Math.max(right, x + trillExtent);
     left = Math.min(left, x - trillExtent);
-    top = Math.min(top, y - metrics.trill.topOffset - metrics.trill.strokeWidth / 2);
+    const extra = note.trillType === 'sustained'
+      ? (1 + Math.max(0, note.octave)) * metrics.octaveDot.step : 0;
+    top = Math.min(top, y - extra - metrics.trill.topOffset - metrics.trill.strokeWidth / 2);
   }
 
   if (note.type === 'note' && note.articulation === 'staccatissimo') {
