@@ -5,6 +5,7 @@ export type LabCoverKind =
   | 'components'
   | 'solfege'
   | 'singing'
+  | 'enhancement'
   | 'reading'
   | 'staff'
   | 'artwork'
@@ -38,6 +39,11 @@ export const LabCover: React.FC<LabCoverProps> = ({ kind }) => (
 
 function renderArtwork(kind: LabCoverKind): React.ReactNode {
   switch (kind) {
+    case 'enhancement':
+      return <g stroke="var(--hh-link)" strokeWidth="9" strokeLinecap="round">
+        {[12, 26, 54, 28, 68, 112, 62, 36, 92, 156, 106, 58, 36, 78, 44, 20, 10].map((height, i) =>
+          <path key={i} d={`M${56 + i * 18} ${125 - height / 2}v${height}`} />)}
+      </g>;
     case 'accompaniment':
       return <g transform="translate(200 125) rotate(-12)">
         {Array.from({ length: 12 }, (_, i) => {

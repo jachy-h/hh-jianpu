@@ -1,0 +1,7 @@
+.quality figcaption { font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+.quality :is(td, th) { padding: 10px 2px; border-bottom: 1px solid var(--hh-border); }
+.quality small { display: block; margin-top: 4px; opacity: .74; }
+@media (max-width: 480px) {
+  .quality table { font-size: 12px; }
+  .quality small { font-size: 11px; }
+}
