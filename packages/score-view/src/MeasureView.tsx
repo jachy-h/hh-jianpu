@@ -313,8 +313,16 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
         x={left} y={y + 4} width={Math.max(0, right - left)} height={measureHeight - 8}
         rx={4} fill={SCORE_COLORS.outline} opacity={0.16} pointerEvents="none" />)}
       {/* 音符 */}
-      {notes.map((notePos) => (
+      {notes.map((notePos, position) => (
         <NoteView
+          trillWidth={(() => {
+            const continuation = position === 0 && notePos.note.type === 'tie' && notePos.note.continuesTrill;
+            if (!continuation && (notePos.note.type !== 'note' || notePos.note.trillType !== 'sustained')) return undefined;
+            let last = position;
+            while (notes[last + 1]?.note.type === 'tie') last++;
+            const limit = (notes[last + 1]?.x ?? x + width) - noteFontSize * 0.55;
+            return Math.max(0, Math.min(limit, notes[last].x + noteFontSize * 1.35) - notePos.x);
+          })()}
           key={notePos.index}
           note={notePos.note}
           x={notePos.x}
