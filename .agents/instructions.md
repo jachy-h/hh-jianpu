@@ -411,6 +411,8 @@ pnpm release [patch|minor|major|X.Y.Z] [--yes] [--issue=N]
 ```
 
 - 该命令对应 `scripts/release.sh`，会依次完成：确认版本号 → 工作区有改动时询问是否先提交 → 更新版本文件与 CHANGELOG → 质量门禁 → 构建 → 提交、创建版本分支并推送 `origin`。
+- **默认按 patch 递增**：新增需求、功能、修复等常规改动，规划文档（`docs/vX.Y.Z-plan.md`）和发布版本都默认使用 patch 版本（如 `0.51.1` → `0.51.2`），不要因为“新增需求”或功能较多自行升级 minor。执行 `pnpm release` 不传版本类型时默认就是 `patch`。
+- **minor / major 仅在用户明确指定时使用**：只有用户明确说明本次使用 `minor` / `major`（或直接指定目标版本号）时才提升 minor / major；未指定时一律按 patch 规划与发布。
 - **发布版本跟随文档版本，可以跳版本**：版本号以 `docs/` 中最高版本号的 `docs/vX.Y.Z-*.md` 文档为准，不能低于该版本。例如文档已到 `v0.28.6`、当前包版本为 `0.28.3` 时执行 `patch` 发布，目标应为 `0.28.6` 而不是 `0.28.3`；只有在文档版本不高于当前版本时，才按 `patch` / `minor` / `major` 正常递增。显式指定 `X.Y.Z` 时也不得低于最高文档版本。
 - **禁止**手工修改版本号、手工创建版本分支或手工推送来绕过该命令；需要调整发布流程时修改 `scripts/release.sh`，并同步更新本节与 `.agents/skills/release/SKILL.md`。
 - `scripts/release.ts` 是已废弃的旧流程，不要再使用或扩展。
