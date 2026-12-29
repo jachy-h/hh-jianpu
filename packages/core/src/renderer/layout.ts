@@ -37,8 +37,6 @@ export interface LayoutConfig {
   timeNoteLabelWidth?: (note: NoteElement) => number;
   /** 紧凑时值排版按单行唱名所需的最小净距计算拍宽。 */
   timeLabelGap?: number;
-  /** 普通小节线至两侧音符中心的目标距离（px）。 */
-  timeBarlineGap?: number;
   /** 音符间距（px） */
   noteSpacing: number;
   /** 音符字号（px） */

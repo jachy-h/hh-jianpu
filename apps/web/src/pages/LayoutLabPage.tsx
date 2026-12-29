@@ -7,6 +7,7 @@ import ScoreView from '../components/ScoreView/ScoreView';
 import Select from '../components/ui/Select';
 import type { SelectOption } from '../components/ui/Select';
 import Tooltip from '../components/ui/Tooltip';
+import LayeredLayoutLab from '../features/layered-layout-lab/LayeredLayoutLab';
 import './layout-lab.css';
 
 const SAMPLE = `标题：排版练习
@@ -24,9 +25,11 @@ const MODES = [
   { id: 'natural', name: '自然排版', hint: '按内容与时值分配间距' },
   { id: 'aligned', name: '小节对齐', hint: '小节列与拍点上下对齐' },
   { id: 'time', name: '时值排版', hint: '全谱统一每拍宽度' },
+  { id: 'layered', name: '分层排版', hint: '非线性全局谱面 + 当前小节线性 Zoom Strip' },
 ] as const;
 
 type Mode = (typeof MODES)[number]['id'];
+type TunableMode = Exclude<Mode, 'layered'>;
 
 const FONT_SIZES = [18, 24, 30] as const;
 
@@ -166,7 +169,7 @@ const TIME_HORIZONTAL_GROUP: ControlGroup = {
   ],
 };
 
-const GROUPS_BY_MODE: Record<Mode, readonly ControlGroup[]> = {
+const GROUPS_BY_MODE: Record<TunableMode, readonly ControlGroup[]> = {
   natural: [SHARED_GROUP, NATURAL_GROUP, DUET_GROUP],
   aligned: [SHARED_GROUP, NATURAL_GROUP, ALIGNED_GROUP, DUET_GROUP],
   time: [SHARED_GROUP, TIME_VERTICAL_GROUP, TIME_HORIZONTAL_GROUP],
@@ -279,7 +282,8 @@ const LayoutLabPage: React.FC = () => {
 
   const result = useMemo(() => parse(source), [source]);
   const measures = measuresPerLine === 'auto' ? undefined : Number(measuresPerLine);
-  const layout = useMemo(() => result.score ? createLayout(result.score, {
+  const activeTunableMode: TunableMode = mode === 'layered' ? 'natural' : mode;
+  const layout = useMemo(() => result.score && mode !== 'layered' ? createLayout(result.score, {
     width,
     noteFontSize: fontSize,
     layoutMode: mode,
@@ -319,6 +323,7 @@ const LayoutLabPage: React.FC = () => {
   }, []);
 
   const resetMode = useCallback(() => {
+    if (mode === 'layered') return;
     resetGroups(GROUPS_BY_MODE[mode]);
   }, [mode, resetGroups]);
 
@@ -327,6 +332,7 @@ const LayoutLabPage: React.FC = () => {
   }, []);
 
   const copyConfig = useCallback(async (scope: 'mode' | 'all') => {
+    if (mode === 'layered') return;
     const json = scope === 'all'
       ? JSON.stringify({ version: 1, ...tuning }, null, 2)
       : JSON.stringify({
@@ -351,11 +357,37 @@ const LayoutLabPage: React.FC = () => {
     return scope === 'all' ? '复制全部配置' : '复制当前模式配置';
   };
 
-  const modeInfo = MODES.find(item => item.id === mode)!;
+  const modeInfo = MODES.find(item => item.id === activeTunableMode)!;
 
   return <main className="lab-shell layout-lab">
-    <LabHeader title="曲谱排版" description="调整参数，实时预览谱面并复制排版配置。所有比例以当前字号为基准。" />
+    <LabHeader title="曲谱排版" description="调整自然、对齐与时值排版参数，体验分层排版与动态跟练，实时预览并复制排版配置。" />
 
+    <section className="layout-lab-modebar" aria-label="排版模式">
+      <div className="layout-lab-tabs" role="tablist" aria-label="排版模式">
+        {MODES.map(item => (
+          <Button variant={mode === item.id ? 'default' : 'outline'}
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={mode === item.id}
+            onClick={() => setMode(item.id)}
+          >
+            {item.name}
+          </Button>
+        ))}
+      </div>
+      {mode !== 'layered' && (
+        <div className="layout-lab-actions">
+          <Button variant="outline" type="button" onClick={resetMode}>恢复当前模式默认</Button>
+          <Button variant="outline" type="button" onClick={() => void copyConfig('mode')}>{copyLabel('mode')}</Button>
+          <Button variant="outline" type="button" onClick={() => void copyConfig('all')}>{copyLabel('all')}</Button>
+          <Button variant="outline" type="button" onClick={resetAll}>全部恢复</Button>
+        </div>
+      )}
+    </section>
+    {copyState === 'error' && mode !== 'layered' && <p className="layout-lab-copy-error" role="status">复制失败，请检查浏览器剪贴板权限后重试。</p>}
+
+    {mode === 'layered' ? <LayeredLayoutLab /> : <>
     <section className="layout-lab-controls" aria-label="实验设置">
       <label className="layout-lab-source">
         曲谱源码
@@ -385,32 +417,10 @@ const LayoutLabPage: React.FC = () => {
     {result.errors.length > 0 && <p className="layout-lab-error" role="status">{result.errors.map(error => error.message).join('；')}</p>}
 
     <section className="layout-lab-tuner" aria-label="排版参数调节">
-      <div className="layout-lab-tuner-head">
-        <div className="layout-lab-tabs" role="tablist" aria-label="排版模式">
-          {MODES.map(item => (
-            <Button variant={mode === item.id ? 'default' : 'outline'}
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={mode === item.id}
-              onClick={() => setMode(item.id)}
-            >
-              {item.name}
-            </Button>
-          ))}
-        </div>
-        <div className="layout-lab-actions">
-          <Button variant="outline" type="button" onClick={resetMode}>恢复当前模式默认</Button>
-          <Button variant="outline" type="button" onClick={() => void copyConfig('mode')}>{copyLabel('mode')}</Button>
-          <Button variant="outline" type="button" onClick={() => void copyConfig('all')}>{copyLabel('all')}</Button>
-          <Button variant="outline" type="button" onClick={resetAll}>全部恢复</Button>
-        </div>
-      </div>
-      {copyState === 'error' && <p className="layout-lab-copy-error" role="status">复制失败，请检查浏览器剪贴板权限后重试。</p>}
       <div className="layout-lab-tuner-body">
         <div className="layout-lab-panel">
-          <p className="layout-lab-mode-hint">{modeInfo.hint}。{mode === 'time' ? '双声部时值排版使用纵向参数中的上下声部行距。' : metrics?.hasSecondary ? '当前示例包含双声部，联谱参数已生效。' : '载入双声部示例后可预览联谱参数。'}</p>
-          {GROUPS_BY_MODE[mode].map(group => (
+          <p className="layout-lab-mode-hint">{modeInfo.hint}。{activeTunableMode === 'time' ? '双声部时值排版使用纵向参数中的上下声部行距。' : metrics?.hasSecondary ? '当前示例包含双声部，联谱参数已生效。' : '载入双声部示例后可预览联谱参数。'}</p>
+          {GROUPS_BY_MODE[activeTunableMode].map(group => (
             <section className="layout-lab-group" key={group.id}>
               <div className="layout-lab-group-head">
                 <span>{group.title}</span>
@@ -451,7 +461,7 @@ const LayoutLabPage: React.FC = () => {
                   currentNoteIndex={-1}
                   width={width}
                   noteFontSize={fontSize}
-                  layoutMode={mode}
+                  layoutMode={activeTunableMode}
                   respectSourceLineBreaks={sourceBreaks}
                   measuresPerLine={measures}
                   layoutConfig={layoutConfig}
@@ -465,6 +475,7 @@ const LayoutLabPage: React.FC = () => {
         </div>
       </div>
     </section>
+    </>}
   </main>;
 };
 

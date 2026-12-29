@@ -151,6 +151,12 @@ button {
   outline-offset: 2px;
 }
 
+/* 弹窗容器负责承载焦点陷阱，不显示外层焦点描边。 */
+[role='dialog'][aria-modal='true']:focus,
+[role='dialog'][aria-modal='true']:focus-visible {
+  outline: none;
+}
+
 /* ── 全局 Tooltip ────────────────────────────────────────── */
 .hh-tooltip {
   position: fixed;

@@ -6,7 +6,8 @@ import { wrapPostcardTitle } from '../components/Postcard/postcardText';
 import { PracticeArtworkPicker } from '../components/ShareCard/PracticeArtworkPicker';
 import { PracticePostcard } from '../components/ShareCard/PracticePostcardView';
 import {
-  createPracticeRhythm, PRACTICE_RHYTHM_SPACE,
+  createPracticeRhythm, PRACTICE_RHYTHM_ARROW_SIZE, PRACTICE_RHYTHM_BEAT_WIDTH,
+  PRACTICE_RHYTHM_GRID_WIDTH, PRACTICE_RHYTHM_SPACE,
 } from '../components/ShareCard/practicePostcardAnnotations';
 import {
   DEFAULT_PRACTICE_CARD_ARTWORK_ID, initialCardLayout, createPracticePostcardPages, formatPracticePostcardCaption,
@@ -53,6 +54,20 @@ function parseScore(source: string) {
   expect(errors).toEqual([]);
   if (!score) throw new Error('测试谱面解析失败');
   return score;
+}
+
+function arrowLength(points: string) {
+  const [tip, left, right] = points.split(' ').map(point => point.split(',').map(Number));
+  const base = [(left[0] + right[0]) / 2, (left[1] + right[1]) / 2];
+  return Math.hypot(tip[0] - base[0], tip[1] - base[1]);
+}
+
+function rhythmBeatSpans(measure: { readonly beats: readonly { readonly path: string }[] }) {
+  return measure.beats.map(({ path }) => {
+    const points = (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+    const xs = points.filter((_, index) => index % 2 === 0);
+    return { first: xs[0], last: xs[xs.length - 1] };
+  });
 }
 
 function longSong(blocks: number) {
@@ -158,32 +173,72 @@ Q[lower] 1 0 0 1 | @6/8@ 1. 0/ 0/ 1/ ||`);
     expect(changed.beats).toHaveLength(6);
     const measure = page.layout.lines[0].measures[0];
     const firstTip = first.beats[0].arrows[0].points.split(',')[0];
-    expect(Number(firstTip)).toBeCloseTo(measure.notes[1].x);
+    expect(Number(firstTip)).toBeCloseTo(measure.notes[0].x + PRACTICE_RHYTHM_BEAT_WIDTH / 2);
     expect(first.beats[1].arrows).toMatchObject([{ rest: true }]);
     expect(first.beats[2].arrows).toMatchObject([{ rest: false }]);
   });
 
-  it.each(['natural', 'aligned', 'time'] as const)('%s 模式节奏线按实际拍宽连续绘制', layoutMode => {
+  it.each(['natural', 'aligned'] as const)('%s 模式节奏线按拍内最小细分分格独立绘制，拍间不连成折线', layoutMode => {
     const score = parseScore('Q 1 1 1 1 | 1/2/3/4/5/6/7/1\'/ | 1 2 3 4 |');
     const [{ page }] = createPracticePostcardPages(score, {
       showRhythm: true, layout: { ...initialCardLayout(score), noteSize: 18, layoutMode },
     });
     const rhythm = createPracticeRhythm(page.score, page.layout);
     const measures = page.layout.lines.flatMap(line => line.measures);
+    expect(measures.every(measure => measure.timeGeometry === undefined)).toBe(true);
     expect(rhythm).toHaveLength(3);
     for (const [measureIndex, measure] of rhythm.entries()) {
       expect(measure.beats).toHaveLength(4);
       const anchors = measures[measureIndex].notes.filter((_, index) => index % (measureIndex === 1 ? 2 : 1) === 0);
-      const spans = measure.beats.map(({ path }) => {
-        const points = (path.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
-        const xs = points.filter((_, index) => index % 2 === 0);
-        return { first: xs[0], last: xs[xs.length - 1] };
-      });
+      const spans = rhythmBeatSpans(measure);
+      for (const [index, span] of spans.entries()) {
+        expect(span.first).toBeCloseTo(anchors[index].x);
+        expect(span.last - span.first).toBeCloseTo(PRACTICE_RHYTHM_BEAT_WIDTH);
+      }
+    }
+  });
+
+  it.each(['natural', 'aligned'] as const)('%s 模式十六分拍扩展到 4 格并保持 10px 完整箭头', layoutMode => {
+    const score = parseScore('Q 0 0 1/2/ 3/5//5// |');
+    const [{ page }] = createPracticePostcardPages(score, {
+      showRhythm: true, layout: { ...initialCardLayout(score), noteSize: 18, layoutMode },
+    });
+    const [measure] = createPracticeRhythm(page.score, page.layout);
+    const splits = rhythmBeatSpans(measure).map(span => span.last - span.first);
+    expect(splits).toEqual([
+      PRACTICE_RHYTHM_BEAT_WIDTH,
+      PRACTICE_RHYTHM_BEAT_WIDTH,
+      PRACTICE_RHYTHM_BEAT_WIDTH,
+      PRACTICE_RHYTHM_GRID_WIDTH * 4,
+    ]);
+    expect(measure.beats[3].arrows.map(arrow => arrow.phase)).toEqual([0.5, 0.75, 1]);
+    for (const beat of measure.beats) {
+      for (const arrow of beat.arrows) {
+        expect(arrowLength(arrow.points)).toBeCloseTo(PRACTICE_RHYTHM_ARROW_SIZE, 1);
+      }
+    }
+  });
+
+  it('time 模式节奏线按时值坐标连续绘制，相邻拍首尾相接', () => {
+    const score = parseScore('Q 1 1 1 1 | 1/2/3/4/5/6/7/1\'/ | 1 2 3 4 |');
+    const [{ page }] = createPracticePostcardPages(score, {
+      showRhythm: true, layout: { ...initialCardLayout(score), noteSize: 18, layoutMode: 'time' },
+    });
+    const rhythm = createPracticeRhythm(page.score, page.layout);
+    const measures = page.layout.lines.flatMap(line => line.measures);
+    expect(measures.every(measure => measure.timeGeometry !== undefined)).toBe(true);
+    expect(rhythm).toHaveLength(3);
+    for (const [measureIndex, measure] of rhythm.entries()) {
+      expect(measure.beats).toHaveLength(4);
+      const anchors = measures[measureIndex].notes.filter((_, index) => index % (measureIndex === 1 ? 2 : 1) === 0);
+      const spans = rhythmBeatSpans(measure);
       for (const [index, span] of spans.entries()) {
         expect(span.first).toBeCloseTo(anchors[index].x);
         expect(span.last).toBeGreaterThan(span.first);
         if (index < spans.length - 1) expect(span.last).toBeCloseTo(spans[index + 1].first);
       }
+      const unitWidth = measures[measureIndex].timeGeometry?.pixelsPerBeat ?? 0;
+      for (const span of spans) expect(span.last - span.first).toBeCloseTo(unitWidth);
     }
   });
 

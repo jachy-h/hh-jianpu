@@ -11,6 +11,8 @@ interface NoteViewProps {
   index: number;
   isActive: boolean;
   isPlayed: boolean;
+  /** 自然排版合并进度框生效时，由进度框替代原蓝色高亮框。 */
+  suppressActiveHighlight?: boolean;
   beamGroup?: number;
   noteFontSize?: number;
   folkOffsetY?: number;
@@ -36,7 +38,7 @@ function getNoteDisplay(note: NoteElement): string {
   }
 }
 
-const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlayed, beamGroup, noteFontSize = 18, compact, folkOffsetY = 0, onClick }) => {
+const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlayed, suppressActiveHighlight = false, beamGroup, noteFontSize = 18, compact, folkOffsetY = 0, onClick }) => {
   const display = getNoteDisplay(note);
 
   // 确定样式类
@@ -123,8 +125,8 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, index, isActive, isPlay
         }}
       style={{ cursor: 'pointer' }}
     >
-      {/* 高亮背景 */}
-      {isActive && highlightWidth > 0 && (
+      {/* 高亮背景（自然排版合并进度框模式下由进度框替代） */}
+      {isActive && !suppressActiveHighlight && highlightWidth > 0 && (
         <rect
           x={x - highlightWidth / 2}
           y={y - 16}

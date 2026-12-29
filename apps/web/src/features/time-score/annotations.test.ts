@@ -5,7 +5,7 @@ import { timeScoreLayout } from './config';
 import { SOLFEGE_SAMPLES } from '../solfege-lab/config';
 
 describe('唱名与节奏 Lab', () => {
-  it('高音点和连线所在谱行使用相同唱名间距，整拍和半拍边界均固定留白', () => {
+  it('高音点和连线所在谱行使用相同唱名间距，跨小节仍按拍宽等距', () => {
     const { score } = parse("Q 1' 2 3 - | 0 2 3 4/5/ | 6 7 1 2 |\nQ 1 2 (3 - | 0 2) 3 4/5/ | 6 7 1 2 |");
     const base = createLayout(score!, {
       ...timeScoreLayout(true), width: 1600, noteFontSize: 24, layoutMode: 'time', respectSourceLineBreaks: true,
@@ -16,11 +16,14 @@ describe('唱名与节奏 Lab', () => {
     for (const { measures } of layout.lines) {
       expect(measures[0].notes[0].y - solfegeBaseline(measures, distance)).toBeCloseTo(distance);
       for (const [index, next] of measures.slice(1).entries()) {
-        const notes = measures[index].notes;
-        expect(next.x - notes[notes.length - 1].x).toBeCloseTo(16);
-        expect(next.notes[0].x - next.x).toBeCloseTo(16);
         const time = measures[index].timeGeometry!;
-        expect(timeXAt(time, time.endBeat)).toBeCloseTo(next.notes[0].x);
+        expect(time.anchors).toBeUndefined();
+        for (const note of measures[index].notes) {
+          expect(note.x).toBeCloseTo(time.originX + (note.startBeat! - time.startBeat) * time.pixelsPerBeat, 8);
+        }
+        expect(timeXAt(time, time.endBeat)).toBeCloseTo(next.timeGeometry!.originX, 8);
+        const midpoint = (time.startBeat + time.endBeat) / 2;
+        expect(timeXAt(time, midpoint) - time.originX).toBeCloseTo((midpoint - time.startBeat) * time.pixelsPerBeat, 8);
       }
     }
   });
@@ -36,16 +39,21 @@ describe('唱名与节奏 Lab', () => {
     for (const [index, measure] of first.measures.entries()) {
       const other = second.measures[index];
       expect(other.x).toBeCloseTo(measure.x);
-      expect(other.width).toBeCloseTo(measure.width);
+      expect(other.notes[0].x - other.x).toBeCloseTo(measure.notes[0].x - measure.x);
       expect(other.notes[0].x).toBeCloseTo(measure.notes[0].x);
     }
     for (const { measures: [a, b] } of layout.lines) {
       const beat = a.timeGeometry!.pixelsPerBeat;
       expect(beat).toBeLessThan(46.8);
-      expect(b.notes[0].x - a.notes[5].x).toBeCloseTo(32);
-      expect(b.notes[1].x - b.notes[0].x).toBeCloseTo(beat);
+      expect(b.timeGeometry!.pixelsPerBeat).toBeCloseTo(beat);
+      expect(b.timeGeometry!.originX - a.timeGeometry!.originX).toBeCloseTo(
+        (a.timeGeometry!.endBeat - a.timeGeometry!.startBeat) * beat, 8,
+      );
       for (const measure of [a, b]) {
+        const time = measure.timeGeometry!;
+        expect(time.anchors).toBeUndefined();
         for (const note of measure.notes) {
+          expect(note.x).toBeCloseTo(time.originX + (note.startBeat! - time.startBeat) * beat, 8);
           expect(resolveTimeCursor(layout, measure.measure.number, note.startBeat!)?.x).toBeCloseTo(note.x);
         }
       }

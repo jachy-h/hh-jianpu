@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { compactBeamOverhang, createNoteMetrics } from '@hh-jianpu/core';
 import type { MeasureLayout, TimeSignature } from '@hh-jianpu/core';
 import NoteView from './NoteView.js';
+import { currentMeasureHighlightHeight } from './measure-highlight.js';
 import { SCORE_COLORS } from './score-colors.js';
 
 const LONG_PRESS_MS = 480;
@@ -23,9 +24,13 @@ interface MeasureViewProps {
   isCurrentMeasure?: boolean;
   joinedRepeatStart?: boolean;
   joinedRepeatEnd?: boolean;
+  /** 自然排版合并进度框开启时，原蓝色高亮框由进度框替代。 */
+  suppressActiveHighlight?: boolean;
+  /** 当前小节背景已由外层画在进度框下方时，跳过此处重复绘制。 */
+  hideCurrentMeasureBackground?: boolean;
 }
 
-const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, timeSignature, showTimeSignature = false, timeSignatureYOffset, onNoteClick, onMeasureClick, onMeasureLongPress, isLoopSelected = false, isCurrentMeasure = false, joinedRepeatStart = false, joinedRepeatEnd = false }) => {
+const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, currentNoteIndex, noteFontSize = 18, timeSignature, showTimeSignature = false, timeSignatureYOffset, onNoteClick, onMeasureClick, onMeasureLongPress, isLoopSelected = false, isCurrentMeasure = false, joinedRepeatStart = false, joinedRepeatEnd = false, suppressActiveHighlight = false, hideCurrentMeasureBackground = false }) => {
   const { measure, x, y, width, notes } = layout;
   const metrics = createNoteMetrics(noteFontSize);
   const beamOverhang = (position: MeasureLayout['notes'][number]) => position.compact
@@ -79,8 +84,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
   };
   const measureHeight = layout.height ?? Math.max(60, noteFontSize * 3.3);
   const highlightHeight = isCurrentMeasure
-    ? (layout.lyrics ?? []).reduce((height, lyric) => lyric.isPlaceholder
-      ? height : Math.max(height, lyric.y - y + noteFontSize * 0.5 + 3), measureHeight)
+    ? currentMeasureHighlightHeight(layout, noteFontSize)
     : measureHeight;
   // 每个连续选区只绘制一次。相邻未选音符的中点限制局部选区。
   const selections: { left: number; right: number; count: number }[] = [];
@@ -157,7 +161,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
           <line x1={x} x2={x + width} y1={y + measureHeight} y2={y + measureHeight} stroke={SCORE_COLORS.outline} strokeWidth={2} />
         </g>
       )}
-      {isCurrentMeasure && (
+      {isCurrentMeasure && !hideCurrentMeasureBackground && (
         <rect data-current-measure={measure.number} x={x + 1} y={y} width={Math.max(0, width - 2)} height={highlightHeight}
           rx={4} fill={SCORE_COLORS.currentMeasure} pointerEvents="none" />
       )}
@@ -318,6 +322,7 @@ const MeasureView: React.FC<MeasureViewProps> = ({ layout, selectedSourceRange, 
           index={notePos.index}
           isActive={notePos.index === currentNoteIndex}
           isPlayed={currentNoteIndex >= 0 && notePos.index < currentNoteIndex}
+          suppressActiveHighlight={suppressActiveHighlight}
           beamGroup={notePos.beamGroup}
           noteFontSize={noteFontSize}
           compact={notePos.compact}

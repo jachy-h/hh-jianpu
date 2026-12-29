@@ -3,11 +3,14 @@ import React, { useMemo, useEffect, useState, useRef, useCallback } from 'react'
 import { createLayout, createNoteMetrics, getMeasureTimeSignatures, getScoreVoices } from '@hh-jianpu/core';
 import type { LayoutConfig, Score, ScoreLayout, PlaybackPosition, TimeCursor } from '@hh-jianpu/core';
 import { PlaybackCursor, RUNNING_CAT_BOTTOM_SPACE } from './PlaybackCursor.js';
+import { NaturalNoteProgress } from './NaturalNoteProgress.js';
+import { spaceNaturalNoteProgressLayout } from './natural-note-progress.js';
 import { CountInIndicator } from './CountInIndicator.js';
 import { countInIndicatorPlacement } from './count-in-placement.js';
 import { createSlurSegments } from './slur-segments.js';
 import { createIntroSegments } from './intro-segments.js';
 import MeasureView from './MeasureView.js';
+import { currentMeasureHighlightHeight } from './measure-highlight.js';
 import { isPlaybackJump, playbackScrollTop, shouldRepositionCursor, smoothScrollStep } from './playback-scroll.js';
 import { createFollowResumeTimer } from './follow-resume.js';
 import { PitchOverlay, type PitchOverlaySource } from './pitch-overlay.js';
@@ -45,6 +48,8 @@ export interface ScoreViewProps {
   countInRemaining?: number;
   playbackStatus?: 'idle' | 'playing' | 'paused';
   readPlaybackPosition?: () => PlaybackPosition | null;
+  /** 在自然排版当前音符与下一音符下方显示进度条（正式播放页使用）。 */
+  showNoteProgress?: boolean;
   /** 附加时值播放标记，复用内置游标读取的位置和跟谱滚动。 */
   renderTimeCursor?: (position: PlaybackPosition, layout: ScoreLayout) => React.ReactNode;
   /** 显示推线的跑动猫，可与附加播放标记同时显示。 */
@@ -113,6 +118,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   countInRemaining = 0,
   playbackStatus = 'idle',
   readPlaybackPosition,
+  showNoteProgress = false,
   renderTimeCursor,
   showDefaultTimeCursor = true,
   timeCursorBottomOffset = 0,
@@ -219,9 +225,15 @@ const ScoreView: React.FC<ScoreViewProps> = ({
     }),
     [score, finalWidth, measuresPerLine, respectSourceLineBreaks, layoutMode, noteFontSize, compactHeader, layoutConfig]
   );
-  const layout = useMemo(
+  const transformedLayout = useMemo(
     () => layoutTransform ? layoutTransform(baseLayout) : baseLayout,
     [baseLayout, layoutTransform]
+  );
+  const layout = useMemo(
+    () => showNoteProgress && layoutMode === 'natural'
+      ? spaceNaturalNoteProgressLayout(transformedLayout, noteFontSize)
+      : transformedLayout,
+    [transformedLayout, showNoteProgress, layoutMode, noteFontSize]
   );
 
   const firstNote = useMemo(
@@ -246,6 +258,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   }, [layout]);
 
   const activeIndices = activeNoteIndices ?? (currentNoteIndex < 0 ? [] : [currentNoteIndex]);
+  const showMergedNoteProgress = showNoteProgress && layoutMode === 'natural' && !hideNotation && Boolean(readPlaybackPosition);
   const voiceIndex = (voiceId?: 'upper' | 'lower'): number => score.secondaryVoice
     ? activeIndices.find(index => layout.allNotes[index]?.voiceId === voiceId) ?? -1 : currentNoteIndex;
   const voices = getScoreVoices(score);
@@ -511,6 +524,21 @@ const ScoreView: React.FC<ScoreViewProps> = ({
 
         <g transform={`translate(${scoreOffset}, 0)`}>
         {!hideNotation && (<>
+        {/* 合并进度框模式下，当前小节背景先绘制，进度框叠在其上、音符绘制在进度框之上 */}
+        {showMergedNoteProgress && currentNoteIndex >= 0 && layout.lines.flatMap(line => [...line.measures, ...(line.secondaryMeasures ?? [])])
+          .filter(measureLayout => measureLayout.measure.number === playbackMeasure)
+          .map(measureLayout => (
+            <rect key={`progress-measure-bg-${measureLayout.voiceId ?? 'upper'}-${measureLayout.measure.number}`}
+              data-current-measure={measureLayout.measure.number}
+              x={measureLayout.x + 1} y={measureLayout.y}
+              width={Math.max(0, measureLayout.width - 2)}
+              height={currentMeasureHighlightHeight(measureLayout, noteFontSize)}
+              rx={4} fill={SCORE_COLORS.currentMeasure} pointerEvents="none" />
+          ))}
+        {showMergedNoteProgress && readPlaybackPosition && (
+          <NaturalNoteProgress layout={layout} score={score} status={playbackStatus}
+            readPosition={readPlaybackPosition} noteFontSize={noteFontSize} />
+        )}
         {/* 小节 */}
         {layout.lines.map((line, lineIdx) => (
           <g
@@ -573,6 +601,8 @@ const ScoreView: React.FC<ScoreViewProps> = ({
                     next.voiceId === measureLayout.voiceId && next.measure.number === measureLayout.measure.number + 1 && next.measure.repeatStart))}
                   currentNoteIndex={voiceIndex(measureLayout.voiceId)}
                   noteFontSize={noteFontSize}
+                  suppressActiveHighlight={showMergedNoteProgress}
+                  hideCurrentMeasureBackground={showMergedNoteProgress}
                   selectedSourceRange={selectedSourceRange}
                   onNoteClick={onSourceRangeSelect ? index => {
                     const range = layout.allNotes[index]?.note.sourceRange;

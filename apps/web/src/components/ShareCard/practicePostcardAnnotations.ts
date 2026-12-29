@@ -8,6 +8,9 @@ export const PRACTICE_SOLFEGE_SPACE = 24;
 const PRACTICE_RHYTHM_DEPTH = 14;
 export const PRACTICE_RHYTHM_SPACE = 18;
 const PRACTICE_RHYTHM_LIFT = 4;
+export const PRACTICE_RHYTHM_GRID_WIDTH = 13;
+export const PRACTICE_RHYTHM_BEAT_WIDTH = PRACTICE_RHYTHM_GRID_WIDTH * 2;
+export const PRACTICE_RHYTHM_ARROW_SIZE = 10;
 export const PRACTICE_RHYTHM_STROKE_WIDTH = 2.4;
 export const PRACTICE_RHYTHM_REST_STROKE_WIDTH = 1.8;
 
@@ -47,6 +50,14 @@ function timedNotes(measure: MeasureLayout, continues: boolean) {
   return { notes, duration: beat, continues };
 }
 
+/** 按拍内最小细分确定格数：八分拍 2 格（26），十六分拍 4 格（52），至少 2 格。 */
+function practiceBeatCells(beat: { readonly phase: number; readonly arrows: readonly { readonly phase: number }[] }) {
+  const phases = [...new Set([0, ...beat.arrows.map(arrow => arrow.phase), beat.phase])].sort((a, b) => a - b);
+  const minGap = Math.min(...phases.slice(1).map((phase, index) => phase - phases[index]));
+  if (!Number.isFinite(minGap) || minGap <= 0) return 2;
+  return Math.max(2, Math.round(1 / minGap));
+}
+
 function drawMeasureRhythm(
   measure: MeasureLayout,
   lower: MeasureLayout | undefined,
@@ -66,10 +77,25 @@ function drawMeasureRhythm(
   positions.set(duration, measure.x + measure.width);
   const anchors = [...positions].sort(([first], [second]) => first - second);
 
-  // 跨拍长音或没有新音符的拍点，按相邻音符的拍位插值找到对应横坐标。
   const time = measure.timeGeometry;
+  if (time) {
+    // 时值排版横坐标与时值成比例：相邻拍首尾相接，箭头和折点使用同一套时值坐标。
+    const xAt = (beat: number) => timeXAt(time, time.startBeat + beat);
+    const unit = 4 / signature.beatValue;
+    const beats = createRhythmBeats(voices, { startBeat: 0, endBeat: duration, unit, xAt });
+    const anchorsAt = time.anchors?.map(point => point.beat - time.startBeat);
+    return beats.map(beat => ({
+      start: beat.start,
+      ...rhythmBeatDrawing({
+        ...beat, xAt,
+        anchorPhases: anchorsAt?.filter(point => point > beat.start && point < beat.end)
+          .map(point => (point - beat.start) / unit),
+      }, { depth: PRACTICE_RHYTHM_DEPTH, arrowSize: PRACTICE_RHYTHM_ARROW_SIZE }),
+    }));
+  }
+
+  // 自然/小节对齐排版的横坐标不与时值成比例：每拍按最小细分格宽独立绘制，拍首对齐拍点音符，拍间不连成折线。
   const xAt = (beat: number) => {
-    if (time) return timeXAt(time, time.startBeat + beat);
     const right = anchors.findIndex(([anchor]) => anchor >= beat);
     if (right === 0) return anchors[0][1];
     if (right < 0) return anchors[anchors.length - 1][1];
@@ -78,18 +104,17 @@ function drawMeasureRhythm(
     return startX + (endX - startX) * (beat - startBeat) / (endBeat - startBeat);
   };
   const unit = 4 / signature.beatValue;
-
-  // 拍首、拍尾及拍内箭头都使用明信片居中后的坐标。
   const beats = createRhythmBeats(voices, { startBeat: 0, endBeat: duration, unit, xAt });
-  const anchorsAt = time ? time.anchors?.map(point => point.beat - time.startBeat) : anchors.map(([beat]) => beat);
-  return beats.map(beat => ({
-    start: beat.start,
-    ...rhythmBeatDrawing({
-      ...beat, xAt,
-      anchorPhases: anchorsAt?.filter(point => point > beat.start && point < beat.end)
-        .map(point => (point - beat.start) / unit),
-    }, { depth: PRACTICE_RHYTHM_DEPTH, arrowSize: 10 }),
-  }));
+  return beats.map(beat => {
+    const x1 = xAt(beat.start);
+    const width = practiceBeatCells(beat) * PRACTICE_RHYTHM_GRID_WIDTH * beat.phase;
+    return {
+      start: beat.start,
+      ...rhythmBeatDrawing({
+        ...beat, x1, x2: x1 + width,
+      }, { depth: PRACTICE_RHYTHM_DEPTH, arrowSize: PRACTICE_RHYTHM_ARROW_SIZE }),
+    };
+  });
 }
 
 export function createPracticeRhythm(score: Score, layout: ScoreLayout, followingPage?: PracticeRhythmContinuation) {

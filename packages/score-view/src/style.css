@@ -143,3 +143,59 @@
 @media (prefers-reduced-motion: reduce) {
   .score-count-in__beat, .score-count-in__pulse { animation: none }
 }
+
+/* 自然排版进度条：默认只显示当前播放元素与下一元素。 */
+.score-note-progress__bar {
+  opacity: 0;
+  visibility: hidden;
+}
+.score-note-progress__bar[data-visible='true'] {
+  opacity: var(--score-note-progress-opacity, 1);
+  visibility: visible;
+}
+.score-note-progress__bar[data-tone='long'] {
+  --score-note-progress-track: var(--hh-progress-long-track);
+  --score-note-progress-fill: var(--hh-progress-long-accent);
+  --score-note-progress-border: var(--hh-progress-long-accent);
+}
+.score-note-progress__bar[data-tone='half'] {
+  --score-note-progress-track: var(--hh-progress-half-track);
+  --score-note-progress-fill: var(--hh-progress-half-accent);
+  --score-note-progress-border: var(--hh-progress-half-accent);
+}
+.score-note-progress__bar[data-tone='quarter'] {
+  --score-note-progress-track: var(--hh-progress-quarter-track);
+  --score-note-progress-fill: var(--hh-progress-quarter-accent);
+  --score-note-progress-border: var(--hh-progress-quarter-accent);
+}
+.score-note-progress__bar[data-tone='eighth'] {
+  --score-note-progress-track: var(--hh-progress-eighth-track);
+  --score-note-progress-fill: var(--hh-progress-eighth-accent);
+  --score-note-progress-border: var(--hh-progress-eighth-accent);
+}
+.score-note-progress__bar[data-tone='sixteenth'] {
+  --score-note-progress-track: var(--hh-progress-sixteenth-track);
+  --score-note-progress-fill: var(--hh-progress-sixteenth-accent);
+  --score-note-progress-border: var(--hh-progress-sixteenth-accent);
+}
+.score-note-progress__bar[data-tone='thirty-second'] {
+  --score-note-progress-track: var(--hh-progress-thirty-second-track);
+  --score-note-progress-fill: var(--hh-progress-thirty-second-accent);
+  --score-note-progress-border: var(--hh-progress-thirty-second-accent);
+}
+.score-note-progress__track {
+  fill: var(--score-note-progress-track, var(--hh-progress-quarter-track));
+}
+.score-note-progress__fill {
+  fill: var(--score-note-progress-fill, var(--hh-progress-quarter-accent));
+}
+.score-note-progress__border {
+  fill: none;
+  stroke: var(--score-note-progress-border, var(--hh-progress-quarter-accent));
+  stroke-width: 1.25;
+}
+.score-note-progress__bar[data-state='active'] .score-note-progress__border {
+  stroke: var(--hh-progress-active-ring);
+  stroke-width: 1.75;
+  filter: drop-shadow(0 0 4px var(--hh-progress-active-glow));
+}

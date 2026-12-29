@@ -19,7 +19,6 @@ const COMPACT_TIME_SPACING = { ...LAYOUT_TUNING.time.spacing, minMargin: 0.6, mi
 const UNIFORM_TIME_LAYOUT: Partial<LayoutConfig> = {
   marginLeft: 12,
   timeSpacing: 'uniform-compact',
-  timeBarlineGap: 16,
   tuning: {
     ...LAYOUT_TUNING,
     time: { ...LAYOUT_TUNING.time, spacing: COMPACT_TIME_SPACING },

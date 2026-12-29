@@ -114,6 +114,19 @@ describe('时值排版 v2 的全曲匀速', () => {
     }
   });
 
+  it('小节末短音到下一小节起音仍按拍宽等距，播放线不减速', () => {
+    const layout = layoutOf('Q 1/ 2/ 3/ 4/ | 5/ 6/ 7/ 1/ |', { ...compact, width: 1200, marginLeft: 12 });
+    const [a, b] = layout.lines[0].measures;
+    const ratio = a.timeGeometry!.pixelsPerBeat;
+    expect(b.notes[0].x - a.notes[3].x).toBeCloseTo(ratio / 2, 8);
+    expect(b.timeGeometry!.anchors).toBeUndefined();
+    for (const measure of [a, b]) {
+      const time = measure.timeGeometry!;
+      expect(timeXAt(time, time.endBeat - 0.25) - time.originX)
+        .toBeCloseTo(ratio * (time.endBeat - 0.25 - time.startBeat), 8);
+    }
+  });
+
   it('空间紧张时缩小整个共梁组，普通音符保持原字号', () => {
     const layout = layoutOf(melody, { ...compact, width: 325 });
     const first = layout.lines[0].measures[0];

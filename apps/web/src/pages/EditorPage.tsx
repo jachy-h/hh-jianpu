@@ -676,6 +676,7 @@ const EditorPage: React.FC = () => {
                   focusCurrentLine={isMobile}
                   respectSourceLineBreaks={respectSourceLineBreaks}
                   layoutMode={layoutMode}
+                  showNoteProgress={layoutMode === 'natural' && sheetMode === 'jianpu'}
                   annotations={timeJianpu ? timeAnnotations : undefined}
                   layoutAnchor={sheetLocate}
                   compactHeader={isMobile}

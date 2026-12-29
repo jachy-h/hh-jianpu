@@ -133,6 +133,25 @@
   --hh-beat-active: rgb(var(--hh-rgb-beat-active));
   --hh-rgb-played: var(--hh-rgb-text-secondary);
   --hh-played: var(--hh-text-secondary);
+  /* 自然排版合并进度框：森系青蓝 × 暖砂金。 */
+}
+.score-note-progress {
+  --hh-progress-long-track: #DCE8F8;
+  --hh-progress-long-accent: #3B6EC2;
+  --hh-progress-half-track: #EAF2FC;
+  --hh-progress-half-accent: #6495DF;
+  --hh-progress-quarter-track: #FFFFFF;
+  --hh-progress-quarter-accent: #CBD5E1;
+  --hh-progress-eighth-track: #FEF6E6;
+  --hh-progress-eighth-accent: #D99B26;
+  --hh-progress-sixteenth-track: #FDEBD3;
+  --hh-progress-sixteenth-accent: #C97A16;
+  --hh-progress-thirty-second-track: #FADDC2;
+  --hh-progress-thirty-second-accent: #B55D0D;
+  --hh-progress-active-ring: #1E293B;
+  --hh-progress-active-glow: rgba(30, 41, 59, 0.28);
+}
+:root {
   --hh-rgb-tooltip-background: var(--hh-rgb-text-primary);
   --hh-tooltip-background: var(--hh-text-primary);
   --hh-rgb-tooltip-foreground: var(--hh-rgb-surface);

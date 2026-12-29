@@ -319,7 +319,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
         </div>
       )}
 
-      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} onConfirm={handleStartPlay} spaceConfirm labelledBy="layout-settings-title" className="max-w-2xl" returnFocus={getPlaybackArea}>
+      <Modal open={settingsOpen} onClose={() => setSettingsOpen(false)} onConfirm={handleStartPlay} spaceConfirm labelledBy="layout-settings-title" className="max-w-2xl" borderless returnFocus={getPlaybackArea}>
         {settingsOpen && (
           <PlaybackSettings
             titleId="layout-settings-title"

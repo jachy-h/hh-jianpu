@@ -40,7 +40,7 @@ export const LAB_EXPERIMENTS: readonly LabExperiment[] = [
   { path: '/labs/folk', title: '民乐符号', description: '点选音符，标注弓法、指法和演奏技法，试听轻奏与重音。', tag: 'MUSIC', cover: 'folk' },
   { path: '/labs/timbres', title: '音色', description: '选择本地曲谱，试听钢琴、口琴、古典吉他和小提琴。', tag: 'MUSIC', cover: 'timbres' },
   { path: '/labs/recognition', title: '图片识谱', description: '粘贴或拖入简谱图片，用 Docker 在本机运行识谱容器完成转写。', tag: 'NOTATION', cover: 'recognition' },
-  { path: '/labs/layout', title: '曲谱排版', description: '调节自然、对齐与时值排版参数，实时预览并复制配置。', tag: 'NOTATION', cover: 'layout' },
+  { path: '/labs/layout', title: '曲谱排版', description: '调节自然、对齐与时值排版参数，或体验分层排版与动态跟练，实时预览并复制配置。', tag: 'NOTATION', cover: 'layout' },
   { path: '/labs/beat-visualizer', title: '节拍可视化', description: '探索节拍、节奏与动态视觉的关系。', tag: 'MUSIC', cover: 'beat' },
   { path: '/labs/music-symbol', title: '音符符号', description: '基于 SMuFL 与 Bravura 的六种基本音符展示组件。', tag: 'NOTATION', cover: 'symbol' },
 ];

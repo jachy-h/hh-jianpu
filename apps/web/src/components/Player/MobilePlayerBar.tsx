@@ -334,6 +334,7 @@ const MobilePlayerBar: React.FC<MobilePlayerBarProps> = ({
         onConfirm={handleStartPlay}
         spaceConfirm
         labelledBy="mobile-transport-title"
+        borderless
         className="!top-auto !bottom-0 !translate-y-0 max-w-none !m-0 !mt-auto !max-h-[88dvh] !w-full !rounded-b-none !rounded-t-2xl"
         returnFocus={getPlaybackArea}
       >
