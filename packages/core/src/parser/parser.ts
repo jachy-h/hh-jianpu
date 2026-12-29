@@ -689,10 +689,13 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
   // 识别圆滑线组（基于括号）
   assignSlurGroups(measures, bodyTokens);
 
+  // 括号内的同音组或同音延续标记为同音连线。
+  assignTieGroups(measures, bodyTokens);
+
   // 识别前奏组（基于方括号）
   assignIntroGroups(measures, bodyTokens);
 
-  // 暂不支持短顿音与倚音、波音或圆滑线组合。
+  // 暂不支持短顿音与倚音、波音、圆滑线或同音连线组合。
   for (const measure of measures) {
     for (const [index, element] of measure.notes.entries()) {
       if (element.type !== 'note' || element.articulation !== 'staccatissimo') continue;
@@ -700,7 +703,8 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
     const combination = note.isGrace ? '短顿音暂不支持用于倚音'
       : note.trillType ? '短顿音暂不支持与波音组合'
         : note.slurGroup !== undefined ? '短顿音暂不支持与圆滑线组合'
-          : measure.notes[index + 1]?.type === 'tie' ? '短顿音暂不支持与延长线组合' : undefined;
+          : note.tieGroup !== undefined ? '短顿音暂不支持与同音连线组合'
+            : measure.notes[index + 1]?.type === 'tie' ? '短顿音暂不支持与延长线组合' : undefined;
       if (combination) {
         const token = articulationPositions.get(note);
         errors.push({ message: combination, position: token
@@ -821,6 +825,69 @@ function assignSlurGroups(measures: Measure[], tokens: Token[]): void {
   assignTokenGroups(tokens, notes, NOTE_TOKENS, 'SLUR_START', 'SLUR_END', (note, group) => {
     note.slurGroup = group;
   });
+}
+
+/** 括号内全部为同音普通音符时标记为同音连线；单个括号音可延续紧邻的同音前音。 */
+function assignTieGroups(measures: Measure[], tokens: Token[]): void {
+  const elements = measures.flatMap(measure => measure.notes);
+  const groups = new Map<number, NoteElement[]>();
+  let globalGroupId = 0;
+  let depth = 0;
+  let currentGroupId = 0;
+  let elementIndex = 0;
+
+  for (const token of tokens) {
+    if (token.type === 'SLUR_START') {
+      depth++;
+      if (depth === 1) {
+        globalGroupId++;
+        currentGroupId = globalGroupId;
+      }
+    } else if (token.type === 'SLUR_END') {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) currentGroupId = 0;
+    } else if (ELEMENT_TOKENS.has(token.type)) {
+      const element = elements[elementIndex];
+      if (currentGroupId > 0 && element) {
+        const group = groups.get(currentGroupId) ?? [];
+        group.push(element);
+        groups.set(currentGroupId, group);
+      }
+      elementIndex++;
+    }
+  }
+
+  const elementPositions = new Map<NoteElement, number>();
+  elements.forEach((element, index) => elementPositions.set(element, index));
+  const samePitch = (a: Note, b: Note): boolean =>
+    a.pitch === b.pitch && a.octave === b.octave && (a.accidental ?? undefined) === (b.accidental ?? undefined);
+  let nextTieGroupId = 0;
+
+  for (const group of groups.values()) {
+    const notes = group.filter((element): element is Note => element.type === 'note');
+    if (notes.length === 0) continue;
+    if (group.some(element => element.type === 'rest' || element.type === 'breath')) continue;
+    if (notes.some(note => note.isGrace)) continue;
+    const first = notes[0];
+    if (!notes.every(note => samePitch(first, note))) continue;
+
+    const firstPosition = elementPositions.get(first);
+    if (firstPosition === undefined) continue;
+    let previous: Note | undefined;
+    for (let index = firstPosition - 1; index >= 0; index--) {
+      const candidate = elements[index];
+      if (candidate.type === 'tie') continue;
+      if (candidate.type === 'note' && !candidate.isGrace && samePitch(candidate, first)) {
+        previous = candidate;
+      }
+      break;
+    }
+
+    if (notes.length < 2 && !previous) continue;
+    const tieId = previous?.tieGroup ?? ++nextTieGroupId;
+    for (const note of notes) note.tieGroup = tieId;
+    if (previous) previous.tieGroup = tieId;
+  }
 }
 
 /** 前奏组：[] 内的所有元素都属于括号组，渲染为小括号，且音符不占歌词位。 */

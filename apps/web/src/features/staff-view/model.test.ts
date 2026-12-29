@@ -24,6 +24,13 @@ describe('staff lab conversion', () => {
     });
   });
 
+  it('treats same-pitch bracketed continuation as a tie, not a slur', () => {
+    const { model } = readStaffSource('Q 2 (2) 3 4 |');
+    expect(model?.measures[0].notes[1]).toMatchObject({ tieGroup: 1, tieFrom: 0 });
+    const mixed = readStaffSource('Q (1 2) 3 4 |');
+    expect(mixed.model?.measures[0].notes[1].tieFrom).toBeUndefined();
+  });
+
   it('keeps written repeat indices aligned with the playback events', () => {
     const { model } = readStaffSource('Q ||: 1 - 2 3 :|| 4 5 6 7 ||');
     expect(model).toBeDefined();

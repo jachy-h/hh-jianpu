@@ -206,7 +206,7 @@ function serializeRow(
     const tieStart = Boolean(pairedTies?.starts.has(note) || (contrast && note.tieStart));
     const tieStop = Boolean(pairedTies?.stops.has(note) || (contrast && note.tieStop));
     if (tieStart || tieStop || note.tieStart || note.tieStop) {
-      issues.add(tieStart || tieStop ? "同音弧线暂保留为圆滑线，请核对是否为延音线。"
+      issues.add(tieStart || tieStop ? "原图同音延音弧线已写成括号同音组，按同音连线处理，请核对起止音。"
         : "原图有同音延音线，请对照原图校改。");
     }
     if (note.tuplet || note.endingStart || note.endingStop) {

@@ -200,7 +200,7 @@ export const ClassroomSymbolsPage: React.FC = () => (
       <h2 id="symbols-notes">几个容易混淆的写法</h2>
       <ul className="classroom-list">
         <li><code>1,</code> 是低八度，<code>1.</code> 是附点；两者意思完全不同。</li>
-        <li><code>(5 3)</code> 是圆滑线，<code>[5 6 7 1']</code> 是前奏/尾奏记号，不占歌词位。</li>
+        <li><code>(5 3)</code> 是圆滑线，括号内全部同音如 <code>(1 1)</code> 或单个括号音延续前音如 <code>1 (1)</code> 会自动成为同音连线；<code>[5 6 7 1']</code> 是前奏/尾奏记号，不占歌词位。</li>
         <li><code>/</code> 写在数字后面表示减时线；<code>1/ 2/</code> 留空格时各有一条减时线，<code>1/2/</code> 连写时共用减时线。</li>
         <li><code>#4</code> 是升半音，<code>b7</code> 是降半音；升降号写在数字前面。</li>
       </ul>

@@ -98,6 +98,17 @@ describe('自然排版逐音符进度条几何', () => {
     expect(items.slice(18).map(item => item.tone)).toEqual(['quarter', 'quarter', 'quarter']);
   });
 
+  it('同音连线延续音并入前音的持续时值色系', () => {
+    const score = parse('---\n拍号：4/4\n---\nQ 1 (1) 2 3 | 2 (2 2) 3 |').score!;
+    const layout = createLayout(score, { width: 900, noteFontSize: 24, layoutMode: 'natural' });
+    const items = createNaturalProgressItems(layout, score, 24);
+    // 1 (1) 两个四分音符合成 2 拍，两个框统一二分色系。
+    expect(items.slice(0, 2).map(item => item.tone)).toEqual(['half', 'half']);
+    // 2 (2 2) 合成 3 拍，整组统一二分色系，后面的 3 仍为四分。
+    expect(items.slice(4, 7).map(item => item.tone)).toEqual(['half', 'half', 'half']);
+    expect(items[7].tone).toBe('quarter');
+  });
+
   it('展示当前元素与后面 3 个等待元素，透明度依次为 60%、40%、20%', () => {
     const layout = createLayout(scoreWithoutLyrics, { width: 800, noteFontSize: 24, layoutMode: 'natural' });
     const items = createNaturalProgressItems(layout, scoreWithoutLyrics, 24);

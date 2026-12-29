@@ -170,6 +170,7 @@ export function createLayout(score: Score, config: Partial<LayoutConfig> = {}): 
           measureNumber: measure.number,
           beamGroup: note.type === 'note' || note.type === 'rest' ? note.beamGroup : undefined,
           slurGroup: note.type === 'note' ? note.slurGroup : undefined,
+          tieGroup: note.type === 'note' ? note.tieGroup : undefined,
           introGroup: note.introGroup,
         };
         if (note.type === 'breath' && note.barlineSide) {

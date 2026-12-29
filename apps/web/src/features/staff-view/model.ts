@@ -54,6 +54,7 @@ export interface StaffNote {
   readonly degreeNote?: Note;
   readonly beamGroup?: number;
   readonly slurGroup?: number;
+  readonly tieGroup?: number;
   readonly tieFrom?: number;
   readonly short: boolean;
 }
@@ -159,11 +160,15 @@ export function readStaffModel(score: Score): StaffResult {
       const tied = pitch && (offset > 0 || entry.continuation);
       const onset = offset === 0 && !entry.continuation;
       const slurGroup = entry.note?.slurGroup;
+      const tieGroup = entry.note?.tieGroup;
+      const samePitchTie = pitch && onset && !previousWasExtended && tieGroup !== undefined
+        && previous?.tieGroup === tieGroup && previous.pitch?.midi === pitch.midi
+        && previous.pitch.key === pitch.key;
       const samePitchSlur = pitch && onset && !previousWasExtended && slurGroup !== undefined
         && previous?.slurGroup === slurGroup && previous.pitch?.midi === pitch.midi
         && previous.pitch.key === pitch.key;
       let accidental: StaffNote['accidental'];
-      if (pitch && !tied && !samePitchSlur) {
+      if (pitch && !tied && !samePitchTie && !samePitchSlur) {
         const current = accidentals.get(pitch.position) ?? pitch.signatureAlteration;
         if (current !== pitch.alteration) accidental = ACCIDENTALS[pitch.alteration + 2];
         accidentals.set(pitch.position, pitch.alteration);
@@ -180,7 +185,7 @@ export function readStaffModel(score: Score): StaffResult {
         label: onset ? (entry.note ? String(entry.note.pitch) : '0') : undefined,
         degreeNote: onset ? entry.note ?? undefined : undefined,
         beamGroup: offset === 0 && duration.ticks === total ? entry.beamGroup : undefined,
-        slurGroup, tieFrom: tied || samePitchSlur ? previous?.id : undefined,
+        slurGroup, tieGroup, tieFrom: tied || samePitchTie || samePitchSlur ? previous?.id : undefined,
         short: onset && entry.note?.articulation === 'staccatissimo',
       };
       entry.measure.notes.push(previous);

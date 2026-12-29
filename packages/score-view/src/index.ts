@@ -2,7 +2,7 @@ export { default as ScoreView } from './ScoreView.js';
 export type { ScoreViewProps } from './ScoreView.js';
 export { default as MeasureView } from './MeasureView.js';
 export { default as NoteView } from './NoteView.js';
-export { createSlurSegments } from './slur-segments.js';
+export { createSlurSegments, createTieSegments } from './slur-segments.js';
 export { createIntroSegments } from './intro-segments.js';
 export type { IntroSegment } from './intro-segments.js';
 export { createScoreExcerpt, createShareCardBlob, createShareCardDataUrl, getShareCardSize } from './share-card.js';

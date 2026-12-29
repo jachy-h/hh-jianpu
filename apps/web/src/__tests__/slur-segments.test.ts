@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createLayout, parse } from '@hh-jianpu/core';
 import type { Score } from '@hh-jianpu/core';
-import { createSlurSegments } from '../components/ScoreView/slur-segments';
+import { createSlurSegments, createTieSegments } from '../components/ScoreView/slur-segments';
 
 const score: Score = {
   metadata: { key: 'C', timeSignature: { beats: 4, beatValue: 4 }, tempo: 120 },
@@ -55,6 +55,33 @@ describe('跨行圆滑线', () => {
   });
 });
 
+
+describe('同音连线弧段', () => {
+  it('括号内整组同音不再画圆滑线，改由同音连线弧段绘制', () => {
+    const score = parse('Q (1 1) 2 3 |').score!;
+    const layout = createLayout(score, { width: 800 });
+    expect(createSlurSegments(layout, 18)).toHaveLength(0);
+    const ties = createTieSegments(layout, 18);
+    expect(ties).toHaveLength(1);
+    expect(ties[0].notes.map(note => note.index)).toEqual([0, 1]);
+  });
+
+  it('单个括号音延续前音时也画出同音连线', () => {
+    const score = parse('Q 1 (1) 2 3 |').score!;
+    const layout = createLayout(score, { width: 800 });
+    expect(createSlurSegments(layout, 18)).toHaveLength(0);
+    const ties = createTieSegments(layout, 18);
+    expect(ties).toHaveLength(1);
+    expect(ties[0].notes.map(note => note.index)).toEqual([0, 1]);
+  });
+
+  it('混合圆滑线中附着的同音延续保留圆滑线并绘制同音连线', () => {
+    const score = parse('Q (2 1) (1) 2 |').score!;
+    const layout = createLayout(score, { width: 800 });
+    expect(createSlurSegments(layout, 18)[0].notes.map(note => note.index)).toEqual([0, 1]);
+    expect(createTieSegments(layout, 18)[0].notes.map(note => note.index)).toEqual([1, 2]);
+  });
+});
 
 it('isolates identical slur group numbers in upper and lower staves', () => {
   const score = parse('Q[upper] (1 2 3 4 | 5 6 7 1) |\nQ[lower] (3 4 5 6 | 7 1 2 3) |').score!;

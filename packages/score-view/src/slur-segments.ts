@@ -9,16 +9,12 @@ export interface SlurSegment {
   readonly path: string;
 }
 
-/** 跨行圆滑线在行尾/行首延伸，避免从一行末尾斜穿到下一行。 */
-export function createSlurSegments(layout: ScoreLayout, fontSize: number): SlurSegment[] {
-  const groups = new Map<string, NotePosition[]>();
-  for (const note of layout.allNotes) {
-    if (note.slurGroup === undefined) continue;
-    const key = `${note.voiceId ?? 'upper'}:${note.slurGroup}`;
-    const notes = groups.get(key) ?? [];
-    notes.push(note);
-    groups.set(key, notes);
-  }
+function createSegments(
+  layout: ScoreLayout,
+  fontSize: number,
+  groups: ReadonlyMap<string, NotePosition[]>,
+  groupOf: (note: NotePosition) => number,
+): SlurSegment[] {
   const metrics = createNoteMetrics(fontSize);
   const segments: SlurSegment[] = [];
   for (const notes of groups.values()) {
@@ -33,7 +29,7 @@ export function createSlurSegments(layout: ScoreLayout, fontSize: number): SlurS
       const lastMeasure = row[row.length - 1];
       const startX = first === notes[0] ? first.x : firstMeasure.x + fontSize * 0.2;
       const endX = last === notes[notes.length - 1] ? last.x : lastMeasure.x + lastMeasure.width - fontSize * 0.2;
-      // 圆滑线贴在音符/装饰符号上方，弧高按跨度决定，而不是固定抬高 1.4em。
+      // 连线贴在音符/装饰符号上方，弧高按跨度决定，而不是固定抬高 1.4em。
       const symbolTop = lineNotes.reduce((clearance, position) => {
         const note = position.note;
         if (note.type !== 'note') return clearance;
@@ -55,7 +51,7 @@ export function createSlurSegments(layout: ScoreLayout, fontSize: number): SlurS
         Math.max(metrics.slur.minHeight, span * metrics.slur.spanRatio),
       );
       segments.push({
-        group: first.slurGroup!,
+        group: groupOf(first),
         voiceId: first.voiceId,
         line: lineIndex,
         notes: lineNotes,
@@ -64,4 +60,34 @@ export function createSlurSegments(layout: ScoreLayout, fontSize: number): SlurS
     }
   }
   return segments;
+}
+
+/** 跨行圆滑线在行尾/行首延伸，避免从一行末尾斜穿到下一行。 */
+export function createSlurSegments(layout: ScoreLayout, fontSize: number): SlurSegment[] {
+  const groups = new Map<string, NotePosition[]>();
+  for (const note of layout.allNotes) {
+    if (note.slurGroup === undefined) continue;
+    const key = `${note.voiceId ?? 'upper'}:${note.slurGroup}`;
+    const notes = groups.get(key) ?? [];
+    notes.push(note);
+    groups.set(key, notes);
+  }
+  // 整组都已转换为同音连线时，不再在上方重复绘制圆滑线。
+  for (const [key, notes] of groups) {
+    if (notes.every(note => note.tieGroup !== undefined)) groups.delete(key);
+  }
+  return createSegments(layout, fontSize, groups, note => note.slurGroup!);
+}
+
+/** 同音连线弧段；单个括号音延续前音时也会连接两个音符。 */
+export function createTieSegments(layout: ScoreLayout, fontSize: number): SlurSegment[] {
+  const groups = new Map<string, NotePosition[]>();
+  for (const note of layout.allNotes) {
+    if (note.tieGroup === undefined) continue;
+    const key = `${note.voiceId ?? 'upper'}:${note.tieGroup}`;
+    const notes = groups.get(key) ?? [];
+    notes.push(note);
+    groups.set(key, notes);
+  }
+  return createSegments(layout, fontSize, groups, note => note.tieGroup!);
 }

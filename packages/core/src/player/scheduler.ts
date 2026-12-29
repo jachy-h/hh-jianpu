@@ -29,7 +29,7 @@ export interface ScheduledNote {
   measureDurationBeats: number;
   /** 音高频率（Hz），休止符/延音线为 null */
   frequency: number | null;
-  /** 同音圆滑线延续的音高；区间裁剪时恢复入口发声。 */
+  /** 同音连线延续的音高；区间裁剪时恢复入口发声。 */
   continuationFrequency?: number;
   /** 选段从延长线开始时，保留被延长音的记谱音级。 */
   continuationScaleDegree?: number;
@@ -274,24 +274,26 @@ function scheduleWrittenNotes(score: Score, tempoOverride?: number, resets = new
   let globalIndex = 0;
   let lastScheduledWithFreq: { duration: number; frequency: number | null; note: NoteElement } | null = null;
   let lastSlurGroup: number | undefined;
+  let lastTieGroup: number | undefined;
 
   for (const measure of score.measures) {
     if (resets.has(measure.number)) {
       lastScheduledWithFreq = null;
       lastSlurGroup = undefined;
+      lastTieGroup = undefined;
     }
     for (let i = 0; i < measure.notes.length; i++) {
       const note = measure.notes[i];
       const beats = durationInBeats(note);
       const durationSec = beats * secondsPerBeat;
 
-      // 圆滑线内连续相同音高：合并时值，不重新发音，但产生静默事件用于 UI 高亮
+      // 同音连线（含跨延长线、跨小节）与圆滑线内连续同音：合并时值，不重新发音，但产生静默事件用于 UI 高亮。
       if (
         note.type === 'note' &&
         !note.isGrace &&
         lastScheduledWithFreq &&
-        lastSlurGroup !== undefined &&
-        note.slurGroup === lastSlurGroup
+        ((note.tieGroup !== undefined && note.tieGroup === lastTieGroup)
+          || (note.tieGroup === undefined && lastSlurGroup !== undefined && note.slurGroup === lastSlurGroup))
       ) {
         const currentFreq = noteToFrequency(note, keyOffset);
         const lastScheduled = scheduled.find(s => s === lastScheduledWithFreq);
@@ -455,12 +457,14 @@ function scheduleWrittenNotes(score: Score, tempoOverride?: number, resets = new
         lastScheduledWithFreq = scheduled[scheduled.length - 1];
         if (note.type === 'note') {
           lastSlurGroup = note.slurGroup;
+          lastTieGroup = note.tieGroup;
         }
       }
 
       if (note.type === 'rest') {
         lastScheduledWithFreq = null;
         lastSlurGroup = undefined;
+        lastTieGroup = undefined;
       }
 
       currentTime += durationSec;
@@ -475,7 +479,8 @@ function scheduleWrittenNotes(score: Score, tempoOverride?: number, resets = new
     soundingDurationBeats: event.frequency === null ? 0
       : event.note.type === 'note' && event.note.articulation === 'staccatissimo'
         ? event.duration / secondsPerBeat * 0.25
-        : event.duration / secondsPerBeat > 1 || (event.note.type === 'note' && event.note.slurGroup !== undefined)
+        : event.duration / secondsPerBeat > 1 || (event.note.type === 'note'
+          && (event.note.slurGroup !== undefined || event.note.tieGroup !== undefined))
           ? event.duration / secondsPerBeat : event.duration / secondsPerBeat * 0.9,
     measureNumber: measureByIndex.get(event.index) ?? 1,
     measureStartBeat: measureStartBeatByNumber.get(measureByIndex.get(event.index) ?? 1) ?? 0,

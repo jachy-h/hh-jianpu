@@ -7,7 +7,7 @@ import { NaturalNoteProgress } from './NaturalNoteProgress.js';
 import { spaceNaturalNoteProgressLayout } from './natural-note-progress.js';
 import { CountInIndicator } from './CountInIndicator.js';
 import { countInIndicatorPlacement } from './count-in-placement.js';
-import { createSlurSegments } from './slur-segments.js';
+import { createSlurSegments, createTieSegments } from './slur-segments.js';
 import { createIntroSegments } from './intro-segments.js';
 import MeasureView from './MeasureView.js';
 import { currentMeasureHighlightHeight } from './measure-highlight.js';
@@ -270,6 +270,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
     .sort((a, b) => (b.startBeat ?? 0) - (a.startBeat ?? 0))[0];
 
   const slurs = useMemo(() => createSlurSegments(layout, noteFontSize), [layout, noteFontSize]);
+  const ties = useMemo(() => createTieSegments(layout, noteFontSize), [layout, noteFontSize]);
   const intros = useMemo(() => createIntroSegments(layout, noteFontSize), [layout, noteFontSize]);
   const noteMetrics = useMemo(() => createNoteMetrics(noteFontSize), [noteFontSize]);
 
@@ -643,7 +644,14 @@ const ScoreView: React.FC<ScoreViewProps> = ({
           const current = voiceIndex(segment.voiceId);
           const hasActive = segment.notes.some((note) => note.index === current);
           const hasPlayed = segment.notes.some((note) => current >= 0 && note.index < current);
-          return <path key={`slur-${segment.voiceId}-${segment.group}-${segment.line}`} d={segment.path} fill="none" stroke={hasActive ? SCORE_COLORS.active : hasPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink} strokeWidth={noteMetrics.slur.strokeWidth} opacity={0.8} />;
+          return <path key={`slur-${segment.voiceId}-${segment.group}-${segment.line}`} data-connection="slur" d={segment.path} fill="none" stroke={hasActive ? SCORE_COLORS.active : hasPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink} strokeWidth={noteMetrics.slur.strokeWidth} opacity={0.8} />;
+        })}
+        {/* 同音连线（同音延续，显示在同一上方弧线层） */}
+        {ties.map((segment) => {
+          const current = voiceIndex(segment.voiceId);
+          const hasActive = segment.notes.some((note) => note.index === current);
+          const hasPlayed = segment.notes.some((note) => current >= 0 && note.index < current);
+          return <path key={`tie-${segment.voiceId}-${segment.group}-${segment.line}`} data-connection="tie" d={segment.path} fill="none" stroke={hasActive ? SCORE_COLORS.active : hasPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink} strokeWidth={noteMetrics.slur.strokeWidth} opacity={0.8} />;
         })}
         {pitchOverlay && !score.secondaryVoice && (
           <PitchOverlay layout={layout} score={score} noteFontSize={noteFontSize} source={pitchOverlay} />

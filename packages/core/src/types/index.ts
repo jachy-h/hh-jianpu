@@ -84,6 +84,8 @@ export interface Note extends SourceMappedElement, GroupedElement {
   beamGroup?: number;
   /** 圆滑线组ID（用于渲染圆滑线slur），相同ID的音符共享一条弧线 */
   slurGroup?: number;
+  /** 同音连线组ID：同音延续只起音一次，谱面按同音连线显示 */
+  tieGroup?: number;
   /** 此音符前是否有空格（用于连音组判断，内部使用） */
   hasSpaceBefore?: boolean;
 }
@@ -251,6 +253,8 @@ export interface NotePosition {
   beamGroup?: number;
   /** 圆滑线组编号（用于渲染圆滑线 slur），相同编号的音符共享一条弧线 */
   slurGroup?: number;
+  /** 同音连线组编号（用于渲染同音连线），相同编号的音符共享一条弧线 */
+  tieGroup?: number;
   /** 前奏组编号（渲染为小括号），相同编号的音符共享一对括号 */
   introGroup?: number;
   /** 紧凑时值排版的局部显示度量。 */

@@ -255,7 +255,7 @@ const HelpPage: React.FC = () => {
                   <Fold title="升降音、连线和演奏符号">
                     <p><code>#4</code> 升半音，<code>b7</code> 降半音。升降号在前，八度在后，例如 <code>#4'</code>。</p>
                     <Example>{"#4 5 b7 1' |\n(1 2 3) 4 |\n1/2/ 3/4/ 5 6 |"}</Example>
-                    <p><code>(1 2 3)</code> 用圆滑线连起音符，可跨小节；括号要成对，嵌套时只处理最外层。<code>1/2/</code> 不留空格时，减时线相连；<code>1/ 2/</code> 留空格时各自独立。</p>
+                    <p><code>(1 2 3)</code> 用圆滑线连起音符，可跨小节；括号内全部同音（如 <code>(1 1)</code>）或单个括号音延续前音（如 <code>1 (1)</code>）时，会自动标为同音连线，播放只起音一次。括号要成对，嵌套时只处理最外层。<code>1/2/</code> 不留空格时，减时线相连；<code>1/ 2/</code> 留空格时各自独立。</p>
                     <p><code>[5 6 7 1']</code> 用方括号标前奏、过门或尾奏，谱面显示为小括号，且不占歌词位；圆滑线仍用 <code>( )</code>，两者可嵌套如 <code>[(5 3) 2]</code>。</p>
                     <ul className="list-disc space-y-1 pl-5">
                       <li><code>v</code> 或 <code>V</code>：换气，不占拍，可写在小节线旁。</li>
@@ -265,7 +265,7 @@ const HelpPage: React.FC = () => {
                       <li><code>~1</code> 单波音、<code>~~2</code> 复波音、<code>~.3</code> 下波音，占拍不变。</li>
                       <li><code>||</code>：结束线。</li>
                     </ul>
-                    <p>短顿音暂不能与倚音、波音、圆滑线或延长线组合。最多支持三条减时线、一个附点，倚音最多两条减时线；<code>_</code> 只用于歌词占位。</p>
+                    <p>短顿音暂不能与倚音、波音、圆滑线、同音连线或延长线组合。最多支持三条减时线、一个附点，倚音最多两条减时线；<code>_</code> 只用于歌词占位。</p>
                   </Fold>
                   <Fold title="让一段旋律演奏两遍">
                     <p>把要重复的部分放在 <code>||:</code> 和 <code>:||</code> 之间。</p>

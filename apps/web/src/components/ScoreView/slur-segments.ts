@@ -1,1 +1,1 @@
-export { createSlurSegments } from '@hh-jianpu/score-view';
+export { createSlurSegments, createTieSegments } from '@hh-jianpu/score-view';

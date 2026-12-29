@@ -163,6 +163,7 @@ export function createNaturalProgressItems(
   const starts = writtenMeasureStarts(score);
   const geometry = layoutProgressGeometry(layout, noteFontSize);
   const drafts: (Omit<NaturalProgressItem, 'tone'> & { readonly isTie: boolean })[] = [];
+  const seenTieGroups = new Set<string>();
   layout.lines.forEach(line => {
     const rows = [...line.measures, ...(line.secondaryMeasures ?? [])];
     rows.forEach(measureLayout => {
@@ -174,6 +175,12 @@ export function createNaturalProgressItems(
         const startBeat = cursor;
         const endBeat = startBeat + duration;
         cursor = endBeat;
+        let tieContinuation = false;
+        if (position.note.type === 'note' && position.note.tieGroup !== undefined) {
+          const key = `${voiceId}:${position.note.tieGroup}`;
+          tieContinuation = seenTieGroups.has(key);
+          seenTieGroups.add(key);
+        }
         drafts.push({
           id: `natural-progress-${position.index}`,
           index: position.index,
@@ -186,7 +193,7 @@ export function createNaturalProgressItems(
           startBeat,
           endBeat,
           measureNumber: measureLayout.measure.number,
-          isTie: position.note.type === 'tie',
+          isTie: position.note.type === 'tie' || tieContinuation,
         });
       });
     });

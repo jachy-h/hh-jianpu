@@ -41,6 +41,7 @@ export function createDuetLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
           measureNumber: measure.number, voiceId: voice.id, startBeat: measureBeat + beat, durationBeats: duration,
           beamGroup: note.type === 'note' || note.type === 'rest' ? note.beamGroup : undefined,
           slurGroup: note.type === 'note' ? note.slurGroup : undefined,
+          tieGroup: note.type === 'note' ? note.tieGroup : undefined,
           introGroup: note.introGroup };
         const result = { position, beat, offset: 0, lyrics };
         beat += duration;
@@ -112,7 +113,7 @@ export function createDuetLayout(score: Score, cfg: LayoutConfig): ScoreLayout {
       let lyricRows = 1;
       for (const metric of lineGroup) for (const entry of metric.rows[voiceIndex].notes) {
         const box = calculateNoteBoundingBox(entry.position.note, font, 0, 0).vertical;
-        top = Math.max(top, -box.top + (entry.position.slurGroup !== undefined ? font * duet.slurHeadroomRatio : font * duet.notePaddingRatio));
+        top = Math.max(top, -box.top + (entry.position.slurGroup !== undefined || entry.position.tieGroup !== undefined ? font * duet.slurHeadroomRatio : font * duet.notePaddingRatio));
         bottom = Math.max(bottom, box.bottom + font * duet.notePaddingRatio);
         hasLyrics ||= entry.lyrics.some(lyric => lyric && !lyric.isPlaceholder);
         lyricRows = Math.max(lyricRows, entry.lyrics.length);

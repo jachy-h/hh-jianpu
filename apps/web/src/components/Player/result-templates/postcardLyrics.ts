@@ -19,7 +19,7 @@ export function postcardStaffBounds(measures: readonly MeasureLayout[], noteFont
   const staffTop = measures[0].y;
   const notes = measures.flatMap(measure => measure.notes);
   const boxes = notes.map(({ note, x, y }) => calculateNoteBoundingBox(note, noteFontSize, x, y).vertical);
-  const slurRoom = notes.some(note => note.slurGroup !== undefined || note.introGroup !== undefined) ? slurHeadroom : 0;
+  const slurRoom = notes.some(note => note.slurGroup !== undefined || note.tieGroup !== undefined || note.introGroup !== undefined) ? slurHeadroom : 0;
   return {
     top: Math.min(staffTop, ...boxes.map(box => box.top - slurRoom)),
     bottom: Math.max(staffTop, ...boxes.map(box => box.bottom)),

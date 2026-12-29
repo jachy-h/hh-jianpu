@@ -1,7 +1,7 @@
 import React from 'react';
 import { createNoteMetrics, getMeasureTimeSignatures, type Score, type ScoreLayout } from '@hh-jianpu/core';
 import MeasureView from './MeasureView.js';
-import { createSlurSegments } from './slur-segments.js';
+import { createSlurSegments, createTieSegments } from './slur-segments.js';
 import { createIntroSegments } from './intro-segments.js';
 import { SCORE_COLORS } from './score-colors.js';
 
@@ -33,7 +33,8 @@ export function ScoreExcerpt({ score, layout: visibleLayout, noteFontSize, lineL
           joinedRepeatEnd: Boolean(measure.measure.combinedRepeat && [...line.measures, ...(line.secondaryMeasures ?? [])].some(next => next.voiceId === measure.voiceId && next.measure.number === measure.measure.number + 1 && next.measure.repeatStart)),
         });
       }))}
-      {createSlurSegments(visibleLayout, noteFontSize).filter(segment => segment.line < lineLimit).map(segment => React.createElement('path', { key: `${segment.voiceId}-${segment.group}-${segment.line}`, d: segment.path, fill: 'none', stroke: SCORE_COLORS.ink, strokeWidth }))}
+      {createSlurSegments(visibleLayout, noteFontSize).filter(segment => segment.line < lineLimit).map(segment => React.createElement('path', { key: `slur-${segment.voiceId}-${segment.group}-${segment.line}`, d: segment.path, fill: 'none', stroke: SCORE_COLORS.ink, strokeWidth }))}
+      {createTieSegments(visibleLayout, noteFontSize).filter(segment => segment.line < lineLimit).map(segment => React.createElement('path', { key: `tie-${segment.voiceId}-${segment.group}-${segment.line}`, d: segment.path, fill: 'none', stroke: SCORE_COLORS.ink, strokeWidth }))}
       {createIntroSegments(visibleLayout, noteFontSize).filter(segment => segment.line < lineLimit).flatMap(segment => [
         React.createElement('path', { key: `${segment.voiceId}-intro-${segment.group}-${segment.line}-open`, d: segment.openPath, fill: 'none', stroke: SCORE_COLORS.ink, strokeWidth, strokeLinecap: 'round' }),
         React.createElement('path', { key: `${segment.voiceId}-intro-${segment.group}-${segment.line}-close`, d: segment.closePath, fill: 'none', stroke: SCORE_COLORS.ink, strokeWidth, strokeLinecap: 'round' }),
