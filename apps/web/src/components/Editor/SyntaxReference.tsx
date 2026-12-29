@@ -68,6 +68,12 @@ export default function SyntaxReference() {
             </section>
           ))}
         </div>
+        <footer className="border-t border-divider px-5 py-3 text-sm">
+          <a href="/help" target="_blank" rel="noopener noreferrer"
+            className="font-medium text-link transition-colors duration-[var(--hh-action-duration)] hover:underline">
+            查看完整文档 ↗
+          </a>
+        </footer>
       </Modal>
     </>
   );
