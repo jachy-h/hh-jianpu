@@ -1,6 +1,7 @@
+import { AccordionPanel } from '../../components/ui/Accordion';
 import Select from '../../components/ui/Select';
 import { Button, Input } from '../../components/ui/shadcn';
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { parse } from '@hh-jianpu/core';
 import { base64, type LabImage, type RecognitionDraft } from './recognition';
 
@@ -26,11 +27,11 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
   const [kind, setKind] = useState('other');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
-  const options = useRef<HTMLDetailsElement>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const suggestedTitle = title?.trim() || image.name.replace(/\.[^.]+$/, '').trim();
 
   const handleOptionError = (message: string) => {
-    if (options.current) options.current.open = true;
+    setOptionsOpen(true);
     setStatus(message);
   };
 
@@ -108,8 +109,7 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
           <span className="recognition-hint">{source.trim()
             ? '核对整页后导出样本文件，可用 pnpm omr:import 导入评测。' : '先识别或录入整页简谱。'}</span>
         </div>
-        <details className="recognition-calibration-options" ref={options}>
-          <summary>可选信息与待校对素材</summary>
+        <AccordionPanel className="recognition-calibration-options" open={optionsOpen} onOpenChange={setOptionsOpen} title="可选信息与待校对素材">
           <div className="recognition-row-review">
             <label>曲目或编配 <Input name="song" maxLength={120} placeholder={suggestedTitle || '自动命名'} /></label>
             <label>来源组 <Input name="origin" maxLength={120} placeholder="例如同一本谱集" /></label>
@@ -128,7 +128,7 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
             <label>整页校对用时（分钟）<Input name="minutes" inputMode="decimal" placeholder="例如 2.5" /></label>
           </div>
           <Button variant="unstyled" size={null} type="submit" value="draft" className="recognition-action" disabled={!available || busy || saving}>保存待校对素材</Button>
-        </details>
+        </AccordionPanel>
         {status && <p className="recognition-hint" role="status">{status}</p>}
       </form>
     </section>

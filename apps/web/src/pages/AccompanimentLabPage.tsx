@@ -1,3 +1,4 @@
+import { AccordionPanel } from '../components/ui/Accordion';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Repeat, Square, Volume2 } from 'lucide-react';
 import { createPlaybackMeasures, generateAccompaniment, parse, type AccompanimentStyle, type PlaybackStatus } from '@hh-jianpu/core';
@@ -193,11 +194,10 @@ const AccompanimentLabPage: React.FC = () => {
             readPlaybackPosition={readPosition} layoutTransform={addPartSpace} notationOverlay={marks} />}
         </div>
       </section>
-      <details className="ac-credits">
-        <summary>音源与许可</summary>
+      <AccordionPanel className="ac-credits" title="音源与许可">
         <p>古筝 · <a href="https://freesound.org/people/Pufermufin/sounds/396868/">Pufermufin</a>（CC0） · 古琴 · <a href="https://freesound.org/people/RafaelCaro/sounds/176266/">RafaelCaro</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）</p>
         <p>民乐采样取自公开实录预览，经过切分、滤波、校音和响度调整，古琴按各弦实录的泛音补充渐弱余响。钢琴与古典吉他使用 JPW 音色。</p>
-      </details>
+      </AccordionPanel>
     </div>
   </main>;
 };

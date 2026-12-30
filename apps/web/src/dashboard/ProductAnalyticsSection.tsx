@@ -1,3 +1,4 @@
+import { Accordion, AccordionItem } from '../components/ui/Accordion';
 import { LoadingTag } from './DashboardSkeletons.js';
 import { Button } from '../components/ui/shadcn';
 import React, { useEffect, useState } from 'react';
@@ -223,7 +224,7 @@ export const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }
         </div>
         <div className="comic-product-group">
           <h3>{copy.tasks}</h3>
-          <div className="comic-product-columns">
+          <Accordion type="multiple" className="comic-product-columns">
             {report.tasks.map(task => {
               const prior = report.previous?.tasks.find(row => row.key === task.key);
               const taskMetric = TASK_METRIC_KEYS[task.key];
@@ -231,18 +232,22 @@ export const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }
                 ? undefined
                 : shortfalls?.tasks?.[task.key];
               return (
-                <details key={task.key} className="comic-product-task">
-                  <summary>
-                    {taskMetric
-                      ? <MetricHelp metric={taskMetric} shortfall={taskShortfall}>{label(task.key)}</MetricHelp>
-                      : label(task.key)}
-                    {' '}
-                    <span>{task.total && task.completed !== undefined
-                      ? rateWithSample({ total: task.total, completed: task.completed })
-                      : taskMetric
-                        ? <MetricHelp metric={taskMetric} shortfall={taskShortfall}>{copy.insufficient}</MetricHelp>
-                        : copy.insufficient}</span>
-                  </summary>
+                <AccordionItem key={task.key} value={task.key} className="comic-product-task"
+                  title={<span className="sr-only">{label(task.key)}</span>}
+                  action={
+                    <div className="comic-task-label">
+                      {taskMetric
+                        ? <MetricHelp metric={taskMetric} shortfall={taskShortfall}>{label(task.key)}</MetricHelp>
+                        : label(task.key)}
+                      {' '}
+                      <span>{task.total && task.completed !== undefined
+                        ? rateWithSample({ total: task.total, completed: task.completed })
+                        : taskMetric
+                          ? <MetricHelp metric={taskMetric} shortfall={taskShortfall}>{copy.insufficient}</MetricHelp>
+                          : copy.insufficient}</span>
+                      </div>
+                  }
+                >
                   {task.total && (
                     <>
                       <dl>
@@ -277,10 +282,10 @@ export const ProductReport: React.FC<{ readonly report: ProductAnalyticsReport }
                       ))}
                     </>
                   )}
-                </details>
+                </AccordionItem>
               );
             })}
-          </div>
+          </Accordion>
         </div>
         <div className="comic-product-columns comic-product-group">
           <ProductRows

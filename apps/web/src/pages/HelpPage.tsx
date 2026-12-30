@@ -1,3 +1,5 @@
+import { AccordionPanel } from '../components/ui/Accordion';
+import BackToTop from '../components/ui/BackToTop';
 import { Button } from '../components/ui/shadcn';
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -104,13 +106,9 @@ interface FoldProps {
 }
 
 const Fold: React.FC<FoldProps> = ({ title, children }) => (
-  <details className="group border-b border-divider last:border-b-0">
-    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium text-ink [&::-webkit-details-marker]:hidden">
-      {title}
-      <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-secondary transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m5 7 5 5 5-5" /></svg>
-    </summary>
+  <AccordionPanel className="border-b border-divider" title={title} triggerClassName="py-4 font-medium text-ink">
     <div className="space-y-3 pb-5 text-sm leading-7 text-secondary">{children}</div>
-  </details>
+  </AccordionPanel>
 );
 
 interface WritingRow {
@@ -133,6 +131,7 @@ const BASIC_WRITING: readonly WritingRow[] = [
 const HelpPage: React.FC = () => {
   const [activeSection, setActiveSection] = useState<string>('start');
   const mainRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const handleScroll = () => {
@@ -188,7 +187,7 @@ const HelpPage: React.FC = () => {
           <div className="mx-auto max-w-3xl px-5 py-8 sm:px-10 sm:py-12">
             <header className="mb-7 sm:mb-10">
               <p className="mb-3 text-xs font-medium tracking-widest text-link">写谱 · 听谱 · 练习</p>
-              <h1 className="font-serif text-3xl font-semibold leading-tight sm:text-4xl">把数字，变成旋律。</h1>
+              <h1 ref={headingRef} tabIndex={-1} className="font-serif text-3xl font-semibold leading-tight sm:text-4xl">把数字，变成旋律。</h1>
               <p className="mt-4 text-sm leading-7 text-secondary">不用先学会所有符号。跟着下面三步，就能听到第一段旋律。</p>
               <p className="mt-2 text-sm leading-7"><a href="/classroom/" className="font-semibold text-link hover:underline">系统学习：进入简谱教室 →</a></p>
             </header>
@@ -408,6 +407,7 @@ const HelpPage: React.FC = () => {
           </div>
         </main>
       </div>
+      <BackToTop scrollRef={mainRef} focusRef={headingRef} />
     </div>
   );
 };

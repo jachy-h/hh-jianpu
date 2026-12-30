@@ -488,6 +488,29 @@ video {
   --hh-panel-duration: 180ms;
   --hh-motion-ease: cubic-bezier(.2,.7,.2,1);
 }
+.hh-accordion-content {
+  display: grid;
+  grid-template-rows: 1fr;
+  overflow: clip;
+}
+.hh-accordion-item[data-state="closed"] > .hh-accordion-content {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  opacity: 0;
+}
+.hh-accordion-trigger[data-state="open"] .hh-accordion-icon {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hh-accordion-content {
+    transition: grid-template-rows var(--hh-panel-duration) var(--hh-motion-ease),
+      opacity var(--hh-panel-duration) var(--hh-motion-ease),
+      visibility var(--hh-panel-duration);
+  }
+  .hh-accordion-icon {
+    transition: transform var(--hh-panel-duration) var(--hh-motion-ease);
+  }
+}
 @keyframes hh-panel-enter {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -501,7 +524,7 @@ video {
   to { opacity: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :where(button, a, summary, input, select, textarea, [role="button"], [role="tab"], [role="option"], label:has(input)) {
+  :where(button, a, input, select, textarea, [role="button"], [role="tab"], [role="option"], label:has(input)) {
     transition: color var(--hh-action-duration), background-color var(--hh-action-duration),
       border-color var(--hh-action-duration), box-shadow var(--hh-action-duration), opacity var(--hh-action-duration);
     transition-timing-function: var(--hh-motion-ease);
@@ -515,7 +538,7 @@ video {
     pointer-events: none;
   }
   .hh-panel-enter, [role="tabpanel"]:not([hidden]):not([data-state="inactive"]),
-  [role="listbox"][data-state="open"], [role="menu"][data-state="open"], details[open] > div {
+  [role="listbox"][data-state="open"], [role="menu"][data-state="open"] {
     animation: hh-panel-enter var(--hh-panel-duration) var(--hh-motion-ease);
   }
   @media (min-width: 768px) {
@@ -536,7 +559,7 @@ video {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(button, a, summary, input, select, textarea, [role="button"], [role="tab"], [role="option"], [role="tabpanel"], [role="dialog"], [role="listbox"], [role="menu"], .hh-panel-enter) {
+  :is(button, a, input, select, textarea, [role="button"], [role="tab"], [role="option"], [role="tabpanel"], [role="dialog"], [role="listbox"], [role="menu"], .hh-panel-enter) {
     transition-duration: 0s !important;
     animation-duration: 0s !important;
   }

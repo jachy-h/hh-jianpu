@@ -513,51 +513,11 @@ body.classroom-body *::after {
   background: var(--classroom-surface);
   padding-inline: 18px;
 }
-.classroom-faq details + details { border-top: 1px solid var(--classroom-border); }
-.classroom-faq summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-block: 15px;
-  cursor: pointer;
-  font-weight: 600;
-  list-style: none;
-}
-.classroom-faq summary::-webkit-details-marker { display: none; }
-.classroom-faq summary::after {
-  content: '';
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border: solid var(--classroom-muted);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
-  margin-right: 5px;
-}
-.classroom-faq details[open] summary::after { transform: rotate(225deg); }
-.classroom-faq summary:hover { color: var(--classroom-link); }
-.classroom-faq details p { margin: -4px 0 16px; color: var(--classroom-muted); font-size: 14px; }
-
-.classroom-jump {
-  position: fixed;
-  right: clamp(8px, 1.5vw, 24px);
-  bottom: calc(20px + env(safe-area-inset-bottom));
-  z-index: 20;
-  background: var(--classroom-surface);
-  border: 1px solid var(--classroom-border);
-  border-radius: 12px;
-  box-shadow: 0 4px 18px #13274714;
-}
-.classroom-jump a {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  color: var(--classroom-muted);
-}
-.classroom-jump a + a { border-top: 1px solid var(--classroom-border); }
-.classroom-jump a:hover { color: var(--classroom-link); }
+.classroom-faq .hh-accordion-item + .hh-accordion-item { border-top: 1px solid var(--classroom-border); }
+.classroom-faq .hh-accordion-trigger { padding-block: 15px; font-weight: 600; }
+.classroom-faq .hh-accordion-trigger:hover { color: var(--classroom-link); }
+.classroom-faq .hh-accordion-icon { color: var(--classroom-muted); }
+.classroom-faq p { margin: 0 0 16px; color: var(--classroom-muted); font-size: 14px; }
 .classroom-site .classroom-footer { padding-right: 68px; }
 
 .classroom-footer {
@@ -765,7 +725,6 @@ body.classroom-body *::after {
 @media print {
   .classroom-main, .classroom-symbol-groups { display: block; }
   .classroom-section { margin-block: 16px; }
-  .classroom-jump { display:none; }
   .classroom-header,
   .classroom-footer,
   .classroom-copy,

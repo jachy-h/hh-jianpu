@@ -1,3 +1,4 @@
+import { AccordionPanel } from '../components/ui/Accordion';
 import { ArrowUpRight, Plus } from 'lucide-react';
 import Select from '../components/ui/Select';
 import { LabHeader } from '../components/Labs/LabHeader';
@@ -1304,10 +1305,9 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                               </p>
                             </div>
                             {historyBatch.basePrompt?.trim() && (
-                              <details className="artwork-studio-history-base">
-                                <summary>{COPY.historyBasePromptLabel}</summary>
+                              <AccordionPanel className="artwork-studio-history-base" title={COPY.historyBasePromptLabel}>
                                 <pre className="artwork-studio-prompt-block">{historyBatch.basePrompt}</pre>
-                              </details>
+                              </AccordionPanel>
                             )}
                           </header>
                           <div className="artwork-studio-history-grid">
@@ -1345,10 +1345,9 @@ const ArtworkStudioLabPage: React.FC<ArtworkStudioLabPageProps> = ({
                                     <p className="artwork-studio-prompt-label">{COPY.historyStylePromptLabel}</p>
                                     <pre className="artwork-studio-prompt-block">{item.prompt}</pre>
                                     {historyBatch.basePrompt?.trim() && (
-                                      <details className="artwork-studio-history-full">
-                                        <summary>{COPY.historyFullPromptLabel}</summary>
+                                      <AccordionPanel className="artwork-studio-history-full" title={COPY.historyFullPromptLabel}>
                                         <pre className="artwork-studio-prompt-block">{fullPrompt}</pre>
-                                      </details>
+                                      </AccordionPanel>
                                     )}
                                     <Button variant="unstyled" size={null} type="button" className="artwork-studio-link-button"
                                       onClick={() => void handleCopyPrompt(fullPrompt)}>

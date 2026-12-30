@@ -30,15 +30,15 @@ describe('更新日志页面：单版本复制', () => {
 
   it('复制按钮只显示图标，并带可被朗读的状态文本', () => {
     const html = renderToStaticMarkup(<ChangelogPage />);
-    const summaryStart = html.indexOf('<summary');
-    const summaryEnd = html.indexOf('</summary>', summaryStart);
-    const summary = html.slice(summaryStart, summaryEnd);
-    expect(summary).toContain(`aria-label="复制 v${LATEST_VERSION} 的更新内容：复制"`);
-    expect(summary).toContain(`title="复制 v${LATEST_VERSION} 的更新内容"`);
-    const buttonStart = summary.indexOf('<button');
-    const contentStart = summary.indexOf('>', buttonStart) + 1;
-    const buttonEnd = summary.indexOf('</button>', buttonStart);
-    const content = summary.slice(contentStart, buttonEnd);
+    const label = `aria-label="复制 v${LATEST_VERSION} 的更新内容：复制"`;
+    const copyIndex = html.indexOf(label);
+    expect(copyIndex).toBeGreaterThan(0);
+    const buttonStart = html.lastIndexOf('<button', copyIndex);
+    const buttonEnd = html.indexOf('</button>', copyIndex);
+    const button = html.slice(buttonStart, buttonEnd);
+    expect(button).toContain(`title="复制 v${LATEST_VERSION} 的更新内容"`);
+    expect(html.lastIndexOf('</button>', buttonStart)).toBeGreaterThan(html.indexOf('aria-expanded="true"'));
+    const content = button.slice(button.indexOf('>') + 1);
     expect(content).toContain('<svg');
     expect(content.replace(/<svg[\s\S]*?<\/svg>/g, '').trim())
       .toBe('<span class="sr-only" aria-live="polite">复制</span>');
