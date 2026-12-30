@@ -1,6 +1,5 @@
 import { Button } from '../ui/shadcn';
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Modal from '../ui/Modal';
 import TopBarActionButton from '../Layout/TopBarActionButton';
 import { FEEDBACK_SURVEY_URL, feedbackText } from './feedbackConfig';
@@ -98,12 +97,11 @@ export const FeedbackDialogContent: React.FC<FeedbackDialogContentProps> = ({ on
 
 /**
  * 顶栏「文档」「反馈」入口
- * - 文档：跳转使用帮助页
+ * - 文档：在新标签页打开使用帮助页
  * - 反馈：打开反馈弹窗（问卷 + 小红书）
  */
 const FeedbackWidget: React.FC = () => {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
-  const navigate = useNavigate();
 
   // ESC 键关闭弹窗
   useEffect(() => {
@@ -127,8 +125,9 @@ const FeedbackWidget: React.FC = () => {
           </svg>
         )}
         label="文档"
-        tip="查看帮助文档"
-        onClick={() => navigate('/help')}
+        tip="在新标签页查看帮助文档"
+        to="/help"
+        openInNewTab
       />
       <TopBarActionButton
         icon={(
