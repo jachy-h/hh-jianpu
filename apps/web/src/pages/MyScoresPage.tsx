@@ -42,7 +42,8 @@ import { hasLocalCommunityChanges } from '../services/communityScoreLink';
 import { communityConfigured, countCommunityScores } from '../services/communityScores';
 import { communityScorePath, libraryScorePath, myScorePath, scoreNewPath } from '../services/scoreRoutes';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
-import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, importScoreFile, getFilesystemSyncError, getFilesystemSyncState, reauthorizeFilesystemSync } from '../services/myScores';
+import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, createMyScore, importScoreFile, getFilesystemSyncError, getFilesystemSyncState, reauthorizeFilesystemSync } from '../services/myScores';
+import { convertMidiToScore, isMidiScoreFile } from '../services/midiImport';
 import { clearAllRecordings, countRecordingClips, migrateRecordingsToFileSystem, prepareRecordingDirectory } from '../services/recordings';
 import {
   getStorageLocation,
@@ -444,10 +445,16 @@ const MyScoresPage: React.FC = () => {
   }, []);
 
   const handleImportScore = async (file: File) => {
-    const result = importScoreFile(await file.text());
-    refreshPracticeData();
+    if (isMidiScoreFile(file.name)) {
+      const { title, source, warnings } = convertMidiToScore(await file.arrayBuffer(), file.name);
+      createMyScore(source, title);
+      setBackupMessage([`已将「${title}」导入为简谱`, ...warnings].join('；'));
+    } else {
+      const result = importScoreFile(await file.text());
+      refreshPracticeData();
+      setBackupMessage(`导入 ${result.imported} 首，跳过 ${result.skipped} 首`);
+    }
     refreshMyScores();
-    setBackupMessage(`导入 ${result.imported} 首，跳过 ${result.skipped} 首`);
   };
 
   const handleReauthorizeDirectory = useCallback(async () => {
@@ -799,7 +806,7 @@ const MyScoresPage: React.FC = () => {
                     新建曲谱
                   </Button>
                   <ButtonTip
-                    tipContent="导入 JSON 或 JSONC 曲谱文件，兼容公共曲谱和已有备份"
+                    tipContent="导入 JSON / JSONC 曲谱、备份或 MIDI 文件"
                     onClick={() => setIsImportOpen(true)}
                     variant="secondary"
                     size="md"
