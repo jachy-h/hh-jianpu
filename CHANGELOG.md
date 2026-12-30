@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.51.4] - 2026-12-30
+
 ### Changed
 - 首次进入首页默认展示「示例曲谱」，回访用户继续恢复上次选择的书签标签页。
 - 顶栏「文档」入口改为在新标签页打开使用帮助页。
