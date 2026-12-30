@@ -138,6 +138,9 @@ importers:
       '@radix-ui/react-tooltip':
         specifier: ^1.5.1
         version: 1.5.1(@types/react-dom@18.3.7(@types/react@18.3.28))(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@tonejs/midi':
+        specifier: 2.0.28
+        version: 2.0.28
       '@spotify/basic-pitch':
         specifier: ^1.0.1
         version: 1.0.1(seedrandom@3.0.5)

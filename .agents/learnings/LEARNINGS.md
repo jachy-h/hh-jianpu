@@ -524,3 +524,10 @@ measureStr += (needSpace ? ' ' : '') + token;
 - 来源: user_request
 - 关联文件: apps/web/vite.config.ts, apps/web/src/analyticsConfig.ts, apps/web/src/__tests__/analytics-scripts.test.ts
 - 标签: vite, transform-index-html, cloudflare-analytics, goatcounter, html-escaping
+
+## [LRN-20261230-001] 听音扒谱的跨小节延音
+
+**状态** resolved
+
+- 连续吐音后接长音时，后续延续片段分别写成单音括号。把整个长音括起来可能将紧邻的同音前音并入同一连线。
+- 生成后用 parse 和 scheduleNotes 比较实际发声事件，忽略用于高亮的静默延续事件。弱起用显式元信息放宽首尾少拍校验，保留中间小节的诊断。

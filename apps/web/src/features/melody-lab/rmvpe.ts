@@ -149,3 +149,42 @@ export async function trackVocals(samples: Float32Array, model: ArrayBuffer, onP
     await session.release();
   }
 }
+
+/** 本地时域人声分离器。模型契约为单输入单输出 [1,1,44100]，采样率 22050 Hz。 */
+export async function separateVocals(samples: Float32Array, model: ArrayBuffer) {
+  env.wasm.numThreads = 1;
+  env.wasm.wasmPaths = {
+    wasm: new URL(wasmUrl, self.location.href).href,
+    mjs: new URL(loaderUrl, self.location.href).href,
+  };
+  const session = await InferenceSession.create(model, { executionProviders: ['wasm'] });
+  try {
+    if (session.inputNames.length !== 1 || session.outputNames.length !== 1) throw new Error('模型输入输出不匹配');
+    const vocals = new Float32Array(samples.length);
+    const size = SAMPLE_RATE * 2;
+    const overlap = Math.round(SAMPLE_RATE / 10);
+    for (let i = 0; i < samples.length; i += size - overlap) {
+      const data = new Float32Array(size);
+      data.set(samples.subarray(i, i + size));
+      const input = new Tensor('float32', data, [1, 1, size]);
+      try {
+        const output = (await session.run({ [session.inputNames[0]]: input }))[session.outputNames[0]];
+        try {
+          if (!(output.data instanceof Float32Array) || output.data.length !== size) throw new Error('人声输出长度不匹配');
+          for (let j = 0; j < size && i + j < samples.length; j++) {
+            const blend = i === 0 ? 1 : Math.min(1, j / overlap);
+            vocals[i + j] += (output.data[j] - vocals[i + j]) * blend;
+          }
+        } finally {
+          output.dispose();
+        }
+      } finally {
+        input.dispose();
+      }
+      if (i + size >= samples.length) break;
+    }
+    return vocals;
+  } finally {
+    await session.release();
+  }
+}
