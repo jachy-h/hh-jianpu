@@ -33,10 +33,9 @@ export function calculateNoteBoundingBox(
 
   const metrics = createNoteMetrics(fontSize);
   
-  // 数字使用等宽字体，字形宽度约为字号的 0.6；升降号与数字居中组合。
+  // 数字以音符坐标居中，升降号另外占用左上方空间。
   const digitWidth = compact ? fontSize * 0.65 : Math.max(18, fontSize * 0.65);
-  const noteWidth = compact && note.type === 'tie' ? fontSize
-    : digitWidth * (note.type === 'note' && note.accidental ? 2 : 1);
+  const noteWidth = compact && note.type === 'tie' ? fontSize : digitWidth;
   const noteHeight = fontSize;
   
   // 基础边界框（音符数字）
@@ -47,10 +46,18 @@ export function calculateNoteBoundingBox(
   
   // 处理倚音偏移（与 NoteView 共用同一套比例）
   if (note.type === 'note' && note.isGrace) {
-    const graceWidth = compact ? Math.max(10, fontSize - 6) * (note.accidental ? 1.3 : 0.9)
+    const graceWidth = compact ? Math.max(10, fontSize - 6) * 0.9
       : calculateSymbolWidth('graceNote', fontSize);
     left = x + metrics.grace.offsetX - graceWidth / 2;
     right = x + metrics.grace.offsetX + graceWidth / 2;
+  }
+
+  if (note.type === 'note' && (note.accidental === 'sharp' || note.accidental === 'flat')) {
+    const accidental = note.isGrace ? createNoteMetrics(Math.max(10, fontSize - 6)).accidental : metrics.accidental;
+    const noteX = x + (note.isGrace ? metrics.grace.offsetX : 0);
+    const noteY = y + (note.isGrace ? metrics.grace.offsetY : 0);
+    left = Math.min(left, noteX - accidental.leftExtent);
+    top = Math.min(top, noteY - accidental.topExtent);
   }
   
   // 处理八度点

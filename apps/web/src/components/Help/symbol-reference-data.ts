@@ -83,7 +83,7 @@ export const SYMBOL_GROUPS: readonly SymbolGroup[] = [
     { symbol: '//', name: '两条减时线', description: '音符时长减为四分之一，4/4 拍中是四分之一拍。', example: '1//', input: '//' },
     { symbol: '///', name: '三条减时线', description: '音符时长减为八分之一，4/4 拍中是八分之一拍。', example: '1///', input: '///' },
     { symbol: '.', name: '附点', description: '写在音符后，时长增加一半。', example: '1. 1/.', input: '.' },
-    { symbol: '( )', name: '圆滑线', description: '把原谱弧线覆盖的音符用一对小括号括起来；括号内全部同音（如 (1 1)）或单个括号音延续前音（如 1 (1)）时，会自动标为同音连线。', example: '(5 3)', input: '()', tip: '左括号：Shift + 9；右括号：Shift + 0。分别写在这组音符两端。' },
+    { symbol: '( )', name: '圆滑线', description: '把原谱弧线覆盖的音符用一对小括号括起来；括号内全部同音（如 (1 1)）或单个括号音延续前音（如 1 (1)）时，会自动标为同音连线。带升降号的同音连线，每个音都要输入升降号，例如 (b7 b7)。', example: '(5 3)', input: '()', tip: '左括号：Shift + 9；右括号：Shift + 0。分别写在这组音符两端。' },
     { symbol: '[ ]', name: '前奏 / 尾奏', description: '括住前奏、过门或尾奏，谱面显示为小括号，且不占歌词位；曲首曲尾都可用。', example: "[5 6 7 1']", input: '[]', tip: '依次按 P 右侧的 [ 和 ] 键，不需要 Shift；圆滑线仍用 ( )。' },
     { symbol: '空格', name: '分开音符', description: '相邻的八分、十六分或三十二分音符和休止符，连写时共用减时线，空格断开分组。', example: '0/5,/ 与 0/ 5,/', input: ' ' },
     { symbol: 'Tab', name: '分隔音符组', description: '与空格一样，可以断开减时线分组。', example: '1/2/ → Tab → 3/4/', input: '\t' },
