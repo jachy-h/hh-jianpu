@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- 首次进入首页默认展示「示例曲谱」，回访用户继续恢复上次选择的书签标签页。
+- 顶栏「文档」入口改为在新标签页打开使用帮助页。
+- 统一帮助页、简谱教室、实验室、识图与看板的折叠面板交互，更新日志、帮助与简谱教室共用返回顶部按钮。
+
+### Fixed
+- 修复更新日志页面滚动异常。
+
 ## [0.51.3] - 2026-12-29
 
 ### Added
