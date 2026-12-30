@@ -301,6 +301,7 @@ const HelpPage: React.FC = () => {
                 <ol className="list-decimal space-y-3 pl-5 leading-7 text-secondary">
                   <li><strong className="font-medium text-ink">备份到本地：</strong>在首页「我的谱子 → 更改存储位置」选择本地文件夹，曲谱会同步保存为可再次编辑的 JSONC 文件。</li>
                   <li><strong className="font-medium text-ink">换设备：</strong>把曲谱文件传到新设备，在首页点击“导入曲谱”，在弹窗中选择文件或直接拖入文件。</li>
+                  <li><strong className="font-medium text-ink">导入 MIDI：</strong>通过同一入口选择 .mid 或 .midi 文件。导入后可编辑简谱，时值会对齐到三十二分音符，最多保留两个声部。</li>
                 </ol>
                 <p className="my-4 text-xs leading-6 text-secondary">导入支持 JSON、JSONC 和旧版曲谱备份包。</p>
                 <Fold title="本地文件夹备份与保存失败">
