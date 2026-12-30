@@ -7,7 +7,7 @@ import { shouldTriggerDialogConfirm } from '../components/ui/modalConfirmKey';
 function renderSettings() {
   return renderToStaticMarkup(
     <PlaybackSettings
-      titleId="layout-settings-title"
+      titleId="playback-settings-title"
       onClose={() => undefined}
       tempo={120}
       practiceSpeed={1}
@@ -16,36 +16,21 @@ function renderSettings() {
       onPlayDelayChange={() => undefined}
       metronomeEnabled
       setKeyContainer={() => undefined}
-      annotations={null}
       voices={null}
-    >
-      <p>谱面排版内容</p>
-    </PlaybackSettings>,
+    />,
   );
 }
 
-describe('播放设置面板 Tab 指示线', () => {
-  it('选中 Tab 用独立平直横线，不再用圆角边框绘制下划线', () => {
+describe('播放设置面板', () => {
+  it('显示播放设置及播放控件', () => {
     const html = renderSettings();
-    const tabStart = html.indexOf('aria-pressed="true"');
-    expect(tabStart).toBeGreaterThan(-1);
-    const tabEnd = html.indexOf('</button>', tabStart);
-    const activeTab = html.slice(html.lastIndexOf('<button', tabStart), tabEnd);
 
-    expect(html.match(/gap-2 py-4 pr-3 text-sm/g)).toHaveLength(2);
-    expect(activeTab).toContain('absolute inset-x-0 bottom-0 h-0.5 bg-link');
-    expect(activeTab).not.toContain('border-b-2');
-    expect(activeTab).not.toContain('aria-pressed:border-link');
-  });
-
-  it('未选中 Tab 不渲染指示线', () => {
-    const html = renderSettings();
-    const inactiveStart = html.indexOf('aria-pressed="false"');
-    expect(inactiveStart).toBeGreaterThan(-1);
-    const inactiveEnd = html.indexOf('</button>', inactiveStart);
-    const inactiveTab = html.slice(inactiveStart, inactiveEnd);
-
-    expect(inactiveTab).not.toContain('absolute inset-x-0 bottom-0');
+    expect(html).toContain('id="playback-settings-title"');
+    expect(html).toContain('播放设置');
+    expect(html).toContain('播放速度');
+    expect(html).toContain('预备拍');
+    expect(html).not.toContain('谱面排版');
+    expect(html).not.toContain('谱面设置');
   });
 });
 
