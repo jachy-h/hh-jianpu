@@ -27,8 +27,9 @@
 
 1. 建本地备份分支，指向 rebase 前的 head sha：git branch backup/pr-<N>-<YYYYMMDD-HHmm> <head-sha>（只本地，不推 origin）
 2. 绝不在 main 上操作；rebase 只在 PR 源分支或其临时分支上做
-3. 绝不删除 PR 源分支（删源分支只由合并流程在合并后做）
+3. 绝不删除 PR 源分支（删源分支只由合并流程在合并后做；口径同 SKILL.md：fork PR（isCrossRepository=true）主仓删不到 fork 源分支，需 fork 侧删除或作者自行清理）
 4. 确认没别人在这条分支上工作：看 PR updatedAt 与远端 sha，有疑虑先问用户
+5. 临时文件口径同 SKILL.md「不落盘优先」：默认管道 / 进程内处理不落盘；确需临时目录时知悉 rm -rf 绝对路径会被权限策略拦截（Denied by policy: rm -rf /*），不承诺清理，结果里显式声明残留路径（相对路径或占位形式）
 
 ## 三、rebase
 
@@ -57,13 +58,14 @@
 
 1. gh pr view <N> -R jachy-h/hh-jianpu --json state,mergeable,mergeStateStatus,statusCheckRollup → mergeStateStatus 不再 CONFLICTING/DIRTY，CI 恢复跑起来/转绿
 2. 核对没有意外多出的提交：git log --oneline $BASE..origin/<headRef>
-3. 随后回 SKILL.md 原流程：等用户明确确认，再 gh pr merge <N> --rebase --delete-branch，并核对源分支已删除
+3. 随后回 SKILL.md 原流程：等用户明确确认，再 gh pr merge <N> --rebase --delete-branch，并核对源分支已删除（fork 例外：isCrossRepository=true 时主仓删不到 fork 源分支，预期 404 而 fork 上分支仍在，不把 404 当已删干净，按 SKILL.md 提示「这是 fork PR，源分支需要作者在自己仓库删除」）
 
 ## 红线
 
 - 禁止无条件 --force（-f）；只允许带 --force-with-lease=refs/heads/<headRef>:<expected-sha> 的强推
 - 禁止 --admin
-- 不删除 PR 源分支
+- 不删除 PR 源分支（删源分支只由合并流程在合并后用 --delete-branch 做；fork PR 见 SKILL.md 的 fork 例外）
+- 不落盘优先，不承诺清理临时文件（口径同 SKILL.md）
 - 分支保护拒绝 force-push 就停下回报，退路是换新分支重开 PR
 - rebase 前确认没别人在该分支上工作
 - rebase 后必须跑 range-diff 才能推
