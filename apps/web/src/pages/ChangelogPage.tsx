@@ -24,9 +24,9 @@ const RELEASES = parseChangelog(changelogSource);
 const OPEN_RELEASE_COUNT = 3;
 
 const GROUP_DOTS: Readonly<Record<string, string>> = {
-  新增: 'bg-success-soft',
+  新增: 'bg-[var(--hh-success-text)]',
   变更: 'bg-brand',
-  修复: 'bg-warning-soft',
+  修复: 'bg-[var(--hh-warning-text)]',
   移除: 'bg-danger-strong',
   技术: 'bg-divider',
   测试: 'bg-divider',
@@ -55,7 +55,7 @@ const InlineText: React.FC<{ readonly text: string }> = ({ text }) => (
 );
 
 const EntryList: React.FC<{ readonly entries: readonly ChangelogEntry[] }> = ({ entries }) => (
-  <ul className="space-y-2 text-sm leading-7 text-secondary">
+  <ul className="space-y-2 leading-7 text-secondary">
     {entries.map((entry, index) => (
       <li key={index} className="relative pl-4">
         <span aria-hidden="true" className="absolute left-0 top-[0.72em] h-1 w-1 rounded-full bg-divider" />
@@ -82,6 +82,7 @@ function readClipboard(): ClipboardWriter | null {
 
 const ReleaseCopyButton: React.FC<{ readonly release: ChangelogRelease }> = ({ release }) => {
   const [copyState, setCopyState] = React.useState<ChangelogCopyState>('idle');
+  const [copying, setCopying] = React.useState(false);
   const resetTimerRef = React.useRef<ReturnType<typeof setTimeout>>();
   const copyJobRef = React.useRef(0);
 
@@ -91,10 +92,12 @@ const ReleaseCopyButton: React.FC<{ readonly release: ChangelogRelease }> = ({ r
   }, []);
 
   const handleCopyClick = React.useCallback(() => {
+    setCopying(true);
     const job = ++copyJobRef.current;
     clearTimeout(resetTimerRef.current);
     void copyReleaseShareText(release, readClipboard()).then((copied) => {
       if (job !== copyJobRef.current) return;
+      setCopying(false);
       setCopyState(copied ? 'copied' : 'error');
       resetTimerRef.current = setTimeout(() => {
         if (job === copyJobRef.current) setCopyState('idle');
@@ -112,10 +115,12 @@ const ReleaseCopyButton: React.FC<{ readonly release: ChangelogRelease }> = ({ r
   return (
     <Button variant="unstyled"
       type="button"
+      disabled={copying}
+      aria-busy={copying}
       onClick={handleCopyClick}
       aria-label={changelogShareCopy.ariaLabel(release.version, label)}
       title={changelogShareCopy.tooltip(release.version)}
-      className={`absolute right-10 grid h-7 w-7 sm:right-11 place-items-center rounded-md border border-divider bg-paper transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${toneClass}`}
+      className={`absolute right-10 grid size-8 max-md:size-10 sm:right-11 enabled:active:bg-selection-hover shrink-0 place-items-center rounded-md border border-divider bg-paper transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${toneClass}`}
     >
       {copyState === 'copied' ? (
         <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>
@@ -135,14 +140,14 @@ const ChangelogPage: React.FC = () => {
   const latestVersion = RELEASES[0]?.version;
 
   return (
-    <div className="fixed inset-0 flex flex-col overflow-clip bg-canvas text-ink">
+    <div className="hh-panel-enter fixed inset-0 flex flex-col overflow-clip bg-canvas text-ink">
       <TopBar warm backTo="/help" backLabel="使用帮助" subtitle={<span className="hidden text-sm text-secondary sm:inline">/ 更新日志</span>} />
       <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-        <div className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-10 sm:py-12">
+        <div className="mx-auto w-full max-w-3xl ui-reading py-8 md:py-12">
           <header className="border-b border-divider pb-7 sm:pb-9">
             <p className="mb-3 text-xs font-medium tracking-widest text-link">CHANGELOG / 更新日志</p>
-            <h1 ref={headingRef} tabIndex={-1} className="font-serif text-3xl font-semibold leading-tight sm:text-4xl">每一次，改了什么。</h1>
-            <p className="mt-4 max-w-xl text-sm leading-7 text-secondary">按版本从新到旧排列。最新 {OPEN_RELEASE_COUNT} 个版本默认展开，点击版本标题可以展开更早的记录。</p>
+            <h1 ref={headingRef} tabIndex={-1} className="ui-page-title">每一次，改了什么。</h1>
+            <p className="mt-4 max-w-xl leading-7 text-secondary">按版本从新到旧排列。最新 {OPEN_RELEASE_COUNT} 个版本默认展开，点击版本标题可以展开更早的记录。</p>
             <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-secondary">
               {latestVersion && <span>当前版本 <span className="font-mono text-ink">v{latestVersion}</span></span>}
               <span aria-hidden="true">·</span>
@@ -164,9 +169,9 @@ const ChangelogPage: React.FC = () => {
                   action={<ReleaseCopyButton release={release} />}
                   title={
                     <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                      <span className="font-serif text-lg font-semibold">v{release.version}</span>
-                      {release.date && <time dateTime={release.date} className="font-mono text-[11px] text-secondary">{release.date}</time>}
-                      {index === 0 && <span className="rounded-full bg-link-soft px-2 py-0.5 text-[11px] font-medium text-link">最新</span>}
+                      <span className="text-lg font-semibold">v{release.version}</span>
+                      {release.date && <time dateTime={release.date} className="font-mono text-xs text-secondary">{release.date}</time>}
+                      {index === 0 && <span className="rounded-full bg-link-soft px-2 py-0.5 text-xs font-medium text-link">最新</span>}
                     </span>
                   }
                 >

@@ -10,7 +10,6 @@ import { ACCOMPANIMENT_PATH } from '../../features/accompaniment/config';
 
 const AccompanimentLabPage = lazy(() => import('../../pages/AccompanimentLabPage'));
 const LabsPage = lazy(() => import('../../pages/LabsPage'));
-const ComponentsLabPage = lazy(() => import('../../pages/ComponentsLabPage'));
 const RecognitionLabPage = lazy(() => import('../../pages/RecognitionLabPage'));
 const InstrumentFollowPage = lazy(() => import('../../pages/InstrumentFollowPage'));
 const TransposeLabPage = lazy(() => import('../../pages/TransposeLabPage'));
@@ -53,7 +52,6 @@ const LabsApp: React.FC = () => {
         <Route path="/lab/beat-visualizer" element={<Navigate to="/labs/beat-visualizer" replace />} />
         <Route path="/labs/beat-visualizer" element={<Suspense fallback={<LoadingState overlay />}><BeatVisualizerLabPage /></Suspense>} />
         <Route path="/labs/music-symbol" element={<Suspense fallback={<LoadingState overlay />}><MusicSymbolLabPage /></Suspense>} />
-        <Route path="/labs/components" element={<Suspense fallback={<LoadingState overlay />}><ComponentsLabPage /></Suspense>} />
 
         {/* 实验室模块内的未知地址回到实验室画廊，不加载主应用 */}
         <Route path="*" element={<Navigate to="/labs" replace />} />

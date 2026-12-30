@@ -223,7 +223,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   return (
     <div
       data-page-pet-floor
-      className={`relative z-40 flex shrink-0 items-center justify-center border-t border-divider bg-control px-2 pt-1.5 transition-transform duration-300 ease-in-out sm:gap-2 sm:px-2 sm:pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] sm:pb-2 ${
+      className={`relative z-40 flex shrink-0 items-center justify-center border-t border-divider bg-control px-2 pt-1.5 transition-transform duration-[var(--hh-panel-duration)] motion-reduce:transition-none sm:gap-2 sm:px-2 sm:pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] sm:pb-2 ${
         isCollapsed ? "translate-y-full" : "translate-y-0"
       }`}
     >
@@ -254,7 +254,7 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
             disabled={isLoading}
             aria-busy={isLoading}
             onClick={handlePlayClick}
-            className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-sm ${
+            className={`relative flex size-14 shrink-0 items-center justify-center rounded-full shadow-[var(--ui-shadow-panel)] ${
               isMetronomeActive
                 ? "playback-button-countdown"
                 : status === "playing"

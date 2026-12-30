@@ -460,7 +460,7 @@ const MyRecordingsModal: React.FC<MyRecordingsModalProps> = ({ open, onClose }) 
           <Button variant="unstyled" size={null}
             type="button"
             onClick={() => void loadEntries()}
-            className="mt-1 rounded-full border border-barline bg-paper px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:border-select-border hover:text-link"
+            className="mt-1 rounded-full border border-divider bg-paper px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:border-select-border hover:text-link"
           >
             重试
           </Button>

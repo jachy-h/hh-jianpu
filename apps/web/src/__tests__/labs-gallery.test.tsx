@@ -27,12 +27,13 @@ describe('实验室画廊', () => {
     const html = renderToStaticMarkup(<LabsPage />);
     expect(html).toContain('labs-gallery-page');
     expect(html).toContain('class="labs-list labs-gallery"');
-    expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(18);
-    expect((html.match(/class="labs-cover labs-cover--/g) ?? [])).toHaveLength(18);
+    expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(17);
+    expect((html.match(/class="labs-cover labs-cover--/g) ?? [])).toHaveLength(17);
     expect(html).not.toContain('href="/labs/difficulty"');
     expect(html).not.toContain('href="/labs/magnetic-arc-menu"');
     expect(html).not.toContain('磁吸弧形菜单');
-    expect(html).toContain('href="/labs/components"');
+    expect(html).not.toContain('href="/labs/components"');
+    expect(html).not.toContain('界面组件');
     expect(html).toContain('href="/labs/conflicts"');
     expect(html).toContain('冲突对比');
     expect(html).toContain('href="/labs/accompaniment"');
@@ -43,7 +44,7 @@ describe('实验室画廊', () => {
     expect(html).toContain('href="/labs/sing-score"');
     expect(html).toContain('href="/classroom/" data-reload="true"');
     expect(html).not.toContain('target="_blank"');
-    expect(html.match(/class="labs-tag"/g)).toHaveLength(18);
+    expect(html.match(/class="labs-tag"/g)).toHaveLength(17);
     expect(html).toContain('class="labs-tag">音乐与演奏</span>');
     expect(html).toContain('class="labs-tag">学习</span>');
     expect(html).not.toContain('href="/classroom/harmonica/"');
@@ -64,6 +65,6 @@ describe('实验室筛选', () => {
   it('支持中文分类搜索和清空条件', () => {
     expect(filterExperiments('', '音乐与演奏')).toEqual(filterExperiments('MUSIC', ''));
     expect(filterExperiments('MUSIC', '').length).toBeGreaterThan(0);
-    expect(filterExperiments('', '  ')).toHaveLength(18);
+    expect(filterExperiments('', '  ')).toHaveLength(17);
   });
 });

@@ -43,9 +43,8 @@ export function Select<T extends string>({
       disabled={option.disabled}
       textValue={option.label}
       className={cn(
-        'relative flex cursor-default select-none items-center gap-2 rounded-sm py-1.5 pl-2 pr-8 outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'relative flex cursor-default select-none items-center gap-2 rounded-sm py-1.5 pl-2 pr-8 text-sm outline-none data-[disabled]:pointer-events-none data-[disabled]:text-secondary data-[disabled]:bg-disabled',
         dark ? 'data-[highlighted]:bg-dark-hover' : 'data-[highlighted]:bg-selection',
-        size === 'sm' ? 'text-xs' : 'text-sm',
       )}
     >
       <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
@@ -71,9 +70,9 @@ export function Select<T extends string>({
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         className={cn(
-          'flex w-full items-center justify-between gap-2 rounded-md border px-3 shadow-sm outline-none transition-colors focus-visible:ring-1 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50 [&>span]:truncate',
-          dark ? 'border-dark-border bg-dark-panel text-on-dark hover:bg-dark-hover' : 'border-control-border bg-paper text-ink hover:bg-canvas',
-          size === 'sm' ? 'min-h-[var(--ui-height-small)] text-xs' : 'min-h-[var(--ui-height-control)] text-sm',
+          'flex w-full items-center justify-between gap-2 rounded-md border px-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-100 disabled:text-secondary [&>span]:truncate',
+          dark ? 'border-control-border bg-dark-panel text-on-dark hover:bg-dark-hover disabled:text-dark-muted' : 'border-control-border bg-paper text-ink hover:bg-canvas',
+          size === 'sm' ? 'min-h-[var(--ui-height-small)] text-sm' : 'min-h-[var(--ui-height-control)] text-sm',
           className,
         )}
       >
@@ -88,8 +87,8 @@ export function Select<T extends string>({
           sideOffset={4}
           collisionPadding={8}
           className={cn(
-            'relative z-[1100] max-h-[var(--radix-select-content-available-height)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border shadow-md',
-            dark ? 'border-dark-border bg-dark-panel text-on-dark' : 'border-divider bg-paper text-ink',
+            'relative z-[1100] max-h-[var(--radix-select-content-available-height)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border shadow-[var(--ui-shadow-overlay)]',
+            dark ? 'border-control-border bg-dark-panel text-on-dark' : 'border-divider bg-paper text-ink',
           )}
         >
           <SelectPrimitive.ScrollUpButton className="flex justify-center py-1"><ChevronUp className="size-4" /></SelectPrimitive.ScrollUpButton>

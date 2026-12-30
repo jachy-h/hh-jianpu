@@ -315,7 +315,7 @@ const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, acti
               type="button"
               autoFocus
               onClick={() => setDeleteMenu(null)}
-              className="rounded-lg border border-barline px-2.5 py-1 text-xs text-played transition-colors hover:bg-canvas"
+              className="rounded-lg border border-divider px-2.5 py-1 text-xs text-played transition-colors hover:bg-canvas"
             >
               取消
             </Button>
