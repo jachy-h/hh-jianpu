@@ -12,6 +12,7 @@ import { moduleForPathname } from './src/appRoutes';
 const dashboardHtmlPath = fileURLToPath(new URL('./dashboard-dist/index.html', import.meta.url));
 const appHtmlPath = fileURLToPath(new URL('./index.html', import.meta.url));
 const labsHtmlPath = fileURLToPath(new URL('./labs/index.html', import.meta.url));
+const mHtmlPath = fileURLToPath(new URL('./m/index.html', import.meta.url));
 
 export default defineConfig(({ command }) => ({
   // GitHub Pages 部署时使用仓库名作为 base 路径, 这里用子域名了，所以直接设置为根路径
@@ -46,6 +47,8 @@ export default defineConfig(({ command }) => ({
           }
           if (moduleForPathname(pathname) === 'labs') {
             req.url = `/labs/index.html${search}`;
+          } else if (moduleForPathname(pathname) === 'm') {
+            req.url = `/m/index.html${search}`;
           }
           next();
         });
@@ -206,6 +209,7 @@ export default defineConfig(({ command }) => ({
       input: {
         app: appHtmlPath,
         labs: labsHtmlPath,
+        m: mHtmlPath,
       },
     },
   },

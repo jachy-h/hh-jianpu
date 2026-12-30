@@ -1,0 +1,58 @@
+import React, { useEffect } from 'react';
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { useMStore } from './store';
+import { Toast } from './ui';
+import { TabBar } from './components/Chrome';
+import { GlobalSheets } from './components/GlobalSheets';
+import { HomePage } from './pages/HomePage';
+import { LibraryPage } from './pages/LibraryPage';
+import { PracticePage } from './pages/PracticePage';
+import { ProfilePage } from './pages/ProfilePage';
+import { ScorePage } from './pages/ScorePage';
+import { EditorPage } from './pages/EditorPage';
+
+const TabLayout: React.FC = () => (
+  <div className="m-tab-layout">
+    <div className="m-tab-outlet"><Outlet /></div>
+    <TabBar />
+  </div>
+);
+
+export const MApp: React.FC = () => {
+  const darkMode = useMStore(state => state.preferences.darkMode);
+  const refreshMyScores = useMStore(state => state.refreshMyScores);
+  const toast = useMStore(state => state.toast);
+  const dismissToast = useMStore(state => state.dismissToast);
+
+  useEffect(() => {
+    refreshMyScores();
+  }, [refreshMyScores]);
+
+  useEffect(() => {
+    document.documentElement.dataset.mTheme = darkMode ? 'dark' : 'light';
+    document.documentElement.style.colorScheme = darkMode ? 'dark' : 'light';
+  }, [darkMode]);
+
+  return (
+    <BrowserRouter basename="/m">
+      <div className="m-shell">
+        <div className="m-app-frame">
+          <Routes>
+            <Route element={<TabLayout />}>
+              <Route index element={<HomePage />} />
+              <Route path="practice" element={<PracticePage />} />
+              <Route path="library" element={<LibraryPage />} />
+              <Route path="profile" element={<ProfilePage />} />
+            </Route>
+            <Route path="score/:id" element={<ScorePage />} />
+            <Route path="editor" element={<EditorPage />} />
+            <Route path="editor/:id" element={<EditorPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          <GlobalSheets />
+          <Toast toast={toast} onDismiss={dismissToast} />
+        </div>
+      </div>
+    </BrowserRouter>
+  );
+};
