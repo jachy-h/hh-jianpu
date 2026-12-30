@@ -5,10 +5,10 @@ import { prepareEntryLocation } from '../boot';
 import '@hh-jianpu/score-view/colors.css';
 import '../../index.css';
 
-prepareEntryLocation();
-
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+if (prepareEntryLocation('app')) {
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>
+  );
+}

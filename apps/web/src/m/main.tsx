@@ -9,10 +9,10 @@ import './m.css';
 import { prepareEntryLocation } from '../entries/boot';
 import { MApp } from './MApp';
 
-prepareEntryLocation();
-
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <MApp />
-  </React.StrictMode>,
-);
+if (prepareEntryLocation('m')) {
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <MApp />
+    </React.StrictMode>,
+  );
+}

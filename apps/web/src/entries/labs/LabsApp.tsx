@@ -10,6 +10,7 @@ import { ACCOMPANIMENT_PATH } from '../../features/accompaniment/config';
 
 const AccompanimentLabPage = lazy(() => import('../../pages/AccompanimentLabPage'));
 const LabsPage = lazy(() => import('../../pages/LabsPage'));
+const MelodyLabPage = lazy(() => import('../../pages/MelodyLabPage'));
 const RecognitionLabPage = lazy(() => import('../../pages/RecognitionLabPage'));
 const InstrumentFollowPage = lazy(() => import('../../pages/InstrumentFollowPage'));
 const TransposeLabPage = lazy(() => import('../../pages/TransposeLabPage'));
@@ -42,6 +43,7 @@ const LabsApp: React.FC = () => {
         <Route path={CONFLICT_LAB_PATH} element={<Suspense fallback={<LoadingState overlay />}><ConflictLabPage /></Suspense>} />
         <Route path="/labs/folk" element={<Suspense fallback={<LoadingState overlay />}><FolkLabPage /></Suspense>} />
         <Route path="/labs/timbres" element={<Suspense fallback={<LoadingState overlay />}><TimbreLabPage /></Suspense>} />
+        <Route path="/labs/melody" element={<Suspense fallback={<LoadingState overlay />}><MelodyLabPage /></Suspense>} />
         <Route path="/labs/recognition" element={<Suspense fallback={<LoadingState overlay />}><RecognitionLabPage /></Suspense>} />
         <Route path="/labs/harmonica" element={<Navigate to="/labs/instruments" replace />} />
         <Route path="/labs/instruments" element={<Suspense fallback={<LoadingState overlay />}><InstrumentFollowPage /></Suspense>} />

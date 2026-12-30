@@ -25,6 +25,7 @@ export const LAB_MODULE_ROUTES: readonly string[] = [
   '/labs/folk',
   '/labs/timbres',
   '/labs/recognition',
+  '/labs/melody',
   '/labs/harmonica',
   '/labs/instruments',
   '/labs/transpose',
