@@ -1729,19 +1729,33 @@ input {
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
 }
 
-.comic-product-task > summary {
-  color: var(--dash-text);
-  font-weight: 600;
-  cursor: pointer;
+.comic-product-task > .relative > :first-child {
+  flex: 0 0 28px;
+  order: 1;
 }
 
-.comic-product-task > summary > span {
-  float: right;
+.comic-product-task .hh-accordion-trigger {
+  justify-content: flex-end;
+  min-height: 28px;
+}
+
+.comic-task-label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--dash-text);
+  font-weight: 600;
+}
+
+.comic-task-label > span {
   color: var(--dash-muted);
   font-size: 0.82rem;
 }
 
-.comic-product-task > :not(summary) {
+.comic-product-task .hh-accordion-content > div > * {
   margin-top: 8px;
 }
 

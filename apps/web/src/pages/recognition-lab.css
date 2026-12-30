@@ -91,10 +91,10 @@
 .recognition-row-review { margin-top: 8px; }
 .recognition-calibration { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--lab-rule); }
 .recognition-calibration-save { margin-top: 0; }
-.recognition-calibration summary { width: fit-content; cursor: pointer; font-weight: 650; }
+.recognition-calibration .hh-accordion-trigger { width: fit-content; cursor: pointer; font-weight: 650; }
 .recognition-calibration-options { margin-top: 9px; }
-.recognition-calibration-options summary { color: var(--lab-muted); font-size: .8rem; font-weight: 500; }
-.recognition-calibration-options > button { margin-top: 9px; }
+.recognition-calibration-options .hh-accordion-trigger { color: var(--lab-muted); font-size: .8rem; font-weight: 500; }
+.recognition-calibration-options .hh-accordion-content button[type="submit"] { margin-top: 9px; }
 .recognition-calibration label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .recognition-calibration input:not([type=checkbox]) {
   width: 10rem; max-width: 100%; padding: 4px 6px; border: 1px solid var(--lab-rule);

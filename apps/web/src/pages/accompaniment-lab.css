@@ -25,7 +25,7 @@
 .ac-key { color: var(--hh-link); }
 .ac-sheet { height: clamp(280px, 46vh, 580px); }
 .ac-credits { margin: 16px 0; line-height: 1.8; }
-.ac-credits summary { cursor: pointer; width: fit-content; }
+.ac-credits .hh-accordion-trigger { cursor: pointer; width: fit-content; }
 .ac-credits a { color: var(--hh-link); text-decoration: underline; }
 @media (min-width: 681px) and (max-width: 810px), (max-width: 360px) {
   .ac-phrase { width: 30%; }

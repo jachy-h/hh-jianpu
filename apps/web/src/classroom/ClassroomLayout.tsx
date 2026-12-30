@@ -1,6 +1,6 @@
 import { Button } from '../components/ui/shadcn';
 import React from 'react';
-import { ArrowLeft, ArrowUpRight, ArrowUpToLine, ArrowDownToLine, Copy, Check, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Copy, Check, X } from 'lucide-react';
 import { CLASSROOM_DEMOS } from './examples';
 import { ClassroomHudMount } from './ClassroomGameStatic';
 
@@ -20,7 +20,7 @@ export interface ClassroomLayoutProps {
 }
 
 export const ClassroomLayout: React.FC<ClassroomLayoutProps> = ({ currentSlug, children }) => (
-  <div className="classroom-site" id="classroom-top">
+  <div className="classroom-site" id="classroom-top" tabIndex={-1}>
     <header className="classroom-header">
       <div className="classroom-top">
         <a className="classroom-back" href="/labs"><ArrowLeft size={15} aria-hidden />返回实验室</a>
@@ -51,10 +51,7 @@ export const ClassroomLayout: React.FC<ClassroomLayoutProps> = ({ currentSlug, c
         <a href="/">哈哈简谱首页</a>
       </nav>
     </footer>
-    <nav className="classroom-jump" aria-label="页面定位">
-      <a href="#classroom-top" aria-label="回到顶部" title="回到顶部"><ArrowUpToLine size={18} /></a>
-      <a href="#classroom-bottom" aria-label="直达底部" title="直达底部"><ArrowDownToLine size={18} /></a>
-    </nav>
+    <div data-classroom-back-to-top />
   </div>
 );
 

@@ -1,3 +1,5 @@
+import { Accordion, AccordionItem } from '../components/ui/Accordion';
+import BackToTop from '../components/ui/BackToTop';
 import { Button } from '../components/ui/shadcn';
 import React from 'react';
 import { Link } from 'react-router-dom';
@@ -88,10 +90,7 @@ const ReleaseCopyButton: React.FC<{ readonly release: ChangelogRelease }> = ({ r
     clearTimeout(resetTimerRef.current);
   }, []);
 
-  const handleCopyClick = React.useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
-    // 复制按钮位于 <summary> 内，阻止默认行为与冒泡，避免展开或收起版本卡片。
-    event.preventDefault();
-    event.stopPropagation();
+  const handleCopyClick = React.useCallback(() => {
     const job = ++copyJobRef.current;
     clearTimeout(resetTimerRef.current);
     void copyReleaseShareText(release, readClipboard()).then((copied) => {
@@ -116,7 +115,7 @@ const ReleaseCopyButton: React.FC<{ readonly release: ChangelogRelease }> = ({ r
       onClick={handleCopyClick}
       aria-label={changelogShareCopy.ariaLabel(release.version, label)}
       title={changelogShareCopy.tooltip(release.version)}
-      className={`grid h-7 w-7 shrink-0 place-items-center rounded-md border border-divider bg-paper transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${toneClass}`}
+      className={`absolute right-10 grid h-7 w-7 sm:right-11 place-items-center rounded-md border border-divider bg-paper transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${toneClass}`}
     >
       {copyState === 'copied' ? (
         <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 5 5 9-10" /></svg>
@@ -131,16 +130,18 @@ const ReleaseCopyButton: React.FC<{ readonly release: ChangelogRelease }> = ({ r
 };
 
 const ChangelogPage: React.FC = () => {
+  const mainRef = React.useRef<HTMLElement>(null);
+  const headingRef = React.useRef<HTMLHeadingElement>(null);
   const latestVersion = RELEASES[0]?.version;
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-ink">
+    <div className="fixed inset-0 flex flex-col overflow-clip bg-canvas text-ink">
       <TopBar warm backTo="/help" backLabel="使用帮助" subtitle={<span className="hidden text-sm text-secondary sm:inline">/ 更新日志</span>} />
-      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
         <div className="mx-auto w-full max-w-3xl px-5 py-8 sm:px-10 sm:py-12">
           <header className="border-b border-divider pb-7 sm:pb-9">
             <p className="mb-3 text-xs font-medium tracking-widest text-link">CHANGELOG / 更新日志</p>
-            <h1 className="font-serif text-3xl font-semibold leading-tight sm:text-4xl">每一次，改了什么。</h1>
+            <h1 ref={headingRef} tabIndex={-1} className="font-serif text-3xl font-semibold leading-tight sm:text-4xl">每一次，改了什么。</h1>
             <p className="mt-4 max-w-xl text-sm leading-7 text-secondary">按版本从新到旧排列。最新 {OPEN_RELEASE_COUNT} 个版本默认展开，点击版本标题可以展开更早的记录。</p>
             <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-secondary">
               {latestVersion && <span>当前版本 <span className="font-mono text-ink">v{latestVersion}</span></span>}
@@ -152,22 +153,24 @@ const ChangelogPage: React.FC = () => {
           {RELEASES.length === 0 ? (
             <p className="mt-8 text-sm text-secondary">暂时没有可显示的更新记录。</p>
           ) : (
-            <div className="mt-6 space-y-3 sm:mt-8">
+            <Accordion type="multiple" className="mt-6 space-y-3 sm:mt-8"
+              defaultValue={RELEASES.slice(0, OPEN_RELEASE_COUNT).map((release, index) => `${release.version}-${index}`)}>
               {RELEASES.map((release, index) => (
-                <details key={`${release.version}-${index}`} open={index < OPEN_RELEASE_COUNT}
-                  className="group overflow-hidden rounded-xl border border-divider bg-score-paper transition-colors open:border-link/30">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-4 transition-colors hover:bg-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus sm:px-5 [&::-webkit-details-marker]:hidden">
+                <AccordionItem
+                  key={`${release.version}-${index}`}
+                  value={`${release.version}-${index}`}
+                  className="overflow-clip rounded-xl border border-divider bg-score-paper transition-colors data-[state=open]:border-link/30"
+                  triggerClassName="gap-14 px-4 py-4 transition-colors hover:bg-control sm:px-5"
+                  action={<ReleaseCopyButton release={release} />}
+                  title={
                     <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
                       <span className="font-serif text-lg font-semibold">v{release.version}</span>
                       {release.date && <time dateTime={release.date} className="font-mono text-[11px] text-secondary">{release.date}</time>}
                       {index === 0 && <span className="rounded-full bg-link-soft px-2 py-0.5 text-[11px] font-medium text-link">最新</span>}
                     </span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <ReleaseCopyButton release={release} />
-                      <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-secondary transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m5 7 5 5 5-5" /></svg>
-                    </span>
-                  </summary>
-                  <div className="border-t border-divider px-4 pb-5 pt-4 sm:px-5">
+                  }
+                >
+                  <div className="border-t border-divider px-4 pb-5 pt-4 [overflow-wrap:anywhere] sm:px-5">
                     {release.groups.map((group, groupIndex) => (
                       <section key={`${group.title}-${groupIndex}`} className="mt-5 first:mt-0">
                         <h2 className="mb-2 flex items-center gap-2 text-xs font-semibold text-secondary">
@@ -178,9 +181,9 @@ const ChangelogPage: React.FC = () => {
                       </section>
                     ))}
                   </div>
-                </details>
+                </AccordionItem>
               ))}
-            </div>
+            </Accordion>
           )}
 
           <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-5 text-xs leading-6 text-secondary">
@@ -189,6 +192,7 @@ const ChangelogPage: React.FC = () => {
           </footer>
         </div>
       </main>
+      <BackToTop scrollRef={mainRef} focusRef={headingRef} />
     </div>
   );
 };

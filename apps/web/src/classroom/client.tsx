@@ -1,6 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
 import { Button } from '../components/ui/shadcn';
 import React, { useEffect, useRef, useState } from 'react';
+import BackToTop from '../components/ui/BackToTop';
+import { InstrumentFaq } from './InstrumentFaq';
 import { createRoot } from 'react-dom/client';
 import { parse } from '@hh-jianpu/core';
 import { Player } from '../adapters/audio/synth';
@@ -460,7 +462,20 @@ if (practice && !getMountState().mountedRoots.has(practice)) {
     createRoot(practice).render(<ReadingPractice />);
   });
 }
+const backToTop = document.querySelector<HTMLElement>('[data-classroom-back-to-top]');
+if (backToTop && !getMountState().mountedRoots.has(backToTop)) {
+  getMountState().mountedRoots.add(backToTop);
+  const focusRef = { current: document.getElementById('classroom-top') };
+  createRoot(backToTop).render(<BackToTop focusRef={focusRef} />);
+}
 mountDemos();
+document.querySelectorAll<HTMLElement>('[data-instrument-faq]').forEach(host => {
+  const { mountedRoots } = getMountState();
+  if (mountedRoots.has(host)) return;
+  mountedRoots.add(host);
+  const instrument = host.dataset.instrumentFaq === 'xiao' ? 'xiao' : 'harmonica';
+  createRoot(host).render(<InstrumentFaq instrument={instrument} />);
+});
 mountInstrumentTool();
 bindCopyButtons();
 mountGameHud();

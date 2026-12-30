@@ -1,3 +1,4 @@
+import { AccordionPanel } from '../ui/Accordion';
 /**
  * 识别结果展示组件
  */
@@ -90,14 +91,13 @@ export const RecognitionResult: React.FC<RecognitionResultProps> = ({
           : preliminary && busy ? '可以先校对旋律。现在应用草稿将停止后续识别。' : '请核对音符、节拍和歌词，可直接在上方修改。'}
       </p>
       {candidate !== null && candidate !== source && (
-        <details className="rounded-md border border-divider p-3">
-          <summary>{mergedLyrics ? '预览歌词合并' : '查看完整识别结果'}</summary>
+        <AccordionPanel className="rounded-md border border-divider p-3" title={mergedLyrics ? '预览歌词合并' : '查看完整识别结果'}>
           <Textarea value={candidate} readOnly aria-label="完整识别预览"
             className="mt-2 h-32 w-full rounded-md bg-canvas font-mono text-sm" />
           <Button variant="unstyled" type="button" className="text-sm text-link underline" onClick={() => onChange(candidate)}>
             {mergedLyrics ? '将歌词合并到草稿' : '采用完整结果'}
           </Button>
-        </details>
+        </AccordionPanel>
       )}
 
       {/* 警告信息 */}

@@ -800,11 +800,11 @@
   gap: 0.3rem;
 }
 
-.artwork-studio-history-batch details {
+.artwork-studio-history-batch .hh-accordion-item {
   min-width: 0;
 }
 
-.artwork-studio-history-batch summary {
+.artwork-studio-history-batch .hh-accordion-trigger {
   cursor: pointer;
   color: var(--studio-gold);
   font-size: 0.76rem;
