@@ -1100,7 +1100,7 @@ function calculateBeats(note: NoteElement, beatValue: number): number {
  */
 function validateMeasureBeats(
   measures: Measure[],
-  timeSignature: TimeSignature
+  timeSignature: TimeSignature, allowPartialEnds = false
 ): ParseError[] {
   const errors: ParseError[] = [];
   let current = timeSignature;
@@ -1117,6 +1117,8 @@ function validateMeasureBeats(
 
     // 允许小数误差（浮点运算）
     const diff = Math.abs(totalBeats - expectedBeats);
+    if (allowPartialEnds && totalBeats < expectedBeats &&
+        (measure === measures[0] || measure === measures[measures.length - 1])) continue;
     if (diff > 0.001) {
       errors.push({
         message: `小节 ${measure.number} 时值不符（${current.beats}/${current.beatValue}）：期望 ${expectedBeats} 拍，实际 ${totalBeats.toFixed(2)} 拍`,
@@ -1169,7 +1171,8 @@ export function parse(source: string): ParseResult {
     // 首小节前的标记提升为初始拍号，再按每小节拍号验证时值。
     const score: Score = { metadata, measures };
     normalizeInitialTimeSignature(score);
-    const beatErrors = validateMeasureBeats(measures, score.metadata.timeSignature);
+    const beatErrors = validateMeasureBeats(measures, score.metadata.timeSignature,
+      score.metadata.custom?.['不完整小节'] === '首尾');
 
     return {
       score,

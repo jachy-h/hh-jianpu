@@ -46,12 +46,13 @@ type FollowMode = 'audition' | 'practice' | 'calibrate' | 'follow';
 const FOLLOW_MODE_ORDER: readonly FollowMode[] = ['audition', 'practice', 'calibrate', 'follow'];
 
 export const InstrumentClassroomTool: React.FC<{
+  readonly initialDraft?: string;
   readonly initialInstrument?: FollowInstrumentKind;
   readonly trackProductUsage?: boolean;
-}> = ({ initialInstrument = 'harmonica', trackProductUsage = false }) => {
+}> = ({ initialDraft, initialInstrument = 'harmonica', trackProductUsage = false }) => {
   const [myScores, setMyScores] = useState(loadMyScores);
   const [directoryError, setDirectoryError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState('');
+  const [selectedId, setSelectedId] = useState(() => initialDraft ? 'local:'+initialDraft : '');
   const [sideBySide, setSideBySide] = useState(true);
   const [tuningId, setTuningId] = useState<FollowTuningId>(() => getDefaultFollowTuning(initialInstrument).id);
   const tuning = getFollowTuning(tuningId);
@@ -77,7 +78,7 @@ export const InstrumentClassroomTool: React.FC<{
   const source = selected?.source;
   const chosen = useMemo(() => source === undefined ? null : prepareFollowScore(source), [source]);
   const original = chosen?.score ? chosen : example.data;
-  const [mode, setMode] = useState<FollowMode>('audition');
+  const [mode, setMode] = useState<FollowMode>(initialDraft ? 'follow' : 'audition');
   const [offsets, setOffsets] = useState<Partial<Record<FollowInstrumentKind, number>>>({});
   const offset = offsets[instrument] ?? savedOctave(instrument);
   const practice = useMemo(() => createTuningPractice(tuningId, offset), [tuningId, offset]);
@@ -383,11 +384,15 @@ export const InstrumentClassroomTool: React.FC<{
   );
 };
 
-const InstrumentFollowPage: React.FC = () => (
+const InstrumentFollowPage: React.FC = () => {
+  const params = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+  return (
   <main className="lab-shell labs-page instrument-follow-page">
     <LabHeader title="乐器跟谱" description="跟着简谱看指法，用麦克风练音准、定调，并按自己的吹奏进度跟练；支持口琴、洞箫、笛子与口哨音域测试。" />
-    <InstrumentClassroomTool />
+    <InstrumentClassroomTool initialDraft={params.get('draft') ?? undefined}
+      initialInstrument={params.get('instrument') === 'xiao' ? 'xiao' : 'harmonica'} />
   </main>
-);
+  );
+};
 
 export default InstrumentFollowPage;
