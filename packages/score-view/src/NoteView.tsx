@@ -27,7 +27,7 @@ interface NoteViewProps {
 function getNoteDisplay(note: NoteElement): string {
   switch (note.type) {
     case 'note':
-      return `${note.accidental === 'sharp' ? '#' : note.accidental === 'flat' ? 'b' : ''}${note.pitch}`;
+      return String(note.pitch);
     case 'rest':
       return '0';
     case 'tie':
@@ -41,6 +41,9 @@ function getNoteDisplay(note: NoteElement): string {
 
 const NoteView: React.FC<NoteViewProps> = ({ note, x, y, trillWidth, index, isActive, isPlayed, suppressActiveHighlight = false, beamGroup, noteFontSize = 18, compact, folkOffsetY = 0, onClick }) => {
   const display = getNoteDisplay(note);
+  const accidental = note.type === 'note'
+    ? note.accidental === 'sharp' ? '♯' : note.accidental === 'flat' ? '♭' : ''
+    : '';
 
   // 确定样式类
   const fillColor = isActive ? SCORE_COLORS.active : isPlayed ? SCORE_COLORS.played : SCORE_COLORS.ink;
@@ -121,7 +124,7 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, trillWidth, index, isAc
       onClick={(event) => { if (onClick) { event.stopPropagation(); onClick(index); } }}
         role={onClick ? 'button' : undefined}
         tabIndex={onClick ? 0 : undefined}
-        aria-label={onClick ? `选择音符 ${display}` : undefined}
+        aria-label={onClick ? `选择音符 ${accidental}${display}` : undefined}
         aria-current={isActive ? "true" : undefined}
         onKeyDown={event => {
           if (onClick && (event.key === 'Enter' || event.key === ' ')) {
@@ -219,6 +222,23 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, trillWidth, index, isAc
           fill={fillColor}
           opacity={0.9}
         />
+      )}
+
+      {/* 升降号位于数字左上方，数字仍与八度点、减时线居中对齐。 */}
+      {accidental && (
+        <text
+          x={x + graceOffsetX - metrics.accidental.offsetX}
+          y={y + graceOffsetY - metrics.accidental.offsetY}
+          textAnchor="end"
+          dominantBaseline="central"
+          fontFamily="'JetBrains Mono', monospace"
+          fontSize={metrics.accidental.fontSize}
+          fontWeight={isActive ? 600 : 400}
+          fill={fillColor}
+          opacity={isGrace ? 0.7 : 1}
+        >
+          {accidental}
+        </text>
       )}
 
       {/* 音符数字 */}
