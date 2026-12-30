@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { defineConfig, normalizePath } from 'vite';
+import { defineConfig, normalizePath, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -7,12 +7,37 @@ import appVersion from './vite-plugin-app-version';
 import { createScoreLibraryMiddleware } from './server/score-library/api.mjs';
 import { createArtworkStudioMiddleware } from './server/artwork-studio/api.mjs';
 import { buildAnalyticsScriptTags } from './src/analyticsConfig';
-import { moduleForPathname } from './src/appRoutes';
+import { appShellOutputPath, moduleForPathname, moduleForShellRoute } from './src/appRoutes';
 
 const dashboardHtmlPath = fileURLToPath(new URL('./dashboard-dist/index.html', import.meta.url));
 const appHtmlPath = fileURLToPath(new URL('./index.html', import.meta.url));
 const labsHtmlPath = fileURLToPath(new URL('./labs/index.html', import.meta.url));
 const mHtmlPath = fileURLToPath(new URL('./m/index.html', import.meta.url));
+
+/** 实验室与 M 站导航由各自入口承载，不能落到主应用的 SPA 回退页。 */
+function useModuleEntry(
+  server: Pick<ViteDevServer, 'middlewares'>, preview: boolean,
+) {
+  server.middlewares.use((req, _res, next) => {
+    if ((req.method === 'GET' || req.method === 'HEAD') && req.headers.accept?.includes('text/html')) {
+      let url: URL;
+      try {
+        url = new URL(req.url ?? '/', 'http://127.0.0.1');
+      } catch {
+        next();
+        return;
+      }
+      const moduleId = moduleForPathname(url.pathname);
+      if (moduleId === 'labs' || moduleId === 'm') {
+        const root = moduleId === 'm' ? '/m' : '/labs';
+        const route = url.pathname.replace(/\/+$/, '');
+        const shell = preview && moduleForShellRoute(route) === moduleId ? route : root;
+        req.url = `/${appShellOutputPath(shell)}${url.search}`;
+      }
+    }
+    next();
+  });
+}
 
 export default defineConfig(({ command }) => ({
   // GitHub Pages 部署时使用仓库名作为 base 路径, 这里用子域名了，所以直接设置为根路径
@@ -23,35 +48,10 @@ export default defineConfig(({ command }) => ({
     {
       name: 'module-pages',
       configureServer(server) {
-        // 实验室路径始终由 labs 入口 HTML 承载，避免落到主应用的 SPA 回退页。
-        server.middlewares.use((req, res, next) => {
-          if (req.method !== 'GET' && req.method !== 'HEAD') {
-            next();
-            return;
-          }
-          const accept = req.headers.accept ?? '';
-          if (!accept.includes('text/html')) {
-            next();
-            return;
-          }
-          const rawUrl = req.url ?? '';
-          let pathname: string;
-          let search: string;
-          try {
-            const parsed = new URL(rawUrl, 'http://127.0.0.1');
-            pathname = parsed.pathname;
-            search = parsed.search;
-          } catch {
-            next();
-            return;
-          }
-          if (moduleForPathname(pathname) === 'labs') {
-            req.url = `/labs/index.html${search}`;
-          } else if (moduleForPathname(pathname) === 'm') {
-            req.url = `/m/index.html${search}`;
-          }
-          next();
-        });
+        useModuleEntry(server, false);
+      },
+      configurePreviewServer(server) {
+        useModuleEntry(server, true);
       },
     },
     {

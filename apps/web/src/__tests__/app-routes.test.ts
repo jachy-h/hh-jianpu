@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { APP_SHELL_ROUTES, appShellCanonicalPath, appShellOutputPath } from '../appRoutes';
 import { applyAppShellMetadata, buildAppShellMetadata, createAppFallbackHtml } from '../routeShells';
+import { prepareEntryLocation } from '../entries/boot';
 import { legacyHashRouteTarget } from '../services/legacyHashRoute';
 import { ROUTE_SEO } from '../seoConfig';
 
@@ -39,6 +40,27 @@ describe('旧 HashRouter 地址迁移', () => {
       .toBe('/help?__v=old&tab=faq');
   });
 
+  it('从首页打开旧实验室书签时重新加载实验室模块', () => {
+    const replace = vi.fn();
+    const replaceState = vi.fn();
+    vi.stubGlobal('window', {
+      location: {
+        href: 'http://localhost/#/labs/melody',
+        origin: 'http://localhost',
+        ...location('#/labs/melody'),
+        replace,
+      },
+      history: { replaceState },
+    });
+    try {
+      expect(prepareEntryLocation('app')).toBe(false);
+      expect(replace).toHaveBeenCalledWith('/labs/melody');
+      expect(replaceState).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('不拦截静态页页内锚点、普通片段或非根路径', () => {
     expect(legacyHashRouteTarget(location('#classroom-game-board', '/classroom/'))).toBeNull();
     expect(legacyHashRouteTarget(location('#symbols', '/help'))).toBeNull();
@@ -50,7 +72,7 @@ describe('旧 HashRouter 地址迁移', () => {
 describe('主应用静态壳', () => {
   it('覆盖已知顶层路由、已公开曲库路径与回退页', () => {
     expect(APP_SHELL_ROUTES).toEqual(expect.arrayContaining([
-      '/score', '/edit', '/labs', '/labs/recognition', '/labs/instruments', '/labs/conflicts',
+      '/score', '/edit', '/labs', '/labs/recognition', '/labs/melody', '/labs/instruments', '/labs/conflicts',
       '/help', '/changelog',
     ]));
     expect(new Set(APP_SHELL_ROUTES).size).toBe(APP_SHELL_ROUTES.length);

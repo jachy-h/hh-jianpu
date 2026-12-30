@@ -6,10 +6,10 @@ import '@hh-jianpu/score-view/colors.css';
 import '../../index.css';
 import '../../pages/labs.css';
 
-prepareEntryLocation();
-
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <LabsApp />
-  </React.StrictMode>
-);
+if (prepareEntryLocation('labs')) {
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <LabsApp />
+    </React.StrictMode>
+  );
+}
