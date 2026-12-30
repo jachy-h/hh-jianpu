@@ -115,6 +115,7 @@ export function createModuleFallbackHtml(): string {
         var target = null;
         if (/^\\/score(?:\\/|$)/.test(path) || /^\\/edit(?:\\/|$)/.test(path)) target = '/';
         else if (/^\\/labs?(?:\\/|$)/.test(path)) target = '/labs/';
+        else if (/^\\/m(?:\\/|$)/.test(path)) target = '/m/';
         if (!target) return;
         var original = window.location.pathname + window.location.search + window.location.hash;
         window.location.replace(target + '?__hh_fallback=' + encodeURIComponent(original));

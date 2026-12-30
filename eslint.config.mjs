@@ -39,7 +39,12 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     files: ['apps/web/src/**/*.{tsx,jsx}'],
-    ignores: ['apps/web/src/components/ui/**', '**/*.{test,spec}.{tsx,jsx}', '**/__tests__/**'],
+    ignores: [
+      'apps/web/src/components/ui/**',
+      'apps/web/src/m/ui/**',
+      '**/*.{test,spec}.{tsx,jsx}',
+      '**/__tests__/**',
+    ],
     plugins: { hh: { rules: { 'reuse-ui': reuseUi } } },
     rules: { 'hh/reuse-ui': 'error' },
   },

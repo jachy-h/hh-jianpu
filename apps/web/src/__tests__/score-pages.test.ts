@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SITE_URL } from '../seoConfig';
 import {
@@ -16,7 +17,7 @@ import {
   renderSiteSitemapXml,
 } from '../scores/render';
 
-const publicFile = (relativePath: string): string => new URL(`../../public/${relativePath}`, import.meta.url).pathname;
+const publicFile = (relativePath: string): string => fileURLToPath(new URL(`../../public/${relativePath}`, import.meta.url));
 
 const renderPage = (path: string): string => renderScoreDocument(path, {
   styleHrefs: ['/score-assets/scores.css'],
@@ -255,7 +256,7 @@ describe('公共曲谱静态页面', () => {
 describe('公共曲谱站点地图与爬虫配置', () => {
   it('站点地图由同一份页面清单生成，保留首页和教室地址且不含 Hash 地址', () => {
     const sitemap = renderSiteSitemapXml();
-    expect(fs.readFileSync(publicFile('sitemap.xml'), 'utf8')).toBe(sitemap);
+    expect(fs.readFileSync(publicFile('sitemap.xml'), 'utf8').replace(/\r\n/g, '\n')).toBe(sitemap);
     expect(sitemap).not.toContain('#');
     for (const path of ['/', '/classroom/', '/classroom/basics/', '/classroom/symbols/', '/classroom/rhythm/', '/classroom/staff/', '/classroom/harmonica/', '/classroom/xiao/']) {
       expect(sitemap).toContain(`<loc>${SITE_URL}${path.replace(/^\//, '')}</loc>`);

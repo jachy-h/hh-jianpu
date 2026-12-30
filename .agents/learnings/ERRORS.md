@@ -7,6 +7,31 @@
 
 <!-- 在此下方追加错误条目 -->
 
+## [ERR-20261230-001] 冲突分支名导致 git switch 半完成
+
+**记录时间**: 2026-12-30T23:10:00+08:00
+**记录者**: lead
+**优先级**: medium
+**状态**: resolved
+
+### 摘要
+本地已有 `feat` 分支时，用 `git switch -c feat/hh-jianpu-m origin/main` 创建嵌套名称失败，但索引和工作区已被替换成 `origin/main` 的内容，分支引用仍停在旧提交。
+
+### 错误信息
+```text
+fatal: 'refs/heads/feat' exists; cannot create 'refs/heads/feat/hh-jianpu-m'
+```
+
+### 上下文
+- 执行命令：`git switch -c feat/hh-jianpu-m origin/main`。
+- 失败后 `git branch --show-current` 仍是 `fix/instrument-follow`，`HEAD` 是旧提交，但 `git status` 出现 390 条已暂存的 `origin/main` 差异。
+- 切换前工作区是干净的；先确认 `git write-tree` 与 `git rev-parse origin/main^{tree}` 相同且无未跟踪文件后，才对旧提交执行 `git reset --hard HEAD`，再创建不冲突的 `feature/hh-jianpu-m`。
+
+### 建议修复
+创建分支前用 `git show-ref --verify refs/heads/<前缀>` 检查不能同时作为分支和目录的名称；失败后不要假定工作区未变，先核对 `HEAD`、当前分支、`git write-tree` 和未跟踪文件，再决定恢复方式。本次只按 `origin/main` 的树重置过已确认的干净工作区。
+
+---
+
 ## [ERR-20261026-001] pnpm lint
 
 **记录时间**: 2026-10-26T17:25:00+08:00
