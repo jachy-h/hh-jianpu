@@ -15,7 +15,7 @@ export const TabsTrigger = forwardRef<ElementRef<typeof TabsPrimitive.Trigger>, 
   function TabsTrigger({ className, ...props }, ref) {
     return (
       <TabsPrimitive.Trigger ref={ref} className={cn(
-        'inline-flex h-8 items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium text-secondary outline-none transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brand data-[disabled]:opacity-50 aria-selected:bg-link-soft aria-selected:text-link sm:text-sm',
+        'inline-flex h-8 max-md:min-h-10 items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 text-sm font-medium text-secondary outline-none transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand data-[disabled]:text-secondary data-[disabled]:bg-disabled active:bg-selection-hover aria-selected:bg-selection aria-selected:text-link',
         className,
       )} {...props} />
     );

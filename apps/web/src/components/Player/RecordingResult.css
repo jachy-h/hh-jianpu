@@ -168,7 +168,7 @@
 
 .practice-result-adjust {
   flex: 0 0 auto;
-  border: 1px solid var(--hh-dark-border);
+  border: 1px solid var(--hh-control-border);
 }
 
 .practice-result-adjust:hover:not(:disabled) {

@@ -46,7 +46,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
   return (
     <header
       aria-hidden={hidden || undefined}
-      className={`relative z-30 flex flex-shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] transition-[opacity,transform] duration-300 sm:px-4 ${
+      className={`relative z-30 flex flex-shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b px-3 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] transition-[opacity,transform] duration-[var(--hh-panel-duration)] motion-reduce:transition-none sm:px-4 ${
         warm ? 'border-divider bg-control' : 'border-barline bg-paper'
       } ${
         hidden ? 'pointer-events-none -translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
@@ -55,15 +55,16 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
       {/* 左侧 */}
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {backTo === '/' && !onBack ? (
-          <Link to="/" aria-label="返回我的谱子" className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-secondary hover:bg-selection hover:text-link">
+          <Link to="/" aria-label="返回我的谱子" className="flex max-md:min-h-11 max-md:min-w-11 justify-center shrink-0 items-center gap-1.5 rounded-md px-2 py-2 text-sm font-medium text-secondary hover:bg-selection hover:text-link">
             <ChevronLeft size={16} aria-hidden />
-            <Library size={18} aria-hidden className="max-[360px]:hidden" />
+            <Library size={18} aria-hidden className="max-[389px]:hidden" />
             <span className="hidden sm:inline">我的谱子</span>
           </Link>
         ) : backTo || onBack ? (
           <Button variant="unstyled" size={null}
             onClick={onBack ?? (() => navigate(backTo ?? '/'))}
-            className="mr-1 flex shrink-0 items-center gap-1 rounded text-sm text-link transition-colors hover:text-link-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            aria-label={backLabel === '返回' ? backLabel : `返回${backLabel}`}
+            className="mr-1 flex min-h-11 min-w-11 justify-center shrink-0 items-center gap-1 rounded-md hover:bg-selection active:bg-selection-hover text-sm text-link transition-colors hover:text-link-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -88,7 +89,7 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
           <Link
             to="/changelog"
             aria-label={`版本 ${APP_VERSION}，查看更新日志`}
-            className="hidden shrink-0 rounded text-[11px] text-secondary underline-offset-2 transition-colors hover:text-secondary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:inline"
+            className="hidden shrink-0 rounded text-xs text-secondary underline-offset-2 transition-colors hover:text-secondary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:inline"
           >
             {APP_VERSION}
           </Link>

@@ -34,7 +34,6 @@ export const LAB_MODULE_ROUTES: readonly string[] = [
   '/labs/beat-visualizer',
   '/lab/beat-visualizer',
   '/labs/music-symbol',
-  '/labs/components',
 ];
 
 /** 所有需要生成静态壳的已知路由。 */

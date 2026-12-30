@@ -2,7 +2,6 @@ import React from 'react';
 
 export type LabCoverKind =
   | 'accompaniment'
-  | 'components'
   | 'solfege'
   | 'singing'
   | 'reading'
@@ -60,8 +59,6 @@ function renderArtwork(kind: LabCoverKind): React.ReactNode {
         <rect x="160" y="93" width="80" height="70" rx="12" fill="var(--hh-accent-soft)" />
         <text x="200" y="138" fontSize="30" fontWeight="700" fill="var(--hh-text-primary)">do</text>
       </g>;
-    case 'components':
-      return <ComponentsCover />;
     case 'reading':
       return <g fill="var(--hh-text-primary)">
         {[0,1,2,3,4].map(i => <path key={i} d={'M76 '+(48+i*13)+'h248'} stroke="currentColor" />)}
@@ -432,52 +429,6 @@ const BeatCover: React.FC = () => (
     <circle cx="178" cy="191" r="7" fill="var(--hh-accent)" />
     <circle cx="140" cy="102" r="6" fill="var(--hh-dark-muted)" opacity="0.85" />
     <circle cx="261" cy="147" r="8" fill="var(--hh-on-dark)" opacity="0.72" />
-  </>
-);
-
-const ComponentsCover: React.FC = () => (
-  <>
-    <rect x="58" y="38" width="284" height="174" rx="12" fill="var(--hh-surface)" stroke="var(--hh-border)" />
-    <g>
-      <rect x="76" y="56" width="96" height="26" rx="8" fill="var(--hh-text-primary)" />
-      <path d="M90 82 L98 90 L106 82 Z" fill="var(--hh-text-primary)" />
-      <line x1="88" y1="65" x2="140" y2="65" stroke="var(--hh-surface)" strokeWidth="2" strokeLinecap="round" opacity="0.85" />
-      <line x1="88" y1="73" x2="122" y2="73" stroke="var(--hh-surface)" strokeWidth="2" strokeLinecap="round" opacity="0.45" />
-    </g>
-    <g>
-      <rect x="188" y="56" width="136" height="26" rx="6" fill="var(--hh-background)" stroke="var(--hh-control-border)" />
-      <line x1="198" y1="69" x2="272" y2="69" stroke="var(--hh-text-secondary)" strokeWidth="2" strokeLinecap="round" opacity="0.6" />
-      <path d="m306 65 5 6 5-6" fill="none" stroke="var(--hh-text-secondary)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </g>
-    <g>
-      <rect x="76" y="100" width="40" height="20" rx="10" fill="var(--hh-link)" />
-      <circle cx="106" cy="110" r="7" fill="var(--hh-surface)" />
-      <line x1="128" y1="105" x2="192" y2="105" stroke="var(--hh-text-primary)" strokeWidth="2.4" strokeLinecap="round" opacity="0.75" />
-      <line x1="128" y1="116" x2="168" y2="116" stroke="var(--hh-text-secondary)" strokeWidth="2" strokeLinecap="round" opacity="0.45" />
-    </g>
-    <g>
-      <rect x="76" y="136" width="64" height="20" rx="4" fill="var(--hh-surface)" stroke="var(--hh-border)" />
-      <rect x="76" y="136" width="13" height="20" rx="3" fill="var(--hh-text-primary)" />
-      <line x1="97" y1="146" x2="130" y2="146" stroke="var(--hh-text-primary)" strokeWidth="2" strokeLinecap="round" opacity="0.75" />
-      <rect x="148" y="136" width="52" height="20" rx="4" fill="none" stroke="var(--hh-link)" strokeWidth="1.3" strokeDasharray="3 4" opacity="0.7" />
-      <path d="M156 146 H164 M160 142 V150" stroke="var(--hh-link)" strokeWidth="1.6" strokeLinecap="round" />
-      <line x1="170" y1="146" x2="190" y2="146" stroke="var(--hh-link)" strokeWidth="2" strokeLinecap="round" opacity="0.7" />
-      <rect x="208" y="136" width="70" height="20" rx="4" fill="var(--hh-surface)" stroke="var(--hh-border)" />
-      <rect x="208" y="136" width="13" height="20" rx="3" fill="var(--hh-text-primary)" />
-      <line x1="229" y1="146" x2="268" y2="146" stroke="var(--hh-text-primary)" strokeWidth="2" strokeLinecap="round" opacity="0.75" />
-    </g>
-    <g>
-      <rect x="76" y="166" width="112" height="28" rx="6" fill="var(--hh-background)" stroke="var(--hh-border)" />
-      <circle cx="92" cy="180" r="6" fill="none" stroke="var(--hh-link)" strokeWidth="2" opacity="0.7" />
-      <line x1="106" y1="176" x2="166" y2="176" stroke="var(--hh-text-secondary)" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
-      <line x1="106" y1="184" x2="142" y2="184" stroke="var(--hh-text-secondary)" strokeWidth="1.6" strokeLinecap="round" opacity="0.35" />
-    </g>
-    <g>
-      <circle cx="292" cy="180" r="13" fill="none" stroke="var(--hh-border)" strokeWidth="2.4" />
-      <path d="M292 167 A13 13 0 0 1 304 176" fill="none" stroke="var(--hh-link)" strokeWidth="2.4" strokeLinecap="round" />
-      <circle cx="292" cy="180" r="3" fill="var(--hh-link)" />
-    </g>
-    <circle cx="338" cy="46" r="4" fill="var(--hh-accent)" />
   </>
 );
 

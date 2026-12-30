@@ -4,19 +4,20 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from './classNames';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md ui-button-label transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md ui-button-label transition-colors disabled:pointer-events-none disabled:opacity-100 disabled:text-secondary',
   {
     variants: {
       variant: {
-        default: 'primary-action shadow',
-        outline: 'secondary-control shadow-sm',
+        default: 'primary-action',
+        outline: 'secondary-control',
         ghost: 'ghost-control',
-        destructive: 'danger-action shadow-sm',
+        destructive: 'danger-action',
         unstyled: null,
       },
       size: {
-        sm: 'min-h-[var(--ui-height-small)] px-2.5 py-1 text-xs',
+        sm: 'min-h-[var(--ui-height-small)] px-2.5 py-1 text-sm',
         md: 'min-h-[var(--ui-height-control)] px-3 py-1.5',
+        responsive: 'min-h-[var(--ui-height-control)] max-md:min-h-[var(--ui-height-mobile)] px-3 py-1.5',
         lg: 'min-h-[var(--ui-height-touch)] px-4 py-2',
         icon: 'size-[var(--ui-height-control)]',
       },
@@ -36,7 +37,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return <Component ref={ref} data-ui-button="" className={cn(variant === 'unstyled' ? null : buttonVariants({ variant, size }), className) || undefined} {...props} />;
 });
 
-const fieldClass = 'field-control w-full min-w-0 bg-transparent px-3 py-1 text-sm shadow-sm outline-none placeholder:text-secondary disabled:cursor-not-allowed disabled:opacity-50';
+const fieldClass = 'field-control w-full min-w-0 bg-transparent px-3 py-1 text-sm outline-none placeholder:text-secondary disabled:cursor-not-allowed disabled:opacity-100 disabled:text-secondary';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props }, ref,

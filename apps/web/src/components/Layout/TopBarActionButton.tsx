@@ -49,7 +49,7 @@ const TopBarActionButton: React.FC<TopBarActionButtonProps> = ({
   openInNewTab = false,
   href,
 }) => {
-  const actionClassName = `topbar-action inline-flex h-8 shrink-0 select-none items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-secondary transition-colors duration-150 enabled:hover:bg-selection enabled:active:bg-selection-hover enabled:hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:bg-disabled disabled:text-muted ${shortLabel ? 'max-sm:px-2' : 'max-sm:w-8 max-sm:px-0'} ${active ? 'bg-selection text-link' : ''} ${className}`.trim();
+  const actionClassName = `topbar-action inline-flex h-8 max-md:h-10 max-md:min-w-10 shrink-0 select-none items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-secondary transition-colors duration-150 enabled:hover:bg-selection enabled:active:bg-selection-hover enabled:hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:bg-disabled disabled:text-muted ${shortLabel ? 'max-sm:px-2' : 'max-sm:w-10 max-sm:px-0'} ${active ? 'bg-selection text-link' : ''} ${className}`.trim();
   const content = (
     <>
       <span aria-hidden="true" className="grid shrink-0 place-items-center">

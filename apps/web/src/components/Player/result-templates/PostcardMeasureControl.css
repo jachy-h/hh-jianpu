@@ -19,7 +19,7 @@
 .practice-result-measure-controls button,
 .practice-result-measure-controls input {
   min-height: 2.75rem;
-  border: 1px solid var(--hh-dark-border);
+  border: 1px solid var(--hh-control-border);
   border-radius: 0.4rem;
   text-align: center;
 }

@@ -37,7 +37,7 @@
   --hh-rgb-background: var(--hh-rgb-palette-anti-flash-white);
   --hh-rgb-surface: var(--hh-rgb-palette-white);
   --hh-rgb-border: var(--hh-rgb-palette-city-lights);
-  --hh-rgb-control-border: var(--hh-rgb-palette-bay-wharf);
+  --hh-rgb-control-border: var(--hh-rgb-border);
   --hh-rgb-text-primary: var(--hh-rgb-palette-prestige-blue);
   --hh-rgb-text-secondary: var(--hh-rgb-palette-grisaille);
   --hh-rgb-link: var(--hh-rgb-palette-electric-azure);

@@ -56,9 +56,9 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
               type="button"
               onClick={() => setActiveId(item.id)}
               aria-pressed={item.id === activeId}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
+              className={`min-h-9 max-md:min-h-10 rounded-full px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${
                 item.id === activeId
-                  ? 'bg-link-soft text-link'
+                  ? 'bg-selection text-link'
                   : 'text-secondary hover:bg-score-paper hover:text-ink'
               }`}
             >
@@ -117,7 +117,7 @@ const ScorePlayground: React.FC<ScorePlaygroundProps> = ({ presets, defaultPrese
         </div>
       </div>
 
-      <p className="border-t border-divider bg-control px-3 py-2 text-[11px] leading-5 text-secondary">
+      <p className="border-t border-divider bg-control px-3 py-2 text-xs leading-5 text-secondary">
         这里的修改只在当前页面生效，不会保存。想留下改好的版本，用编辑器工具栏的复制按钮带走源码。
       </p>
     </div>

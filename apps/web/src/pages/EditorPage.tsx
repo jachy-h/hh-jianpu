@@ -856,7 +856,7 @@ const EditorPage: React.FC = () => {
 
   if (routeStatus.phase !== 'ready') {
     return (
-      <div className="flex h-dvh flex-col bg-canvas">
+      <div className="hh-panel-enter flex h-dvh flex-col bg-canvas">
         <TopBar warm backTo="/" backLabel="我的谱子" />
         <main className="flex flex-1 items-center justify-center px-4">
           {routeStatus.phase === 'loading' ? (
@@ -891,7 +891,7 @@ const EditorPage: React.FC = () => {
   }
 
   return (
-    <div ref={pageRef} data-zen={zen || undefined} className="editor-page flex h-dvh flex-col overflow-hidden bg-canvas">
+    <div ref={pageRef} data-zen={zen || undefined} className="editor-page hh-panel-enter flex h-dvh flex-col overflow-hidden bg-canvas">
       {/* 顶部栏 */}
       <TopBar
         warm
