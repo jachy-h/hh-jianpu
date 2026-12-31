@@ -9,6 +9,8 @@ import {
   SITE_ANALYTICS_VISIT_TIMEOUT_MS,
 } from '../siteAnalyticsConfig';
 import { PRODUCT_ANALYTICS_ORIGIN } from '../productAnalyticsConfig';
+import { APP_VERSION } from '../config';
+import { detectAnalyticsDevice } from './analyticsDevice';
 import { withBrowserLock } from './browserLock';
 import { ensureSiteUsageBrowserId, isUsageStatsEnabled } from './communityUsageStats';
 import { classifyProductSource } from './productAnalytics';
@@ -53,6 +55,8 @@ interface SiteEvent {
   readonly kind: 'visit' | 'pageview' | 'leave' | 'vital';
   readonly page: SitePage;
   readonly source?: SiteSource;
+  readonly first_source?: SiteSource;
+  readonly version?: string;
   readonly browser?: SiteBrowser;
   readonly os?: SiteOs;
   readonly device?: SiteDevice;
@@ -66,6 +70,7 @@ interface SiteEvent {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FIRST_SOURCE_KEY = 'hh-jianpu:site-analytics:first-source';
 const UTM = /^[a-z0-9][a-z0-9._~-]{0,63}$/;
 const PAGE_VALUES: readonly SitePage[] = [
   'home', 'editor', 'score', 'help', 'changelog', 'labs', 'classroom', 'scores', 'other',
@@ -85,6 +90,27 @@ function setValue(key: string, value: string): void {
 
 function removeValue(key: string): void {
   try { localStorage.removeItem(key); } catch { /* 统计失败不影响页面。 */ }
+}
+
+function readFirstSource(owner: string): SiteSource | null {
+  const raw = getValue(FIRST_SOURCE_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { owner?: unknown; source?: unknown } | null;
+    if (parsed?.owner === owner
+      && (parsed.source === 'search' || parsed.source === 'share'
+        || parsed.source === 'external' || parsed.source === 'direct')) {
+      return parsed.source;
+    }
+  } catch { /* 损坏时重新归因。 */ }
+  return null;
+}
+
+function getOrCreateFirstSource(owner: string, fallback: SiteSource): SiteSource {
+  const existing = readFirstSource(owner);
+  if (existing) return existing;
+  setValue(FIRST_SOURCE_KEY, JSON.stringify({ owner, source: fallback }));
+  return fallback;
 }
 
 function canCollect(): boolean {
@@ -124,13 +150,6 @@ function detectOs(userAgent: string): SiteOs {
   return 'other';
 }
 
-function detectDevice(userAgent: string): SiteDevice {
-  if (/iPad|Tablet|PlayBook|Silk/i.test(userAgent)) return 'tablet';
-  if (/Android/i.test(userAgent) && !/Mobile/i.test(userAgent)) return 'tablet';
-  if (/Mobi|iPhone|iPod|Android/i.test(userAgent)) return 'mobile';
-  return 'desktop';
-}
-
 function detectScreen(width: number): SiteScreen {
   if (width <= 359) return 'lt360';
   if (width <= 430) return '360to430';
@@ -168,7 +187,7 @@ export function detectSiteVisitContext(input: {
     source: classifyProductSource(input.referrer, input.origin),
     browser: detectBrowser(input.userAgent),
     os: detectOs(input.userAgent),
-    device: detectDevice(input.userAgent),
+    device: detectAnalyticsDevice(input.userAgent),
     screen: detectScreen(input.screenWidth),
     language: detectLanguage(input.language),
     ...(utmSource ? { utmSource } : {}),
@@ -347,6 +366,8 @@ export function recordSitePageView(pathname: string): void {
       kind: 'visit',
       page,
       source: context.source,
+      first_source: getOrCreateFirstSource(owner, context.source),
+      version: APP_VERSION,
       browser: context.browser,
       os: context.os,
       device: context.device,
@@ -418,6 +439,7 @@ export function listenForSiteAnalytics(): () => void {
     inFlight?.abort();
     clearStoredVisit();
     removeValue(SITE_ANALYTICS_QUEUE_KEY);
+    removeValue(FIRST_SOURCE_KEY);
   };
   const onStorage = (event: StorageEvent) => {
     if (event.key !== null && event.key !== SITE_ANALYTICS_QUEUE_KEY

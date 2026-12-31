@@ -12,7 +12,6 @@ import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart, ComicPieChart }
 import { MetricHelp } from '../dashboard/MetricHelp';
 import { placeMetricTooltip } from '../dashboard/metricTooltipPosition';
 import { dashboardMetricInfo } from '../dashboard/dashboardMetricInfo';
-import { formatSampleShortfall } from '../dashboard/dashboardShortfall';
 import { formatSharePercent } from '../dashboard/dashboardShare';
 import { resolveActiveTocItem } from '../dashboard/dashboardTocModel';
 import { getDashboardTocItems } from '../dashboard/dashboardConfig';
@@ -21,6 +20,7 @@ import type { DashboardState } from '../dashboard/dashboardModel';
 import type { CommunityPracticeExportFile } from '../practiceReport/communityExport';
 import type { SiteUsageSnapshot } from '../practiceReport/siteUsage';
 import type { SiteUsageInsights } from '../dashboard/siteInsights';
+import { normalizeCommunityPracticeInsights } from '../dashboard/communityInsights';
 
 const SITE_SNAPSHOTS: readonly SiteUsageSnapshot[] = [
   {
@@ -73,6 +73,8 @@ const SITE_INSIGHTS: SiteUsageInsights = {
     averageDurationSeconds: 75.5,
     pages: [{ key: 'home', total: 20 }, { key: 'editor', total: 8 }],
     sources: [{ key: 'search', total: 21 }],
+    firstSources: [{ key: 'search', total: 21 }],
+    versions: [{ key: 'v0.51.5', total: 21 }],
     utmSources: [{ key: 'newsletter', total: 21 }],
     utmMediums: [],
     utmCampaigns: [],
@@ -95,6 +97,7 @@ const POPULATED_STATE: DashboardState = {
   siteSnapshots: SITE_SNAPSHOTS,
   siteInsights: SITE_INSIGHTS,
   community: COMMUNITY,
+  communityInsights: null,
 };
 
 describe('开发者看板界面', () => {
@@ -158,14 +161,16 @@ describe('开发者看板界面', () => {
     expect(html).toContain('href="#developer-community-heading"');
   });
 
-  it('产品使用面板默认折叠并提示数据统计调试中', () => {
+  it('产品使用面板默认展开并提示数据统计调试中', () => {
     const html = renderToStaticMarkup(
       <DashboardApp onlineConfig={{ url: 'https://example.supabase.co', key: 'public-key' }} />,
     );
     expect(html).toContain('数据统计调试中');
-    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('总览');
+    expect(html).toContain('社区自然周');
+    expect(html).toContain('aria-expanded="true"');
     expect(html).toContain('aria-controls="product-analytics-body"');
-    expect(html).toMatch(/<div id="product-analytics-body" hidden=""/);
+    expect(html).not.toMatch(/<div id="product-analytics-body" hidden=""/);
   });
 
   it('产品使用概览展示留存率并移除底部数据状态区', () => {
@@ -205,10 +210,10 @@ describe('开发者看板界面', () => {
     expect(html).toContain('次周留存率');
     expect(html).toContain('回访访客');
     expect(html).toContain('回访使用 ÷ 近 7 日有效使用');
-    expect(html).toContain('来源统计');
-    expect(html).toContain('占比 50.0%');
-    expect(html).toContain('占比 25.0%');
-    expect(html.indexOf('来源统计')).toBeLessThan(html.indexOf('到访与承接'));
+    expect(html).toContain('访问来源（每次访问）');
+    expect(html).toContain('50.0%');
+    expect(html).toContain('25.0%');
+    expect(html.indexOf('到访与承接')).toBeLessThan(html.indexOf('访问来源（每次访问）'));
     expect(html).not.toContain('数据状态');
     expect(html).not.toContain('统计规则');
     expect(html).not.toContain('迟到记录');
@@ -241,8 +246,8 @@ describe('开发者看板界面', () => {
     expect(html).not.toContain('统计起点 2026-12-01');
     expect(html).toMatch(/<div class="comic-panel-head comic-panel-head--meta"><h2[^>]*>社区练习<\/h2><p class="comic-panel-meta">2025-12-22 至 2026-12-20/);
     expect(html).toContain('累计访客');
-    expect(html).toContain('有效使用访客');
-    expect(html).toContain('当日新增有效使用访客');
+    expect(html).toContain('站点累计使用（起播/保存）');
+    expect(html).toContain('当日新增站点使用');
     expect(html).toContain('以上指标按浏览器去重，同一浏览器只计一次。');
     expect(html).toContain('120');
     expect(html).toContain('25.0%');
@@ -271,8 +276,8 @@ describe('开发者看板界面', () => {
     expect(html).toMatch(/<svg[^>]*role="img"[^>]*aria-label="站点使用累计趋势折线图/);
     expect(html).toContain('上周有 6 天留下了练习记录，其中 5 天有多个账号练习。');
     expect(html).toContain('12月14日至20日 · 共 42 遍 · 已记录 3 小时');
-    expect(html).toContain('各周练习趋势');
-    expect(html).toContain('各周期练习天数');
+    expect(html).toContain('各周练习趋势与练习天数');
+    expect(html).toContain('社区练习遍数与练习天数双轴折线图');
     expect(html).toContain('每日练习遍数');
     expect(html).not.toContain('data-developer-cheer');
     expect(html).not.toContain('开发者补给站');
@@ -340,8 +345,8 @@ describe('看板图表与开发者鼓励', () => {
     expect(line).toContain('role="tooltip"');
     expect(line).toContain('2026-12-19 周六');
     expect(line).toContain('累计访客 100 个');
-    expect(line).toContain('有效使用访客 25 个');
-    expect(line).toContain('访问转使用率 25.0%');
+    expect(line).toContain('站点使用 25 个');
+    expect(line).toContain('站点访问转使用率 25.0%');
     const areaGradientId = /<linearGradient[^>]*id="(dash-area-[^"]+)"/.exec(line)?.[1];
     expect(areaGradientId).toBeTruthy();
     expect(line).toContain(`fill="url(#${areaGradientId})"`);
@@ -600,23 +605,23 @@ describe('看板指标说明', () => {
       'siteVisited', 'siteUsed', 'siteUsedToday', 'siteUsageRatio',
       'sitePageviews', 'siteVisits', 'siteBounceRate', 'siteVitalLCP', 'siteDimensionLanguages',
       'communityPracticeCount', 'communityRecordedDays', 'communityMultiDays', 'communityDuration',
-      'communityTrendPractice', 'communityTrendDays', 'communityMilestones',
+      'communityTrendPractice', 'communityMilestones',
     ]) {
       expect(keys, expected).toContain(expected);
     }
     expect(html).toContain('data-metric-help="siteVisited"');
     expect(html).toContain('aria-label="累计访客：查看解释与计算方式"');
-    expect(html).toContain('aria-label="有效使用访客：查看解释与计算方式"');
+    expect(html).toContain('aria-label="站点累计使用（起播/保存）：查看解释与计算方式"');
     expect(html).not.toContain('数据来源');
   });
 
   it('行内指标标签输出可聚焦按钮与提示标记', () => {
-    const html = renderToStaticMarkup(<MetricHelp metric="siteUsed">有效使用访客</MetricHelp>);
+    const html = renderToStaticMarkup(<MetricHelp metric="siteUsed">站点累计使用（起播/保存）</MetricHelp>);
     expect(html).toContain('<button');
     expect(html).toContain('data-metric-help="siteUsed"');
     expect(html).toContain('type="button"');
     expect(html).toContain('comic-metric-help-mark');
-    expect(html).toContain('有效使用访客');
+    expect(html).toContain('站点累计使用（起播/保存）');
   });
 
   it('产品统计未满 7 天时显示早期近 7 日有效使用访客并保留结算留存口径', () => {
@@ -650,12 +655,12 @@ describe('看板指标说明', () => {
     expect(ready).toContain('40.0%（10/25）');
     expect(ready).toContain('早期数据 · 观察未满 7 天');
 
-    const insufficient = renderToStaticMarkup(
+    const small = renderToStaticMarkup(
       <ProductReport report={{ ...base, earlyActivation: { total: 10, completed: 3 } }} />,
     );
-    expect(insufficient).toMatch(/data-metric-help="productActivation"[^>]*data-metric-shortfall="10"/);
-    expect(insufficient).toContain('<dd>样本不足</dd>');
-    expect(insufficient).not.toContain('还差 10 个');
+    expect(small).toContain('30.0%（3/10）');
+    expect(small).not.toContain('样本不足');
+    expect(small).not.toContain('data-metric-shortfall');
 
     const empty = renderToStaticMarkup(
       <ProductReport report={{ ...base, earlyActivation: { total: 0, completed: 0 } }} />,
@@ -688,7 +693,7 @@ describe('看板指标说明', () => {
     expect(html).not.toContain('—（0/0）');
   });
 
-  it('产品使用样本不足时显示还差多少样本', () => {
+  it('产品使用缺失数据时显示占位符而不是样本不足', () => {
     const report: ProductAnalyticsReport = {
       ...richReport,
       activation: null,
@@ -715,22 +720,13 @@ describe('看板指标说明', () => {
       },
     };
     const html = renderToStaticMarkup(<ProductReport report={report} />);
-    for (const remaining of [5, 6, 7, 8, 9, 10, 11, 12, 13, 14]) {
-      expect(html, `还差 ${remaining} 个`).toContain(`data-metric-shortfall="${remaining}"`);
-    }
-    expect(html).toContain('<dd>样本不足</dd>');
-    expect(html).not.toContain('还差 ');
+    expect(html).not.toContain('样本不足');
+    expect(html).not.toContain('data-metric-shortfall');
+    expect(html).toContain('—');
     const legacy = renderToStaticMarkup(
       <ProductReport report={{ ...report, shortfalls: undefined }} />,
     );
-    expect(legacy).toContain('样本不足');
-    expect(legacy).not.toContain('data-metric-shortfall');
-  });
-
-  it('样本缺口文案用于悬停浮层', () => {
-    expect(formatSampleShortfall(5)).toBe('还差 5 个');
-    expect(formatSampleShortfall(0)).toBeUndefined();
-    expect(formatSampleShortfall(undefined)).toBeUndefined();
+    expect(legacy).not.toContain('样本不足');
   });
 
   it('站点分组以图形展示小样本次数与占比，悬停明细与标题带总样本数', () => {
@@ -751,6 +747,8 @@ describe('看板指标说明', () => {
     const html = renderToStaticMarkup(<SiteTrafficInsights insights={insights} />);
     expect(html).toContain('data-comic-hbar-chart');
     expect(html).toContain('data-comic-pie-chart');
+    expect(html).toContain('data-echart=""');
+    expect(html).toContain('近 7 日浏览量与访问次数折线图');
     expect(html).not.toContain('<table');
     // 页面浏览使用横向条形图，页面浏览占比按总浏览量计算。
     expect(html).toContain('首页');
@@ -771,12 +769,10 @@ describe('看板指标说明', () => {
     expect(html).toContain('data-metric-sample="40 次访问"');
     expect(html).toContain('data-metric-sample="100 次浏览"');
     expect(html).not.toContain('样本不足');
-    // 页面浏览 + 来源一组，UTM 三项一组，DOM 阅读顺序保持不变。
-    expect(html).toContain('comic-site-charts--overview');
+    // 页面浏览在前，更多访问构成包含 UTM 与访问环境。
     expect(html).toContain('comic-site-charts--utm');
     const order = [
       'siteDimensionPages',
-      'siteDimensionSources',
       'siteDimensionUtmSources',
       'siteDimensionUtmMediums',
       'siteDimensionUtmCampaigns',
@@ -793,7 +789,7 @@ describe('看板指标说明', () => {
     expect(formatSharePercent(3, 0)).toBe('—');
   });
 
-  it('站点访问概览样本不足时显示缺口，旧数据回退原提示', () => {
+  it('站点访问概览缺失数据时显示占位符而不是样本不足', () => {
     const insights: SiteUsageInsights = {
       ...SITE_INSIGHTS,
       summary: {
@@ -810,18 +806,15 @@ describe('看板指标说明', () => {
       },
     };
     const html = renderToStaticMarkup(<SiteTrafficInsights insights={insights} />);
-    expect(html).toContain('data-metric-shortfall="8"');
-    expect(html).toContain('data-metric-shortfall="3"');
-    expect(html).toContain('data-metric-shortfall="13"');
-    expect(html).toContain('<dd>样本不足</dd>');
-    expect(html).not.toContain('还差 ');
+    expect(html).not.toContain('样本不足');
+    expect(html).not.toContain('data-metric-shortfall');
+    expect(html).toContain('—');
     const legacy = renderToStaticMarkup(
       <SiteTrafficInsights
         insights={{ ...insights, summary: { ...insights.summary, shortfalls: undefined } }}
       />,
     );
-    expect(legacy).toContain('样本不足');
-    expect(legacy).not.toContain('data-metric-shortfall="3"');
+    expect(legacy).not.toContain('样本不足');
   });
 
   it('指标浮层按触发元素定位并在视口边缘内避让', () => {
@@ -849,16 +842,25 @@ describe('看板指标说明', () => {
 });
 
 describe('看板悬浮目录', () => {
-  it('按是否配置在线统计过滤目录项', () => {
+  it('按是否配置在线统计过滤目录项，并为在线模式提供二级详细导航', () => {
     expect(getDashboardTocItems(false).map(item => item.id)).toEqual([
       'developer-site-heading',
       'developer-community-heading',
     ]);
-    expect(getDashboardTocItems(true).map(item => item.id)).toEqual([
+    const online = getDashboardTocItems(true);
+    expect(online.filter(item => !item.parentId).map(item => item.id)).toEqual([
+      'developer-overview-heading',
       'developer-site-heading',
       'product-analytics-heading',
       'developer-community-heading',
     ]);
+    expect(online.filter(item => item.parentId).map(item => item.id)).toEqual(expect.arrayContaining([
+      'site-trends', 'site-traffic', 'site-breakdowns', 'site-vitals',
+      'product-overview', 'product-trend', 'product-acquisition', 'product-tasks',
+      'product-reuse', 'product-retention', 'product-practice',
+      'community-report', 'community-trends', 'community-milestones', 'community-accounts',
+      'community-practice-retention', 'community-supply', 'community-supply-detail',
+    ]));
   });
 
   it('按滚动位置高亮当前区块并在页面底部选中最后一项', () => {
@@ -873,12 +875,225 @@ describe('看板悬浮目录', () => {
     expect(resolveActiveTocItem(entries, 200, true)).toBe('c');
   });
 
-  it('目录在窄屏折叠为按钮、宽屏常驻并保留顶部安全区', () => {
+  it('目录默认展开，宽屏作为独立侧栏不遮挡主区域，窄屏内联折叠', () => {
+    const html = renderToStaticMarkup(<DashboardApp onlineConfig={null} />);
+    expect(html).toContain('comic-toc is-open');
+    expect(html).toContain('aria-expanded="true"');
     const css = readFileSync(new URL('../dashboard/dashboard.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.comic-toc\s*\{[^}]*position:\s*fixed/);
-    expect(css).toMatch(/\.comic-toc\s*\{[^}]*top:\s*max\(10px, env\(safe-area-inset-top\)\)/);
-    expect(css).toMatch(/\.comic-toc\s*\{[^}]*right:\s*10px/);
-    expect(css).toMatch(/@media \(min-width: 1400px\)\s*\{[\s\S]*?\.comic-toc-toggle\s*\{[^}]*display:\s*none/);
-    expect(css).toMatch(/\.comic-toc\.is-open \.comic-toc-panel\s*\{[^}]*display:\s*block/);
+    expect(css).toMatch(/@media \(min-width: 1080px\)\s*\{[\s\S]*?\.comic-dashboard\s*\{[^}]*display:\s*grid/);
+    expect(css).toMatch(/@media \(min-width: 1080px\)\s*\{[\s\S]*?\.comic-toc\s*\{[^}]*position:\s*sticky/);
+    expect(css).toMatch(/@media \(min-width: 1080px\)\s*\{[\s\S]*?\.comic-toc-toggle\s*\{[^}]*display:\s*none/);
+    expect(css).toMatch(/@media \(min-width: 1080px\)\s*\{[\s\S]*?\.comic-toc-panel[\s\S]*?display:\s*block/);
+    expect(css).not.toMatch(/\.comic-toc\s*\{[^}]*position:\s*fixed/);
+  });
+});
+
+
+describe('运营统计第一批：增长、留存、练习与社区账号', () => {
+  const opsBaseReport: ProductAnalyticsReport = {
+    version: 1,
+    startDate: '2026-12-01',
+    endDate: '2026-12-20',
+    generatedAt: '2026-12-23T05:40:00.000Z',
+    hasFullWindow: true,
+    hasPriorWindow: true,
+    hasActivationWindow: true,
+    hasRetentionWindow: true,
+    active: { current: 40, previous: 30, returning: 10 },
+    activation: { total: 20, completed: 10 },
+    retention: { total: 20, completed: 5 },
+    previous: null,
+    retentionWeeks: [],
+    firstTasks: [],
+    acquisition: { source: [], entry: [], device: [] },
+    tasks: [],
+    taskDevices: {},
+    reasons: {},
+    durations: {},
+    features: [],
+  };
+  const opsReport: ProductAnalyticsReport = {
+    ...opsBaseReport,
+    history: [
+      { endDate: '2026-11-20', active: { current: 25, previous: 20, returning: 10 }, retention: { total: 25, completed: 10 }, activation: { total: 25, completed: 12 } },
+      { endDate: '2026-12-18', active: { current: 40, previous: 30, returning: 15 }, retention: { total: 40, completed: 20 }, activation: { total: 40, completed: 25 } },
+    ],
+    growth: { current: 100, previous: 80, new: 30, retained: 50, resurrected: 20, churned: 30, quickRatio: 1.67 },
+    activity: {
+      sevenDays: { total: 40, buckets: [{ key: '1', total: 20 }, { key: '2', total: 20 }] },
+      twentyEightDays: { total: 40, buckets: [{ key: '1to3', total: 20 }, { key: '4to7', total: 20 }] },
+    },
+    cohorts: [
+      { key: '2026-12-01', total: 40, cells: [{ offset: 1, active: 20 }, { offset: 2, active: null }] },
+      { key: '2026-11-24' },
+    ],
+    firstValue: {
+      total: 40,
+      buckets: [{ key: 'lt1h', total: 20 }, { key: '1to24h', total: 20 }],
+    },
+    firstSources: [{ key: 'search', total: 50, entered: 40, completed: 20 }],
+    versions: [{ key: 'v0.51.5', total: 50, entered: 40, completed: 20 }],
+    featureUsage: [{ key: 'transpose', total: 25 }, { key: 'loop' }],
+    practice: {
+      active: 30,
+      sevenDays: { total: 30, buckets: [{ key: '1', total: 30 }] },
+      twentyEightDays: { total: 30, buckets: [{ key: '1to3', total: 30 }] },
+      streaks: { total: 30, buckets: [{ key: '2to3', total: 30 }] },
+      minutes: { total: 30, buckets: [{ key: '5to15', total: 30 }] },
+    },
+  };
+
+  const insights = normalizeCommunityPracticeInsights({
+    version: 1,
+    startDate: '2026-12-07',
+    endDate: '2026-12-27',
+    currentWeekStart: '2026-12-21',
+    weeks: [
+      { key: '2026-12-14', weekEnd: '2026-12-20', activeAccounts: 25, newAccounts: 5, returningAccounts: 20, practiceDays: 4, practiceCount: 30, durationSeconds: 3600 },
+      { key: '2026-12-21', weekEnd: '2026-12-27', activeAccounts: 20, newAccounts: 0, returningAccounts: 20, practiceDays: 2, practiceCount: 24, durationSeconds: 2400 },
+      { key: '2026-12-07', weekEnd: '2026-12-13' },
+    ],
+    cohorts: [
+      { key: '2026-12-14', total: 25, cells: [{ offset: 1, active: 10 }] },
+      { key: '2026-12-07' },
+    ],
+    activity: {
+      sevenDays: { weekStart: '2026-12-14', total: 25, buckets: [{ key: '1', total: 25 }] },
+      streaks: { total: 25, buckets: [{ key: '1', total: 25 }] },
+    },
+    supply: {
+      weeks: [
+        { key: '2026-12-14', weekEnd: '2026-12-20', newScores: 25, activeCreators: 25, newCreators: 25, practicedScores: 25, totalScores: 25 },
+      ],
+      creatorCohorts: [{ key: '2026-12-14', total: 25, cells: [{ offset: 1, active: null }] }],
+    },
+  });
+
+  it('渲染增长账本、活跃分布、留存队列、首次价值、功能采用、练习深度与版本分布', () => {
+    const html = renderToStaticMarkup(<ProductReport report={opsReport} />);
+    expect(html).toContain('增长账本（近 7 日）');
+    expect(html).toContain('Quick Ratio');
+    expect(html).toContain('活跃天数分布');
+    expect(html).toContain('练习深度');
+    expect(html).toContain('首次价值时长');
+    expect(html).toContain('留存队列');
+    expect(html).toContain('新访客来源（首次触达）');
+    expect(html).toContain('功能采用');
+    expect(html).toContain('版本分布');
+    expect(html).toContain('近 90 个已结算日趋势');
+    expect(html).toContain('未到期');
+    expect(html).toContain('5–15 分钟');
+    const keys = [...html.matchAll(/data-metric-help="([^"]+)"/g)].map(match => match[1]!);
+    for (const key of keys) expect(dashboardMetricInfo[key], key).toBeDefined();
+  });
+
+  it('来源、首次来源、版本与设备使用站点/产品并列表格，不再分两处重复展示', () => {
+    const html = renderToStaticMarkup(
+      <ProductReport report={opsReport} siteInsights={{ ...SITE_INSIGHTS, summary: { ...SITE_INSIGHTS.summary, devices: [{ key: 'desktop', total: 18 }, { key: 'tablet', total: 3 }] } }} />,
+    );
+    expect(html).toContain('站点访问（实时 7 日）');
+    expect(html).toContain('产品到访（结算 7 日）');
+    expect(html).toContain('data-echart=""');
+    expect(html).toContain('平板');
+    expect(html).toContain('data-metric-help="siteDimensionDevices"');
+    expect(html).toContain('data-metric-help="productDimensionDevice"');
+    expect(html).toContain('data-metric-help="siteDimensionSources"');
+    expect(html).toContain('data-metric-help="siteDimensionFirstSources"');
+    expect(html).toContain('data-metric-help="siteDimensionVersions"');
+    expect(html.match(/<table aria-label="访问来源（每次访问）"/g)?.length).toBe(1);
+    expect(html).toContain('核心任务覆盖');
+    expect(html).toContain('辅助功能采用');
+    expect(html).not.toContain('各周首次使用后的回用');
+  });
+
+  it('缺失字段显示占位符并兼容旧响应', () => {
+    const hidden = renderToStaticMarkup(<ProductReport report={{
+      ...opsReport,
+      growth: null,
+      activity: { sevenDays: null, twentyEightDays: null },
+      firstValue: null,
+      practice: { active: null, sevenDays: null, twentyEightDays: null, streaks: null, minutes: null },
+      cohorts: [{ key: '2026-12-07' }],
+      firstSources: null,
+      versions: null,
+    }} />);
+    expect(hidden).not.toContain('样本不足');
+    expect(hidden).toContain('—');
+    const old = renderToStaticMarkup(<ProductReport report={opsBaseReport} />);
+    expect(old).not.toContain('增长账本（近 7 日）');
+  });
+
+  it('展示社区账号周活跃、练习分布、留存队列与供给指标', () => {
+    const html = renderToStaticMarkup(
+      <DashboardApp initialState={{ ...POPULATED_STATE, communityInsights: insights }} onlineConfig={null} />,
+    );
+    expect(html).toContain('社区账号');
+    expect(html).toContain('周活跃练习账号');
+    expect(html).toContain('周新增练习账号');
+    expect(html).toContain('社区供给');
+    expect(html).toContain('创作者留存队列');
+    const keys = [...html.matchAll(/data-metric-help="([^"]+)"/g)].map(match => match[1]!);
+    for (const expected of [
+      'communityWeeklyActive', 'communityTrendActive', 'communityActivityDays',
+      'communityStreaks', 'communityCohorts', 'communitySupplyNewScores',
+      'communityCreatorCohorts',
+    ]) {
+      expect(keys, expected).toContain(expected);
+    }
+  });
+
+  it('新增指标对 1–19 小样本显示实际值，不显示样本不足', () => {
+    const hiddenProduct = renderToStaticMarkup(<ProductReport report={{
+      ...opsReport,
+      growth: { ...opsReport.growth!, new: 3 },
+      activity: {
+        sevenDays: { total: 40, buckets: [{ key: '1', total: 3 }, { key: '2', total: 37 }] },
+        twentyEightDays: opsReport.activity!.twentyEightDays,
+      },
+      cohorts: [{ key: '2026-12-14', total: 40, cells: [{ offset: 1, active: 3 }] }],
+      firstSources: [{ key: 'share', total: 3, entered: 3, completed: 1 }],
+      versions: [{ key: 'v0.51.5', total: 25, entered: 20, completed: 10 }],
+      featureUsage: [{ key: 'transpose', total: 3 }, { key: 'loop', total: 25 }],
+      practice: { ...opsReport.practice!, active: 3 },
+    }} />);
+    expect(hiddenProduct).not.toContain('样本不足');
+    expect(hiddenProduct).toContain('Quick Ratio');
+    expect(hiddenProduct).toContain('3');
+    expect(hiddenProduct).toContain('外部分享');
+    expect(hiddenProduct).toContain('7.5%');
+
+    const hiddenCommunity = normalizeCommunityPracticeInsights({
+      version: 1,
+      startDate: '2026-12-07',
+      endDate: '2026-12-27',
+      currentWeekStart: '2026-12-21',
+      weeks: [
+        { key: '2026-12-21', weekEnd: '2026-12-27', activeAccounts: 3, newAccounts: 1, returningAccounts: 2, practiceDays: 1, practiceCount: 3, durationSeconds: 100 },
+      ],
+      cohorts: [{ key: '2026-12-14', total: 25, cells: [{ offset: 1, active: 3 }] }],
+      activity: {
+        sevenDays: { weekStart: '2026-12-14', total: 25, buckets: [{ key: '1', total: 3 }, { key: '2', total: 22 }] },
+        streaks: { total: 25, buckets: [{ key: '1', total: 3 }, { key: '2to3', total: 22 }] },
+      },
+      supply: {
+        weeks: [
+          { key: '2026-12-21', weekEnd: '2026-12-27', newScores: 3, activeCreators: 4, newCreators: 1, practicedScores: 3, totalScores: 5 },
+        ],
+        creatorCohorts: [{ key: '2026-12-14', total: 25, cells: [{ offset: 1, active: 3 }] }],
+      },
+    });
+    const html = renderToStaticMarkup(
+      <DashboardApp initialState={{ ...POPULATED_STATE, communityInsights: hiddenCommunity }} onlineConfig={null} />,
+    );
+    expect(html).not.toContain('样本不足');
+    expect(html).toContain('>3</dd>');
+    expect(html).toContain('>4</dd>');
+    expect(html).toContain('>5</dd>');
+    expect(html).toContain('12.0%');
+  });
+
+  it('社区洞察结构非法时拒绝解析', () => {
+    expect(() => normalizeCommunityPracticeInsights({ version: 2 })).toThrow(/version/);
+    expect(() => normalizeCommunityPracticeInsights({ version: 1, startDate: 'x', endDate: 'y', currentWeekStart: 'z', weeks: [] })).toThrow(/activity/);
   });
 });

@@ -1,0 +1,51 @@
+export const communityInsightsText = {
+  heading: '社区账号',
+  period: (start: string, end: string) => `${start} 至 ${end}（自然周）`,
+  weeklyActive: '周活跃练习账号',
+  weeklyNew: '周新增练习账号',
+  weeklyReturning: '周回访练习账号',
+  currentWeekHint: '当前周',
+  selectedWeekHint: (key: string) => `${key} 起自然周`,
+  trend: '周活跃练习账号趋势',
+  trendAriaLabel: '最近 12 周社区活跃练习账号折线图',
+  trendValue: (count: number) => `${count} 个账号`,
+  activityDays: '上周练习天数分布',
+  streaks: '近 28 天连续练习天数',
+  cohorts: '练习留存队列',
+  cohortWeek: '首次练习周',
+  cohortSize: '账号数',
+  cohortOffset: (offset: number) => `第 ${offset} 周`,
+  notMatured: '未到期',
+  practiceRetentionGroup: '练习分布与留存队列',
+  supplyDetailGroup: '供给趋势与创作者留存',
+  supply: '社区供给',
+  supplyHint: '公开社区曲谱与创作者',
+  supplyNewScores: '周新增曲谱',
+  supplyActiveCreators: '周活跃创作者',
+  supplyNewCreators: '周新增创作者',
+  supplyPracticedScores: '周被练习曲谱',
+  supplyTotalScores: '公开曲谱累计',
+  creatorCohorts: '创作者留存队列',
+  creatorCohortWeek: '首次发布周',
+  creatorCohortSize: '创作者数',
+  insufficient: '—',
+  empty: '暂无社区账号数据。',
+} as const;
+
+const labels: Readonly<Record<string, string>> = {
+  '1': '1 天',
+  '2': '2 天',
+  '3': '3 天',
+  '4': '4 天',
+  '5': '5 天',
+  '6': '6 天',
+  '7': '7 天',
+  '2to3': '2–3 天',
+  '4to6': '4–6 天',
+  '7to13': '7–13 天',
+  '14plus': '14 天以上',
+};
+
+export function communityInsightLabel(key: string): string {
+  return labels[key] ?? key;
+}

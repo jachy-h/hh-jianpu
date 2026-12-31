@@ -36,7 +36,7 @@ import { scoreSourceHash } from '../services/scoreHash';
 import { communityPracticeLinkForScore, isCommunitySubscriberLocked } from '../services/communityScoreLink';
 import { appendRecognizedScore } from '../services/scoreSource';
 import { recordSiteUsageUse } from '../services/communityUsageStats';
-import { beginProductTask, finishProductTask, type ProductAttempt } from '../services/productAnalytics';
+import { beginProductTask, finishProductTask, trackProductFeature, type ProductAttempt } from '../services/productAnalytics';
 
 /** 视图模式 */
 export type ViewMode = 'edit';
@@ -666,6 +666,7 @@ export const useStore = create<AppState>((set, get) => {
     },
     setInstrument: (id) => {
       if (!AVAILABLE_INSTRUMENTS.some(instrument => instrument.id === id) || id === get().instrumentId) return;
+      trackProductFeature('timbre');
       get().stop();
       player.setInstrument(id);
       set({ instrumentId: id, instrumentProgress: null });
@@ -681,12 +682,14 @@ export const useStore = create<AppState>((set, get) => {
     tempo: initialTempo,
     practiceSpeed: 1,
     setPracticeSpeed: (speed: number) => {
+      trackProductFeature('tempo');
       if (!Number.isFinite(speed) || speed < 0.25 || speed > 2) return;
       set({ practiceSpeed: speed });
       player.setTempo(Math.round(get().tempo * speed));
     },
     isLoading: false,
     setTempo: (bpm: number) => {
+      trackProductFeature('tempo');
       set({ tempo: bpm });
       get().player.setTempo(Math.round(bpm * get().practiceSpeed));
       if (!savePersistedState(buildPersistedState(get().source, bpm, get().playDelay, get().currentScoreId))) {
@@ -697,6 +700,7 @@ export const useStore = create<AppState>((set, get) => {
     playDelay: initialPlayDelay,
     metronomeEnabled: initialMetronomeEnabled,
     setMetronomeEnabled: (enabled: boolean) => {
+      if (enabled) trackProductFeature('metronome');
       if (player.status !== 'idle' || get().isMetronomeActive) get().stop();
       player.setMetronomeEnabled(enabled);
       saveMetronomeEnabled(enabled);
@@ -706,6 +710,7 @@ export const useStore = create<AppState>((set, get) => {
     loopModeActive: false,
     toggleLoopMode: () => {
       const active = get().loopModeActive;
+      if (!active) trackProductFeature('loop');
       if (active) {
         if (get().player.status !== 'idle') get().player.stop();
         get().player.setLoopRange(null);

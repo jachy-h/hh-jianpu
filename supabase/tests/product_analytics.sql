@@ -149,8 +149,9 @@ begin
   assert (result #>> '{tasks,0,total}')::integer = 21, '尝试计算错误';
   assert (result #>> '{tasks,0,missing}')::integer = 1, '未收到终态的尝试漏计';
   assert (result #>> '{acquisition,source,0,completed}')::integer = 20, '同次到访承接错误';
-  assert (result #> '{acquisition,device}') = 'null'::jsonb, '可用合计反推设备小样本';
-  assert (result #>> '{shortfalls,acquisition,device}') = '19', '设备分组样本缺口错误';
+  assert jsonb_array_length(result #> '{acquisition,device}') = 2, '设备分组应显示全部实际行';
+  assert result #> '{acquisition,device}' @> '[{"key":"mobile","total":1}]'::jsonb, '设备分组应显示小样本实际值';
+  assert result #> '{shortfalls}' = '{}'::jsonb, '移除阈值后不应返回样本缺口';
 
   result := product_analytics.build_report(day - 4);
   assert (result #>> '{activation,total}')::integer = 20, '首用分母批次错误';
@@ -171,8 +172,8 @@ begin
   assert report->>'endDate' = '2039-11-18', '公开快照不是最新结算日期';
   assert report->>'generatedAt' is not null, '公开快照缺少聚合时间';
   assert report->'previous' is not null, '公开快照缺少上一周期对比';
-  assert report #> '{acquisition,device}' = 'null'::jsonb, '公开快照泄露了小样本细分';
-  assert report #>> '{shortfalls,acquisition,device}' = '19', '公开快照缺少样本缺口';
+  assert jsonb_array_length(report #> '{acquisition,device}') = 2, '公开快照应显示全部设备分组';
+  assert report #> '{shortfalls}' = '{}'::jsonb, '公开快照不应再返回样本缺口';
   assert report ? 'earlyActivation' and (report #>> '{earlyActivation,total}')::integer >= 0, '公开快照缺少早期观察值';
   assert report ? 'earlyActive' and (report #>> '{earlyActive,current}')::integer >= 0, '公开快照缺少早期近 7 日有效使用访客';
   assert report #>> '{active,current}' = '20', '公开快照有效使用人数错误';

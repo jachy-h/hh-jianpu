@@ -9,11 +9,13 @@ export const siteInsightsText = {
   bounceHint: '仅 1 次页面浏览的访问 ÷ 访问次数',
   durationHint: '访问内首末事件活跃时长',
   trendTitle: '浏览与访问趋势',
-  trendAriaLabel: '近 7 日浏览量与访问次数柱状图',
+  trendAriaLabel: '近 7 日浏览量与访问次数折线图',
   trendVisited: '浏览量',
   trendUsed: '访问次数',
   pages: '页面浏览',
-  sources: '来源',
+  sources: '访问来源（每次访问）',
+  firstSources: '新访客来源（首次）',
+  versions: '站点版本',
   utmSources: 'UTM 来源',
   utmMediums: 'UTM 媒介',
   utmCampaigns: 'UTM 活动',
@@ -22,6 +24,7 @@ export const siteInsightsText = {
   os: '操作系统',
   screens: '屏幕宽度',
   languages: '语言',
+  moreBreakdowns: '更多访问构成（UTM 与访问环境）',
   vitalsTitle: 'Web Vitals',
   vitalsAriaLabel: 'Web Vitals 第 75 百分位',
   sampleVisits: (total: number) => `${total} 次访问`,
@@ -32,7 +35,7 @@ export const siteInsightsText = {
   chartSample: (sample: string) => `总样本 ${sample}`,
   chartAria: (title: string, sample: string) => `${title}占比图，总样本 ${sample}`,
   chartRowAria: (label: string, count: string, share: string, sample: string) => `${label}：次数 ${count}，占比 ${share}，总样本 ${sample}`,
-  insufficient: '样本不足',
+  insufficient: '—',
   vitalEmpty: '未采集',
   vitalSample: (samples: number) => `样本 ${samples}`,
   tooltip: (title: string, pageviews: number, visits: number, visitors: number) => [
@@ -76,6 +79,7 @@ const labels: Readonly<Record<string, string>> = {
   gt1024: '大于 1024px',
   zh: '中文',
   en: '英文',
+  unknown: '未记录',
 };
 
 export function siteInsightLabel(key: string): string {

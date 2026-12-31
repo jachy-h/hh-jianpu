@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import TopBarActionButton from '../Layout/TopBarActionButton';
 import MyRecordingsModal from './MyRecordingsModal';
 import { PRACTICE_HISTORY_COPY } from '../../practiceHistoryConfig';
+import { trackProductFeature } from '../../services/productAnalytics';
 
 /** 顶栏「我的练习」入口：打开跨曲谱的练习统计与练习记录弹窗。 */
 const MyRecordingsButton: React.FC = () => {
@@ -21,7 +22,7 @@ const MyRecordingsButton: React.FC = () => {
         shortLabel="练习"
         tip={PRACTICE_HISTORY_COPY.buttonTip}
         active={open}
-        onClick={() => setOpen(true)}
+        onClick={() => { trackProductFeature('practice_history'); setOpen(true); }}
       />
       <MyRecordingsModal open={open} onClose={() => setOpen(false)} />
     </>

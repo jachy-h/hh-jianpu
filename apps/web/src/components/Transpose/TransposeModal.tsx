@@ -12,6 +12,7 @@ import {
   KEY_SEMITONE_OFFSET,
 } from '@hh-jianpu/core';
 import Modal from '../ui/Modal';
+import { trackProductFeature } from '../../services/productAnalytics';
 
 interface TransposeModalProps {
   isOpen: boolean;
@@ -89,6 +90,7 @@ const TransposeModal: React.FC<TransposeModalProps> = ({ isOpen, onClose, source
     if (!currentScore || hasInvalidDuet) return;
     const transposedScore = transposeScore(currentScore, currentSemitones);
     const newSource = scoreToSource(transposedScore);
+    trackProductFeature('transpose');
     onApply(newSource, '移调版');
     onClose();
   };

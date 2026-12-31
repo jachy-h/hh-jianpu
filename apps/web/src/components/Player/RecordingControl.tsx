@@ -32,6 +32,7 @@ import {
 } from '../../services/recordingKeyPrompt';
 import { useStore } from '../../store/useStore';
 import { parse, type KeyName, type Score } from '@hh-jianpu/core';
+import { trackProductFeature } from '../../services/productAnalytics';
 
 const MicrophoneIcon: React.FC = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -440,6 +441,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
   }
 
   function beginWithInput(key?: KeyName) {
+    trackProductFeature('recording');
     toggleRecording(key, key ? fitRecordingInput(confirmedInput.current, key) : confirmedInput.current);
   }
 

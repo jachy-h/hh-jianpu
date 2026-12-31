@@ -57,6 +57,39 @@ function responseLike(data: unknown, ok = true, status = 200) {
   } as unknown as Response;
 }
 
+
+const COMMUNITY_INSIGHTS = {
+  version: 1,
+  startDate: '2026-12-07',
+  endDate: '2026-12-27',
+  currentWeekStart: '2026-12-21',
+  weeks: [
+    {
+      key: '2026-12-14', weekEnd: '2026-12-20', activeAccounts: 25,
+      newAccounts: 5, returningAccounts: 20, practiceDays: 4, practiceCount: 30, durationSeconds: 3600,
+    },
+    {
+      key: '2026-12-21', weekEnd: '2026-12-27', activeAccounts: 20,
+      newAccounts: 0, returningAccounts: 20, practiceDays: 2, practiceCount: 24, durationSeconds: 2400,
+    },
+    { key: '2026-12-07', weekEnd: '2026-12-13' },
+  ],
+  cohorts: [
+    { key: '2026-12-14', total: 25, cells: [{ offset: 1, active: 10 }] },
+    { key: '2026-12-07' },
+  ],
+  activity: {
+    sevenDays: { total: 25, buckets: [{ key: '1', total: 25 }] },
+    streaks: { total: 25, buckets: [{ key: '1', total: 25 }] },
+  },
+  supply: {
+    weeks: [
+      { key: '2026-12-14', weekEnd: '2026-12-20', newScores: 25, activeCreators: 25, newCreators: 25, practicedScores: 25, totalScores: 25 },
+    ],
+    creatorCohorts: [{ key: '2026-12-14', total: 25, cells: [{ offset: 1, active: null }] }],
+  },
+};
+
 const SITE_HISTORY = [
   {
     as_of_date: '2026-12-20',
@@ -178,16 +211,18 @@ describe('看板在线统计配置与校验', () => {
       if (url.endsWith('/get_public_site_usage_history')) return responseLike(SITE_HISTORY);
       if (url.endsWith('/get_public_site_usage_insights')) return responseLike(SITE_INSIGHTS);
       if (url.endsWith('/get_community_practice_calendar')) return responseLike(COMMUNITY_ROWS);
+      if (url.endsWith('/get_public_community_practice_insights')) return responseLike(COMMUNITY_INSIGHTS);
       return responseLike({}, false, 404);
     }) as unknown as typeof fetch;
     const data = await fetchOnlineDashboardData(
       { url: 'https://example.supabase.co', key: 'public-key' },
       { fetcher, now: NOW },
     );
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
     const paths = calls.map(call => call.url).sort();
     expect(paths).toEqual([
       'https://example.supabase.co/rest/v1/rpc/get_community_practice_calendar',
+      'https://example.supabase.co/rest/v1/rpc/get_public_community_practice_insights',
       'https://example.supabase.co/rest/v1/rpc/get_public_site_usage_history',
       'https://example.supabase.co/rest/v1/rpc/get_public_site_usage_insights',
     ]);
@@ -205,6 +240,8 @@ describe('看板在线统计配置与校验', () => {
     expect(data.siteInsights?.summary.pageviews).toBe(28);
     expect(data.siteInsights?.vitals.LCP?.p75).toBe(1200);
     expect(data.community.days).toHaveLength(2);
+    expect(data.communityInsights?.currentWeekStart).toBe('2026-12-21');
+    expect(data.communityInsights?.weeks).toHaveLength(3);
     expect(data.fetchedAt).toBe(NOW.toISOString());
   });
 
@@ -278,6 +315,7 @@ describe('看板在线统计配置与校验', () => {
       const url = String(input);
       if (url.endsWith('/get_public_site_usage_history')) return responseLike({}, false, 401);
       if (url.endsWith('/get_public_site_usage_insights')) return responseLike(SITE_INSIGHTS);
+      if (url.endsWith('/get_public_community_practice_insights')) return responseLike(COMMUNITY_INSIGHTS);
       return responseLike(COMMUNITY_ROWS);
     }) as unknown as typeof fetch;
     await expect(fetchOnlineDashboardData(
@@ -289,6 +327,7 @@ describe('看板在线统计配置与校验', () => {
       const url = String(input);
       if (url.endsWith('/get_public_site_usage_history')) return responseLike([]);
       if (url.endsWith('/get_public_site_usage_insights')) return responseLike(SITE_INSIGHTS);
+      if (url.endsWith('/get_public_community_practice_insights')) return responseLike(COMMUNITY_INSIGHTS);
       return responseLike(COMMUNITY_ROWS);
     }) as unknown as typeof fetch;
     await expect(fetchOnlineDashboardData(

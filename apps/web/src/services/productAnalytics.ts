@@ -6,7 +6,10 @@ import {
   PRODUCT_ANALYTICS_QUEUE_LIMIT,
   PRODUCT_ANALYTICS_VISIT_TIMEOUT_MS,
 } from '../productAnalyticsConfig';
+import { APP_VERSION } from '../config';
 import { withBrowserLock } from './browserLock';
+import { loadPracticeSessions, practiceSessionDateKey } from './practiceSessions';
+import { detectAnalyticsDevice, type AnalyticsDevice } from './analyticsDevice';
 
 const SITE_URL = import.meta.env.VITE_SUPABASE_URL?.trim();
 const PUBLIC_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -16,30 +19,41 @@ const LEGACY_REVOKE = PREFIX + 'revoke';
 const QUEUE = PREFIX + 'queue';
 const SENT_AT = PREFIX + 'sent-at';
 const VISIT = PREFIX + 'visit';
+const FIRST_SOURCE = PREFIX + 'first-source';
+const PRACTICE_DAY = PREFIX + 'practice-day';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type Entry = 'home' | 'editor' | 'score' | 'content';
 type Source = 'search' | 'share' | 'external' | 'direct';
-type Feature = 'play' | 'save' | 'recognition' | 'export';
+type TaskKind = 'play' | 'save' | 'recognition' | 'export' | 'share';
 type Failure = 'invalid_score' | 'audio' | 'storage' | 'duplicate' | 'invalid_image' | 'model' | 'timeout' | 'processing' | 'generation';
 type ExportFormat = 'png' | 'pdf' | 'text' | 'print';
+type ShareFormat = 'card' | 'link' | 'invite';
 type Cache = 'warm' | 'cold' | 'unknown';
 type Duration = 'lt2' | '2to5' | '5to15' | '15to30' | 'gte30';
+export type ProductFeature =
+  | 'transpose' | 'loop' | 'tempo' | 'metronome' | 'lyrics'
+  | 'accompaniment' | 'timbre' | 'recording' | 'scoring' | 'practice_history';
+export type PracticeMinutes = 'lt5' | '5to15' | '15to30' | '30to60' | 'gte60';
 
 interface AnalyticsEvent {
   readonly id: string;
   readonly at: number;
   readonly visit: string;
-  readonly kind: 'visit' | 'tool' | Feature;
-  readonly phase?: 'start' | 'success' | 'failure' | 'cancel' | 'applied';
+  readonly kind: 'visit' | 'tool' | TaskKind | 'feature' | 'practice';
+  readonly phase?: 'seen' | 'start' | 'success' | 'failure' | 'cancel' | 'applied';
   readonly attempt?: string;
   readonly entry?: Entry;
   readonly source?: Source;
-  readonly device?: 'mobile' | 'desktop';
+  readonly first_source?: Source;
+  readonly version?: string;
+  readonly device?: AnalyticsDevice;
   readonly reason?: Failure;
   readonly cache?: Cache;
   readonly duration?: Duration;
-  readonly format?: ExportFormat;
+  readonly format?: ExportFormat | ShareFormat;
+  readonly feature?: ProductFeature;
+  readonly minutes?: PracticeMinutes;
 }
 
 interface Visit {
@@ -53,9 +67,9 @@ export interface ProductAttempt {
   readonly owner: string;
   readonly id: string;
   readonly visit: string;
-  readonly kind: Feature;
+  readonly kind: TaskKind;
   readonly at: number;
-  readonly format?: ExportFormat;
+  readonly format?: ExportFormat | ShareFormat;
   result?: 'success' | 'failure' | 'cancel';
   applied?: boolean;
 }
@@ -65,9 +79,73 @@ let activeVisit: Visit | null = null;
 let hasVisited = false;
 let timer: number | undefined;
 let inFlight: AbortController | undefined;
+const featuredInVisit = new Set<string>();
 
 function getValue(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function setValue(key: string, value: string): void {
+  try { localStorage.setItem(key, value); } catch { /* 统计失败不影响工具操作。 */ }
+}
+
+function removeValue(key: string): void {
+  try { localStorage.removeItem(key); } catch { /* 统计失败不影响工具操作。 */ }
+}
+
+function readFirstSource(owner: string): Source | null {
+  const raw = getValue(FIRST_SOURCE);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { owner?: unknown; source?: unknown } | null;
+    if (parsed?.owner === owner
+      && (parsed.source === 'search' || parsed.source === 'share'
+        || parsed.source === 'external' || parsed.source === 'direct')) {
+      return parsed.source;
+    }
+  } catch { /* 损坏时重新归因。 */ }
+  return null;
+}
+
+function getOrCreateFirstSource(owner: string, fallback: Source): Source {
+  const existing = readFirstSource(owner);
+  if (existing) return existing;
+  setValue(FIRST_SOURCE, JSON.stringify({ owner, source: fallback }));
+  return fallback;
+}
+
+function readPracticeDay(): { readonly owner: string; readonly day: string; readonly minutes: PracticeMinutes } | null {
+  const raw = getValue(PRACTICE_DAY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { owner?: unknown; day?: unknown; minutes?: unknown } | null;
+    if (typeof parsed?.owner === 'string' && typeof parsed.day === 'string'
+      && (parsed.minutes === 'lt5' || parsed.minutes === '5to15' || parsed.minutes === '15to30'
+        || parsed.minutes === '30to60' || parsed.minutes === 'gte60')) {
+      return { owner: parsed.owner, day: parsed.day, minutes: parsed.minutes };
+    }
+  } catch { /* 忽略损坏记录。 */ }
+  return null;
+}
+
+export function practiceMinutesBucket(totalSeconds: number): PracticeMinutes {
+  if (totalSeconds < 5 * 60) return 'lt5';
+  if (totalSeconds < 15 * 60) return '5to15';
+  if (totalSeconds < 30 * 60) return '15to30';
+  if (totalSeconds < 60 * 60) return '30to60';
+  return 'gte60';
+}
+
+function currentPracticeSummary(now = Date.now()): { readonly day: string; readonly minutes: PracticeMinutes } | null {
+  try {
+    const day = practiceSessionDateKey({ at: now });
+    const sessions = loadPracticeSessions().sessions.filter(session => practiceSessionDateKey(session) === day);
+    if (!sessions.length) return null;
+    const totalSeconds = sessions.reduce((sum, session) => sum + (session.durationSec ?? 0), 0);
+    return { day, minutes: practiceMinutesBucket(totalSeconds) };
+  } catch {
+    return null;
+  }
 }
 
 function canCollect(): boolean {
@@ -130,6 +208,7 @@ export function classifyProductSource(referrer: string, origin: string): Source 
 export function setProductAnalyticsRoute(path: string): void {
   route = classifyProductEntry(path);
   observeVisit();
+  syncProductPracticeSummary();
 }
 
 function queueEvent(owner: string, event: Omit<AnalyticsEvent, 'id'>): void {
@@ -161,13 +240,17 @@ function observeVisit(inlineTool = false): Visit | null {
   let visit = activeVisit ?? readStoredVisit(owner);
   if (visit) hasVisited = true;
   if (!visit || visit.owner !== owner || at - visit.lastAt >= PRODUCT_ANALYTICS_VISIT_TIMEOUT_MS) {
+    const visitSource = hasVisited ? 'direct' : classifyProductSource(document.referrer, location.origin);
     visit = { owner, id: crypto.randomUUID(), lastAt: at, tool: false };
     queueEvent(owner, {
       kind: 'visit', visit: visit.id, at, entry: route,
-      source: hasVisited ? 'direct' : classifyProductSource(document.referrer, location.origin),
-      device: window.matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop',
+      source: visitSource,
+      first_source: getOrCreateFirstSource(owner, visitSource),
+      version: APP_VERSION,
+      device: detectAnalyticsDevice(typeof navigator !== 'undefined' ? navigator.userAgent ?? '' : ''),
     });
     hasVisited = true;
+    featuredInVisit.clear();
   }
   activeVisit = visit;
   visit.lastAt = at;
@@ -179,10 +262,12 @@ function observeVisit(inlineTool = false): Visit | null {
   return visit;
 }
 
-export function beginProductTask(kind: Feature, format?: ExportFormat): ProductAttempt | undefined {
-  if (route !== 'editor' && route !== 'score' && !(route === 'content' && kind === 'play')) return undefined;
+export function beginProductTask(kind: TaskKind, format?: ExportFormat | ShareFormat): ProductAttempt | undefined {
+  if (route !== 'editor' && route !== 'score'
+    && !(route === 'content' && (kind === 'play' || kind === 'share'))) return undefined;
   const visit = observeVisit(true);
   if (!visit) return undefined;
+  syncProductPracticeSummary();
   const attempt = { owner: visit.owner, id: crypto.randomUUID(), visit: visit.id, kind, at: Date.now(), format };
   queueEvent(attempt.owner, { visit: attempt.visit, kind, phase: 'start', attempt: attempt.id, at: attempt.at, format });
   return attempt;
@@ -209,6 +294,37 @@ export function recordProductRecognitionApplied(attempt: ProductAttempt | undefi
   if (!attempt || attempt.kind !== 'recognition' || attempt.result !== 'success' || attempt.applied) return;
   attempt.applied = true;
   queueEvent(attempt.owner, { kind: 'recognition', phase: 'applied', visit: attempt.visit, attempt: attempt.id, at: Date.now() });
+}
+
+/** 记录一次功能使用；同一次访问内按功能去重。 */
+export function trackProductFeature(feature: ProductFeature): void {
+  if (route === null) return;
+  const visit = observeVisit(true);
+  if (!visit) return;
+  const key = `${visit.id}:${feature}`;
+  if (featuredInVisit.has(key)) return;
+  featuredInVisit.add(key);
+  queueEvent(visit.owner, {
+    kind: 'feature', phase: 'seen', visit: visit.id, at: Date.now(), feature,
+  });
+  syncProductPracticeSummary();
+}
+
+/** 按本地练习日上报匿名练习时长分档；同一天档位变化时更新，不上报曲谱与录音内容。 */
+export function syncProductPracticeSummary(now = Date.now()): void {
+  if (!canCollect() || route === null) return;
+  const owner = storedConsent();
+  if (!owner) return;
+  const summary = currentPracticeSummary(now);
+  if (!summary) return;
+  const stored = readPracticeDay();
+  if (stored && stored.owner === owner && stored.day === summary.day && stored.minutes === summary.minutes) return;
+  const visit = observeVisit(false);
+  if (!visit) return;
+  queueEvent(owner, {
+    kind: 'practice', phase: 'seen', visit: visit.id, at: now, minutes: summary.minutes,
+  });
+  setValue(PRACTICE_DAY, JSON.stringify({ owner, day: summary.day, minutes: summary.minutes }));
 }
 
 function scheduleFlush(): void {
@@ -268,16 +384,23 @@ async function flush(onLeave = false): Promise<void> {
 export function listenForProductAnalytics(): () => void {
   if (!canCollect()) return () => undefined;
   const onOnline = () => { void flush(); };
-  const onPageHide = () => { void flush(true); };
+  const onPageHide = () => {
+    syncProductPracticeSummary();
+    void flush(true);
+  };
   const onStorage = (event: StorageEvent) => {
     if (event.key !== null && event.key !== CONSENT) return;
     inFlight?.abort();
     activeVisit = null;
     clearStoredVisit();
+    removeValue(FIRST_SOURCE);
+    removeValue(PRACTICE_DAY);
+    featuredInVisit.clear();
   };
   window.addEventListener('online', onOnline);
   window.addEventListener('pagehide', onPageHide);
   window.addEventListener('storage', onStorage);
+  syncProductPracticeSummary();
   if (readQueue().length) scheduleFlush();
   return () => {
     window.removeEventListener('online', onOnline);

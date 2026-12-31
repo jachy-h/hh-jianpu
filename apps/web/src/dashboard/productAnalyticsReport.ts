@@ -11,6 +11,59 @@ export interface ProductBreakdownRow {
   readonly entered?: number;
   readonly completed?: number;
   readonly coverage?: string;
+  readonly share?: string;
+}
+
+export interface ProductGrowth {
+  readonly current: number;
+  readonly previous: number;
+  readonly new: number;
+  readonly retained: number;
+  readonly resurrected: number;
+  readonly churned: number;
+  readonly quickRatio: number | null;
+}
+
+export interface ProductDistributionBucket {
+  readonly key: string;
+  readonly total: number;
+}
+
+export interface ProductDistribution {
+  readonly total: number;
+  readonly buckets: readonly ProductDistributionBucket[];
+}
+
+export interface ProductActivity {
+  readonly sevenDays: ProductDistribution | null;
+  readonly twentyEightDays: ProductDistribution | null;
+}
+
+export interface ProductCohortCell {
+  readonly offset: number;
+  readonly active: number | null;
+}
+
+export interface ProductCohortRow {
+  readonly key: string;
+  readonly total?: number;
+  readonly cells?: readonly ProductCohortCell[];
+}
+
+export interface ProductHistoryPoint {
+  readonly endDate: string;
+  readonly active?: { readonly current: number; readonly previous: number; readonly returning: number } | null;
+  readonly activation?: ProductRate | null;
+  readonly retention?: ProductRate | null;
+  readonly taskRate?: ProductRate | null;
+}
+
+export interface ProductPractice {
+  readonly active: number | null;
+  readonly sevenDays: ProductDistribution | null;
+  readonly twentyEightDays: ProductDistribution | null;
+  readonly streaks: ProductDistribution | null;
+  readonly minutes: ProductDistribution | null;
 }
 
 export interface ProductTaskRow extends ProductBreakdownRow {
@@ -62,6 +115,15 @@ export interface ProductAnalyticsReport {
   readonly reasons: ProductGroups;
   readonly durations: ProductGroups;
   readonly features: readonly ProductBreakdownRow[];
+  readonly history?: readonly ProductHistoryPoint[];
+  readonly growth?: ProductGrowth | null;
+  readonly activity?: ProductActivity | null;
+  readonly cohorts?: readonly ProductCohortRow[];
+  readonly firstValue?: ProductDistribution | null;
+  readonly firstSources?: readonly ProductBreakdownRow[] | null;
+  readonly versions?: readonly ProductBreakdownRow[] | null;
+  readonly featureUsage?: readonly ProductBreakdownRow[];
+  readonly practice?: ProductPractice | null;
 }
 
 type ProductGroups = Readonly<Record<string, readonly ProductBreakdownRow[] | null>>;

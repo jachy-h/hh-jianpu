@@ -31,6 +31,7 @@ import { withScoreKey } from '../../services/recordingKeyPrompt';
 import { attachPracticeScore, clearPracticeScoreForRecording } from '../../services/practiceSessions';
 import type { PitchOverlaySource, PitchSample } from '@hh-jianpu/score-view';
 import type { KeyName, Player, Score } from '@hh-jianpu/core';
+import { trackProductFeature } from '../../services/productAnalytics';
 
 export interface RecordingClip {
   readonly id: string;
@@ -297,7 +298,10 @@ export function useRecording(): RecordingController {
       }
     }
     // 起播时已经记过一次练习，这里只把本次录音的评分补到那次会话上。
-    if (result) attachPracticeScore(canonicalScoreId, result.total, createdAt, id);
+    if (result) {
+      trackProductFeature('scoring');
+      attachPracticeScore(canonicalScoreId, result.total, createdAt, id);
+    }
 
     const saveTask = saveRecordingClip({
       id,

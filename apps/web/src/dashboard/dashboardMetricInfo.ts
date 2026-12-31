@@ -22,8 +22,8 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
   // ===== 产品使用：概览 =====
   productActive: metric(
     '近 7 日有效使用访客',
-    '近 7 日有过有效使用的浏览器数。',
-    '7 个自然日内播放/保存成功、识谱应用或非打印导出至少一次的浏览器去重数；满 7 天后按结算快照统计，未满 7 天时显示最近 7 个自然日（含今天）的早期初步值并标注。',
+    '近 7 日有过有效使用的浏览器数；产品口径含识谱导入与导出，与站点累计使用（起播/保存）口径不同。',
+    '7 个自然日内播放/保存成功、识谱应用或非打印导出至少一次的浏览器去重数；按结算快照统计，与站点实时数据的截止日可能不同；未满 7 天时显示最近 7 个自然日（含今天）的早期初步值并标注。',
   ),
   productRetentionRate: metric(
     '留存率',
@@ -33,12 +33,12 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
   productActivation: metric(
     '7 日首次使用率',
     '首次出现后 7 天内开始有效使用的比例。',
-    '满 7 天后按截止日前 12–6 天首次出现的队列统计 7 天内有效使用人数 ÷ 队列人数；未满 7 天时显示已观测浏览器的早期初步值；0 样本显示「—」，1–19 显示样本不足。',
+    '满 7 天后按截止日前 12–6 天首次出现的队列统计 7 天内有效使用人数 ÷ 队列人数；未满 7 天时显示已观测浏览器的早期初步值；0 样本显示「—」。',
   ),
   productRetention: metric(
     '次周留存率',
-    '首次使用后第 7–13 天再次有效使用的比例。',
-    '首次使用于截止日前 19–13 天的队列中，第 7–13 天再次使用人数 ÷ 队列人数；队列为 0 显示「—」，1–19 显示样本不足。',
+    '按首次有效使用自然周分组，后续第 1 个自然周再次有效使用的比例（取最新已成熟队列 W1）。',
+    '首次有效使用自然周为队列周，W1 为该周次日起的下一个自然周内再次有效使用人数 ÷ 队列人数；与留存队列 W1 同一口径。',
   ),
   productReturning: metric(
     '回访访客',
@@ -48,9 +48,9 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
 
   // ===== 产品使用：来源统计 =====
   productSourceSummary: metric(
-    '来源统计',
+    '访问来源（每次访问）',
     '近 7 日各来源渠道的访问占比。',
-    '按来源分组统计访问次数；占比 = 该来源访问数 ÷ 来源合计。',
+    '按每次访问来源分组统计访问次数；占比 = 该来源访问数 ÷ 来源合计。',
   ),
   productSourceSearch: metric(
     '搜索',
@@ -77,20 +77,20 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
   productDimensionSource: metric(
     '来源',
     '按来源查看访问是否进入工具并完成使用。',
-    '样本数=访问数；进入工具=入口为编辑器/曲谱页或有工具事件；完成=进入且同次访问有效使用（任一行 1–19 隐藏）。',
+    '到访次数=访问次数；进入工具=入口为编辑器/曲谱页或有工具事件；完成使用=进入且同次访问有效使用。',
   ),
   productDimensionEntry: metric(
-    '入口',
-    '按首次落地页面查看承接情况。',
-    '样本数=访问数；入口为编辑器/曲谱页或同次访问有工具事件算进入工具；进入且同次访问有效使用算完成（1–19 隐藏）。',
+    '产品入口类别',
+    '按产品统计记录的首次落地页面类别查看承接情况（首页 / 编辑器 / 曲谱直达 / 内容页）。',
+    '到访次数=访问次数；入口为编辑器/曲谱页或同次访问有工具事件算进入工具；进入且同次访问有效使用算完成使用。',
   ),
   productDimensionDevice: metric(
     '设备',
-    '按设备类型统计访问或任务。',
-    '按访问设备或任务所在访问设备分组计数（任一行 1–19 隐藏）。',
+    '站点访问与产品承接共用的设备维度，分类为移动端 / 桌面端 / 平板。',
+    '按共享 UA 分类统计站点访问与产品到访、进入工具、完成；站点列为实时近 7 日，产品列为结算 7 日窗口。',
   ),
   productTableTotal: metric(
-    '样本数',
+    '到访次数 / 样本数',
     '该行总量。',
     '到访表为访问次数，任务表为任务尝试次数。',
   ),
@@ -100,7 +100,7 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
     '入口为编辑器/曲谱页或有工具事件的访问次数。',
   ),
   productTableCompleted: metric(
-    '完成',
+    '完成使用 / 完成',
     '成功完成使用或任务的次数。',
     '到访表：进入工具且同次访问有效使用的访问数；任务表：成功终态尝试数。',
   ),
@@ -109,22 +109,22 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
   productTaskPlay: metric(
     '试听',
     '试听任务成功率。',
-    '30 分钟内首个成功/失败/取消为终态；成功 ÷ 尝试数（少于 20 隐藏）。',
+    '30 分钟内首个成功/失败/取消为终态；成功 ÷ 尝试数。',
   ),
   productTaskSave: metric(
     '写谱保存',
     '写谱保存任务成功率。',
-    '30 分钟内首个成功/失败/取消为终态；成功 ÷ 尝试数（少于 20 隐藏）。',
+    '30 分钟内首个成功/失败/取消为终态；成功 ÷ 尝试数。',
   ),
   productTaskRecognition: metric(
     '图片识谱',
     '图片识谱任务成功率。',
-    '30 分钟内首个终态；成功 ÷ 尝试数，结果导入另计（少于 20 隐藏）。',
+    '30 分钟内首个终态；成功 ÷ 尝试数，结果导入另计。',
   ),
   productTaskExport: metric(
     '导出',
     '导出任务成功率。',
-    '30 分钟内首个终态；成功 ÷ 尝试数，打印成功也算成功并另列（少于 20 隐藏）。',
+    '30 分钟内首个终态；成功 ÷ 尝试数，打印成功也算成功并另列。',
   ),
   productTaskFailed: metric(
     '失败',
@@ -154,19 +154,19 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
   productDimensionFailure: metric(
     '失败类别',
     '失败原因分布。',
-    '失败尝试按原因分组计数（任一行 1–19 隐藏）。',
+    '失败尝试按原因分组计数。',
   ),
   productDimensionDuration: metric(
     '出稿耗时',
     '识谱成功耗时分布。',
-    '成功的识谱尝试按耗时档位和 warm/cold 缓存分组（1–19 隐藏）。',
+    '成功的识谱尝试按耗时档位和 warm/cold 缓存分组。',
   ),
 
   // ===== 产品使用：功能、首次任务与回用 =====
   productFeatures: metric(
     '功能使用',
     '各功能的使用人数。',
-    '近 7 日各功能有效使用的去重浏览器数（少于 20 隐藏）。',
+    '近 7 日有效使用访客中使用该功能的去重浏览器数。',
   ),
   productFeatureCoverage: metric(
     '使用占比',
@@ -176,12 +176,12 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
   productFirstTask: metric(
     '首次完成的任务',
     '首次有效使用发生在哪个功能。',
-    '截止日前 12–6 天首次出现且 7 天内有效使用的浏览器，按首个功能分组（1–19 隐藏）。',
+    '截止日前 12–6 天首次出现且 7 天内有效使用的浏览器，按首个功能分组。',
   ),
   productRetentionWeeks: metric(
     '各周首次使用后的回用',
     '各周首次使用者在第 7–13 天的回用。',
-    '按首次使用周分组，第 7–13 天再次使用人数 ÷ 该周首次使用人数（少于 20 隐藏数值）。',
+    '按首次使用周分组，第 7–13 天再次使用人数 ÷ 该周首次使用人数。',
   ),
 
   // ===== 站点使用：累计指标 =====
@@ -191,19 +191,19 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
     '首次访问日期 ≤ 快照日的浏览器去重数。',
   ),
   siteUsed: metric(
-    '有效使用访客',
-    '累计有效使用过的浏览器数。',
-    '首次有效使用 ≤ 快照日的浏览器去重数；有效使用=主动成功播放或手动保存。',
+    '站点累计使用（起播/保存）',
+    '累计成功起播或手动保存过的浏览器数；站点口径不含识谱导入与导出。',
+    '首次有效使用（主动成功播放或手动保存）≤ 快照日的浏览器去重数。',
   ),
   siteUsedToday: metric(
-    '当日新增有效使用访客',
-    '当天首次有效使用的浏览器数。',
+    '当日新增站点使用',
+    '当天首次成功起播或手动保存的浏览器数。',
     '首次有效使用日期等于当日的浏览器数。',
   ),
   siteUsageRatio: metric(
-    '访问转使用率',
-    '累计访客中产生有效使用的比例。',
-    '有效使用访客 ÷ 累计访客；访客为 0 时隐藏。',
+    '站点访问转使用率',
+    '累计访客中成功起播或保存过的比例。',
+    '站点累计使用访客 ÷ 累计访客；访客为 0 时显示「—」。不含识谱导入与导出。',
   ),
   siteTrendCumulative: metric(
     '累计访客与有效使用',
@@ -245,12 +245,12 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
   siteBounceRate: metric(
     '跳出率',
     '只看 1 页就结束的访问占比。',
-    '仅 1 次页面浏览的访问数 ÷ 访问次数（少于 20 显示样本不足）。',
+    '仅 1 次页面浏览的访问数 ÷ 访问次数。',
   ),
   siteAverageDuration: metric(
     '平均停留时长',
     '每次访问的平均活跃时长。',
-    '每次访问首末事件时间差之和 ÷ 访问次数（少于 20 显示样本不足）。',
+    '每次访问首末事件时间差之和 ÷ 访问次数。',
   ),
   siteTrend: metric(
     '浏览与访问趋势',
@@ -263,9 +263,19 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
     '近 7 日 pageview 按页面类别计数；占比分母为总浏览量。',
   ),
   siteDimensionSources: metric(
-    '来源',
-    '各来源渠道的访问次数与占比。',
-    '近 7 日访问按来源分组计数；占比分母为总访问次数。',
+    '访问来源（每次访问）',
+    '每次访问按落地时来源归类的访问次数与占比。',
+    '近 7 日访问按本次访问来源分组计数；占比分母为总访问次数。',
+  ),
+  siteDimensionFirstSources: metric(
+    '新访客来源（首次）',
+    '按浏览器首次触达来源归类的访问次数与占比。',
+    '近 7 日访问按首次来源分组计数（旧记录归入未记录）；占比分母为总访问次数。',
+  ),
+  siteDimensionVersions: metric(
+    '站点版本',
+    '各站点版本的访问次数与占比。',
+    '近 7 日访问按站点版本分组计数（旧记录归入未记录）；占比分母为总访问次数。',
   ),
   siteDimensionUtmSources: metric(
     'UTM 来源',
@@ -310,32 +320,191 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
   siteVitals: metric(
     'Web Vitals',
     '性能指标 p75：约 75% 样本不超过该值。',
-    '近 7 日样本取 p75；少于 20 隐藏。',
+    '近 7 日样本取 p75。',
   ),
   siteVitalLCP: metric(
     'LCP',
     '最大内容绘制耗时，越小越好。',
-    '近 7 日 LCP 样本的 p75（毫秒，少于 20 隐藏）。',
+    '近 7 日 LCP 样本的 p75。',
   ),
   siteVitalINP: metric(
     'INP',
     '交互响应延迟，越小越好。',
-    '近 7 日 INP 样本的 p75（毫秒，少于 20 隐藏）。',
+    '近 7 日 INP 样本的 p75。',
   ),
   siteVitalCLS: metric(
     'CLS',
     '布局偏移分数，越小越好。',
-    '近 7 日 CLS 样本的 p75（无量纲，少于 20 隐藏）。',
+    '近 7 日 CLS 样本的 p75。',
   ),
   siteVitalFCP: metric(
     'FCP',
     '首次内容绘制耗时，越小越好。',
-    '近 7 日 FCP 样本的 p75（毫秒，少于 20 隐藏）。',
+    '近 7 日 FCP 样本的 p75。',
   ),
   siteVitalTTFB: metric(
     'TTFB',
     '首字节响应耗时，越小越好。',
-    '近 7 日 TTFB 样本的 p75（毫秒，少于 20 隐藏）。',
+    '近 7 日 TTFB 样本的 p75。',
+  ),
+
+  // ===== 产品使用：运营洞察（第一批） =====
+  productTrend: metric(
+    '近 90 个已结算日趋势',
+    '产品关键指标的滚动 7 日快照走势。',
+    '取最近 90 个结算日的每日快照，图中每 7 个点取一个；展示有效使用、回访、留存率与首次使用率。',
+  ),
+  productGrowthNew: metric(
+    '新增',
+    '当前周期首次有效使用的浏览器数。',
+    '当前 7 日窗口有效使用且首次有效使用落在当前窗口的浏览器去重数。',
+  ),
+  productGrowthRetained: metric(
+    '留存',
+    '上一周期与当前周期都有效使用的浏览器数。',
+    '当前与上一 7 日窗口均有有效使用的浏览器交集。',
+  ),
+  productGrowthResurrected: metric(
+    '复活',
+    '更早用过、上一周期不活跃、当前周期回来的浏览器数。',
+    '当前周期有效使用、上一周期未使用且首次有效使用早于当前周期的浏览器数。',
+  ),
+  productGrowthChurned: metric(
+    '流失',
+    '上一周期有效使用、当前周期未有效使用的浏览器数。',
+    '上一 7 日窗口有效使用但当前 7 日窗口无有效使用的浏览器数。',
+  ),
+  productGrowthQuickRatio: metric(
+    'Quick Ratio',
+    '新增与复活合计相对于流失的倍数。',
+    '（新增 + 复活）÷ 流失；流失为 0 时显示「—」。',
+  ),
+  productActivitySeven: metric(
+    '近 7 日活跃天数',
+    '近 7 日有效使用天数在浏览器间的分布。',
+    '按浏览器统计近 7 日有效使用天数（1–7 天）并分档计数。',
+  ),
+  productActivityTwentyEight: metric(
+    '近 28 日活跃天数',
+    '近 28 日有效使用天数在浏览器间的分布。',
+    '按浏览器统计近 28 日有效使用天数，按 1–3 / 4–7 / 8–14 / 15–21 / 22–28 天分档计数。',
+  ),
+  productCohorts: metric(
+    '留存队列',
+    '按首次有效使用所在自然周分组，观察后续各自然周回访。',
+    '首次有效使用自然周为队列周，展示后续第 1–8 个自然周内再次有效使用的浏览器数；次周留存率取最新成熟队列 W1。',
+  ),
+  productFirstValue: metric(
+    '首次价值时长',
+    '首次观测到首次有效使用的时间分布。',
+    '取首次观测在截止日前 12–6 天的浏览器，按首次有效使用距首次观测的时长分为 <1 小时 / 1–24 小时 / 1–7 天 / ≥7 天 / 未转化。',
+  ),
+  productDimensionFirstSource: metric(
+    '首次触达来源',
+    '按浏览器首次触达来源查看到访承接（产品结算窗口）。',
+    '按 visit 的 first_source 分组（旧记录归入未知）；样本数=访问数，进入工具与完成口径同到访漏斗；与站点统计的实时窗口不直接可比。',
+  ),
+  productFeatureUsage: metric(
+    '辅助功能采用',
+    '移调、循环、变速等辅助功能的使用人数与覆盖率。',
+    '近 7 日有效使用访客中使用该辅助功能的去重浏览器数 ÷ 近 7 日有效使用访客。',
+  ),
+  productPracticeActive: metric(
+    '近 7 日练习浏览器',
+    '近 7 日有练习摘要的浏览器数。',
+    '近 7 日存在 practice 每日摘要事件的浏览器去重数。',
+  ),
+  productPracticeDays: metric(
+    '练习天数',
+    '近 7 日或近 28 日有练习摘要的天数分布。',
+    '按浏览器统计 practice 事件覆盖的本地自然日天数，再按分档计数。',
+  ),
+  productPracticeStreaks: metric(
+    '最长连续练习',
+    '近 28 天每个练习浏览器的最长连续练习天数分布。',
+    '在近 28 天内按本地自然日计算最长连续练习天数，按 1 / 2–3 / 4–6 / 7–13 / 14+ 天分档。',
+  ),
+  productPracticeMinutes: metric(
+    '练习时长',
+    '近 7 日练习摘要时长档的分布。',
+    '按 practice 摘要事件的每日总时长分档计数（<5 / 5–15 / 15–30 / 30–60 / ≥60 分钟）。',
+  ),
+  productDimensionVersion: metric(
+    '版本',
+    '按站点版本查看产品结算窗口内的访问承接。',
+    '近 7 日产品结算窗口访问按 version 分组统计样本数、进入工具与完成；与站点统计近 7 日实时窗口不直接可比。',
+  ),
+  productTaskShare: metric(
+    '分享',
+    '分享任务成功率。',
+    '30 分钟内首个成功/失败/取消为终态；成功 ÷ 尝试数；分享不计入有效使用。',
+  ),
+
+  // ===== 社区练习：账号洞察 =====
+  communityWeeklyActive: metric(
+    '周活跃练习账号',
+    '自然周内有公开练习记录的社区账号去重数。',
+    '按 practice_date 所在自然周（周一至周日）去重 user_id；跨日跨设备只计一次。',
+  ),
+  communityWeeklyNew: metric(
+    '周新增练习账号',
+    '该周首次公开练习的账号数。',
+    '首次公开练习日期落在该周的账号数。',
+  ),
+  communityWeeklyReturning: metric(
+    '周回访练习账号',
+    '该周活跃且此前已练习过的账号数。',
+    '该周活跃且首次练习日期早于该周起始日的账号数。',
+  ),
+  communityTrendActive: metric(
+    '周活跃练习账号趋势',
+    '最近 12 个自然周的活跃练习账号数。',
+    '按自然周统计活跃练习账号去重数。',
+  ),
+  communityActivityDays: metric(
+    '上周练习天数分布',
+    '上周每个活跃账号练习天数（1–7 天）的分布。',
+    '取最近一个完整自然周，按账号统计练习天数并分档。',
+  ),
+  communityStreaks: metric(
+    '近 28 天连续练习天数',
+    '近 28 天每个练习账号最长连续练习天数的分布。',
+    '按 practice_date 计算最长连续天数，按 1 / 2–3 / 4–6 / 7–13 / 14+ 天分档。',
+  ),
+  communityCohorts: metric(
+    '练习留存队列',
+    '按首次公开练习所在自然周分组，观察后续各周仍练习的账号比例。',
+    '首次练习周为队列周，展示后续第 1–8 周至少练习一次的账号数，未满观察期显示未到期。',
+  ),
+  communitySupplyNewScores: metric(
+    '周新增曲谱',
+    '该周新发布的公开社区曲谱数。',
+    '按 community_scores 创建日期落在该自然周且未隐藏的曲谱去重数。',
+  ),
+  communitySupplyActiveCreators: metric(
+    '周活跃创作者',
+    '该周有新发布或更新的社区曲谱的账号数。',
+    '该周创建或更新过公开曲谱的 owner 去重数。',
+  ),
+  communitySupplyNewCreators: metric(
+    '周新增创作者',
+    '该周首次发布公开曲谱的账号数。',
+    '首次发布周落在该周的 owner 数。',
+  ),
+  communitySupplyPracticedScores: metric(
+    '周被练习曲谱',
+    '该周被公开练习记录的曲谱数。',
+    '该周练习事件关联到未隐藏社区曲谱的 score_id 去重数。',
+  ),
+  communitySupplyTotalScores: metric(
+    '公开曲谱累计',
+    '截至该周末未隐藏的公开社区曲谱数。',
+    '创建日期不晚于该周末且未隐藏的社区曲谱数。',
+  ),
+  communityCreatorCohorts: metric(
+    '创作者留存队列',
+    '按首次发布周分组，观察后续各周再次发布曲谱的创作者数。',
+    '首次发布周为队列周，展示后续第 1–8 周再次创建曲谱的 owner 去重数。',
   ),
 
   // ===== 社区练习 =====
@@ -365,9 +534,9 @@ export const dashboardMetricInfo: Readonly<Record<string, DashboardMetricInfo>> 
     '各日记录时长相加；缺失不计。',
   ),
   communityTrendPractice: metric(
-    '各周期练习遍数趋势',
-    '各周/月练习遍数趋势。',
-    '最近最多 12 个周期（月报含当前截止月）的练习遍数之和。',
+    '各周/月练习趋势与练习天数',
+    '最近最多 12 个周期的练习遍数、有记录天数与多人练习天数，双轴折线展示。',
+    '左轴为练习遍数之和；右轴为有记录天数及 ≥2 账号练习天数。月报含当前截止月。',
   ),
   communityTrendDays: metric(
     '各周期练习天数',

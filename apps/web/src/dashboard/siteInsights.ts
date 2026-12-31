@@ -30,6 +30,8 @@ export interface SiteUsageInsights {
     readonly averageDurationSeconds: number | null;
     readonly pages: readonly SiteInsightRow[] | null;
     readonly sources: readonly SiteInsightRow[] | null;
+    readonly firstSources: readonly SiteInsightRow[] | null;
+    readonly versions: readonly SiteInsightRow[] | null;
     readonly utmSources: readonly SiteInsightRow[] | null;
     readonly utmMediums: readonly SiteInsightRow[] | null;
     readonly utmCampaigns: readonly SiteInsightRow[] | null;
@@ -45,9 +47,10 @@ export interface SiteUsageInsights {
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 const ROW_FIELDS = [
-  'pages', 'sources', 'utmSources', 'utmMediums', 'utmCampaigns',
+  'pages', 'sources', 'firstSources', 'versions', 'utmSources', 'utmMediums', 'utmCampaigns',
   'devices', 'browsers', 'os', 'screens', 'languages',
 ] as const;
+const OPTIONAL_ROW_FIELDS = new Set<string>(['firstSources', 'versions']);
 
 function nonNegativeInteger(value: unknown, field: string): number {
   if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value;
@@ -149,7 +152,9 @@ export function normalizeSiteUsageInsights(data: unknown): SiteUsageInsights {
   }
   const rows: Partial<Record<(typeof ROW_FIELDS)[number], readonly SiteInsightRow[] | null>> = {};
   for (const field of ROW_FIELDS) {
-    rows[field] = parseRows(summaryInput[field], `summary.${field}`);
+    rows[field] = OPTIONAL_ROW_FIELDS.has(field) && summaryInput[field] === undefined
+      ? []
+      : parseRows(summaryInput[field], `summary.${field}`);
   }
   const shortfalls: Record<string, number> = {};
   const shortfallsRaw = summaryInput.shortfalls;
@@ -180,6 +185,8 @@ export function normalizeSiteUsageInsights(data: unknown): SiteUsageInsights {
       ),
       pages: rows.pages ?? null,
       sources: rows.sources ?? null,
+      firstSources: rows.firstSources ?? null,
+      versions: rows.versions ?? null,
       utmSources: rows.utmSources ?? null,
       utmMediums: rows.utmMediums ?? null,
       utmCampaigns: rows.utmCampaigns ?? null,

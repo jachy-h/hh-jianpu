@@ -113,6 +113,8 @@ describe('默认开启的站点访问明细统计', () => {
       device: 'desktop',
       screen: 'gt1024',
       language: 'zh',
+      first_source: 'search',
+      version: expect.stringMatching(/^v\d+\.\d+\.\d+$/),
       utm_source: 'newsletter',
       utm_medium: 'email',
       utm_campaign: 'launch',
@@ -154,5 +156,25 @@ describe('默认开启的站点访问明细统计', () => {
     const queue = JSON.parse(storage.getItem('hh-jianpu:site-analytics:queue') ?? '[]');
     expect(queue.map((event: { kind: string }) => event.kind)).toEqual(['visit', 'pageview', 'visit', 'pageview']);
     expect(queue[0].visit).not.toBe(queue[2].visit);
+  });
+
+  it('首次触达来源持久化，后续新会话仍使用第一次来源', async () => {
+    const first = await import('../services/siteAnalytics');
+    first.recordSitePageView('/');
+    const firstVisit = JSON.parse(storage.getItem('hh-jianpu:site-analytics:queue') ?? '[]')[0];
+    expect(firstVisit).toMatchObject({ source: 'search', first_source: 'search' });
+
+    vi.resetModules();
+    storage.removeItem('hh-jianpu:site-analytics:queue');
+    session = new TestStorage();
+    vi.stubGlobal('sessionStorage', session);
+    vi.stubGlobal('document', { referrer: 'https://example.com/article' });
+    vi.stubGlobal('location', { origin, pathname: '/', search: '' });
+    vi.stubGlobal('window', { location: { origin, pathname: '/', search: '' }, setTimeout, clearTimeout });
+    const second = await import('../services/siteAnalytics');
+    second.recordSitePageView('/help');
+    const events = JSON.parse(storage.getItem('hh-jianpu:site-analytics:queue') ?? '[]');
+    const secondVisit = events.find((event: { kind: string }) => event.kind === 'visit');
+    expect(secondVisit).toMatchObject({ source: 'external', first_source: 'search' });
   });
 });

@@ -12,7 +12,6 @@ import {
   getDashboardMetricInfo,
   type DashboardMetricInfo,
 } from './dashboardMetricInfo.js';
-import { formatSampleShortfall } from './dashboardShortfall.js';
 import {
   placeMetricTooltip,
   type MetricTooltipPosition,
@@ -23,19 +22,16 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 function MetricTooltipContent({
   id,
   info,
-  shortfall,
   sampleText,
   tooltipRef,
   position,
 }: {
   readonly id: string;
   readonly info: DashboardMetricInfo;
-  readonly shortfall?: number | null;
   readonly sampleText?: string;
   readonly tooltipRef: React.RefObject<HTMLDivElement>;
   readonly position: MetricTooltipPosition & { readonly ready: boolean };
 }) {
-  const shortfallText = formatSampleShortfall(shortfall);
   return (
     <div
       id={id}
@@ -65,19 +61,12 @@ function MetricTooltipContent({
           <span>{sampleText}</span>
         </div>
       )}
-      {shortfallText && (
-        <div className="comic-metric-tooltip-section comic-metric-tooltip-shortfall">
-          <b>样本缺口</b>
-          <span>{shortfallText}</span>
-        </div>
-      )}
     </div>
   );
 }
 
 function useMetricTooltip<T extends HTMLElement>(
   metric: string,
-  shortfall?: number | null,
   sampleText?: string,
 ) {
   const info = getDashboardMetricInfo(metric);
@@ -202,7 +191,6 @@ function useMetricTooltip<T extends HTMLElement>(
       <MetricTooltipContent
         id={tooltipId}
         info={info}
-        shortfall={shortfall}
         sampleText={sampleText}
         tooltipRef={tooltipRef}
         position={position}
@@ -234,12 +222,11 @@ export const MetricHelp: React.FC<{
   readonly metric: string;
   readonly children: React.ReactNode;
   readonly className?: string;
-  readonly shortfall?: number | null;
   readonly sampleText?: string;
-}> = ({ metric, children, className, shortfall, sampleText }) => {
+}> = ({ metric, children, className, sampleText }) => {
   const { info, open, tooltipId, triggerRef, tooltip, handlers } = useMetricTooltip<
     HTMLButtonElement
-  >(metric, shortfall, sampleText);
+  >(metric, sampleText);
   const classes = ['comic-metric-help', className].filter(Boolean).join(' ');
   return (
     <>
@@ -248,7 +235,6 @@ export const MetricHelp: React.FC<{
         ref={triggerRef}
         className={classes}
         data-metric-help={metric}
-        data-metric-shortfall={formatSampleShortfall(shortfall) ? shortfall : undefined}
         data-metric-sample={sampleText}
         data-metric-open={open ? 'true' : undefined}
         aria-label={info ? `${info.label}：查看解释与计算方式` : undefined}
@@ -268,12 +254,11 @@ export const MetricCard: React.FC<{
   readonly metric: string;
   readonly className?: string;
   readonly children: React.ReactNode;
-  readonly shortfall?: number | null;
   readonly sampleText?: string;
-}> = ({ metric, className, children, shortfall, sampleText }) => {
+}> = ({ metric, className, children, sampleText }) => {
   const { info, open, tooltipId, triggerRef, tooltip, handlers } = useMetricTooltip<
     HTMLDivElement
-  >(metric, shortfall, sampleText);
+  >(metric, sampleText);
   const classes = ['comic-metric-card', className].filter(Boolean).join(' ');
   return (
     <>
@@ -281,7 +266,6 @@ export const MetricCard: React.FC<{
         ref={triggerRef}
         className={classes}
         data-metric-help={metric}
-        data-metric-shortfall={formatSampleShortfall(shortfall) ? shortfall : undefined}
         data-metric-sample={sampleText}
         data-metric-open={open ? 'true' : undefined}
         role="group"

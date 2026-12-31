@@ -6,6 +6,11 @@
 
 export const dashboardText = {
   title: '开发者看板',
+  overviewHeading: '总览',
+  overviewSubtitle: '跨数据域核心指标 · 各卡片标注数据源与窗口',
+  overviewSiteUse: '站点累计使用（起播/保存）',
+  overviewProductUse: '近 7 日有效使用',
+  overviewCommunityUse: '本周活跃练习账号',
   kicker: 'Supabase 公开统计',
   subtitle: '站点使用与社区练习数据概览',
   onlineLoading: '加载中',
@@ -27,9 +32,9 @@ export const dashboardText = {
     `区间 ${start} 至 ${end} · 达成 ${achieved}`
   ),
   visitedBrowsers: '累计访客',
-  usedBrowsers: '有效使用访客',
-  usedToday: '当日新增有效使用访客',
-  usageRatio: '访问转使用率',
+  usedBrowsers: '站点累计使用（起播/保存）',
+  usedToday: '当日新增站点使用',
+  usageRatio: '站点访问转使用率',
   browserDedupNote: '以上指标按浏览器去重，同一浏览器只计一次。',
   ratioHidden: '访客为 0，不显示转换率',
   historyEmpty: '',
@@ -48,12 +53,12 @@ export const dashboardText = {
   trendDailyHint: '近 14 天',
   trendDailyAriaLabel: (summary: string) => `每日新增访客与有效使用柱状图：${summary}`,
   legendVisited: '累计访客',
-  legendUsed: '有效使用',
+  legendUsed: '站点使用',
   dailyVisited: '新增访客',
   dailyUsed: '新增有效使用',
   tooltipVisited: (count: number) => `累计访客 ${count} 个`,
-  tooltipUsed: (count: number) => `有效使用访客 ${count} 个`,
-  tooltipRatio: (value: string) => `访问转使用率 ${value}`,
+  tooltipUsed: (count: number) => `站点使用 ${count} 个`,
+  tooltipRatio: (value: string) => `站点访问转使用率 ${value}`,
   tooltipDailyVisits: (count: number) => `新增访客 ${count} 个`,
   tooltipDailyUses: (count: number) => `新增有效使用 ${count} 个`,
   tooltipPractice: (count: number) => `练习 ${count} 遍`,
@@ -80,10 +85,13 @@ export const dashboardText = {
   noCompletePeriod: '该范围内暂无完整周或月。',
   latestRecorded: '最近记录：',
   jumpLatest: '回看',
-  trendWeek: '各周练习趋势',
-  trendMonth: '各月练习趋势',
+  trendWeek: '各周练习趋势与练习天数',
+  trendMonth: '各月练习趋势与练习天数',
   trendEmpty: '暂无完整周期趋势。',
-  trendAriaLabel: '社区练习遍数趋势条形图',
+  trendAriaLabel: '社区练习遍数与练习天数双轴折线图',
+  trendPracticeLegend: '练习遍数',
+  trendPracticeAxis: '遍',
+  trendDaysAxis: '天',
   trendBarAriaLabel: (range: string, days: number, count: number) => `${range}：${days} 天有记录，共 ${count} 遍`,
   trendValue: (count: number) => `${count} 遍`,
   trendCaption: (count: number) => `近 ${count} 个周期`,
@@ -108,12 +116,35 @@ export interface DashboardTocItem {
   readonly id: string;
   readonly label: string;
   readonly requiresOnlineConfig?: boolean;
+  /** 一级区域标题或二级锚点。 */
+  readonly level?: 1 | 2;
+  /** 二级锚点所属一级区域 id。 */
+  readonly parentId?: string;
 }
 
 export const dashboardTocItems: readonly DashboardTocItem[] = [
-  { id: 'developer-site-heading', label: '站点使用' },
-  { id: 'product-analytics-heading', label: '产品使用', requiresOnlineConfig: true },
-  { id: 'developer-community-heading', label: '社区练习' },
+  { id: 'developer-overview-heading', label: '总览', level: 1, requiresOnlineConfig: true },
+  { id: 'developer-site-heading', label: '站点使用', level: 1 },
+  { id: 'site-trends', label: '累计与每日趋势', level: 2, parentId: 'developer-site-heading', requiresOnlineConfig: true },
+  { id: 'site-traffic', label: '近 7 日访问概览', level: 2, parentId: 'developer-site-heading', requiresOnlineConfig: true },
+  { id: 'site-breakdowns', label: '更多访问构成', level: 2, parentId: 'developer-site-heading', requiresOnlineConfig: true },
+  { id: 'site-vitals', label: 'Web Vitals', level: 2, parentId: 'developer-site-heading', requiresOnlineConfig: true },
+  { id: 'product-analytics-heading', label: '产品使用', level: 1, requiresOnlineConfig: true },
+  { id: 'product-overview', label: '概览指标', level: 2, parentId: 'product-analytics-heading', requiresOnlineConfig: true },
+  { id: 'product-trend', label: '90 天趋势', level: 2, parentId: 'product-analytics-heading', requiresOnlineConfig: true },
+  { id: 'product-acquisition', label: '到访与承接', level: 2, parentId: 'product-analytics-heading', requiresOnlineConfig: true },
+  { id: 'product-tasks', label: '任务漏斗', level: 2, parentId: 'product-analytics-heading', requiresOnlineConfig: true },
+  { id: 'product-reuse', label: '核心任务覆盖与辅助功能', level: 2, parentId: 'product-analytics-heading', requiresOnlineConfig: true },
+  { id: 'product-retention', label: '增长与留存', level: 2, parentId: 'product-analytics-heading', requiresOnlineConfig: true },
+  { id: 'product-practice', label: '练习（本地浏览器）', level: 2, parentId: 'product-analytics-heading', requiresOnlineConfig: true },
+  { id: 'developer-community-heading', label: '社区练习', level: 1 },
+  { id: 'community-report', label: '周期报告', level: 2, parentId: 'developer-community-heading', requiresOnlineConfig: true },
+  { id: 'community-trends', label: '练习趋势', level: 2, parentId: 'developer-community-heading', requiresOnlineConfig: true },
+  { id: 'community-milestones', label: '里程碑', level: 2, parentId: 'developer-community-heading', requiresOnlineConfig: true },
+  { id: 'community-accounts', label: '社区账号', level: 2, parentId: 'developer-community-heading', requiresOnlineConfig: true },
+  { id: 'community-practice-retention', label: '练习分布与留存', level: 2, parentId: 'developer-community-heading', requiresOnlineConfig: true },
+  { id: 'community-supply', label: '社区供给', level: 2, parentId: 'developer-community-heading', requiresOnlineConfig: true },
+  { id: 'community-supply-detail', label: '供给趋势与创作者留存', level: 2, parentId: 'developer-community-heading', requiresOnlineConfig: true },
 ];
 
 export function getDashboardTocItems(hasOnlineConfig: boolean): readonly DashboardTocItem[] {

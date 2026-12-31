@@ -11,6 +11,11 @@ import { addDays, formatDateKey, startOfWeekMonday } from '../practiceReport/dat
 import { normalizeSiteUsageSnapshot, ReportValidationError, sortSiteUsageSnapshots, type SiteUsageSnapshot } from '../practiceReport/siteUsage.js';
 import { PRACTICE_CALENDAR_WEEK_COUNT } from '../services/practiceCalendar';
 import { normalizeSiteUsageInsights, type SiteUsageInsights } from './siteInsights.js';
+import {
+  normalizeCommunityPracticeInsights,
+  PUBLIC_COMMUNITY_PRACTICE_INSIGHTS_RPC,
+  type CommunityPracticeInsights,
+} from './communityInsights.js';
 
 export const ONLINE_STATS_TIMEOUT_MS = 15_000;
 export const DASHBOARD_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
@@ -27,6 +32,7 @@ export interface OnlineDashboardData {
   readonly siteSnapshots: readonly SiteUsageSnapshot[];
   readonly siteInsights?: SiteUsageInsights;
   readonly community: CommunityPracticeExportFile;
+  readonly communityInsights?: CommunityPracticeInsights;
   readonly fetchedAt: string;
 }
 
@@ -155,15 +161,17 @@ export async function fetchOnlineDashboardData(
   const now = options.now ?? new Date();
   const fetcher = options.fetcher ?? fetch;
   const signal = combineAbortSignals(options.signal, ONLINE_STATS_TIMEOUT_MS);
-  const [siteRaw, insightsRaw, communityRaw] = await Promise.all([
+  const [siteRaw, insightsRaw, communityRaw, communityInsightsRaw] = await Promise.all([
     fetchPublicRpc(config, PUBLIC_SITE_USAGE_HISTORY_RPC, signal, fetcher),
     fetchPublicRpc(config, PUBLIC_SITE_USAGE_INSIGHTS_RPC, signal, fetcher),
     fetchPublicRpc(config, PUBLIC_COMMUNITY_CALENDAR_RPC, signal, fetcher),
+    fetchPublicRpc(config, PUBLIC_COMMUNITY_PRACTICE_INSIGHTS_RPC, signal, fetcher),
   ]);
   return {
     siteSnapshots: validateOnlineSiteUsageHistory(siteRaw),
     siteInsights: normalizeSiteUsageInsights(insightsRaw),
     community: createOnlineCommunitySnapshot(communityRaw, now),
+    communityInsights: normalizeCommunityPracticeInsights(communityInsightsRaw),
     fetchedAt: now.toISOString(),
   };
 }

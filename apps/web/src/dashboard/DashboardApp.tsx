@@ -41,12 +41,17 @@ import {
   type OnlineStatsConfig,
 } from './onlineStats.js';
 import { dashboardText as copy, getDashboardTocItems } from './dashboardConfig.js';
-import { ComicBarChart, ComicHorizontalBarChart, ComicLineChart } from './DashboardCharts.js';
+import { ComicBarChart, ComicLineChart } from './DashboardCharts.js';
 import { MetricCard, MetricHelp } from './MetricHelp.js';
+import { EChart } from './EChart.js';
+import { axisLabel, axisLine, chartColors, darkTooltip, splitLine } from './dashboardChartTheme.js';
 import { DashboardToc } from './DashboardToc.js';
 import { ProductAnalyticsSection } from './ProductAnalyticsSection.js';
 import { SiteTrafficInsights } from './SiteTrafficInsights.js';
+import { CommunityInsights } from './CommunityAccountInsights.js';
 import type { SiteUsageInsights } from './siteInsights.js';
+import type { CommunityPracticeInsights } from './communityInsights.js';
+import type { ProductAnalyticsReport } from './productAnalyticsReport.js';
 import {
   buildDailyUsageSeries,
   buildSiteChartPoints,
@@ -98,7 +103,7 @@ const SiteUsageSection: React.FC<{
 }) => {
   if (snapshots.length === 0) {
     return (
-      <section aria-labelledby="developer-site-heading" className="comic-panel comic-panel--compact">
+      <section aria-labelledby="developer-site-heading" className="comic-panel comic-panel--compact comic-panel--site">
         <div className="comic-panel-head">
           <h2 id="developer-site-heading" className="comic-panel-title">{copy.siteHeading}</h2>
           <span className="comic-tag">{copy.siteEmptyTitle}</span>
@@ -140,7 +145,7 @@ const SiteUsageSection: React.FC<{
     : null;
 
   return (
-    <section aria-labelledby="developer-site-heading" className="comic-panel">
+    <section aria-labelledby="developer-site-heading" className="comic-panel comic-panel--site">
       <div className="comic-panel-head comic-panel-head--meta">
         <h2 id="developer-site-heading" className="comic-panel-title">{copy.siteHeading}</h2>
         {latestChangeText && (
@@ -196,7 +201,7 @@ const SiteUsageSection: React.FC<{
         <p className="comic-hint">{copy.ratioHidden}</p>
       )}
 
-      <div className="comic-charts-grid">
+      <div id="site-trends" className="comic-charts-grid">
         <div className="comic-chart-block">
           <div className="comic-subhead">
             <h3><MetricHelp metric="siteTrendCumulative">{copy.trendCumulativeTitle}</MetricHelp></h3>
@@ -275,7 +280,10 @@ const DailyList: React.FC<DailyListProps> = ({ report, reference }) => (
   </ul>
 );
 
-const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFile }> = ({ snapshot }) => {
+const CommunitySection: React.FC<{
+  readonly snapshot: CommunityPracticeExportFile;
+  readonly insights?: CommunityPracticeInsights | null;
+}> = ({ snapshot, insights }) => {
   const [kind, setKind] = useState<PracticePeriodKind>('week');
   const [selectedStartKey, setSelectedStartKey] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -363,38 +371,90 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
     const range = formatPeriodRange(period, reference.getFullYear());
     return { period, summary, range };
   }), [days, reference, trendPeriods]);
-  const trendItems = useMemo(() => trendSummaries.map(({ period, summary, range }) => ({
-    key: period.startKey,
-    label: formatPeriodChartLabel(period, reference.getFullYear()),
-    valueLabel: copy.trendValue(summary.practiceCount),
-    values: [{ value: summary.practiceCount, tone: 'ink' as const }],
-    ariaLabel: copy.trendBarAriaLabel(range, summary.recordedDays, summary.practiceCount),
+  const trendOption = useMemo(() => ({
+    color: [chartColors.mint, chartColors.cyan, chartColors.violet],
     tooltip: {
-      title: range,
-      lines: [
-        copy.tooltipPractice(summary.practiceCount),
-        copy.tooltipRecordedDays(summary.recordedDays),
-        copy.tooltipMultiDays(summary.multiParticipantDays),
-      ],
+      ...darkTooltip,
+      trigger: 'axis',
+      formatter: (params: unknown) => {
+        const list = Array.isArray(params) ? params as { dataIndex?: number }[] : [];
+        const index = typeof list[0]?.dataIndex === 'number' ? list[0].dataIndex : 0;
+        const item = trendSummaries[index];
+        if (!item) return '';
+        const { summary, range } = item;
+        return [
+          `<strong>${range}</strong>`,
+          `${copy.tooltipPractice(summary.practiceCount)}`,
+          `${copy.tooltipRecordedDays(summary.recordedDays)}`,
+          `${copy.tooltipMultiDays(summary.multiParticipantDays)}`,
+        ].join('<br/>');
+      },
     },
-  })), [reference, trendSummaries]);
-  const trendDayItems = useMemo(() => trendSummaries.map(({ period, summary, range }) => ({
-    key: period.startKey,
-    label: formatPeriodChartLabel(period, reference.getFullYear()),
-    valueLabel: copy.trendDaysValue(summary.recordedDays),
-    values: [
-      { value: summary.recordedDays, tone: 'ink' as const },
-      { value: summary.multiParticipantDays, tone: 'gold' as const },
+    legend: {
+      top: 0,
+      right: 0,
+      itemWidth: 10,
+      itemHeight: 6,
+      textStyle: { color: chartColors.textSoft, fontSize: 11 },
+      data: [copy.trendPracticeLegend, copy.legendRecordedDays, copy.legendMultiDays],
+    },
+    grid: { left: 40, right: 40, top: 30, bottom: 24 },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: trendSummaries.map(({ period }) => formatPeriodChartLabel(period, reference.getFullYear())),
+      axisLabel,
+      axisLine,
+      axisTick: { show: false },
+    },
+    yAxis: [
+      {
+        type: 'value',
+        name: copy.trendPracticeAxis,
+        minInterval: 1,
+        nameTextStyle: { color: chartColors.textSoft, fontSize: 10 },
+        axisLabel,
+        splitLine,
+      },
+      {
+        type: 'value',
+        name: copy.trendDaysAxis,
+        minInterval: 1,
+        nameTextStyle: { color: chartColors.textSoft, fontSize: 10 },
+        axisLabel,
+        splitLine: { show: false },
+      },
     ],
-    ariaLabel: copy.trendDaysBarAriaLabel(range, summary.recordedDays, summary.multiParticipantDays),
-    tooltip: {
-      title: range,
-      lines: [
-        copy.tooltipRecordedDays(summary.recordedDays),
-        copy.tooltipMultiDays(summary.multiParticipantDays),
-      ],
-    },
-  })), [reference, trendSummaries]);
+    series: [
+      {
+        name: copy.trendPracticeLegend,
+        type: 'line',
+        yAxisIndex: 0,
+        smooth: true,
+        symbolSize: 5,
+        lineStyle: { width: 2 },
+        data: trendSummaries.map(({ summary }) => summary.practiceCount),
+      },
+      {
+        name: copy.legendRecordedDays,
+        type: 'line',
+        yAxisIndex: 1,
+        smooth: true,
+        symbolSize: 5,
+        lineStyle: { width: 2, type: 'dashed' },
+        data: trendSummaries.map(({ summary }) => summary.recordedDays),
+      },
+      {
+        name: copy.legendMultiDays,
+        type: 'line',
+        yAxisIndex: 1,
+        smooth: true,
+        symbolSize: 4,
+        lineStyle: { width: 2, type: 'dotted' },
+        data: trendSummaries.map(({ summary }) => summary.multiParticipantDays),
+      },
+    ],
+  }), [reference, trendSummaries]);
   const reportDailyItems = useMemo(() => {
     if (!report) return [];
     return report.days.map((day) => {
@@ -439,7 +499,7 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
   }, []);
 
   return (
-    <section aria-labelledby="developer-community-heading" className="comic-panel">
+    <section aria-labelledby="developer-community-heading" className="comic-panel comic-panel--community">
       <div className="comic-panel-head comic-panel-head--meta">
         <h2 id="developer-community-heading" className="comic-panel-title">{copy.communityHeading}</h2>
         <p className="comic-panel-meta">
@@ -495,7 +555,7 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
       </div>
 
       {report && selectedPeriod ? (
-        <div className="comic-report">
+        <div id="community-report" className="comic-report">
           <p className="comic-report-summary">{report.summaryText}</p>
           <div className="comic-report-subline">
             <span>{report.subline}</span>
@@ -567,7 +627,7 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
         <p className="comic-copy">{copy.noCompletePeriod}</p>
       )}
 
-      <div className="comic-charts-grid">
+      <div id="community-trends" className="comic-charts-grid">
         <div className="comic-chart-block">
           <div className="comic-subhead">
             <h3>
@@ -575,79 +635,111 @@ const CommunitySection: React.FC<{ readonly snapshot: CommunityPracticeExportFil
                 {kind === 'week' ? copy.trendWeek : copy.trendMonth}
               </MetricHelp>
             </h3>
-            {trendItems.length > 0 && (
-              <span>{copy.trendPeak(Math.max(...trendItems.map(item => item.values[0]?.value ?? 0)))}</span>
+            {trendSummaries.length > 0 && (
+              <span>{copy.trendPeak(Math.max(...trendSummaries.map(({ summary }) => summary.practiceCount)))}</span>
             )}
           </div>
-          {trendItems.length === 0 ? (
+          {trendSummaries.length === 0 ? (
             <p className="comic-copy">{copy.trendEmpty}</p>
           ) : (
             <>
-              <ComicHorizontalBarChart
-                items={trendItems}
+              <EChart
+                option={trendOption}
+                height={220}
                 ariaLabel={copy.trendAriaLabel}
-                selectedKey={selectedPeriod?.startKey}
-                onSelect={handleSelectPeriod}
+                onSelectIndex={(index) => {
+                  const item = trendSummaries[index];
+                  if (item) handleSelectPeriod(item.period.startKey);
+                }}
+                fallback={trendSummaries.map(({ period, summary, range }) => (
+                  `${formatPeriodChartLabel(period, reference.getFullYear())}（${range}）：${copy.tooltipPractice(summary.practiceCount)}，${copy.tooltipRecordedDays(summary.recordedDays)}，${copy.tooltipMultiDays(summary.multiParticipantDays)}`
+                )).join('；')}
               />
               <div className="comic-chart-caption">
-                <span>{copy.trendCaption(trendItems.length)}</span>
+                <span>{copy.trendCaption(trendSummaries.length)}</span>
               </div>
             </>
           )}
         </div>
+      </div>
 
-        <div className="comic-chart-block">
-          <div className="comic-subhead">
-            <h3><MetricHelp metric="communityTrendDays">{copy.trendDaysTitle}</MetricHelp></h3>
-          </div>
-          {trendDayItems.length === 0 ? (
-            <p className="comic-copy">{copy.trendEmpty}</p>
+      <details open id="community-milestones" className="comic-disclosure">
+        <summary>
+          <MetricHelp metric="communityMilestones">{copy.milestoneHeading}</MetricHelp>
+          {milestones.length > 0 && <span className="comic-disclosure-count">{milestones.length}</span>}
+        </summary>
+        <div className="comic-disclosure-body comic-milestones">
+          {milestones.length === 0 ? (
+            <p className="comic-copy">{copy.milestoneEmpty}</p>
           ) : (
-            <>
-              <ComicHorizontalBarChart
-                items={trendDayItems}
-                ariaLabel={copy.trendDaysAriaLabel}
-                selectedKey={selectedPeriod?.startKey}
-                onSelect={handleSelectPeriod}
-              />
-              <div className="comic-chart-caption">
-                <span className="comic-chart-legend">
-                  <span><i className="comic-legend-mark comic-legend-mark--visited" /><MetricHelp metric="communityRecordedDays">{copy.legendRecordedDays}</MetricHelp></span>
-                  <span><i className="comic-legend-mark comic-legend-mark--used" /><MetricHelp metric="communityMultiDays">{copy.legendMultiDays}</MetricHelp></span>
-                </span>
-              </div>
-            </>
+            <ul className="comic-milestone-list">
+              {milestones.map(milestone => (
+                <li key={milestone.id} className="comic-milestone">
+                  <p>
+                    <MetricHelp metric={milestoneMetricKey(milestone.id)}>
+                      {milestone.text}
+                    </MetricHelp>
+                  </p>
+                  <span>
+                    {copy.milestoneRange(
+                      milestone.rangeStart,
+                      milestone.rangeEnd,
+                      milestone.achievedDate,
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
-      </div>
+      </details>
 
-      <div className="comic-milestones">
-        <div className="comic-subhead">
-          <h3><MetricHelp metric="communityMilestones">{copy.milestoneHeading}</MetricHelp></h3>
-        </div>
-        {milestones.length === 0 ? (
-          <p className="comic-copy">{copy.milestoneEmpty}</p>
-        ) : (
-          <ul className="comic-milestone-list">
-            {milestones.map(milestone => (
-              <li key={milestone.id} className="comic-milestone">
-                <p>
-                  <MetricHelp metric={milestoneMetricKey(milestone.id)}>
-                    {milestone.text}
-                  </MetricHelp>
-                </p>
-                <span>
-                  {copy.milestoneRange(
-                    milestone.rangeStart,
-                    milestone.rangeEnd,
-                    milestone.achievedDate,
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+      {insights && (
+        <CommunityInsights
+          insights={insights}
+          periodWeekStart={kind === 'week' ? selectedPeriod?.startKey ?? null : null}
+        />
+      )}
+    </section>
+  );
+};
+
+const OverviewSection: React.FC<{
+  readonly siteSnapshots: readonly SiteUsageSnapshot[];
+  readonly communityInsights: CommunityPracticeInsights | null;
+  readonly productReport: ProductAnalyticsReport | null;
+}> = ({ siteSnapshots, communityInsights, productReport }) => {
+  const siteHistory = buildSiteUsageHistory(siteSnapshots);
+  const latestSite = siteHistory[siteHistory.length - 1]?.metrics ?? null;
+  const productValue = productReport
+    ? (!productReport.hasFullWindow && productReport.earlyActive
+      ? productReport.earlyActive.current
+      : productReport.active.current)
+    : null;
+  const currentWeek = communityInsights?.weeks.find(week => week.key === communityInsights.currentWeekStart);
+  return (
+    <section aria-labelledby="developer-overview-heading" className="comic-panel comic-panel--compact comic-panel--overview">
+      <div className="comic-panel-head comic-panel-head--meta">
+        <h2 id="developer-overview-heading" className="comic-panel-title">{copy.overviewHeading}</h2>
+        <p className="comic-panel-meta">{copy.overviewSubtitle}</p>
       </div>
+      <dl className="comic-stats comic-product-stats">
+        <MetricCard metric="siteUsed" className="comic-stat">
+          <dt>{copy.overviewSiteUse}</dt>
+          <dd>{latestSite ? latestSite.usedBrowsers : '—'}</dd>
+          <small>站点实时累计</small>
+        </MetricCard>
+        <MetricCard metric="productActive" className="comic-stat">
+          <dt>{copy.overviewProductUse}</dt>
+          <dd>{productValue === null ? '—' : productValue}</dd>
+          <small>{productReport ? `产品结算截至 ${productReport.endDate}` : '等待产品统计'}</small>
+        </MetricCard>
+        <MetricCard metric="communityWeeklyActive" className="comic-stat">
+          <dt>{copy.overviewCommunityUse}</dt>
+          <dd>{currentWeek?.activeAccounts ?? '—'}</dd>
+          <small>社区自然周 {communityInsights?.currentWeekStart ?? '—'}</small>
+        </MetricCard>
+      </dl>
     </section>
   );
 };
@@ -672,6 +764,7 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
   >(() => (onlineConfig ? 'loading' : 'unavailable'));
   const [onlineError, setOnlineError] = useState<string | null>(null);
   const [onlineUpdatedAt, setOnlineUpdatedAt] = useState<string | null>(null);
+  const [productReport, setProductReport] = useState<ProductAnalyticsReport | null>(null);
   const onlineRequestRef = useRef(0);
   const onlineAbortRef = useRef<AbortController | null>(null);
   const tocItems = useMemo(
@@ -729,6 +822,12 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
 
   return (
     <div className="comic-dashboard" data-dashboard-app="">
+      <div className="comic-backdrop" aria-hidden="true">
+        <div className="comic-backdrop-tint comic-backdrop-tint--overview" />
+        <div className="comic-backdrop-tint comic-backdrop-tint--site" />
+        <div className="comic-backdrop-tint comic-backdrop-tint--product" />
+        <div className="comic-backdrop-tint comic-backdrop-tint--community" />
+      </div>
       <DashboardToc items={tocItems} />
       <main className="comic-shell">
         <header className="comic-hero">
@@ -748,20 +847,34 @@ const DashboardApp: React.FC<DashboardAppProps> = ({
           </div>
         </header>
 
+        {onlineConfig && (
+          <OverviewSection
+            siteSnapshots={state.siteSnapshots}
+            communityInsights={state.communityInsights}
+            productReport={productReport}
+          />
+        )}
+
         {showInitialSkeleton ? (
           <SiteUsageSkeleton />
         ) : (
           <SiteUsageSection snapshots={state.siteSnapshots} insights={state.siteInsights} />
         )}
 
-        {onlineConfig && <ProductAnalyticsSection config={onlineConfig} />}
+        {onlineConfig && (
+          <ProductAnalyticsSection
+            config={onlineConfig}
+            siteInsights={state.siteInsights}
+            onReport={setProductReport}
+          />
+        )}
 
         {showInitialSkeleton ? (
           <CommunityPracticeSkeleton />
         ) : state.community ? (
-          <CommunitySection snapshot={state.community} />
+          <CommunitySection snapshot={state.community} insights={state.communityInsights} />
         ) : (
-          <section aria-labelledby="developer-community-heading" className="comic-panel comic-panel--compact">
+          <section aria-labelledby="developer-community-heading" className="comic-panel comic-panel--compact comic-panel--community">
             <div className="comic-panel-head">
               <h2 id="developer-community-heading" className="comic-panel-title">{copy.communityHeading}</h2>
               <span className="comic-tag">{copy.communityEmptyTitle}</span>

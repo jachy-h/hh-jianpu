@@ -23,6 +23,7 @@ import { setScoreCommunityLink, updateMyScore } from '../../services/myScores';
 import { useCommunityTagSearch } from '../../hooks/useCommunityTagSearch';
 import { communityScorePath } from '../../services/scoreRoutes';
 import type { MyScore } from '../../services/myScores';
+import { beginProductTask, finishProductTask } from '../../services/productAnalytics';
 
 interface CommunityShareDialogProps {
   readonly score: MyScore;
@@ -223,20 +224,30 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
     };
     lastRequest.current = request;
 
+    const attempt = beginProductTask('share', 'link');
     void handleAction(async () => {
-      const result = await publishCommunityScore(request);
-      lastRequest.current = undefined;
-      if (result.status === 'published') {
-        const bound = bindOwnerLink(result);
-        setDoneMessage(bound ? copy.published : copy.shareBindError);
-        setDoneShortId(result.short_id);
-        setStep('done');
-      } else if (result.status === 'duplicate') {
-        setDuplicate(result);
-        setStep('duplicate');
-      } else if (result.status === 'missing') {
-        setStep('confirm');
-        setMessage(copy.missing);
+      try {
+        const result = await publishCommunityScore(request);
+        lastRequest.current = undefined;
+        if (result.status === 'published') {
+          finishProductTask(attempt, 'success');
+          const bound = bindOwnerLink(result);
+          setDoneMessage(bound ? copy.published : copy.shareBindError);
+          setDoneShortId(result.short_id);
+          setStep('done');
+        } else {
+          finishProductTask(attempt, 'cancel');
+          if (result.status === 'duplicate') {
+            setDuplicate(result);
+            setStep('duplicate');
+          } else if (result.status === 'missing') {
+            setStep('confirm');
+            setMessage(copy.missing);
+          }
+        }
+      } catch (error) {
+        finishProductTask(attempt, 'failure', { reason: 'generation' });
+        throw error;
       }
     }, copy.publishError);
   };

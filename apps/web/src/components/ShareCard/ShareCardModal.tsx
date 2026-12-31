@@ -198,10 +198,13 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
 
   const handleCopy = async () => {
     if (!currentPage) return;
+    const attempt = beginProductTask('share', 'card');
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': currentPage.blob })]);
+      finishProductTask(attempt, 'success');
       setNotice(pageCount > 1 ? `第 ${pageIndex + 1} 页图片已复制，可以粘贴到聊天窗口` : '图片已复制，可以粘贴到聊天窗口');
     } catch {
+      finishProductTask(attempt, 'failure', { reason: 'generation' });
       setNotice('当前浏览器不支持复制图片，请下载后发送');
     }
   };

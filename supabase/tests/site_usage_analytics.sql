@@ -47,7 +47,7 @@ begin
   assert public.get_public_site_usage_insights() #> '{summary,utmMediums}' = '[]'::jsonb, '空分组应为空数组';
   assert public.get_public_site_usage_insights() #> '{summary,shortfalls}' = '{}'::jsonb, '站点分组不应再返回样本缺口';
   assert public.get_public_site_usage_insights() #> '{vitals,LCP,samples}' = '1'::jsonb, 'Web Vitals 样本数错误';
-  assert public.get_public_site_usage_insights() #> '{vitals,LCP,p75}' = 'null'::jsonb, '小样本 Web Vitals 未隐藏';
+  assert public.get_public_site_usage_insights() #> '{vitals,LCP,p75}' = '1200'::jsonb, '小样本 Web Vitals 应显示实际 p75';
   assert not has_table_privilege('anon', 'public.site_usage_events', 'SELECT'), '访客可直接读取站点明细';
   assert not has_table_privilege('anon', 'public.site_usage_vitals', 'SELECT'), '访客可直接读取 Web Vitals';
 end;
