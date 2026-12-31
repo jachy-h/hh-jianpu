@@ -57,6 +57,12 @@ afterEach(() => {
 });
 
 describe('首次进入 M 站跳转运行时', () => {
+  it('手机从听音扒谱进入草稿时保留带待校验面板的完整编辑器', () => {
+    const { host, replace } = createHost({ pathname: '/score/local-draft', search: '?from=melody-lab' });
+    mobileRedirectRuntime(MOBILE_REDIRECT_CONFIG, host);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it('手机竖屏访问首页进入 /m/，保留查询与片段', () => {
     const { host, replace } = createHost({ pathname: '/', search: '?from=share', hash: '#top' });
     mobileRedirectRuntime(MOBILE_REDIRECT_CONFIG, host);

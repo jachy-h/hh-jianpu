@@ -1,5 +1,9 @@
+import { readSeenExperiments, recordExperimentEntry } from '../features/labs/seenExperiments';
 import { moduleForPathname, type WebModuleId } from '../appRoutes';
 import { legacyHashRouteTarget } from '../services/legacyHashRoute';
+
+// 首次访问基线须在应用模块初始化并写入默认偏好之前建立。
+if (typeof window !== 'undefined') readSeenExperiments();
 
 const FALLBACK_PARAM = '__hh_fallback';
 
@@ -25,7 +29,10 @@ export function restoreFallbackLocation(): void {
 export function prepareEntryLocation(entry: WebModuleId): boolean {
   restoreFallbackLocation();
   const legacyTarget = legacyHashRouteTarget(window.location);
-  if (!legacyTarget) return true;
+  if (!legacyTarget) {
+    recordExperimentEntry(window.location.pathname);
+    return true;
+  }
 
   // 跨模块的旧书签必须重新加载 HTML，才能挂载正确的入口。
   const pathname = new URL(legacyTarget, window.location.origin).pathname;
@@ -34,5 +41,6 @@ export function prepareEntryLocation(entry: WebModuleId): boolean {
     return false;
   }
   window.history.replaceState(null, '', legacyTarget);
+  recordExperimentEntry(pathname);
   return true;
 }

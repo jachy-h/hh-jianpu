@@ -1,3 +1,7 @@
+import { ReviewItemButton } from '../features/melody-lab/ReviewItemButton';
+import { useNavigate } from 'react-router-dom';
+import { reviewFromDraft, saveDraftReview } from '../features/melody-lab/draftReview';
+import { MELODY_LAB_EDITOR_ENTRY } from '../features/melody-lab/editorEntry';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { type KeyName } from '@hh-jianpu/core';
 import { Progress } from '../components/ui/Progress';
@@ -15,6 +19,7 @@ import {
   ArrowRight,
   LoaderCircle,
   Pencil,
+  TriangleAlert,
 } from 'lucide-react';
 import { Card, Badge, Button, Input, Textarea } from '../components/ui/shadcn';
 import { Select } from '../components/ui/Select';
@@ -36,7 +41,7 @@ import { useRecorder } from '../features/melody-lab/useRecorder';
 import { makeDraft } from '../features/melody-lab/editorAdapter';
 import { AccordionPanel } from '../components/ui/Accordion';
 import { RecognitionSettings, type RecognitionOptions } from '../features/melody-lab/RecognitionSettings';
-import { METERS, fingering } from '../features/melody-lab/settings';
+import { METERS, REVIEW_GUIDANCE, fingering } from '../features/melody-lab/settings';
 import './melody-lab.css';
 
 const WAVE_BARS = 108;
@@ -60,6 +65,7 @@ function formatTime(seconds: number) {
 }
 
 const MelodyLabPage: React.FC = () => {
+  const navigate = useNavigate();
   const filePicker = useRef<HTMLInputElement>(null);
   const [activeNote, setActiveNote] = useState(-1);
   const [dragging, setDragging] = useState(false);
@@ -347,12 +353,16 @@ const MelodyLabPage: React.FC = () => {
     stop();
     try {
       const score = createMyScore(draft.source, title.trim() || '听音扒谱初稿');
-      window.location.assign(
-        destination === 'follow'
-          ? '/labs/instruments?' +
-              new URLSearchParams({ draft: score.id, instrument: mode === 'xiao' ? 'xiao' : 'harmonica' })
-          : myScorePath(score.id),
-      );
+      if (destination === 'follow') {
+        window.location.assign('/labs/instruments?' +
+          new URLSearchParams({ draft: score.id, instrument: mode === 'xiao' ? 'xiao' : 'harmonica' }));
+      } else {
+        const review = reviewFromDraft(draft);
+        saveDraftReview(score.id, review);
+        navigate(myScorePath(score.id) + '?' + MELODY_LAB_EDITOR_ENTRY, {
+          state: { melodyLabScrollY: window.scrollY },
+        });
+      }
     } catch {
       setEditorError('无法保存草稿，请检查存储空间。也可以复制源码。');
       setFallback(true);
@@ -957,19 +967,27 @@ const MelodyLabPage: React.FC = () => {
                 {!!draft?.warnings.length && (
                   <AccordionPanel
                     className="melody-fold melody-review"
-                    title={'⚠ ' + draft.warnings.length + ' 处待校对'}
+                    title={
+                      <span className="flex items-center gap-2">
+                        <TriangleAlert aria-hidden size={20} className="shrink-0 text-warning" />
+                        {draft.warnings.length} 处待校对
+                      </span>
+                    }
                   >
+                    <div className="space-y-1 pb-2 text-xs leading-5 text-secondary">
+                      {REVIEW_GUIDANCE.map((paragraph) => (
+                        <p key={paragraph}>{paragraph}</p>
+                      ))}
+                    </div>
                     <div className="melody-review-list">
                       {draft.warnings.map(({ index, reason }) => (
-                        <Button
-                          variant="ghost"
+                        <ReviewItemButton
                           key={index + ':' + reason}
-                          aria-pressed={review?.index === index && review.reason === reason}
+                          index={index}
+                          reason={reason}
+                          selected={review?.index === index && review.reason === reason}
                           onClick={() => handleReview(index, reason)}
-                        >
-                          <span>第 {index + 1} 音</span>
-                          <span>{reason}</span>
-                        </Button>
+                        />
                       ))}
                     </div>
                   </AccordionPanel>

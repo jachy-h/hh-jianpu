@@ -158,6 +158,12 @@ export const jianpuHighlightTheme = EditorView.theme({
     textDecorationColor: C.error,
   },
 
+  '.cm-jianpu-review': {
+    textDecoration: 'underline wavy',
+    textDecorationColor: 'color-mix(in srgb, var(--hh-countdown-mark) 72%, var(--hh-warning-text))',
+    textDecorationSkipInk: 'none',
+  },
+
   // 整行错误背景（比波浪线更柔和）
   '.cm-jianpu-error-line': {
     backgroundColor: 'rgba(220,38,38,0.06)',

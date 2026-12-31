@@ -1,3 +1,5 @@
+import { reviewDecorations, setReviewItems } from './reviewDecorations';
+import type { DraftReviewItem } from '../../features/melody-lab/draftReview';
 import SyntaxReference from "./SyntaxReference";
 // ============================================================
 // Editor.tsx — 基于 CodeMirror 6 的简谱编辑器
@@ -15,7 +17,7 @@ import { TransposeModal } from '../Transpose';
 
 import { EditorView, lineNumbers, highlightActiveLine, keymap, hoverTooltip } from '@codemirror/view';
 import { Compartment, EditorState, StateEffect, StateField, RangeSetBuilder } from '@codemirror/state';
-import type { Extension } from '@codemirror/state';
+import type { ChangeDesc, Extension } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { Decoration } from '@codemirror/view';
 import type { DecorationSet } from '@codemirror/view';
@@ -154,7 +156,7 @@ const errorHoverTooltip = hoverTooltip((view, pos) => {
 // Extensions
 // ============================================================
 function buildExtensions(
-  onChange: (value: string) => void,
+  onChange: EditorProps['onChange'],
   onSelectionChange: EditorProps['onSelectionChange'],
   editableCompartment: Compartment,
   readOnly: boolean,
@@ -170,6 +172,7 @@ function buildExtensions(
     jianpuTheme(),
     errorsState,
     errorDecorations,
+    reviewDecorations,
     errorHoverTooltip,
     lineNumbers(),
     highlightActiveLine(),
@@ -185,7 +188,7 @@ function buildExtensions(
     EditorView.lineWrapping,
     EditorView.updateListener.of((update) => {
       if (update.docChanged) {
-        onChange(update.state.doc.toString());
+        onChange(update.state.doc.toString(), update.changes);
       }
       if (update.selectionSet || update.docChanged) {
         const { from, to } = update.state.selection.main;
@@ -200,8 +203,9 @@ function buildExtensions(
 // ============================================================
 interface EditorProps {
   value: string;
-  onChange: (value: string) => void;
+  onChange: (value: string, changes?: ChangeDesc) => void;
   parseErrors?: ParseError[];
+  reviewItems?: readonly DraftReviewItem[];
   isAutoSaving?: boolean;
   lastSavedAt?: Date | null;
   /** 自动保存因与另一首曲谱完全相同而未写入曲谱库。 */
@@ -223,7 +227,7 @@ interface EditorProps {
   onScroll?: (firstVisibleLine: number) => void;
   /** 从预览点击小节时定位到的文档范围 */
   scrollToLine?: { line: number } | null;
-  problemRequest?: { error: ParseError } | null;
+  problemRequest?: { error: ParseError } | { range: { from: number; to: number } } | null;
   sourceRangeToLocate?: { from: number; to: number } | null;
   /** 每次递增时把编辑器选区折叠到光标处，用于点击预览空白处取消选中。 */
   clearSelectionToken?: number;
@@ -240,7 +244,7 @@ function formatDelay(ms: number): string {
 /**
  * 简谱文本编辑器（CodeMirror 6）
  */
-const Editor: React.FC<EditorProps> = ({ value, onChange, showSyntaxReference, parseErrors = [], isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, readOnly = false, onTransposeApply, onFocus, onBlur, onScroll, problemRequest, sourceRangeToLocate, clearSelectionToken, focusRequest, scrollToLine, onSelectionChange }) => {
+const Editor: React.FC<EditorProps> = ({ value, onChange, showSyntaxReference, parseErrors = [], reviewItems, isAutoSaving = false, lastSavedAt = null, saveBlocked = false, duplicateTitle, onForceSave, readOnly = false, onTransposeApply, onFocus, onBlur, onScroll, problemRequest, sourceRangeToLocate, clearSelectionToken, focusRequest, scrollToLine, onSelectionChange }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const editableCompartmentRef = useRef<Compartment | null>(null);
@@ -270,11 +274,11 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, showSyntaxReference, p
     const view = new EditorView({
       state: EditorState.create({
         doc: value,
-        extensions: buildExtensions((newVal) => {
+        extensions: buildExtensions((newVal, changes) => {
           // 外部 value 已由调用方应用，CodeMirror 同步时无需再次触发保存。
           if (internalValueRef.current === newVal) return;
           internalValueRef.current = newVal;
-          callbacksRef.current.onChange(newVal);
+          callbacksRef.current.onChange(newVal, changes);
         }, range => {
           setCursor(range?.from ?? 0);
           callbacksRef.current.onSelectionChange?.(range);
@@ -361,6 +365,10 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, showSyntaxReference, p
   }, [parseErrors]);
 
   useEffect(() => {
+    viewRef.current?.dispatch({ effects: setReviewItems.of(reviewItems ?? []) });
+  }, [reviewItems]);
+
+  useEffect(() => {
     const view = viewRef.current;
     if (!view || !sourceRangeToLocate) return;
     userScrollRef.current = false;
@@ -376,7 +384,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, showSyntaxReference, p
   useEffect(() => {
     const view = viewRef.current;
     if (!view || !problemRequest) return;
-    const range = errorRange(view.state.doc, problemRequest.error);
+    const range = 'range' in problemRequest ? problemRequest.range : errorRange(view.state.doc, problemRequest.error);
     if (!range) return;
     view.dispatch({
       selection: { anchor: range.from, head: range.to },
@@ -537,7 +545,7 @@ const Editor: React.FC<EditorProps> = ({ value, onChange, showSyntaxReference, p
         isOpen={isTransposeOpen}
         onClose={() => setIsTransposeOpen(false)}
         source={value}
-        onApply={onTransposeApply ?? onChange}
+        onApply={onTransposeApply ?? (value => onChange(value))}
       />
     </div>
   );

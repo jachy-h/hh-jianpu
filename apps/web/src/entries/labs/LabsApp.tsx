@@ -1,5 +1,5 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, lazy, useLayoutEffect, useRef } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import LoadingState from '../../components/ui/LoadingState';
 import { AppOverlays, AppRouteRuntime } from '../../components/AppRuntime';
 import { useAppRuntimeEffects } from '../../components/useAppRuntimeEffects';
@@ -8,6 +8,9 @@ import { SINGING_LAB_PATH } from '../../features/singing-lab/config';
 import { CONFLICT_LAB_PATH } from '../../features/conflict-lab/config';
 import { ACCOMPANIMENT_PATH } from '../../features/accompaniment/config';
 
+import { isMelodyLabEditorEntry, MELODY_LAB_PATH } from '../../features/melody-lab/editorEntry';
+
+const EditorPage = lazy(() => import('../../pages/EditorPage'));
 const AccompanimentLabPage = lazy(() => import('../../pages/AccompanimentLabPage'));
 const LabsPage = lazy(() => import('../../pages/LabsPage'));
 const MelodyLabPage = lazy(() => import('../../pages/MelodyLabPage'));
@@ -27,6 +30,42 @@ const SolfegeLabPage = lazy(() => import('../../pages/SolfegeLabPage'));
 const SingingLabPage = lazy(() => import('../../pages/SingingLabPage'));
 const ConflictLabPage = lazy(() => import('../../pages/ConflictLabPage'));
 
+/** 编辑草稿期间保留听音扒谱的组件及其本地文件、原音和识别结果。 */
+const MelodyWorkspace: React.FC = () => {
+  const editing = useMatch('/score/:id') !== null;
+  const { state } = useLocation();
+  const scrollBeforeEditing = useRef<number>();
+  useLayoutEffect(() => {
+    if (editing) {
+      const scrollY = (state as { melodyLabScrollY?: number } | null)?.melodyLabScrollY;
+      if (typeof scrollY === 'number') scrollBeforeEditing.current = scrollY;
+    } else if (scrollBeforeEditing.current !== undefined) {
+      window.scrollTo(0, scrollBeforeEditing.current);
+      scrollBeforeEditing.current = undefined;
+    }
+  }, [editing, state]);
+
+  return (
+    <>
+      <div hidden={editing}>
+        <Suspense fallback={<LoadingState overlay />}><MelodyLabPage /></Suspense>
+      </div>
+      <Outlet />
+    </>
+  );
+};
+
+const MelodyDraftEditor: React.FC = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  if (!isMelodyLabEditorEntry(location.search)) return <Navigate to="/labs" replace />;
+  return (
+    <Suspense fallback={<LoadingState overlay />}>
+      <EditorPage onReturnToMelodyLab={() => navigate(-1)} />
+    </Suspense>
+  );
+};
+
 const LabsApp: React.FC = () => {
   useAppRuntimeEffects();
 
@@ -43,7 +82,10 @@ const LabsApp: React.FC = () => {
         <Route path={CONFLICT_LAB_PATH} element={<Suspense fallback={<LoadingState overlay />}><ConflictLabPage /></Suspense>} />
         <Route path="/labs/folk" element={<Suspense fallback={<LoadingState overlay />}><FolkLabPage /></Suspense>} />
         <Route path="/labs/timbres" element={<Suspense fallback={<LoadingState overlay />}><TimbreLabPage /></Suspense>} />
-        <Route path="/labs/melody" element={<Suspense fallback={<LoadingState overlay />}><MelodyLabPage /></Suspense>} />
+        <Route element={<MelodyWorkspace />}>
+          <Route path={MELODY_LAB_PATH} element={null} />
+          <Route path="/score/:id" element={<MelodyDraftEditor />} />
+        </Route>
         <Route path="/labs/recognition" element={<Suspense fallback={<LoadingState overlay />}><RecognitionLabPage /></Suspense>} />
         <Route path="/labs/harmonica" element={<Navigate to="/labs/instruments" replace />} />
         <Route path="/labs/instruments" element={<Suspense fallback={<LoadingState overlay />}><InstrumentFollowPage /></Suspense>} />
