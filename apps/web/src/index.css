@@ -300,6 +300,8 @@ video {
 
   .editor-page #panel-editor .editor-toolbar {
     padding-inline-start: 2.5rem;
+    /* 给分隔线内侧的焦点指示点留出空间。 */
+    padding-inline-end: var(--ui-space-6);
   }
 
   /* 折叠按钮在源码工具栏内垂直居中。 */
@@ -535,19 +537,6 @@ video {
   .hh-panel-enter, [role="tabpanel"]:not([hidden]):not([data-state="inactive"]),
   [role="listbox"][data-state="open"], [role="menu"][data-state="open"] {
     animation: hh-panel-enter var(--hh-panel-duration) var(--hh-motion-ease);
-  }
-  @media (min-width: 768px) {
-    #panel-editor[data-slide="true"] {
-      display: block;
-      overflow: clip;
-      transition: width var(--hh-panel-duration) var(--hh-motion-ease), opacity var(--hh-panel-duration) ease, visibility var(--hh-panel-duration);
-    }
-    #panel-editor[data-slide="true"][data-collapsed="true"] {
-      width: 0;
-      opacity: 0;
-      visibility: hidden;
-      border: 0;
-    }
   }
 }
 @media (prefers-reduced-motion: reduce) {
