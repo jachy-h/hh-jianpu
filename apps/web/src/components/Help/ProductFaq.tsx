@@ -1,3 +1,4 @@
+import { Accordion, AccordionItem } from '../ui/Accordion';
 import React from 'react';
 import { HOME_FAQ } from '../../homeFaqConfig';
 import {
@@ -33,8 +34,19 @@ export const ProductIntroCard: React.FC = () => (
   </header>
 );
 
-/** 常见问题列表：问题使用 H3，答案直接放在问题下方。 */
-export const ProductFaqList: React.FC = () => (
+interface ProductFaqListProps {
+  readonly collapsible?: boolean;
+}
+
+export const ProductFaqList: React.FC<ProductFaqListProps> = ({ collapsible = false }) => collapsible ? (
+  <Accordion type="multiple" className="divide-y divide-divider">
+    {HOME_FAQ.map(({ question, answer }) => (
+      <AccordionItem key={question} value={question} title={question} triggerClassName="py-3 text-sm font-medium">
+        <p className="break-words pb-3 text-sm leading-6 text-secondary">{answer}</p>
+      </AccordionItem>
+    ))}
+  </Accordion>
+) : (
   <div className="divide-y divide-divider">
     {HOME_FAQ.map(item => (
       <article key={item.question} className="py-3 first:pt-0 last:pb-0">

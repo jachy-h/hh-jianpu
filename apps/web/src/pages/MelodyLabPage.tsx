@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { type KeyName } from '@hh-jianpu/core';
+import { Progress } from '../components/ui/Progress';
 import { LabHeader } from '../components/Labs/LabHeader';
 import ScoreView from '../components/ScoreView/ScoreView';
 import {
@@ -566,12 +567,12 @@ const MelodyLabPage: React.FC = () => {
             </div>
             <div className="melody-source-feedback">
               {busy && (
-                <div className="melody-progress" role="status">
-                  <div>
+                <div>
+                  <div className="melody-progress-label" role="status">
                     <span>{stage}</span>
                     <span>{progress !== undefined ? Math.round(progress * 100) + '%' : '处理中'}</span>
                   </div>
-                  <progress aria-label="识别进度" max={1} value={progress} />
+                  <Progress aria-label="识别进度" value={progress === undefined ? undefined : progress * 100} className="mt-1.5" />
                 </div>
               )}
               {error && (

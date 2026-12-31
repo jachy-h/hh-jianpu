@@ -166,8 +166,8 @@ const HelpPage: React.FC = () => {
   return (
     <div className="hh-panel-enter flex h-dvh flex-col overflow-hidden bg-paper text-ink">
       <TopBar warm backTo="/" backLabel="首页" subtitle={<span className="hidden text-sm text-secondary sm:inline">/ 使用帮助</span>} />
-      <div className="mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col md:flex-row">
-        <aside className="shrink-0 border-b border-divider md:w-56 md:overflow-y-auto md:border-b-0 md:border-r">
+      <div className="flex min-h-0 w-full flex-1 flex-col md:flex-row md:[--help-side-inset:max(0px,calc((100vw_-_72rem)/2))]">
+        <aside className="shrink-0 border-b border-divider md:ml-[var(--help-side-inset)] md:w-56 md:overflow-y-auto md:border-b-0 md:border-r">
           <div className="px-6 pb-5 pt-10 hidden md:block">
             <p className="ui-section-title">简谱小手册</p>
             <p className="mt-2 text-xs text-secondary">从写下第一个音开始</p>
@@ -183,7 +183,7 @@ const HelpPage: React.FC = () => {
           </nav>
         </aside>
 
-        <main ref={mainRef} onScroll={handleScroll} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+        <main ref={mainRef} onScroll={handleScroll} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain md:pr-[var(--help-side-inset)]">
           <div className="mx-auto max-w-3xl ui-reading py-8 md:py-12">
             <header className="mb-7 sm:mb-10">
               <p className="mb-3 text-xs font-medium tracking-widest text-link">写谱 · 听谱 · 练习</p>
@@ -361,7 +361,7 @@ const HelpPage: React.FC = () => {
               <section {...sectionProps('faq')} aria-labelledby="faq-title">
                 <h2 id="faq-title" className="mb-3 ui-section-title">06 <span className="ml-2">遇到问题</span></h2>
                 <div className="mb-6 rounded-xl border border-divider bg-score-paper px-4 py-4">
-                  <ProductFaqList />
+                  <ProductFaqList collapsible />
                 </div>
                 <h3 className="mb-1 text-lg font-semibold">使用排查</h3>
                 <Fold title="点击播放，为什么没有声音？">

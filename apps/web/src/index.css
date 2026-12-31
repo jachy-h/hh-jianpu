@@ -485,6 +485,8 @@ video {
   --hh-panel-duration: 180ms;
   --hh-motion-ease: cubic-bezier(.2,.7,.2,1);
 }
+.ui-reading .hh-accordion-trigger:hover { background-color: var(--hh-primary-soft); }
+.ui-reading .hh-accordion-trigger:active { background-color: var(--hh-selection-hover); }
 .hh-accordion-content {
   display: grid;
   grid-template-rows: 1fr;

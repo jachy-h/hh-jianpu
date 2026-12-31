@@ -87,19 +87,12 @@
 .melody-source-feedback:not(:empty) {
   padding: 0 20px 16px;
 }
-.melody-progress > div,
+.melody-progress-label,
 .melody-dialog-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-.melody-progress progress {
-  display: block;
-  width: 100%;
-  height: 12px;
-  margin-top: 6px;
-  accent-color: var(--hh-primary);
 }
 .melody-dialog-footer {
   justify-content: flex-end;
