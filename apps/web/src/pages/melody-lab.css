@@ -448,30 +448,11 @@
   gap: var(--ui-space-1);
   padding-block-end: var(--ui-space-2);
 }
-.melody-review-list > button {
-  display: grid;
-  grid-template-columns: 5em minmax(0, 1fr);
-  align-items: baseline;
-  justify-items: start;
-  text-align: left;
-  white-space: normal;
-}
-.melody-review-list > button > span:first-child {
-  font-variant-numeric: tabular-nums;
-}
-.melody-review-list > button[aria-pressed='true'] {
-  background: var(--hh-primary-soft);
-  color: var(--hh-link);
-}
 .melody-lab-notation:focus-visible {
   outline-offset: -2px;
 }
 @media (max-width: 767px) {
-  .melody-editor-actions button,
-  .melody-review-list > button {
+  .melody-editor-actions button {
     min-height: var(--ui-height-touch);
-  }
-  .melody-review-list > button {
-    grid-template-columns: 4em minmax(0, 1fr);
   }
 }

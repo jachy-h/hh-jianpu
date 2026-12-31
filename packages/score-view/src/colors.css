@@ -51,13 +51,13 @@
   --hh-rgb-success-soft: 229, 251, 236;
   --hh-rgb-success-fill: var(--hh-rgb-palette-lime-soap);
   --hh-rgb-error: var(--hh-rgb-palette-watermelon);
-  --hh-rgb-error-text: 169, 36, 54;
-  --hh-rgb-error-strong: 134, 30, 44;
+  --hh-rgb-error-text: 173, 48, 66;
+  --hh-rgb-error-strong: 190, 53, 75;
   --hh-rgb-error-soft: 255, 233, 237;
   --hh-rgb-error-mark: var(--hh-rgb-palette-bruschetta-tomato);
   --hh-rgb-recording: var(--hh-rgb-palette-wild-watermelon);
   --hh-rgb-countdown-mark: var(--hh-rgb-palette-cat-eye);
-  --hh-rgb-warning-text: 100, 59, 0;
+  --hh-rgb-warning-text: 148, 89, 9;
   --hh-rgb-warning-soft: 255, 244, 224;
   --hh-rgb-warning-hover: 255, 230, 184;
   --hh-rgb-barline: var(--hh-rgb-palette-bay-wharf);

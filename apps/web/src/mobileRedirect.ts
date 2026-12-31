@@ -1,3 +1,4 @@
+import { MELODY_LAB_ENTRY } from './features/melody-lab/editorEntry';
 import { MOBILE_LAYOUT_QUERY } from './hooks/mobileLayout';
 
 /** 构建时在 apps/web/index.html 中替换为首次进入跳转脚本。 */
@@ -24,6 +25,7 @@ export interface MobileRedirectRuntimeConfig {
   readonly desktopParam: string;
   readonly mobileLayoutQuery: string;
   readonly fallbackParam: string;
+  readonly melodyLabEntry: string;
 }
 
 export interface MobileRedirectHost {
@@ -149,6 +151,8 @@ export function mobileRedirectRuntime(
       if (editMatch) {
         target = '/m/editor/' + editMatch[1] + suffix;
       } else if (localScoreMatch && localScoreMatch[1] !== 'library' && localScoreMatch[1] !== 'community') {
+        // 听音扒谱的待校验面板属于主应用编辑器，窄屏也沿用该入口。
+        if (new URLSearchParams(search).get('from') === config.melodyLabEntry) return;
         target = '/m/score/' + localScoreMatch[1] + suffix;
       } else if (libraryMatch) {
         const scoreId = libraryMatch[2];
@@ -176,6 +180,7 @@ export const MOBILE_REDIRECT_CONFIG: MobileRedirectRuntimeConfig = {
   desktopParam: MOBILE_REDIRECT_DESKTOP_QUERY_PARAM,
   mobileLayoutQuery: MOBILE_LAYOUT_QUERY,
   fallbackParam: MOBILE_REDIRECT_FALLBACK_PARAM,
+  melodyLabEntry: MELODY_LAB_ENTRY,
 };
 
 /** 生成可同步内联到主应用 <head> 的脚本，页面首次解析时立即执行。 */

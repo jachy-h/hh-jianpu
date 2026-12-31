@@ -1,3 +1,7 @@
+import type { ChangeDesc } from '@codemirror/state';
+import { isMelodyLabEditorEntry, MELODY_LAB_PATH } from '../features/melody-lab/editorEntry';
+import { readDraftReview, reconcileDraftReview, saveDraftReview, updateDraftReview, type DraftReview, type DraftReviewItem } from '../features/melody-lab/draftReview';
+import { myScorePath } from '../services/scoreRoutes';
 import { Problems } from '../components/Editor/Problems';
 import { Button } from '../components/ui/shadcn';
 import { useShallow } from 'zustand/react/shallow';
@@ -101,10 +105,19 @@ class StaffLoadBoundary extends React.Component<
   }
 }
 
-const EditorPage: React.FC = () => {
+const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnToMelodyLab }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const openEditor = (location.state as { openEditor?: boolean } | null)?.openEditor === true;
+  const fromMelodyLab = isMelodyLabEditorEntry(location.search);
+  const openEditor = fromMelodyLab || (location.state as { openEditor?: boolean } | null)?.openEditor === true;
+  const returnToMelodyLab = onReturnToMelodyLab ?? (() => {
+    const previous = document.referrer ? new URL(document.referrer) : null;
+    if (previous?.origin === window.location.origin && previous.pathname === MELODY_LAB_PATH) {
+      window.history.back();
+    } else {
+      window.location.assign(MELODY_LAB_PATH);
+    }
+  });
   const isMobile = useIsMobile();
   const [{ view: mobileView, animate: animateMobileView }, setMobileView] = useState<{
     view: 'read' | 'edit';
@@ -263,7 +276,25 @@ const EditorPage: React.FC = () => {
   const [isPlaybackFocused, setIsPlaybackFocused] = useState(false);
   const [isWindowFocused, setIsWindowFocused] = useState(() => typeof document !== 'undefined' && document.hasFocus());
   const [isControlPinned] = useState(true);
-  const [problemRequest, setProblemRequest] = useState<{ error: (typeof parseErrors)[number] } | null>(null);
+  const [problemRequest, setProblemRequest] = useState<{ error: (typeof parseErrors)[number] } | { range: DraftReviewItem } | null>(null);
+  const reviewScoreId = routeStatus.phase === 'ready' && currentScoreId && location.pathname === myScorePath(currentScoreId)
+    ? currentScoreId : undefined;
+  const storedReview = useMemo(() => reviewScoreId ? readDraftReview(reviewScoreId) : undefined, [reviewScoreId]);
+  const [reviewEdit, setReviewEdit] = useState<{ id: string; review: DraftReview }>();
+  const review = useMemo(() => {
+    const previous = reviewEdit && reviewEdit.id === reviewScoreId ? reviewEdit.review : storedReview;
+    return previous ? reconcileDraftReview(previous, source) : undefined;
+  }, [reviewEdit, reviewScoreId, source, storedReview]);
+  useEffect(() => {
+    if (reviewScoreId && review) saveDraftReview(reviewScoreId, review);
+  }, [reviewScoreId, review]);
+  const handleEditorChange = (value: string, changes?: ChangeDesc) => {
+    if (reviewScoreId && review) {
+      const next = changes ? updateDraftReview(review, value, changes) : reconcileDraftReview(review, value);
+      setReviewEdit({ id: reviewScoreId, review: next });
+    }
+    setSource(value);
+  };
   const [isEditorPanelCollapsed, setIsEditorPanelCollapsed] = useState<boolean | null>(null);
   const previousEditorPanelCollapsedRef = useRef<boolean | null>(null);
   const [editorFocusRequest, setEditorFocusRequest] = useState(0);
@@ -615,14 +646,22 @@ const EditorPage: React.FC = () => {
     setPastedImage(null);
   };
 
+  const problems = (
+    <Problems key={currentScoreId ?? location.pathname} errors={parseErrors}
+      onLocate={error => setProblemRequest({ error })}
+      reviewItems={review?.items}
+      onLocateReview={item => setProblemRequest({ range: item })}
+    />
+  );
   const editorContent = (
     <Suspense fallback={<LoadingState />}>
       <Editor
         value={source}
-        onChange={setSource}
+        onChange={handleEditorChange}
         readOnly={communityReadOnly}
         showSyntaxReference={!zen && (isMobile ? mobileView === "edit" : isEditorPanelCollapsed === false)}
         parseErrors={parseErrors}
+        reviewItems={review?.items}
         problemRequest={problemRequest}
         isAutoSaving={isAutoSaving}
         lastSavedAt={lastSavedAt}
@@ -892,7 +931,7 @@ const EditorPage: React.FC = () => {
   if (routeStatus.phase !== 'ready') {
     return (
       <div className="hh-panel-enter flex h-dvh flex-col bg-canvas">
-        <TopBar warm backTo="/" backLabel="我的谱子" />
+        <TopBar warm backTo="/" onBack={fromMelodyLab ? returnToMelodyLab : undefined} backLabel={fromMelodyLab ? "返回听音扒谱" : "我的谱子"} />
         <main className="flex flex-1 items-center justify-center px-4">
           {routeStatus.phase === 'loading' ? (
             <LoadingState />
@@ -930,9 +969,9 @@ const EditorPage: React.FC = () => {
       {/* 顶部栏 */}
       <TopBar
         warm
-        backTo={isMobile && mobileView === 'edit' ? undefined : '/'}
-        onBack={isMobile && mobileView === 'edit' ? handleReturnToReading : undefined}
-        backLabel={isMobile && mobileView === 'edit' ? '返回读谱' : '我的谱子'}
+        backTo={fromMelodyLab || (isMobile && mobileView === 'edit') ? undefined : '/'}
+        onBack={fromMelodyLab ? returnToMelodyLab : isMobile && mobileView === 'edit' ? handleReturnToReading : undefined}
+        backLabel={fromMelodyLab ? '返回听音扒谱' : isMobile && mobileView === 'edit' ? '返回读谱' : '我的谱子'}
         hidden={isMobile && mobileView === 'read' && playbackStatus === 'playing' && !mobileChromeVisible}
         subtitle={isMobile && mobileView === 'edit' ? (
           <span className="flex flex-wrap items-center gap-2 text-sm text-played">
@@ -1065,7 +1104,10 @@ const EditorPage: React.FC = () => {
       }`}>
         {isMobile ? (
           mobileView === 'edit' ? (
-            <div key="edit" className={mobilePanelClassName}>{editorContent}</div>
+            <div key="edit" className={`${mobilePanelClassName} flex flex-col`}>
+              <div className="min-h-0 flex-1">{editorContent}</div>
+              {review && problems}
+            </div>
           ) : (
             <div
               key="read"
@@ -1099,7 +1141,7 @@ const EditorPage: React.FC = () => {
                 defaultLeftWidth={35}
               />
             </div>
-            <Problems key={currentScoreId ?? location.pathname} errors={parseErrors} onLocate={error => setProblemRequest({ error })} />
+            {problems}
           </div>
         )}
 
