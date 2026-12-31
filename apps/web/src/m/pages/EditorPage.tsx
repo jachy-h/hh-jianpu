@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { parse } from '@hh-jianpu/core';
 import ScoreView from '../../components/ScoreView/ScoreView';
+import { Select } from '../../components/ui/Select';
 import { findMScore } from '../catalog';
 import { M_EDITOR_SYMBOLS, M_NEW_SOURCE, M_SAMPLE_SOURCE } from '../config';
 import { updateSourceMetadata } from '../scoreUtils';
 import type { EditableMetadataField } from '../scoreUtils';
 import { useMStore } from '../store';
-import { Button, EmptyState, Icon, IconButton, Input, SegmentedControl, Select, Sheet, Spinner, Textarea } from '../ui';
+import { Button, EmptyState, Icon, IconButton, Input, SegmentedControl, Sheet, Spinner, Textarea } from '../ui';
 import { TopBar } from '../components/Chrome';
 
 const EDITOR_KEYS = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'] as const;
@@ -19,6 +20,8 @@ const isTimeSignature = (value: string): boolean => (EDITOR_TIME_SIGNATURES as r
 export const EditorPage: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id?: string }>();
+  const darkMode = useMStore(state => state.preferences.darkMode);
+  const selectTone = darkMode ? 'dark' : 'light';
   const scoresLoaded = useMStore(state => state.scoresLoaded);
   const myScores = useMStore(state => state.myScores);
   const saveNewLocalScore = useMStore(state => state.saveNewLocalScore);
@@ -185,12 +188,24 @@ export const EditorPage: React.FC = () => {
           placeholder="曲谱名称"
           onChange={event => patchMeta('title', event.currentTarget.value)}
         />
-        <Select aria-label="调号" value={key} onChange={event => patchMeta('key', event.currentTarget.value)}>
-          {keyOptions.map(option => <option key={option} value={option}>1={option}</option>)}
-        </Select>
-        <Select aria-label="拍号" value={timeSignature} onChange={event => patchMeta('timeSignature', event.currentTarget.value)}>
-          {timeOptions.map(option => <option key={option} value={option}>{option}</option>)}
-        </Select>
+        <Select
+          ariaLabel="调号"
+          value={key}
+          options={keyOptions.map(value => ({ value, label: `1=${value}` }))}
+          onChange={value => patchMeta('key', value)}
+          tone={selectTone}
+          size="sm"
+          className="m-editor-select"
+        />
+        <Select
+          ariaLabel="拍号"
+          value={timeSignature}
+          options={timeOptions.map(value => ({ value, label: value }))}
+          onChange={value => patchMeta('timeSignature', value)}
+          tone={selectTone}
+          size="sm"
+          className="m-editor-select"
+        />
         <Input
           aria-label="速度 BPM"
           type="number"

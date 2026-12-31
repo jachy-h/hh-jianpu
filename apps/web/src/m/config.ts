@@ -14,7 +14,7 @@ export const M_DEFAULT_FONT_SIZE = 22;
 export const M_FONT_SIZE_RANGE = { min: 18, max: 28 } as const;
 export const M_SPEED_OPTIONS = [0.5, 0.75, 1, 1.25] as const;
 export const M_SCROLL_SPEEDS = [0.5, 0.75, 1, 1.5, 2] as const;
-export const M_LOOP_GAP_BEATS = 0;
+export const M_LOOP_GAP_BEATS = 4;
 
 export const M_INSTRUMENTS: readonly MInstrument[] = [
   { id: 'xiao8', name: '八孔洞箫', short: '八孔 G 调洞箫', icon: 'air', timbreId: 'xiao', description: '指法图示 · 气息 · 音准' },
@@ -96,7 +96,7 @@ export function createDefaultScorePrefs(instrumentId: MInstrumentId, measureCoun
     speed: 1,
     fontSize: M_DEFAULT_FONT_SIZE,
     transpose: 0,
-    loopEnabled: false,
+    loopMode: 'off',
     loopStart: 0,
     loopEnd: Math.min(3, lastMeasureIndex),
     metronome: false,

@@ -3,6 +3,9 @@
 // ============================================================
 import packageInfo from '../../../package.json';
 
+export const APP_BRAND_MARK = '🎵';
+export const APP_BRAND_WORDMARK = 'hh-jianpu';
+
 /**
  * 编辑器自动保存防抖延迟（毫秒）
  * 用户停止输入后等待该时间再触发保存，避免频繁写入

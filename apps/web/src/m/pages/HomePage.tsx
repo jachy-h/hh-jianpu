@@ -139,29 +139,6 @@ export const HomePage: React.FC = () => {
           </section>
         )}
 
-        {isBrowsingAll && (
-          <section className="m-section">
-            <div className="m-quick-grid">
-              <Button variant="ghost" className="m-quick-item" onClick={() => navigate('/tools/ocr')}>
-                <span className="m-quick-icon"><Icon name="photo_camera" /></span>
-                <span>图片识谱</span>
-              </Button>
-              <Button variant="ghost" className="m-quick-item" onClick={() => navigate('/practice')}>
-                <span className="m-quick-icon"><Icon name="air" /></span>
-                <span>乐器跟谱</span>
-              </Button>
-              <Button variant="ghost" className="m-quick-item" onClick={() => navigate('/tools/metronome')}>
-                <span className="m-quick-icon"><Icon name="timer" /></span>
-                <span>节拍器</span>
-              </Button>
-              <Button variant="ghost" className="m-quick-item" onClick={() => navigate('/tools/tuner')}>
-                <span className="m-quick-icon"><Icon name="mic" /></span>
-                <span>音准检测</span>
-              </Button>
-            </div>
-          </section>
-        )}
-
         <section className="m-section m-list-section">
           <SectionHeader
             title={normalizedQuery ? '搜索结果' : category === '全部' ? '精选曲谱' : category}

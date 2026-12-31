@@ -82,11 +82,6 @@ export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttrib
 ));
 Textarea.displayName = 'MTextarea';
 
-export const Select = forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(({ className, children, ...props }, ref) => (
-  <select ref={ref} className={cx('m-select', className)} {...props}>{children}</select>
-));
-Select.displayName = 'MSelect';
-
 export interface SwitchProps {
   readonly checked: boolean;
   readonly onChange: (checked: boolean) => void;
@@ -139,6 +134,7 @@ export function SegmentedControl<T extends string>({
 export interface SheetProps {
   readonly placement?: 'bottom' | 'center';
   readonly footer?: React.ReactNode;
+  readonly initialFocusId?: string;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly title: string;
@@ -146,7 +142,7 @@ export interface SheetProps {
   readonly className?: string;
 }
 
-export const Sheet: React.FC<SheetProps> = ({ open, onOpenChange, title, children, className, footer, placement = 'bottom' }) => {
+export const Sheet: React.FC<SheetProps> = ({ open, onOpenChange, title, children, className, footer, initialFocusId, placement = 'bottom' }) => {
   const openerRef = useRef<HTMLElement | null>(null);
 
   return (
@@ -156,9 +152,14 @@ export const Sheet: React.FC<SheetProps> = ({ open, onOpenChange, title, childre
         <Dialog.Content
           className={cx('m-sheet-panel', placement === 'center' && 'm-sheet-panel--center', className)}
           aria-describedby={undefined}
-          onOpenAutoFocus={() => {
+          onOpenAutoFocus={event => {
             const active = document.activeElement;
             openerRef.current = active instanceof HTMLElement ? active : null;
+            const initialControl = initialFocusId ? document.getElementById(initialFocusId) : null;
+            if (initialControl) {
+              event.preventDefault();
+              initialControl.focus({ preventScroll: true });
+            }
           }}
           onCloseAutoFocus={event => {
             event.preventDefault();

@@ -2,7 +2,7 @@ import { ChevronLeft, Library } from 'lucide-react';
 import { Button } from '../ui/shadcn';
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { APP_VERSION } from '../../config';
+import { APP_BRAND_MARK, APP_BRAND_WORDMARK, APP_VERSION } from '../../config';
 import { useStore } from '../../store/useStore';
 import TopBarActions from './TopBarActions';
 import Tooltip from '../ui/Tooltip';
@@ -81,8 +81,8 @@ const TopBar: React.FC<TopBarProps> = ({ actions, backTo, onBack, backLabel = '�
             onContextMenu={handleLogoContextMenu}
             className="flex shrink-0 items-center gap-1 text-lg font-semibold tracking-tight text-ink transition-opacity hover:opacity-80"
           >
-            <span aria-hidden="true">🎵</span>
-            <span className="hidden sm:inline">hh-jianpu</span>
+            <span aria-hidden="true">{APP_BRAND_MARK}</span>
+            <span className="hidden sm:inline">{APP_BRAND_WORDMARK}</span>
           </Link>
         </Tooltip>
         <Tooltip content="查看更新日志" placement="bottom">

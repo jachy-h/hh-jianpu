@@ -4,7 +4,7 @@ import { getMInstrument } from '../config';
 import { serializeMyScoresBackup } from '../../services/myScores';
 import { useMStore } from '../store';
 import { Button, Icon, Switch } from '../ui';
-import { CatMark, SectionHeader, TonePill, TopBar } from '../components/Chrome';
+import { BrandMark, SectionHeader, TonePill, TopBar } from '../components/Chrome';
 import { InstrumentPickerSheet } from '../components/InstrumentPickerSheet';
 import type { MInstrumentId } from '../types';
 
@@ -55,7 +55,7 @@ export const ProfilePage: React.FC = () => {
       <div className="m-page-scroll">
         <section className="m-section">
           <div className="m-profile-card">
-            <CatMark size={48} />
+            <BrandMark size={30} />
             <div className="m-profile-copy">
               <strong>哈哈乐友</strong>
               <span>本地谱库 {allScores.length} 首 · 主修 {instrument.short}</span>
