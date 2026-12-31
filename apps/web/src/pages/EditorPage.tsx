@@ -966,8 +966,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
               right={scoreContent}
               focusedPanel={focusedPanel}
               onCollapsedChange={setIsEditorPanelCollapsed}
-              animateSwitch
-              collapseAt={150}
+              collapseBelowMinWidth
               warm
               minLeftWidth={300}
               minRightWidth={300}

@@ -37,8 +37,7 @@ interface ResizablePanelsProps {
   focusedPanel?: 'editor' | 'preview' | null;
   /** 编辑区折叠状态变化时通知父组件，供进入页面时决定默认焦点。 */
   onCollapsedChange?: (collapsed: boolean) => void;
-  animateSwitch?: boolean;
-  collapseAt?: number;
+  collapseBelowMinWidth?: boolean;
   /** 暖纸主题：主编辑页的双栏分隔使用暖灰。 */
   warm?: boolean;
 }
@@ -64,13 +63,12 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   focusedPanel,
   expandRequest,
   onCollapsedChange,
-  animateSwitch = false,
-  collapseAt,
+  collapseBelowMinWidth = false,
   warm = false,
 }) => {
   const [panelState, setPanelState] = useState<PanelState>(() => defaultExpanded ? 'expanded' : getInitialPanelState(warm ? 'expanded' : 'collapsed'));
   const [dragWidth, setDragWidth] = useState<number | null>(null);
-  const isCollapsed = dragWidth === null && panelState === 'collapsed';
+  const isCollapsed = dragWidth === null ? panelState === 'collapsed' : dragWidth === 0;
   const [hasOpenedEditor, setHasOpenedEditor] = useState(!isCollapsed);
   const [leftWidth, setLeftWidth] = useState(defaultLeftWidth);
   const isDragging = dragWidth !== null;
@@ -82,19 +80,10 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   const dragTone = warm ? 'bg-divider hover:bg-selection-hover' : 'bg-barline hover:bg-selection-hover';
 
   useEffect(() => {
-    onCollapsedChange?.(isCollapsed);
-  }, [isCollapsed, onCollapsedChange]);
+    onCollapsedChange?.(panelState === 'collapsed');
+  }, [panelState, onCollapsedChange]);
 
-  const handleToggleEditor = useCallback(() => {
-    setDragWidth(null);
-    const nextState = panelState === 'collapsed' ? 'expanded' : 'collapsed';
-    if (nextState === 'expanded') setHasOpenedEditor(true);
-    setPanelState(nextState);
-    setMobilePanel(nextState === 'collapsed' ? 'preview' : 'editor');
-    savePanelState(nextState);
-  }, [panelState]);
-
-  const handleMobilePanelChange = useCallback((panel: 'editor' | 'preview') => {
+  const handlePanelChange = useCallback((panel: 'editor' | 'preview') => {
     setMobilePanel(panel);
     const nextState = panel === 'preview' ? 'collapsed' : 'expanded';
     if (nextState === 'expanded') setHasOpenedEditor(true);
@@ -102,11 +91,16 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
     savePanelState(nextState);
   }, []);
 
-  useEffect(() => {
-    if (expandRequest) handleMobilePanelChange('editor');
-  }, [expandRequest, handleMobilePanelChange]);
+  const handleToggleEditor = useCallback(() => {
+    setDragWidth(null);
+    handlePanelChange(panelState === 'collapsed' ? 'editor' : 'preview');
+  }, [panelState, handlePanelChange]);
 
-  const drag = useRef<{ id: number; offset: number; closed: boolean } | null>(null);
+  useEffect(() => {
+    if (expandRequest) handlePanelChange('editor');
+  }, [expandRequest, handlePanelChange]);
+
+  const drag = useRef<{ id: number; clientX: number; offset: number; closed: boolean } | null>(null);
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || drag.current) return;
@@ -114,6 +108,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
       id: event.pointerId,
+      clientX: event.clientX,
       offset: event.clientX - event.currentTarget.getBoundingClientRect().left,
       closed: isCollapsed,
     };
@@ -122,24 +117,26 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
   const resize = (event: React.PointerEvent<HTMLDivElement>, released: boolean) => {
     const start = drag.current;
     if (!start || event.pointerId !== start.id || !containerRef.current) return;
+    if (event.clientX === start.clientX) {
+      if (released) drag.current = null;
+      setDragWidth(null);
+      return;
+    }
     const { left, width } = containerRef.current.getBoundingClientRect();
     if (!width) return;
     const x = event.clientX - left - start.offset;
-    const threshold = start.closed ? 40 : collapseAt;
-    // 拖动中允许低于最小编辑宽度，松手时才收起或吸附到可用宽度。
-    const min = released || threshold === undefined ? minLeftWidth : 0;
-    const px = Math.max(0, Math.min(width - minRightWidth - 4, Math.max(min, x)));
+    const closed = start.closed ? x <= 40 : collapseBelowMinWidth && x < minLeftWidth;
+    // 拖动时就预览最终布局，松手只确认宽度和折叠状态。
+    const px = closed ? 0 : Math.max(0, Math.min(width - minRightWidth - 4, Math.max(minLeftWidth, x)));
     if (!released) {
-      if (start.closed && x <= 0 && !isDragging) return;
-      setHasOpenedEditor(true);
+      if (!closed) setHasOpenedEditor(true);
       setDragWidth(px * 100 / width);
       return;
     }
     drag.current = null;
     setDragWidth(null);
-    const closed = threshold !== undefined && x <= threshold;
     if (!closed) setLeftWidth(px * 100 / width);
-    if (closed !== start.closed) handleMobilePanelChange(closed ? 'preview' : 'editor');
+    if (closed !== start.closed) handlePanelChange(closed ? 'preview' : 'editor');
   };
 
   return (
@@ -158,7 +155,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
             id={`panel-tab-${panel}`}
             aria-selected={mobilePanel === panel}
             aria-controls={`panel-${panel}`}
-            onClick={() => handleMobilePanelChange(panel)}
+            onClick={() => handlePanelChange(panel)}
             className={`min-w-0 flex-1 truncate rounded-md px-4 py-2.5 text-sm transition-colors ${mobilePanel === panel ? 'bg-selection text-link font-medium' : 'text-secondary hover:bg-canvas'}`}
           >
             {panel === 'editor' ? '编辑简谱' : '曲谱预览'}
@@ -181,14 +178,13 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
       {/* 首次打开后保持编辑器挂载，折叠时保留编辑状态与滚动位置。 */}
       <div
         id="panel-editor"
-        data-slide={animateSwitch && !isDragging}
         data-collapsed={isCollapsed}
         aria-labelledby="panel-tab-editor"
-        className={`${mobilePanel === 'editor' ? 'block' : 'hidden'} w-full min-w-0 flex-1 md:flex-none ${isCollapsed ? 'md:hidden' : 'md:block'} md:w-[var(--panel-width)] border-r ${edgeBorder} min-h-0 md:pt-11${isDragging ? ' overflow-hidden' : ''}`}
+        className={`${mobilePanel === 'editor' ? 'block' : 'hidden'} w-full min-w-0 flex-1 md:flex-none ${isCollapsed ? 'md:hidden' : 'md:block'} md:w-[var(--panel-width)] border-r ${edgeBorder} min-h-0 md:pt-11`}
         style={{ '--panel-width': `${dragWidth ?? leftWidth}%` } as React.CSSProperties}
       >
         {hasOpenedEditor && (
-          <div className="h-full" style={isDragging || animateSwitch ? { minWidth: minLeftWidth } : undefined}>{left}</div>
+          <div className="h-full">{left}</div>
         )}
       </div>
 
