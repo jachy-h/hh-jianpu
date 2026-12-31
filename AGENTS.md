@@ -64,6 +64,8 @@ pnpm lint         # Lint 检查
 
 ### Web 界面开发（新增和修改均适用）
 
+- 主站以桌面端为目标，新增或修改界面只需适配和验收桌面布局。手机界面在独立 M 站（`/m/`，源码位于 `apps/web/src/m/`）开发与验收。
+
 - 动手前必须阅读仓库内的 `.agents/skills/frontend-design/SKILL.md` 和 `docs/ui-design-system.md`，检查 `apps/web/src/components/ui/`（含 `shadcn.tsx`）及同类页面。即使未自动加载 Skill 或存在同名全局 Skill，也执行本条。
 - 有对应控件必须复用。能力不足先扩展公共组件，缺失的通用控件补到组件库，禁止在业务页面或子组件重复实现控件和样式。沿用 `apps/web/src/ui-tokens.css`，实验室页使用 LabHeader。
 - 提交前运行 `pnpm --filter @hh-jianpu/web lint`，检查新增控件、样式和例外原因。具体例外见项目 Skill。

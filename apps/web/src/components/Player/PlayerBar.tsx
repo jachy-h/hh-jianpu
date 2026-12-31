@@ -6,12 +6,10 @@ import { LoopPracticeControl } from './LoopPracticeControl';
 import { Button } from '../ui/shadcn';
 import React, { useState } from "react";
 import RecordingControl, { type RecordingControlHandle } from './RecordingControl';
-import MobilePlayerBar from './MobilePlayerBar';
 import Modal from '../ui/Modal';
 import Tooltip from '../ui/Tooltip';
 import type { PlaybackStatus } from "@hh-jianpu/core";
 import { DEFAULT_INSTRUMENT_ID } from '../../services/timbres';
-import { useIsMobile } from '../../hooks/useIsMobile';
 import { getPlaybackArea } from '../../services/playbackFocus';
 import type { SheetMode, TimeScoreAnnotations } from '../../services/playbackPreferences';
 import type { PlaybackLayoutMode } from '../../features/time-score/layoutOptions';
@@ -25,7 +23,6 @@ interface PlayerBarProps {
   onVoiceMutedChange?: (id: 'upper' | 'lower', muted: boolean) => void;
   isLoading?: boolean;
   instrumentProgress?: number | null;
-  isUsingFallbackInstrument?: boolean;
   instrumentId?: string;
   onInstrumentChange?: (id: string) => void;
   playDelay: number;
@@ -56,19 +53,12 @@ interface PlayerBarProps {
   onEnterZen: () => void;
   onToggleLoopMode?: () => void;
   onClearLoopSelection?: () => void;
-  /** 移动端播放条使用的当前小节与总小节数。 */
-  currentMeasure?: number;
-  totalMeasures?: number;
   tempo?: number;
   practiceSpeed?: number;
   onTempoChange?: (bpm: number) => void;
   onPracticeSpeedChange?: (speed: number) => void;
   metronomeEnabled?: boolean;
   onMetronomeEnabledChange?: (enabled: boolean) => void;
-  followMode?: 'smooth' | 'line' | 'manual';
-  onFollowModeChange?: (mode: 'smooth' | 'line' | 'manual') => void;
-  scoreTitle?: string;
-  scoreMeta?: string;
 }
 
 const optionButtonClass = (active: boolean) =>
@@ -87,7 +77,6 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   onVoiceMutedChange,
   isLoading = false,
   instrumentProgress = null,
-  isUsingFallbackInstrument = false,
   instrumentId = DEFAULT_INSTRUMENT_ID,
   onInstrumentChange,
   playDelay,
@@ -118,22 +107,15 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
   onEnterZen,
   onToggleLoopMode,
   onClearLoopSelection,
-  currentMeasure = 0,
-  totalMeasures = 0,
   tempo = 120,
   practiceSpeed = 1,
   onTempoChange,
   onPracticeSpeedChange,
   metronomeEnabled = true,
   onMetronomeEnabledChange,
-  followMode = 'smooth',
-  onFollowModeChange,
-  scoreTitle,
-  scoreMeta,
 }) => {
   const [keyContainer, setKeyContainer] = useState<HTMLDivElement | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const isMobile = useIsMobile();
   const isCollapsed = collapsed && !pinned;
 
   const handleStartPlay = () => {
@@ -154,73 +136,16 @@ const PlayerBar: React.FC<PlayerBarProps> = ({
     }
   };
 
-
-  if (isMobile) {
-    return (
-      <MobilePlayerBar
-        onEnterZen={onEnterZen}
-        playButtonRef={playButtonRef}
-        recordingControlRef={recordingControlRef}
-        status={status}
-        voices={voices}
-        mutedVoices={mutedVoices}
-        onVoiceMutedChange={onVoiceMutedChange}
-        isLoading={isLoading}
-        instrumentProgress={instrumentProgress}
-        isUsingFallbackInstrument={isUsingFallbackInstrument}
-        instrumentId={instrumentId}
-        onInstrumentChange={onInstrumentChange}
-        playDelay={playDelay}
-        isMetronomeActive={isMetronomeActive}
-        countdownValue={countdownValue}
-        noteFontSize={noteFontSize}
-        respectSourceLineBreaks={respectSourceLineBreaks}
-        layoutMode={layoutMode}
-        onLayoutModeChange={onLayoutModeChange}
-        timeAnnotations={timeAnnotations}
-        onTimeAnnotationsChange={onTimeAnnotationsChange}
-        onRespectSourceLineBreaksChange={onRespectSourceLineBreaksChange}
-        sheetMode={sheetMode}
-        onSheetModeChange={onSheetModeChange}
-        staffCompatible={staffCompatible}
-        staffProblem={staffProblem}
-        staffCompare={staffCompare}
-        onStaffCompareChange={onStaffCompareChange}
-        onNoteFontSizeChange={onNoteFontSizeChange}
-        onPlay={onPlay}
-        onPause={onPause}
-        onStop={onStop}
-        onPlayDelayChange={onPlayDelayChange}
-        loopSelection={loopSelection}
-        loopModeActive={loopModeActive}
-        onToggleLoopMode={onToggleLoopMode}
-        onClearLoopSelection={onClearLoopSelection}
-        currentMeasure={currentMeasure}
-        totalMeasures={totalMeasures}
-        tempo={tempo}
-        practiceSpeed={practiceSpeed}
-        onTempoChange={onTempoChange ?? (() => undefined)}
-        onPracticeSpeedChange={onPracticeSpeedChange ?? (() => undefined)}
-        metronomeEnabled={metronomeEnabled}
-        onMetronomeEnabledChange={onMetronomeEnabledChange ?? (() => undefined)}
-        followMode={followMode}
-        onFollowModeChange={onFollowModeChange ?? (() => undefined)}
-        scoreTitle={scoreTitle}
-        scoreMeta={scoreMeta}
-      />
-    );
-  }
-
   return (
     <div
       data-page-pet-floor
-      className={`relative z-40 flex shrink-0 items-center justify-center border-t border-divider bg-control px-2 pt-1.5 transition-transform duration-[var(--hh-panel-duration)] motion-reduce:transition-none sm:gap-2 sm:px-2 sm:pt-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] sm:pb-2 ${
+      className={`relative z-40 flex shrink-0 items-center justify-center border-t border-divider bg-control px-2 py-2 transition-transform duration-[var(--hh-panel-duration)] motion-reduce:transition-none ${
         isCollapsed ? "translate-y-full" : "translate-y-0"
       }`}
     >
 
 
-      <div className="flex min-w-0 items-center justify-center gap-3 sm:gap-5">
+      <div className="flex min-w-0 items-center justify-center gap-5">
         <RecordingControl keyContainer={keyContainer} layoutMode={layoutMode} onLayoutModeChange={onLayoutModeChange} controlRef={recordingControlRef} />
 
         <Tooltip content="停止" placement="top">

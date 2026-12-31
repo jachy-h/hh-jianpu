@@ -255,7 +255,7 @@ const store = useStore();
 
 - 根目录 `pnpm lint`、`pnpm build:core`、`pnpm test`、`pnpm build:web` 必须通过。版本分支或标签触发发布构建；完整质量检查可通过 `.github/workflows/quality.yml` 手动运行。
 - ESLint flat config 统一检查 TypeScript、React Hooks 和刷新边界。
-- Web 回归覆盖文档保存隔离、失败恢复和备份导入；播放器音频和响应式布局还需浏览器验收。
+- Web 回归覆盖文档保存隔离、失败恢复和备份导入；播放器音频和布局还需浏览器验收。主站验收桌面窗口，M 站验收手机窗口。
 
 ### 单元测试 (Vitest)
 
@@ -305,6 +305,10 @@ const handleChange = useCallback((value: string) => setSource(value), [setSource
 
 ## 样式规范
 
+### 主站与 M 站
+
+主站以桌面端为目标，新增或修改界面只需适配和验收桌面布局。手机界面在独立 M 站（`/m/`，源码位于 `apps/web/src/m/`）开发与验收。 主站避免新增手机专用组件、交互分支和断点。移动入口映射参见 [M 站文档](../docs/m-site.md)。
+
 ### Tailwind CSS
 
 - ✅ **语义化类名**: 使用项目自定义颜色
@@ -315,7 +319,7 @@ const handleChange = useCallback((value: string) => setSource(value), [setSource
   - `border-barline`: 分隔线色
   - `bg-paper`: 背景色
 
-- ✅ **响应式**: 移动优先，使用 `sm:` `md:` `lg:` 断点
+- ✅ **布局**: 主站按桌面窗口与容器宽度排版。M 站按手机尺寸设计。
 - ✅ **避免内联样式**: 优先使用 Tailwind 类名
 
 ---
@@ -478,7 +482,7 @@ pnpm release [patch|minor|major|X.Y.Z] [--yes] [--issue=N]
 - 清理时调用 `Tone.Transport.stop()`
 
 ### 布局相关
-- 响应式 `measuresPerLine`: 移动端 2，平板 3，桌面 4
+- 谱面排版按各入口的可用宽度和现有排版规则处理
 - SVG 坐标从左上角开始
 - 音符 Y 坐标居中对齐
 
