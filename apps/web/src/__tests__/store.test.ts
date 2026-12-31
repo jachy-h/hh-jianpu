@@ -225,11 +225,11 @@ describe('默认偏好', () => {
     expect(useStore.getState().noteFontSize).toBe(24);
   });
 
-  it('手机布局新用户默认 4 拍预备拍和「演奏」字号 36', async () => {
+  it('主站窄视口仍使用默认预备拍和字号', async () => {
     Object.assign(events, { matchMedia: () => ({ matches: true }) });
     const { useStore } = await setup();
     expect(useStore.getState().playDelay).toBe(4);
-    expect(useStore.getState().noteFontSize).toBe(36);
+    expect(useStore.getState().noteFontSize).toBe(24);
   });
 
   it('旧版本保存的 0 在首次升级时迁移为 4 拍', async () => {

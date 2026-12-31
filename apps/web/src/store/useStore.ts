@@ -13,7 +13,6 @@ import { HOME_PRESETS, SILENT_INSTRUMENT, AVAILABLE_INSTRUMENTS } from '../servi
 import { sweepTimbreCache } from '../services/timbreCache';
 import type { ImportMode } from '../services/ocr';
 import { createRecognitionState, type RecognitionState } from '../services/ocr/recognitionState';
-import { isMobileLayout } from '../hooks/mobileLayout';
 import {
   loadMyScores,
   findMyScore,
@@ -55,9 +54,8 @@ const METRONOME_ENABLED_KEY = 'hh-jianpu:metronome-enabled';
 const DEFAULT_PLAY_DELAY = 4;
 /** 旧版本总是把 0 写进草稿；首次升级时把这类 0 迁移为新的 4 拍默认值。 */
 const PLAY_DELAY_DEFAULT_KEY = 'hh-jianpu:play-delay-default-4';
-/** 桌面默认「大杯」24；手机保持「演奏」36，避免小屏读谱过小。 */
+/** 桌面默认使用「大杯」字号 24。 */
 const DEFAULT_NOTE_FONT_SIZE_DESKTOP = 24;
-const DEFAULT_NOTE_FONT_SIZE_MOBILE = 36;
 
 function loadMetronomeEnabled(): boolean {
   try {
@@ -226,7 +224,6 @@ interface AppState extends RecognitionState {
 
   // 音符字体大小（演奏模式）
   noteFontSize: number;
-  hasCustomNoteFontSize: boolean;
   setNoteFontSize: (size: number) => void;
 
   // 页面宠物
@@ -300,9 +297,6 @@ export const useStore = create<AppState>((set, get) => {
   const initialInstrumentId = loadInstrumentPreference();
   const initialMetronomeEnabled = loadMetronomeEnabled();
   const savedNoteFontSize = loadScoreFontSize();
-  const initialNoteFontSize = isMobileLayout()
-    ? DEFAULT_NOTE_FONT_SIZE_MOBILE
-    : DEFAULT_NOTE_FONT_SIZE_DESKTOP;
   const player = createTimbrePlayer({
     instrumentId: initialInstrumentId,
     onInstrumentProgress: (progress) => {
@@ -763,11 +757,10 @@ export const useStore = create<AppState>((set, get) => {
     },
     countdownValue: 0,
     isMetronomeActive: false,
-    noteFontSize: savedNoteFontSize ?? initialNoteFontSize,
-    hasCustomNoteFontSize: savedNoteFontSize !== null,
+    noteFontSize: savedNoteFontSize ?? DEFAULT_NOTE_FONT_SIZE_DESKTOP,
     setNoteFontSize: (size: number) => {
       saveScoreFontSize(size);
-      set({ noteFontSize: size, hasCustomNoteFontSize: true });
+      set({ noteFontSize: size });
     },
     pagePetHidden: loadPagePetHidden(),
     setPagePetHidden: (hidden: boolean) => {

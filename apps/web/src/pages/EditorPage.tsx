@@ -11,7 +11,6 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
 import { TimeScoreView } from '../features/time-score/TimeScoreView';
-import { DEFAULT_TIME_SCORE_FONT_SIZE } from '../features/time-score/config';
 import type { PlaybackLayoutMode } from '../features/time-score/layoutOptions';
 import PlayerBar from '../components/Player/PlayerBar';
 import type { RecordingControlHandle } from '../components/Player/RecordingControl';
@@ -29,11 +28,9 @@ import { Check, Download, FolderLock, FolderX } from 'lucide-react';
 import Tooltip from '../components/ui/Tooltip';
 import LoadingDialog from '../components/ui/LoadingDialog';
 import LoadingState from '../components/ui/LoadingState';
-import { useIsMobile } from '../hooks/useIsMobile';
-import { useWakeLock } from '../hooks/useWakeLock';
 import {
-  loadFollowMode, loadSheetMode, loadTimeScoreAnnotations, saveFollowMode, saveSheetMode, saveTimeScoreAnnotations,
-  type FollowMode, type SheetMode, type TimeScoreAnnotations,
+  loadSheetMode, loadTimeScoreAnnotations, saveSheetMode, saveTimeScoreAnnotations,
+  type SheetMode, type TimeScoreAnnotations,
 } from '../services/playbackPreferences';
 import { readStaffModel, type StaffModel } from '../features/staff-view/model';
 import { STAFF_SHEET_COPY } from '../features/staff-view/formal';
@@ -72,19 +69,6 @@ const PREVIEW_CONTROL_SELECTOR = [
   '[contenteditable]', '[role="button"]', '[role="link"]', '[role="dialog"]',
 ].join(', ');
 
-const PencilIcon: React.FC = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 20h9" />
-    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-  </svg>
-);
-
-const CheckIcon: React.FC = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="m5 13 4 4L19 7" />
-  </svg>
-);
-
 /** 五线谱组件或 VexFlow 分包加载失败时回退到简谱，不中断整页。 */
 class StaffLoadBoundary extends React.Component<
   { readonly onError: () => void; readonly children: React.ReactNode },
@@ -118,18 +102,9 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
       window.location.assign(MELODY_LAB_PATH);
     }
   });
-  const isMobile = useIsMobile();
-  const [{ view: mobileView, animate: animateMobileView }, setMobileView] = useState<{
-    view: 'read' | 'edit';
-    animate: boolean;
-  }>({ view: openEditor ? 'edit' : 'read', animate: false });
   const {
     routeStatus, communityTags, communityTitle, communityNotice, handleRouteRetry, handleDetachCommunity,
   } = useEditorScoreRoute(useStore.getState);
-  const [mobileChromeVisible, setMobileChromeVisible] = useState(true);
-  const [currentMeasure, setCurrentMeasure] = useState(0);
-  const [followMode, setFollowMode] = useState<FollowMode>(loadFollowMode);
-
   const {
     source,
     setSource,
@@ -170,12 +145,10 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
     currentScoreId,
     refreshMyScores,
     noteFontSize,
-    hasCustomNoteFontSize,
     setNoteFontSize,
     loopSelection,
     loopModeActive,
     toggleLoopMode,
-    startLoopAt,
     selectLoopMeasure,
     clearLoopSelection,
   } = useStore(useShallow(state => ({
@@ -218,12 +191,10 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
     currentScoreId: state.currentScoreId,
     refreshMyScores: state.refreshMyScores,
     noteFontSize: state.noteFontSize,
-    hasCustomNoteFontSize: state.hasCustomNoteFontSize,
     setNoteFontSize: state.setNoteFontSize,
     loopSelection: state.loopSelection,
     loopModeActive: state.loopModeActive,
     toggleLoopMode: state.toggleLoopMode,
-    startLoopAt: state.startLoopAt,
     selectLoopMeasure: state.selectLoopMeasure,
     clearLoopSelection: state.clearLoopSelection,
   })));
@@ -316,8 +287,6 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
     timeAnnotations.solfege || timeAnnotations.rhythm ? 'time' : 'natural');
   const [sheetMode, setSheetMode] = useState<SheetMode>(loadSheetMode);
   const timeJianpu = layoutMode === 'time' && sheetMode === 'jianpu';
-  const jianpuNoteFontSize = timeJianpu && isMobile && !hasCustomNoteFontSize
-    ? DEFAULT_TIME_SCORE_FONT_SIZE : noteFontSize;
   const [staffCompare, setStaffCompare] = useState(false);
   const [staffReadyModel, setStaffReadyModel] = useState<StaffModel | null>(null);
   const [staffFailedModel, setStaffFailedModel] = useState<StaffModel | null>(null);
@@ -368,8 +337,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
     useStore.getState().setCommunityPracticeScoreId(null);
     refreshMyScores();
     setIsCommunityEditConfirmOpen(false);
-    if (isMobile) setMobileView({ view: 'edit', animate: true });
-    else setEditorFocusRequest(request => request + 1);
+    setEditorFocusRequest(request => request + 1);
   };
   // 供全局 paste 监听判断识图弹窗是否已打开，避免重复接管粘贴。
   const imageImportOpenRef = useRef(isImageImportOpen);
@@ -401,10 +369,8 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
   }, [importedImage]);
 
   useEffect(() => {
-    if (!isMobile || mobileView === 'read') {
-      return scheduleIdleAfterPaint(() => void preloadInstrument());
-    }
-  }, [instrumentId, isMobile, mobileView, preloadInstrument]);
+    return scheduleIdleAfterPaint(() => void preloadInstrument());
+  }, [instrumentId, preloadInstrument]);
 
   useEffect(() => {
     setBrowseMeasure(null);
@@ -453,11 +419,6 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
     }
   };
 
-  // 路由或断点变化时回到读谱态；用户手动切换编辑不会被打断。
-  useEffect(() => {
-    if (isMobile) setMobileView({ view: openEditor ? 'edit' : 'read', animate: false });
-  }, [location.pathname, isMobile, openEditor]);
-
   // 每次进入 /score（含切换到另一首曲谱）重新决定默认焦点。
   useEffect(() => {
     pendingEntryFocusRef.current = true;
@@ -466,51 +427,23 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
   // 进入 /score：编辑区折叠则聚焦播放区，否则聚焦编辑区；每次进入只执行一次。
   useEffect(() => {
     if (routeStatus.phase !== 'ready' || !score || !pendingEntryFocusRef.current) return;
-    if (isMobile && mobileView !== (openEditor ? 'edit' : 'read')) return;
-    if (!isMobile && isEditorPanelCollapsed === null) return;
-    const editorCollapsed = isMobile ? mobileView !== 'edit' : isEditorPanelCollapsed === true;
-    if (entryFocusTarget(editorCollapsed) === 'editor') {
+    if (isEditorPanelCollapsed === null) return;
+    if (entryFocusTarget(isEditorPanelCollapsed) === 'editor') {
       pendingEntryFocusRef.current = false;
       setEditorFocusRequest(request => request + 1);
       return;
     }
     if (focusPlaybackArea()) pendingEntryFocusRef.current = false;
-  }, [routeStatus.phase, score, location.pathname, isMobile, mobileView, openEditor, isEditorPanelCollapsed]);
+  }, [routeStatus.phase, score, location.pathname, isEditorPanelCollapsed]);
 
   // 点击折叠按钮收起编辑区后，把焦点交还播放区，方便直接按空格播放；首次挂载交给上面的进入逻辑。
   useEffect(() => {
     const wasCollapsed = previousEditorPanelCollapsedRef.current;
     previousEditorPanelCollapsedRef.current = isEditorPanelCollapsed;
     if (!shouldFocusPlaybackAfterCollapse(wasCollapsed, isEditorPanelCollapsed)) return;
-    if (isMobile || zen) return;
+    if (zen) return;
     focusPlaybackArea();
-  }, [isEditorPanelCollapsed, isMobile, zen]);
-
-  useEffect(() => {
-    if (playbackStatus === 'idle') setCurrentMeasure(0);
-  }, [playbackStatus]);
-
-  // 演奏时顶栏 3 秒后淡出，点按谱面可再次显示。
-  useEffect(() => {
-    if (zen || !isMobile || mobileView !== 'read' || playbackStatus !== 'playing') {
-      setMobileChromeVisible(true);
-      return;
-    }
-    if (!mobileChromeVisible) return;
-    const timer = window.setTimeout(() => setMobileChromeVisible(false), 3000);
-    return () => window.clearTimeout(timer);
-  }, [isMobile, mobileView, playbackStatus, mobileChromeVisible, zen]);
-
-  useWakeLock(isMobile && mobileView === 'read' && playbackStatus === 'playing');
-
-  const handleFollowModeChange = (mode: FollowMode) => {
-    setFollowMode(mode);
-    saveFollowMode(mode);
-  };
-
-  const handleMeasureLongPress = (measureNumber: number) => {
-    startLoopAt(measureNumber);
-  };
+  }, [isEditorPanelCollapsed, zen]);
 
   const staffConversion = useMemo(() => {
     if (!score) return null;
@@ -545,7 +478,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
       const position = readPlaybackPosition();
       if (position) return position.measureNumber;
     }
-    return browseMeasure ?? (currentMeasure > 0 ? currentMeasure : 1);
+    return browseMeasure ?? 1;
   };
 
   const locateAt = (measure: number) => {
@@ -554,8 +487,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
   };
 
   const handleTimeAnnotationsChange = (value: TimeScoreAnnotations) => {
-    const measure = isMobile && followMode === 'manual' ? browseMeasure : currentAnchorMeasure();
-    locateAt(measure ?? currentAnchorMeasure());
+    locateAt(currentAnchorMeasure());
     if ((value.solfege || value.rhythm) && layoutMode !== 'time') setLayoutMode('time');
     setTimeAnnotations(value);
     saveTimeScoreAnnotations(value);
@@ -563,8 +495,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
 
   const handleLayoutModeChange = (next: typeof layoutMode) => {
     if (next === layoutMode) return;
-    const anchor = isMobile && followMode === 'manual' ? browseMeasure : null;
-    locateAt(anchor ?? currentAnchorMeasure());
+    locateAt(currentAnchorMeasure());
     if (next !== 'time' && (timeAnnotations.solfege || timeAnnotations.rhythm)) {
       const cleared = { solfege: false, rhythm: false };
       setTimeAnnotations(cleared);
@@ -619,13 +550,6 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
     sync.handlePreviewScroll(number, voiceId);
   }, [sync]);
 
-  const totalMeasures = score
-    ? Math.max(score.measures.length, score.secondaryVoice?.measures.length ?? 0)
-    : 0;
-  const scoreMeta = score
-    ? `1=${score.metadata.key} · ${score.metadata.timeSignature.beats}/${score.metadata.timeSignature.beatValue} · ♩=${Math.round(tempo * practiceSpeed)}`
-    : undefined;
-
   const handlePreviewMeasureClick = (measureNumber: number) => {
     selectLoopMeasure(measureNumber);
   };
@@ -659,7 +583,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
         value={source}
         onChange={handleEditorChange}
         readOnly={communityReadOnly}
-        showSyntaxReference={!zen && (isMobile ? mobileView === "edit" : isEditorPanelCollapsed === false)}
+        showSyntaxReference={!zen && isEditorPanelCollapsed === false}
         parseErrors={parseErrors}
         reviewItems={review?.items}
         problemRequest={problemRequest}
@@ -688,16 +612,6 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
     >
       {score ? (
         <>
-          {/* 错误提示条 */}
-          {!zen && isMobile && parseErrors.length > 0 && (
-            <div className="space-y-1 border-l-4 border-error bg-error/10 px-4 py-3">
-              {parseErrors.map((err, i) => (
-                <div key={i} className="text-sm text-error">
-                  ⚠️ 行 {err.position.line}: {err.message}
-                </div>
-              ))}
-            </div>
-          )}
           {/* 曲谱预览：五线谱按需加载，准备或失败期间保留简谱。 */}
           <div className="min-h-0 flex-1 overflow-hidden">
             <div className="relative h-full min-h-0">
@@ -706,32 +620,26 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
                   <PlaybackNotes>{notes => <TimeScoreView
                   score={score}
                   {...notes}
-                  noteFontSize={jianpuNoteFontSize}
+                  noteFontSize={noteFontSize}
                   scrollToMeasure={sheetLocate?.measure ?? sync.scrollToMeasure}
-                  selectedSourceRange={isMobile || zen ? undefined : sync.selectedSourceRange}
-                  onSourceRangeSelect={isMobile || zen ? undefined : sync.handleSourceRangeSelect}
-                  onClearSourceRange={isMobile || zen ? undefined : sync.clearSourceRange}
+                  selectedSourceRange={zen ? undefined : sync.selectedSourceRange}
+                  onSourceRangeSelect={zen ? undefined : sync.handleSourceRangeSelect}
+                  onClearSourceRange={zen ? undefined : sync.clearSourceRange}
                   onScrollMeasure={handlePreviewScroll}
                   onVisibleMeasureChange={handleVisibleMeasureChange}
-                  onPlaybackMeasureChange={isMobile ? setCurrentMeasure : undefined}
                   loopSelection={loopSelection}
                   onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined}
-                  onMeasureLongPress={isMobile ? handleMeasureLongPress : undefined}
                   isPlaying={playbackStatus === 'playing'}
                   countInTotal={countInTotal}
                   countInRemaining={isMetronomeActive ? countdownValue : gapRemaining}
                   playbackStatus={playbackStatus}
                   readPlaybackPosition={readPlaybackPosition}
                   followResumeDelayMs={2000}
-                  followMode={isMobile ? followMode : 'smooth'}
-                  edgeFade={isMobile && playbackStatus === 'playing'}
-                  focusCurrentLine={isMobile}
                   respectSourceLineBreaks={respectSourceLineBreaks}
                   layoutMode={layoutMode}
                   showNoteProgress={layoutMode === 'natural' && sheetMode === 'jianpu'}
                   annotations={timeJianpu ? timeAnnotations : undefined}
                   layoutAnchor={sheetLocate}
-                  compactHeader={isMobile}
                   pitchOverlay={pitchOverlay}
                   viewportProps={{
                     className: 'focus:outline-none',
@@ -764,26 +672,20 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
                         {...notes}
                         noteFontSize={noteFontSize}
                         scrollToMeasure={sheetLocate?.measure ?? sync.scrollToMeasure}
-                        selectedSourceRange={isMobile || zen ? undefined : sync.selectedSourceRange}
-                        onSourceRangeSelect={isMobile || zen ? undefined : sync.handleSourceRangeSelect}
-                        onClearSourceRange={isMobile || zen ? undefined : sync.clearSourceRange}
+                        selectedSourceRange={zen ? undefined : sync.selectedSourceRange}
+                        onSourceRangeSelect={zen ? undefined : sync.handleSourceRangeSelect}
+                        onClearSourceRange={zen ? undefined : sync.clearSourceRange}
                         onScrollMeasure={handlePreviewScroll}
                         onVisibleMeasureChange={handleVisibleMeasureChange}
-                        onPlaybackMeasureChange={isMobile ? setCurrentMeasure : undefined}
                         loopSelection={loopSelection}
                         onMeasureClick={loopModeActive ? handlePreviewMeasureClick : undefined}
-                        onMeasureLongPress={isMobile ? handleMeasureLongPress : undefined}
                         isPlaying={playbackStatus === 'playing'}
                         countInTotal={countInTotal}
                         countInRemaining={isMetronomeActive ? countdownValue : gapRemaining}
                         playbackStatus={playbackStatus}
                         readPlaybackPosition={readPlaybackPosition}
                         followResumeDelayMs={2000}
-                        followMode={isMobile ? followMode : 'smooth'}
-                        edgeFade={isMobile && playbackStatus === 'playing'}
-                        focusCurrentLine={isMobile}
                         respectSourceLineBreaks={respectSourceLineBreaks}
-                        compactHeader={isMobile}
                         pitchOverlay={pitchOverlay}
                         onStaffReady={ready => handleStaffReady(staffModel, ready)}
                         onStaffError={() => handleStaffError(staffModel)}
@@ -832,17 +734,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
         </>
       ) : (
         <div className="flex h-full items-center justify-center text-played">
-          {!zen && isMobile && parseErrors.length > 0 ? (
-            <div className="space-y-2">
-              {parseErrors.map((err, i) => (
-                <div key={i} className="text-sm text-error">
-                  行 {err.position.line}: {err.message}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p>输入简谱文本以预览</p>
-          )}
+          <p>输入简谱文本以预览</p>
         </div>
       )}
     </div>
@@ -925,9 +817,6 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
       </Tooltip>
     </span>
   );
-  const handleReturnToReading = () => setMobileView({ view: 'read', animate: true });
-  const mobilePanelClassName = `min-h-0 flex-1 overflow-hidden${animateMobileView ? ' hh-score-view-enter' : ''}`;
-
   if (routeStatus.phase !== 'ready') {
     return (
       <div className="hh-panel-enter flex h-dvh flex-col bg-canvas">
@@ -969,17 +858,10 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
       {/* 顶部栏 */}
       <TopBar
         warm
-        backTo={fromMelodyLab || (isMobile && mobileView === 'edit') ? undefined : '/'}
-        onBack={fromMelodyLab ? returnToMelodyLab : isMobile && mobileView === 'edit' ? handleReturnToReading : undefined}
-        backLabel={fromMelodyLab ? '返回听音扒谱' : isMobile && mobileView === 'edit' ? '返回读谱' : '我的谱子'}
-        hidden={isMobile && mobileView === 'read' && playbackStatus === 'playing' && !mobileChromeVisible}
-        subtitle={isMobile && mobileView === 'edit' ? (
-          <span className="flex flex-wrap items-center gap-2 text-sm text-played">
-            编辑简谱
-            {saveErrorStatus}
-            {backupWarning}
-          </span>
-        ) : (
+        backTo={fromMelodyLab ? undefined : '/'}
+        onBack={fromMelodyLab ? returnToMelodyLab : undefined}
+        backLabel={fromMelodyLab ? '返回听音扒谱' : '我的谱子'}
+        subtitle={
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {(communityTitle ?? score?.metadata.title) && (
               <span className="min-w-0 max-w-full truncate border-l border-divider pl-3 text-sm font-semibold text-ink">{communityTitle ?? score?.metadata.title}</span>
@@ -1014,44 +896,21 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
               <span className="text-xs text-success">文件夹已同步</span>
             )}
           </span>
-        )}
+        }
         actions={
           <>
-            {isMobile && mobileView === 'read' && (
-              <TopBarActionButton
-                icon={<PencilIcon />}
-                label="编辑谱文"
-                tip="编辑简谱源码"
-                onClick={() => {
-                  stop();
-                  if (requestCommunityEditConfirm()) return;
-                  setMobileView({ view: 'edit', animate: true });
-                }}
-              />
-            )}
-            {isMobile && mobileView === 'edit' && (
-              <TopBarActionButton
-                icon={<CheckIcon />}
-                label="完成"
-                shortLabel="完成"
-                tip="完成编辑，返回读谱"
-                onClick={handleReturnToReading}
-              />
-            )}
-            {(!isMobile || mobileView === 'read') && (
-              <ShareCardButton
-                onClick={() => setIsShareCardOpen(true)}
-                disabled={!score || parseErrors.length > 0}
-                disabledReason={!score ? '先输入可解析的曲谱' : '先修正曲谱错误再分享'}
-              />
-            )}
+            <ShareCardButton
+              onClick={() => setIsShareCardOpen(true)}
+              disabled={!score || parseErrors.length > 0}
+              disabledReason={!score ? '先输入可解析的曲谱' : '先修正曲谱错误再分享'}
+            />
             <TopBarActionButton
               icon={<Download size={16} />}
               label="下载 MIDI"
               tip="下载当前曲目的 MIDI 文件"
               onClick={handleDownloadMidi}
             />
-            {(!isMobile || mobileView === 'read') && <ImageImportButton onClick={handleImageImportOpen} />}
+            <ImageImportButton onClick={handleImageImportOpen} />
           </>
         }
       />
@@ -1097,110 +956,74 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
       )}
 
       {/* 主内容区 */}
-      <main className={`flex flex-1 flex-col overflow-hidden ${
-        !zen && isMobile && mobileView === 'read'
-          ? 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:pb-24'
-          : ''
-      }`}>
-        {isMobile ? (
-          mobileView === 'edit' ? (
-            <div key="edit" className={`${mobilePanelClassName} flex flex-col`}>
-              <div className="min-h-0 flex-1">{editorContent}</div>
-              {review && problems}
-            </div>
-          ) : (
-            <div
-              key="read"
-              className={zen ? mobilePanelClassName : `${mobilePanelClassName} px-2 py-1`}
-              onClick={(event) => {
-                const target = event.target;
-                // 小节/音符在循环模式下是按钮，点它们只设置循环，不切换顶栏。
-                if (target instanceof Element && target.closest('[role="button"]')) return;
-                if (zen) setZen(false);
-                else setMobileChromeVisible(visible => !visible);
-              }}
-            >
-              {scoreContent}
-            </div>
-          )
-        ) : (
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="min-h-0 flex-1">
-              <ResizablePanels
-                expandRequest={problemRequest}
-                defaultExpanded={openEditor}
-                left={editorContent}
-                right={scoreContent}
-                focusedPanel={focusedPanel}
-                onCollapsedChange={setIsEditorPanelCollapsed}
-                animateSwitch
-                collapseAt={150}
-                warm
-                minLeftWidth={300}
-                minRightWidth={300}
-                defaultLeftWidth={35}
-              />
-            </div>
-            {problems}
+      <main className="flex flex-1 flex-col overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="min-h-0 flex-1">
+            <ResizablePanels
+              expandRequest={problemRequest}
+              defaultExpanded={openEditor}
+              left={editorContent}
+              right={scoreContent}
+              focusedPanel={focusedPanel}
+              onCollapsedChange={setIsEditorPanelCollapsed}
+              animateSwitch
+              collapseAt={150}
+              warm
+              minLeftWidth={300}
+              minRightWidth={300}
+              defaultLeftWidth={35}
+            />
           </div>
-        )}
+          {problems}
+        </div>
 
         {/* 播放控制栏 */}
-        {(!isMobile || mobileView === 'read') && (
-          <PlayerBar
-            onEnterZen={enterZen}
-            instrumentId={instrumentId}
-            instrumentProgress={isUsingFallbackInstrument ? null : instrumentProgress}
-            isUsingFallbackInstrument={isUsingFallbackInstrument}
-            onInstrumentChange={setInstrument}
-            playButtonRef={playButtonRef}
-            recordingControlRef={recordingControlRef}
-            status={playbackStatus}
-            voices={score?.secondaryVoice ? getScoreVoices(score) : undefined}
-            mutedVoices={mutedVoices}
-            onVoiceMutedChange={setVoiceMuted}
-            isLoading={isLoading}
-            playDelay={playDelay}
-            isMetronomeActive={isMetronomeActive}
-            countdownValue={countdownValue}
-            noteFontSize={jianpuNoteFontSize}
-            respectSourceLineBreaks={respectSourceLineBreaks}
-            layoutMode={layoutMode}
-            onLayoutModeChange={handleLayoutModeChange}
-            timeAnnotations={timeAnnotations}
-            onTimeAnnotationsChange={handleTimeAnnotationsChange}
-            onRespectSourceLineBreaksChange={setRespectSourceLineBreaks}
-            sheetMode={sheetMode}
-            onSheetModeChange={handleSheetModeChange}
-            staffCompatible={staffCompatible}
-            staffProblem={staffConversion?.problem}
-            staffCompare={staffCompare}
-            onStaffCompareChange={handleStaffCompareChange}
-            collapsed={isEditorFocused}
-            pinned={isControlPinned}
-            onNoteFontSizeChange={setNoteFontSize}
-            onPlay={play}
-            onPause={pause}
-            onStop={stop}
-            onPlayDelayChange={setPlayDelay}
-            loopSelection={loopSelection}
-            loopModeActive={loopModeActive}
-            onToggleLoopMode={toggleLoopMode}
-            onClearLoopSelection={clearLoopSelection}
-            currentMeasure={currentMeasure}
-            totalMeasures={totalMeasures}
-            tempo={tempo}
-            practiceSpeed={practiceSpeed}
-            onTempoChange={setTempo}
-            onPracticeSpeedChange={setPracticeSpeed}
-            metronomeEnabled={metronomeEnabled}
-            onMetronomeEnabledChange={setMetronomeEnabled}
-            followMode={followMode}
-            onFollowModeChange={handleFollowModeChange}
-            scoreTitle={communityTitle ?? score?.metadata.title}
-            scoreMeta={scoreMeta}
-          />
-        )}
+        <PlayerBar
+          onEnterZen={enterZen}
+          instrumentId={instrumentId}
+          instrumentProgress={isUsingFallbackInstrument ? null : instrumentProgress}
+          onInstrumentChange={setInstrument}
+          playButtonRef={playButtonRef}
+          recordingControlRef={recordingControlRef}
+          status={playbackStatus}
+          voices={score?.secondaryVoice ? getScoreVoices(score) : undefined}
+          mutedVoices={mutedVoices}
+          onVoiceMutedChange={setVoiceMuted}
+          isLoading={isLoading}
+          playDelay={playDelay}
+          isMetronomeActive={isMetronomeActive}
+          countdownValue={countdownValue}
+          noteFontSize={noteFontSize}
+          respectSourceLineBreaks={respectSourceLineBreaks}
+          layoutMode={layoutMode}
+          onLayoutModeChange={handleLayoutModeChange}
+          timeAnnotations={timeAnnotations}
+          onTimeAnnotationsChange={handleTimeAnnotationsChange}
+          onRespectSourceLineBreaksChange={setRespectSourceLineBreaks}
+          sheetMode={sheetMode}
+          onSheetModeChange={handleSheetModeChange}
+          staffCompatible={staffCompatible}
+          staffProblem={staffConversion?.problem}
+          staffCompare={staffCompare}
+          onStaffCompareChange={handleStaffCompareChange}
+          collapsed={isEditorFocused}
+          pinned={isControlPinned}
+          onNoteFontSizeChange={setNoteFontSize}
+          onPlay={play}
+          onPause={pause}
+          onStop={stop}
+          onPlayDelayChange={setPlayDelay}
+          loopSelection={loopSelection}
+          loopModeActive={loopModeActive}
+          onToggleLoopMode={toggleLoopMode}
+          onClearLoopSelection={clearLoopSelection}
+          tempo={tempo}
+          practiceSpeed={practiceSpeed}
+          onTempoChange={setTempo}
+          onPracticeSpeedChange={setPracticeSpeed}
+          metronomeEnabled={metronomeEnabled}
+          onMetronomeEnabledChange={setMetronomeEnabled}
+        />
 
       </main>
 
