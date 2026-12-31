@@ -7,6 +7,23 @@
 
 <!-- 在此下方追加经验条目 -->
 
+## [LRN-20261230-001] M 站独立模块入口与真实能力复用
+
+**状态**: resolved
+
+- M 站在 `apps/web` 内使用独立 `m/index.html` 与 `src/m/**`，通过 `WebModuleId = 'app' | 'labs' | 'm'`、Vite 多入口和 `404.html` 的 `__hh_fallback` 接入 `/m/*`；这样能直接复用 Web 的 Tone 播放适配器、本地曲谱服务、音高与 OMR，而不触发跨应用导入限制。
+- 原型语法不能原样交给 core：`L` 歌词行要写 `C`，八分音符用 `3/` 而非 `_`。应把内置示例纳入 `parse(source)` 零诊断回归测试，避免“示例可看但不可播放”。
+- `TimeScoreView` 显示唱名必须显式传 `layoutMode="time"`；仅传 `annotations.solfege` 不会绘制。
+- M 站未选循环时从任意小节起播，可用单声部后段切片交给 core `Player`，把回调音符索引加上原谱偏移映射回 `ScoreView`；播完复位 UI 时，用标志跳过下一次进度写入，避免把完成进度覆盖回第 1 小节。
+- 运行 Vite dev 期间不要同时执行会清理 `packages/*/dist` 的 `build:shared` / 完整构建，否则会触发 HMR 重载和短暂的预转换失败。浏览器验收完成、停掉 dev 后再跑最终构建。无头 Chrome 的 390px 布局需用 CDP 设备模拟；循环播放时截图可能卡住无头页面，改用 DOM 状态检查并在暂停后截图。
+
+### 元数据
+- 来源: user_request
+- 关联文件: apps/web/m/index.html, apps/web/src/m/MApp.tsx, apps/web/src/m/pages/ScorePage.tsx, apps/web/src/m/config.ts, apps/web/vite.config.ts, apps/web/scripts/generate-app-shells.mjs
+- 标签: m-site, vite-mpa, score-view, tone-player, browser-validation
+
+---
+
 ## [LRN-20261225-001] 乐器定调与麦克风跟练的实现要点
 
 **状态**: resolved
@@ -507,3 +524,10 @@ measureStr += (needSpace ? ' ' : '') + token;
 - 来源: user_request
 - 关联文件: apps/web/vite.config.ts, apps/web/src/analyticsConfig.ts, apps/web/src/__tests__/analytics-scripts.test.ts
 - 标签: vite, transform-index-html, cloudflare-analytics, goatcounter, html-escaping
+
+## [LRN-20261230-001] 听音扒谱的跨小节延音
+
+**状态** resolved
+
+- 连续吐音后接长音时，后续延续片段分别写成单音括号。把整个长音括起来可能将紧邻的同音前音并入同一连线。
+- 生成后用 parse 和 scheduleNotes 比较实际发声事件，忽略用于高亮的静默延续事件。弱起用显式元信息放宽首尾少拍校验，保留中间小节的诊断。

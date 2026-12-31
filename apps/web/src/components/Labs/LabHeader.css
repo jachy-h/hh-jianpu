@@ -53,7 +53,7 @@
 .lab-page-heading-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--ui-space-2);
 }
 
 .lab-shell .lab-body { width: min(100%, 70rem); margin-top: 0; }
@@ -74,14 +74,17 @@
 
 main.lab-shell {
   --lab-content-width: 70rem;
-  padding-inline: clamp(16px, 4vw, 40px);
+  padding-inline: var(--ui-gutter);
   padding-top: clamp(18px, 3vw, 32px);
 }
 .lab-shell.labs-gallery-page .lab-body { margin-top: 0; }
 .lab-shell .staff-controls { gap: 0.75rem 1rem; }
-.lab-shell .components-lab-section,
 .lab-shell .music-symbol-lab-section { width: min(100%, 70rem); margin-inline: auto; }
 @media (max-width: 480px) {
   .lab-shell .staff-song, .lab-shell .staff-layout { width: 100%; }
   .lab-shell .staff-field-label { min-width: 2.5rem; }
+}
+
+@media (max-width: 767px) {
+  .lab-page-heading-actions [data-ui-button] { min-height: var(--ui-height-mobile); }
 }

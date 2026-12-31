@@ -389,7 +389,7 @@ export const Tooltip: React.FC<TooltipProps> = props => {
             sideOffset={6}
             collisionPadding={8}
             className={cn(
-              'pointer-events-none z-[1200] max-w-xs rounded-md px-3 py-1.5 text-xs leading-relaxed shadow-md',
+              'pointer-events-none z-[1200] max-w-xs rounded-md px-3 py-1.5 text-xs leading-relaxed ui-tooltip shadow-[var(--ui-shadow-overlay)]',
               props.tone === 'light' ? 'border border-divider bg-paper text-ink' : 'bg-dark-base text-on-dark',
               props.className,
             )}

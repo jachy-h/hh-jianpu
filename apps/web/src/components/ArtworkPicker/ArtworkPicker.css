@@ -19,7 +19,7 @@
 .artwork-picker--dark {
   --artwork-picker-title: var(--hh-on-dark);
   --artwork-picker-muted: var(--hh-dark-muted);
-  --artwork-picker-border: var(--hh-dark-border);
+  --artwork-picker-border: var(--hh-control-border);
   --artwork-picker-item-bg: var(--hh-dark-background);
   --artwork-picker-link: var(--hh-on-dark);
   --artwork-picker-hover-border: var(--hh-dark-focus);

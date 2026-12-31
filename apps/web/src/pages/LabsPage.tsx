@@ -43,7 +43,7 @@ const LabsPage: React.FC = () => {
   const results = filterExperiments(category, query);
 
   return (
-    <main className="lab-shell labs-page labs-gallery-page">
+    <main className="lab-shell hh-panel-enter labs-page labs-gallery-page">
       <LabHeader home title="实验室" description="探索曲谱、音色和练习工具。" />
       <section className="labs-content lab-body">
         <p className="labs-experiment-note">
@@ -53,7 +53,7 @@ const LabsPage: React.FC = () => {
         <div className="labs-tools">
           <div role="group" aria-label="实验分类" className="labs-filters">
             {Object.entries({ '': '全部', ...categories }).map(([key, label]) => (
-              <Button variant="unstyled" type="button" key={key} aria-pressed={category === key} onClick={() => setCategory(key)}>
+              <Button variant="outline" className="rounded-full max-md:min-h-10 aria-pressed:bg-selection aria-pressed:text-link aria-pressed:border-select-border" type="button" key={key} aria-pressed={category === key} onClick={() => setCategory(key)}>
                 {label}
               </Button>
             ))}

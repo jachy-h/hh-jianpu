@@ -7,7 +7,7 @@ const COMPLETE_EXAMPLE_HEADING = '# 完整示例';
 
 /** 读取 Prompt 中的完整示例，确保长期维护时示例始终可解析。 */
 function readCompleteExamples(): string[] {
-  const markdown = readFileSync(PROMPT_PATH, 'utf8');
+  const markdown = readFileSync(PROMPT_PATH, 'utf8').replace(/\r\n/g, '\n');
   const examples = markdown.split(COMPLETE_EXAMPLE_HEADING)[1] ?? '';
   return [...examples.matchAll(/```jianpu\n([\s\S]*?)```/g)].map((match) => match[1]);
 }

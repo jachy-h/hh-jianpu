@@ -7,7 +7,6 @@ export const categories = {
   LIBRARY: '曲库',
   DESIGN: '设计',
   LAYOUT: '布局',
-  UI: '界面组件',
 } as const;
 
 export interface LabExperiment {
@@ -30,7 +29,6 @@ export const LAB_EXPERIMENTS: readonly LabExperiment[] = [
   { path: '/labs/conflicts', title: '冲突对比', description: '并排比较本地曲谱的原版与冲突副本，核对标题和谱文差异。', tag: 'LIBRARY', cover: 'conflicts' },
   { path: '/labs/sing-score', title: '唱谱', description: '选择真人采样或合成人声，按原谱音高和节奏唱出 do、re、mi。', tag: 'MUSIC', cover: 'singing' },
   { path: '/labs/solfege', title: '唱名与节奏', description: '看着唱名识谱，沿着节奏线数拍。', tag: 'NOTATION', cover: 'solfege' },
-  { path: '/labs/components', title: '全局组件', description: '集中预览 Tooltip、弹窗、下拉选择、标签输入与加载状态等通用组件。', tag: 'UI', cover: 'components' },
   { path: '/labs/reading', title: '五线谱视谱练习', description: '看谱认音，点击琴键作答，练习高音和低音谱表。', tag: 'MUSIC', cover: 'reading' },
   { path: '/labs/staff', title: '五线谱', description: '把单声部简谱显示为五线谱，试听旋律并对照音级。', tag: 'NOTATION', cover: 'staff' },
   { path: '/labs/artwork-studio', title: '插画工坊', description: '低成本生成风格预览、确认、高清放大，并导入结算页箫插画池。', tag: 'DESIGN', cover: 'artwork' },
@@ -40,6 +38,7 @@ export const LAB_EXPERIMENTS: readonly LabExperiment[] = [
   { path: '/labs/folk', title: '民乐符号', description: '点选音符，标注弓法、指法和演奏技法，试听轻奏与重音。', tag: 'MUSIC', cover: 'folk' },
   { path: '/labs/timbres', title: '音色', description: '选择本地曲谱，试听钢琴、口琴、古典吉他和小提琴。', tag: 'MUSIC', cover: 'timbres' },
   { path: '/labs/recognition', title: '图片识谱', description: '粘贴或拖入简谱图片，用 Docker 在本机运行识谱容器完成转写。', tag: 'NOTATION', cover: 'recognition' },
+  { path: '/labs/melody', title: '听音扒谱', description: '录下清唱或独奏，在本机生成简谱，回听并校准节拍。', tag: 'NOTATION', cover: 'recognition' },
   { path: '/labs/layout', title: '曲谱排版', description: '调节自然、对齐与时值排版参数，或体验分层排版与动态跟练，实时预览并复制配置。', tag: 'NOTATION', cover: 'layout' },
   { path: '/labs/beat-visualizer', title: '节拍可视化', description: '探索节拍、节奏与动态视觉的关系。', tag: 'MUSIC', cover: 'beat' },
   { path: '/labs/music-symbol', title: '音符符号', description: '基于 SMuFL 与 Bravura 的六种基本音符展示组件。', tag: 'NOTATION', cover: 'symbol' },

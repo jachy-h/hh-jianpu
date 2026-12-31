@@ -1,3 +1,4 @@
+import { moduleForPathname, type WebModuleId } from '../appRoutes';
 import { legacyHashRouteTarget } from '../services/legacyHashRoute';
 
 const FALLBACK_PARAM = '__hh_fallback';
@@ -21,9 +22,17 @@ export function restoreFallbackLocation(): void {
 }
 
 /** 各 HTML 模块入口在挂载前的地址归一化。 */
-export function prepareEntryLocation(): void {
+export function prepareEntryLocation(entry: WebModuleId): boolean {
   restoreFallbackLocation();
-  // 在挂载路由前把旧 `/#/...` 地址原地改写为真实路径，避免刷新或分享旧链接失效。
   const legacyTarget = legacyHashRouteTarget(window.location);
-  if (legacyTarget) window.history.replaceState(null, '', legacyTarget);
+  if (!legacyTarget) return true;
+
+  // 跨模块的旧书签必须重新加载 HTML，才能挂载正确的入口。
+  const pathname = new URL(legacyTarget, window.location.origin).pathname;
+  if (moduleForPathname(pathname) !== entry) {
+    window.location.replace(legacyTarget);
+    return false;
+  }
+  window.history.replaceState(null, '', legacyTarget);
+  return true;
 }

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN" data-m-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="description" content="哈哈简谱 M 站：手机上的动态简谱工具，支持找谱、听谱、乐器跟练、唱谱与音准测评。" />
+    <title>哈哈简谱 M 站 · 手机动态简谱</title>
+    <script>
+      (function () {
+        try {
+          var saved = JSON.parse(localStorage.getItem('hh-jianpu:m:prefs') || 'null');
+          if (saved && saved.darkMode) document.documentElement.dataset.mTheme = 'dark';
+        } catch (error) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/m/main.tsx"></script>
+  </body>
+</html>

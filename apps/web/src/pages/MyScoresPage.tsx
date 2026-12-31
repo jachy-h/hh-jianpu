@@ -42,7 +42,8 @@ import { hasLocalCommunityChanges } from '../services/communityScoreLink';
 import { communityConfigured, countCommunityScores } from '../services/communityScores';
 import { communityScorePath, libraryScorePath, myScorePath, scoreNewPath } from '../services/scoreRoutes';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
-import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, importScoreFile, getFilesystemSyncError, getFilesystemSyncState, reauthorizeFilesystemSync } from '../services/myScores';
+import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, createMyScore, importScoreFile, getFilesystemSyncError, getFilesystemSyncState, reauthorizeFilesystemSync } from '../services/myScores';
+import { convertMidiToScore, isMidiScoreFile } from '../services/midiImport';
 import { clearAllRecordings, countRecordingClips, migrateRecordingsToFileSystem, prepareRecordingDirectory } from '../services/recordings';
 import {
   getStorageLocation,
@@ -444,10 +445,16 @@ const MyScoresPage: React.FC = () => {
   }, []);
 
   const handleImportScore = async (file: File) => {
-    const result = importScoreFile(await file.text());
-    refreshPracticeData();
+    if (isMidiScoreFile(file.name)) {
+      const { title, source, warnings } = convertMidiToScore(await file.arrayBuffer(), file.name);
+      createMyScore(source, title);
+      setBackupMessage([`已将「${title}」导入为简谱`, ...warnings].join('；'));
+    } else {
+      const result = importScoreFile(await file.text());
+      refreshPracticeData();
+      setBackupMessage(`导入 ${result.imported} 首，跳过 ${result.skipped} 首`);
+    }
     refreshMyScores();
-    setBackupMessage(`导入 ${result.imported} 首，跳过 ${result.skipped} 首`);
   };
 
   const handleReauthorizeDirectory = useCallback(async () => {
@@ -525,13 +532,13 @@ const MyScoresPage: React.FC = () => {
   }, [navigate]);
 
   return (
-    <div className="flex h-dvh flex-col bg-canvas">
+    <div className="hh-panel-enter flex h-dvh flex-col bg-canvas">
       <TopBar warm />
 
       <main className="relative z-10 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
         {/* 黑猫固定在右下角（≥640px）；练习记录贴近视口底部，长列表在它上方滚动。 */}
         {canShowPagePet && pagePetReady && <Suspense fallback={null}><PagePetLayer /></Suspense>}
-        <div data-page-pet-content className="pointer-events-none relative z-10 mx-auto max-w-3xl space-y-6 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [&>*]:pointer-events-auto">
+        <div data-page-pet-content className="pointer-events-none relative z-10 mx-auto max-w-3xl space-y-6 px-[var(--ui-gutter)] pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] [&>*]:pointer-events-auto">
           {routeNotice && (
             <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-divider bg-warning-soft px-4 py-3 text-sm text-error">
               <span>{routeNotice}</span>
@@ -554,7 +561,7 @@ const MyScoresPage: React.FC = () => {
                 type="button"
                 onClick={handleDismissQuickStart}
                 aria-label="关闭快速开始"
-                className="absolute right-2 top-2 rounded-md p-1 text-secondary transition-colors hover:bg-control hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                className="absolute right-1 top-1 grid size-10 place-items-center rounded-md active:bg-selection-hover text-secondary transition-colors hover:bg-control hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
               >
                 <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
@@ -564,7 +571,7 @@ const MyScoresPage: React.FC = () => {
                 <div className="flex min-w-0 items-start gap-3">
                   <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-accent font-mono text-lg font-bold text-ink">5·</span>
                   <div className="min-w-0">
-                  <h2 id="quick-start-heading" className="text-sm font-semibold text-ink">
+                  <h2 id="quick-start-heading" className="text-base font-medium text-ink">
                     第一次用？先听一首《小星星》
                   </h2>
                   <p className="mt-1 text-xs leading-5 text-secondary">
@@ -573,17 +580,15 @@ const MyScoresPage: React.FC = () => {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="default" size={null}
+                  <Button variant="default" size="responsive"
                     type="button"
                     onClick={() => handleLoadLibraryScore('examples', 'l_mxpsrp0s4c7f')}
-                    className="primary-action rounded-md px-3 py-2 text-xs font-medium"
                   >
                     试试小星星
                   </Button>
-                  <Button variant="unstyled" size={null}
+                  <Button variant="outline" size="responsive"
                     type="button"
                     onClick={() => navigate('/help')}
-                    className="rounded-md border border-divider bg-control px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-link/40 hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
                   >
                     看帮助
                   </Button>
@@ -596,8 +601,8 @@ const MyScoresPage: React.FC = () => {
           <Tabs value={libraryTab} onValueChange={selectLibraryTab} asChild>
           <section aria-labelledby="score-library-heading">
             <h2 id="score-library-heading" className="sr-only">曲谱库</h2>
-            <div className="mb-3 flex flex-wrap items-center gap-2 sm:gap-3">
-              <TabsList aria-label="曲谱库" className="w-full min-w-0 sm:w-auto">
+            <div className="mb-3 grid items-center gap-2 md:grid-cols-[minmax(0,1fr)_15rem] md:gap-3">
+              <TabsList aria-label="曲谱库" className="w-full min-w-0">
                 {libraryTabs.map((tab) => {
                   const selected = !isSearching && libraryTab === tab.id;
                   return (
@@ -609,11 +614,11 @@ const MyScoresPage: React.FC = () => {
                         aria-selected={selected}
                         aria-controls={isSearching ? undefined : "library-panel-" + tab.id}
                         onClick={() => { if (isSearching && libraryTab === tab.id) selectLibraryTab(tab.id); }}
-                        className="min-w-0 flex-1 sm:min-w-[116px] sm:flex-none sm:px-4"
+                        className="min-w-0 flex-1 px-1"
                       >
                         <span className="truncate">{tab.name}</span>
                         {tab.count > 0 && (
-                          <span className="shrink-0 text-[11px] font-medium tabular-nums opacity-50">
+                          <span className="shrink-0 text-xs font-medium tabular-nums max-[479px]:sr-only">
                             {tab.count}
                           </span>
                         )}
@@ -622,7 +627,7 @@ const MyScoresPage: React.FC = () => {
                   );
                 })}
               </TabsList>
-              <label className="relative w-full sm:ml-auto sm:w-60">
+              <label className="relative w-full">
                 <span className="sr-only">按标题搜索曲谱</span>
                 <svg aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <circle cx="11" cy="11" r="7" />
@@ -637,10 +642,10 @@ const MyScoresPage: React.FC = () => {
                   aria-label="按标题搜索曲谱"
                   aria-keyshortcuts="Meta+K Control+K"
                   autoComplete="off"
-                  className="h-9 w-full rounded-[10px] border border-control-border bg-paper py-2 pl-8 pr-14 text-[13px] text-ink transition-colors duration-150 placeholder:text-secondary hover:border-link focus-visible:outline-2 focus-visible:outline-focus"
+                  className="h-9 w-full max-md:h-10 rounded-md border border-control-border bg-paper py-2 pl-8 pr-14 text-sm text-ink transition-colors duration-150 placeholder:text-secondary hover:border-link focus-visible:outline-2 focus-visible:outline-focus"
                 />
                 <Tooltip content="Command / Ctrl + K" placement="bottom">
-                  <kbd className="absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-[5px] border border-divider bg-score-paper/80 px-1.5 py-0.5 text-[10px] text-secondary sm:inline-block">
+                  <kbd className="absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-divider bg-score-paper/80 px-1.5 py-0.5 text-xs text-secondary sm:inline-block">
                     ⌘K
                   </kbd>
                 </Tooltip>
@@ -663,7 +668,7 @@ const MyScoresPage: React.FC = () => {
                   <div className="space-y-4">
                     {visibleScores.length > 0 && (
                       <div>
-                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-secondary">我的谱子</p>
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-secondary">我的谱子</p>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                           {visibleScores.map((score) => {
                             return (
@@ -689,7 +694,7 @@ const MyScoresPage: React.FC = () => {
                     {libraryMatches.length > 0 && (
                       <div>
                         {visibleScores.length > 0 && (
-                          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-secondary">公共曲谱</p>
+                          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-secondary">公共曲谱</p>
                         )}
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                           {libraryMatches.map(({ category, score }) => {
@@ -707,7 +712,7 @@ const MyScoresPage: React.FC = () => {
                                   <span className="text-base" aria-hidden="true">🎵</span>
                                   <span className="min-w-0 flex-1 truncate text-ink">{score.name}</span>
                                 </Button>
-                                <span className="shrink-0 text-[10px] text-secondary">{category.name}</span>
+                                <span className="shrink-0 text-xs text-secondary">{category.name}</span>
                               </div>
                             );
                           })}
@@ -801,7 +806,7 @@ const MyScoresPage: React.FC = () => {
                     新建曲谱
                   </Button>
                   <ButtonTip
-                    tipContent="导入 JSON 或 JSONC 曲谱文件，兼容公共曲谱和已有备份"
+                    tipContent="导入 JSON / JSONC 曲谱、备份或 MIDI 文件"
                     onClick={() => setIsImportOpen(true)}
                     variant="secondary"
                     size="md"
@@ -908,7 +913,7 @@ const MyScoresPage: React.FC = () => {
                     return (
                       <li
                         key={score.id}
-                        className={`relative flex flex-col gap-2 overflow-hidden rounded-lg border bg-score-paper px-3 py-3 transition-colors sm:flex-row sm:items-center sm:gap-3 sm:px-4 ${
+                        className={`relative flex flex-col gap-2 overflow-hidden rounded-lg border bg-score-paper focus-within:border-link px-3 py-3 transition-colors sm:flex-row sm:items-center sm:gap-3 sm:px-4 ${
                           isActive
                             ? 'border-link/40 bg-link-soft'
                             : 'border-divider hover:border-link/30 hover:bg-control'
@@ -926,22 +931,22 @@ const MyScoresPage: React.FC = () => {
                           <div className="min-w-0 flex-1">
                             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                               <Tooltip content={score.title} placement="top">
-                                <p
-                                  className="min-w-0 shrink cursor-pointer truncate text-sm font-medium text-ink hover:text-link"
+                                <Button variant="unstyled"
+                                  className="min-w-0 shrink truncate text-left text-base font-medium text-ink after:absolute after:inset-0 hover:text-link"
                                   onClick={() => handleOpen(score.id)}
                                 >
                                   {score.title}
-                                </p>
+                                </Button>
                               </Tooltip>
                               {activity && (
-                                <span className="shrink-0 rounded-full bg-link-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-link">
+                                <span className="shrink-0 rounded-full bg-link-soft px-1.5 py-0.5 text-xs font-medium leading-none text-link">
                                   {activity.label}
                                 </span>
                               )}
                               {milestone && (
                                 <span
                                   data-score-milestone=""
-                                  className="shrink-0 rounded-full bg-link-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-link"
+                                  className="shrink-0 rounded-full bg-link-soft px-1.5 py-0.5 text-xs font-medium leading-none text-link"
                                 >
                                   {milestone}
                                 </span>
@@ -951,7 +956,7 @@ const MyScoresPage: React.FC = () => {
                               {practiceIsLatest ? '练习于' : '更新于'} {formatTime(latestAt)}
                             </p>
                             {communityStatus && (
-                              <p data-community-local-status="" className="mt-0.5 text-[11px] leading-4 text-secondary">
+                              <p data-community-local-status="" className="mt-0.5 text-xs leading-4 text-secondary">
                                 {communityStatus}
                               </p>
                             )}
@@ -968,7 +973,7 @@ const MyScoresPage: React.FC = () => {
                               onClick={() => handleOpenLibrarySave(score)}
                               variant="ghost"
                               size="sm"
-                              className="text-link border border-link/30 hover:bg-link-soft"
+                              className="text-link border border-divider hover:bg-link-soft"
                             >
                               存入曲谱库
                             </ButtonTip>

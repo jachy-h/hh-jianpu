@@ -294,7 +294,7 @@ export const ImageImportModal: React.FC<ImageImportModalProps> = ({ isOpen, onCl
             <div className="flex items-center gap-3">
               <Button variant="unstyled" size={null}
                 onClick={onClose}
-                className="px-4 py-2 border border-barline text-ink rounded-md hover:bg-canvas transition-colors"
+                className="px-4 py-2 border border-divider text-ink rounded-md hover:bg-canvas transition-colors"
               >
                 取消
               </Button>

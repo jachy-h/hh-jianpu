@@ -32,13 +32,15 @@ describe('实验室画廊', () => {
     expect(html).not.toContain('href="/labs/difficulty"');
     expect(html).not.toContain('href="/labs/magnetic-arc-menu"');
     expect(html).not.toContain('磁吸弧形菜单');
-    expect(html).toContain('href="/labs/components"');
+    expect(html).not.toContain('href="/labs/components"');
+    expect(html).not.toContain('界面组件');
     expect(html).toContain('href="/labs/conflicts"');
     expect(html).toContain('冲突对比');
     expect(html).toContain('href="/labs/accompaniment"');
     expect(html).toContain('href="/labs/folk"');
     expect(html).toContain('href="/labs/reading"');
     expect(html).toContain('href="/labs/staff"');
+    expect(html).toContain('href="/labs/melody"');
     expect(html).toContain('href="/labs/solfege"');
     expect(html).toContain('href="/labs/sing-score"');
     expect(html).toContain('href="/classroom/" data-reload="true"');

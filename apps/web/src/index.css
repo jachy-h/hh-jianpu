@@ -33,7 +33,7 @@
   .selected-control,
   .danger-action,
   .ghost-control {
-    @apply rounded-md transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus;
+    @apply rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus;
   }
 
   .primary-action,
@@ -50,7 +50,7 @@
   }
 
   .secondary-control {
-    @apply border border-control-border bg-control text-ink enabled:hover:bg-selection enabled:hover:text-link enabled:active:bg-selection-hover;
+    @apply border border-divider bg-control text-ink enabled:hover:bg-selection enabled:hover:text-link enabled:active:bg-selection-hover;
   }
 
   .selected-control {
@@ -59,7 +59,7 @@
 
 
   .field-control {
-    @apply rounded-md border border-control-border bg-paper text-ink shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus disabled:border-divider disabled:bg-disabled disabled:text-muted;
+    @apply rounded-md border border-control-border bg-paper text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:border-divider disabled:bg-disabled disabled:text-muted;
   }
 
   .danger-action {
@@ -78,7 +78,7 @@
   @media (max-width: 639px) {
     .editor-page .topbar-action {
       display: inline-flex;
-      width: 2rem;
+      width: var(--ui-height-mobile);
       padding-inline: 0;
     }
     .editor-page .topbar-action > span:not([aria-hidden]) {
@@ -92,10 +92,6 @@
 
   .editor-page .topbar-action[data-active] {
     @apply bg-selection text-link hover:bg-selection-hover;
-  }
-
-  .editor-page .topbar-action:focus-visible {
-    @apply outline outline-2 outline-offset-2 outline-focus ring-0;
   }
 }
 
@@ -171,8 +167,8 @@ button {
   white-space: normal;
   overflow-wrap: anywhere;
   pointer-events: none;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.16);
-  animation: hh-tooltip-fade 120ms ease-out;
+  box-shadow: var(--ui-shadow-overlay);
+  animation: hh-tooltip-fade var(--hh-action-duration) var(--hh-motion-ease);
 }
 
 .hh-tooltip.hh-tooltip-interactive {
@@ -484,6 +480,7 @@ video {
 
 /* 交互反馈只改变颜色和透明度，避免干扰乐谱坐标、浮层定位及播放时钟。 */
 :root {
+  --hh-press-duration: 100ms;
   --hh-action-duration: 140ms;
   --hh-panel-duration: 180ms;
   --hh-motion-ease: cubic-bezier(.2,.7,.2,1);
@@ -545,7 +542,7 @@ video {
     #panel-editor[data-slide="true"] {
       display: block;
       overflow: clip;
-      transition: width 240ms var(--hh-motion-ease), opacity 180ms ease, visibility 240ms;
+      transition: width var(--hh-panel-duration) var(--hh-motion-ease), opacity var(--hh-panel-duration) ease, visibility var(--hh-panel-duration);
     }
     #panel-editor[data-slide="true"][data-collapsed="true"] {
       width: 0;
@@ -598,4 +595,54 @@ body:has(.editor-page[data-zen]) .page-pet-layer {
 .editor-page[data-zen] .score-canvas {
   flex: none;
   margin-block: auto;
+}
+
+@media (max-width: 767px) {
+  .panel-toolbar-icon { width: var(--ui-height-control); height: var(--ui-height-control); }
+  .panel-toolbar-action.ui-button-label {
+    min-height: var(--ui-height-control);
+    font-size: var(--ui-font-control);
+    padding-inline: var(--ui-space-2);
+  }
+}
+
+[data-ui-button][aria-busy="true"] { cursor: progress; }
+[data-ui-button]:focus-visible, .panel-toolbar-icon:focus-visible {
+  outline: 2px solid var(--hh-outline);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+:is(.ui-reading, .classroom-faq) summary:hover { background-color: var(--hh-primary-soft); }
+:is(.ui-reading, .classroom-faq) summary:active { background-color: var(--hh-selection-hover); }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-ui-button]:enabled:active, summary:active { transition-duration: var(--hh-press-duration); }
+  .ui-tooltip { animation: hh-panel-enter var(--hh-action-duration) var(--hh-motion-ease); }
+  .ui-tooltip[data-state="closed"] { animation-name: hh-panel-exit; }
+  .ui-reading summary svg, .classroom-faq summary::after {
+    transition: transform var(--hh-panel-duration) var(--hh-motion-ease);
+  }
+  @supports (interpolate-size: allow-keywords) {
+    :is(.ui-reading, .classroom-faq) details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      height: 0;
+      opacity: 0;
+      transition: height var(--hh-panel-duration) var(--hh-motion-ease),
+        opacity var(--hh-panel-duration), content-visibility var(--hh-panel-duration) allow-discrete;
+    }
+    :is(.ui-reading, .classroom-faq) details[open]::details-content { height: auto; opacity: 1; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-reading summary svg, .classroom-faq summary::after, .editor-page header { transition: none; }
+}
+
+/* 窄屏保留七个入口和返回键，避免工具组将返回键挤到单独一行。 */
+@media (max-width: 389px) {
+  .editor-page header:has(.topbar-actions) { padding-inline: var(--ui-space-1); column-gap: var(--ui-space-1); }
+  .editor-page .topbar-actions { gap: 0; }
+}
+@media (max-width: 359px) {
+  .editor-page .topbar-action { width: var(--ui-height-control); min-width: var(--ui-height-control); }
 }

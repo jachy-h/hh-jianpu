@@ -33,8 +33,10 @@ function createSegments(
       const symbolTop = lineNotes.reduce((clearance, position) => {
         const note = position.note;
         if (note.type !== 'note') return clearance;
+        const noteMetrics = position.compact ? createNoteMetrics(position.compact.fontSize) : metrics;
         return Math.max(
           clearance,
+          note.accidental === 'sharp' || note.accidental === 'flat' ? noteMetrics.accidental.topExtent : 0,
           note.trillType ? metrics.trill.topOffset + metrics.trill.strokeWidth / 2 : 0,
           note.articulation === 'staccatissimo' ? metrics.articulation.topOffset : 0,
           note.octave > 0

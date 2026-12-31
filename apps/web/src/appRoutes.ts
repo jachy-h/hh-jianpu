@@ -3,7 +3,7 @@
  * 构建时按模块入口生成对应的静态 HTML，避免 GitHub Pages 首请求落到 404。
  * 主应用与实验室使用各自的 HTML/入口脚本；动态曲谱 ID 路径由 404.html 回退加载对应模块。
  */
-export type WebModuleId = 'app' | 'labs';
+export type WebModuleId = 'app' | 'labs' | 'm';
 
 /** 主应用模块路由（列表、播放/编辑、帮助、更新日志）。 */
 export const APP_MODULE_ROUTES: readonly string[] = [
@@ -25,6 +25,7 @@ export const LAB_MODULE_ROUTES: readonly string[] = [
   '/labs/folk',
   '/labs/timbres',
   '/labs/recognition',
+  '/labs/melody',
   '/labs/harmonica',
   '/labs/instruments',
   '/labs/transpose',
@@ -34,13 +35,27 @@ export const LAB_MODULE_ROUTES: readonly string[] = [
   '/labs/beat-visualizer',
   '/lab/beat-visualizer',
   '/labs/music-symbol',
-  '/labs/components',
+];
+
+/** 移动端 M 站模块路由；动态曲谱深链由 404.html 回退到 /m/ 入口。 */
+export const M_MODULE_ROUTES: readonly string[] = [
+  '/m',
+  '/m/practice',
+  '/m/library',
+  '/m/editor',
+  '/m/profile',
 ];
 
 /** 所有需要生成静态壳的已知路由。 */
 export const APP_SHELL_ROUTES: readonly string[] = [
   ...APP_MODULE_ROUTES,
   ...LAB_MODULE_ROUTES,
+];
+
+/** 包含 M 站在内的全部静态壳路由。 */
+export const ALL_SHELL_ROUTES: readonly string[] = [
+  ...APP_SHELL_ROUTES,
+  ...M_MODULE_ROUTES,
 ];
 
 /** 兼容跳转路径的规范目标；用于生成壳页面的 canonical。 */
@@ -65,11 +80,13 @@ export function moduleForPathname(pathname: string): WebModuleId {
   if (path === '/lab' || path.startsWith('/lab/') || path === '/labs' || path.startsWith('/labs/')) {
     return 'labs';
   }
+  if (path === '/m' || path.startsWith('/m/')) return 'm';
   return 'app';
 }
 
 /** 已知路由对应的模块；未知路径返回 null。 */
 export function moduleForShellRoute(pathname: string): WebModuleId | null {
+  if (M_MODULE_ROUTES.includes(pathname)) return 'm';
   if (pathname === '/' || APP_MODULE_ROUTES.includes(pathname)) return 'app';
   if (LAB_MODULE_ROUTES.includes(pathname)) return 'labs';
   return null;

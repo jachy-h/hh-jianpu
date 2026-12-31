@@ -159,7 +159,7 @@ export const ResizablePanels: React.FC<ResizablePanelsProps> = ({
             aria-selected={mobilePanel === panel}
             aria-controls={`panel-${panel}`}
             onClick={() => handleMobilePanelChange(panel)}
-            className={`min-w-0 flex-1 truncate rounded-md px-4 py-2.5 text-sm transition-colors ${mobilePanel === panel ? 'bg-ink text-paper shadow-sm' : 'text-played hover:bg-canvas'}`}
+            className={`min-w-0 flex-1 truncate rounded-md px-4 py-2.5 text-sm transition-colors ${mobilePanel === panel ? 'bg-selection text-link font-medium' : 'text-secondary hover:bg-canvas'}`}
           >
             {panel === 'editor' ? '编辑简谱' : '曲谱预览'}
           </Button>

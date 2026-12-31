@@ -5,6 +5,7 @@ import {
   APP_MODULE_ROUTES,
   APP_SHELL_ROUTES,
   LAB_MODULE_ROUTES,
+  M_MODULE_ROUTES,
   appShellCanonicalPath,
   moduleForPathname,
   moduleForShellRoute,
@@ -21,7 +22,7 @@ import { SITE_URL } from '../seoConfig';
 const webFile = (relativePath: string): string => fileURLToPath(new URL(`../../${relativePath}`, import.meta.url));
 
 describe('Web 模块路由清单', () => {
-  it('主应用与实验室入口各自归属唯一模块', () => {
+  it('主应用、实验室与 M 站入口各自归属唯一模块', () => {
     expect(APP_MODULE_ROUTES).toEqual(expect.arrayContaining(['/score', '/help', '/changelog']));
     expect(APP_MODULE_ROUTES.some(route => route.startsWith('/labs') || route.startsWith('/lab/'))).toBe(false);
     expect(LAB_MODULE_ROUTES).toContain('/labs');
@@ -33,17 +34,28 @@ describe('Web 模块路由清单', () => {
     for (const route of ['/', ...APP_MODULE_ROUTES]) {
       expect(moduleForPathname(route), route).toBe('app');
     }
+    expect(M_MODULE_ROUTES).toEqual(expect.arrayContaining(['/m', '/m/practice', '/m/library', '/m/editor', '/m/profile']));
+    for (const route of M_MODULE_ROUTES) {
+      expect(moduleForPathname(route), route).toBe('m');
+      expect(moduleForShellRoute(route), route).toBe('m');
+      expect(moduleForPathname(`${route}/detail`), `${route}/detail`).toBe('m');
+    }
+    expect(moduleForPathname('/merry')).toBe('app');
     expect(new Set(APP_SHELL_ROUTES).size).toBe(APP_SHELL_ROUTES.length);
     expect(moduleForShellRoute('/unknown')).toBeNull();
   });
 
-  it('两个独立 HTML 入口引用各自的客户端入口', () => {
+  it('三个独立 HTML 入口引用各自的客户端入口', () => {
     const appHtml = fs.readFileSync(webFile('index.html'), 'utf8');
     const labsHtml = fs.readFileSync(webFile('labs/index.html'), 'utf8');
+    const mHtml = fs.readFileSync(webFile('m/index.html'), 'utf8');
     expect(appHtml).toContain('/src/entries/app/client.tsx');
     expect(appHtml).not.toContain('/src/entries/labs/');
     expect(labsHtml).toContain('/src/entries/labs/client.tsx');
     expect(labsHtml).not.toContain('/src/entries/app/');
+    expect(mHtml).toContain('/src/m/main.tsx');
+    expect(mHtml).not.toContain('/src/entries/app/');
+    expect(mHtml).not.toContain('/src/entries/labs/');
   });
 });
 
@@ -53,6 +65,7 @@ describe('模块静态壳内容', () => {
     expect(html).toContain('<h1>实验室</h1>');
     expect((html.match(/class="labs-item"/g) ?? [])).toHaveLength(18);
     expect(html).toContain('href="/labs/reading"');
+    expect(html).toContain('href="/labs/melody"');
     expect(html).toContain('href="/classroom/"');
     expect(html).not.toContain('target="_blank"');
     expect(html).not.toContain('打开外部实验');
@@ -70,6 +83,7 @@ describe('模块静态壳内容', () => {
     expect(help).toContain('<h3 class="text-sm font-medium text-ink">什么是哈哈简谱？</h3>');
     const boot = createRouteStaticContent('/', 'app');
     expect(boot).toContain('static-boot-shell');
+    expect(createRouteStaticContent('/m', 'm')).toContain('static-boot-shell');
     expect(boot).toContain('boot-ring');
     expect(boot).toContain('♪');
     expect(boot).toContain('>加载中<');
@@ -83,6 +97,7 @@ describe('模块静态壳内容', () => {
     expect(html).toContain('__hh_fallback');
     expect(html).toContain('/score');
     expect(html).toContain('/labs/');
+    expect(html).toContain('/m/');
     expect(html).toContain("target = '/'");
   });
 });

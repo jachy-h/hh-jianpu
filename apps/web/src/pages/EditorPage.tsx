@@ -2,7 +2,7 @@ import { Problems } from '../components/Editor/Problems';
 import { Button } from '../components/ui/shadcn';
 import { useShallow } from 'zustand/react/shallow';
 import { useScoreSourceSync } from '../hooks/useScoreSourceSync';
-import { getScoreVoices } from '@hh-jianpu/core';
+import { getScoreVoices, parse } from '@hh-jianpu/core';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../store/useStore';
@@ -11,6 +11,7 @@ import { DEFAULT_TIME_SCORE_FONT_SIZE } from '../features/time-score/config';
 import type { PlaybackLayoutMode } from '../features/time-score/layoutOptions';
 import PlayerBar from '../components/Player/PlayerBar';
 import type { RecordingControlHandle } from '../components/Player/RecordingControl';
+import { encodeScoreMidi } from '../services/scoreMidi';
 import { getPitchOverlayStore } from '../services/pitchOverlay';
 import { ResizablePanels } from '../components/ResizablePanels';
 import { ImageImportButton } from '../components/ImageImport/ImageImportButton';
@@ -20,7 +21,7 @@ import { ShareCardButton } from '../components/ShareCard/ShareCardButton';
 import TopBar from '../components/Layout/TopBar';
 import TopBarActionButton from '../components/Layout/TopBarActionButton';
 import { beginProductTask, finishProductTask } from '../services/productAnalytics';
-import { FolderLock, FolderX, Check } from 'lucide-react';
+import { Check, Download, FolderLock, FolderX } from 'lucide-react';
 import Tooltip from '../components/ui/Tooltip';
 import LoadingDialog from '../components/ui/LoadingDialog';
 import LoadingState from '../components/ui/LoadingState';
@@ -219,6 +220,7 @@ const EditorPage: React.FC = () => {
   const [importedImage, setImportedImage] = useState<{ url: string; name: string } | null>(null);
   const [importedImageCollapsed, setImportedImageCollapsed] = useState(false);
   const [isShareCardOpen, setIsShareCardOpen] = useState<boolean | null>(null);
+  const [midiDownloadError, setMidiDownloadError] = useState<{ source: string; message: string } | null>(null);
   const [isCommunityEditConfirmOpen, setIsCommunityEditConfirmOpen] = useState(false);
   const [isEditorFocused, setIsEditorFocused] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -811,6 +813,39 @@ const EditorPage: React.FC = () => {
     ? isEditorFocused ? 'editor' : isPlaybackFocused ? 'preview' : null
     : null;
 
+  const handleDownloadMidi = () => {
+    const current = useStore.getState();
+    setMidiDownloadError(null);
+    const reportError = (message: string) => setMidiDownloadError({ source: current.source, message });
+    // Export the text as it is now, even if the editor's parse debounce is still pending.
+    const { score, errors } = parse(current.source);
+    if (!score || errors.some(error => error.message.includes('反复')) || (score.secondaryVoice && errors.length)) {
+      reportError('请先修正曲谱中的错误，再下载 MIDI。');
+      return;
+    }
+
+    try {
+      const tempo = score.metadata.tempo !== current.score?.metadata.tempo ? score.metadata.tempo : current.tempo;
+      const midi = encodeScoreMidi(score, tempo);
+      if (!midi) {
+        reportError('当前曲谱没有可导出的音符。');
+        return;
+      }
+      const filename = (score.metadata.title || communityTitle || '').replace(/[<>:"/\\|?*]/g, '-').trim();
+      const url = URL.createObjectURL(new Blob([midi], { type: 'audio/midi' }));
+      try {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${filename || '未命名曲谱'}.mid`;
+        link.click();
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch {
+      reportError('MIDI 下载失败，请再试一次。');
+    }
+  };
+
   const handleDownloadDraft = () => {
     const attempt = beginProductTask('export', 'text');
     const url = URL.createObjectURL(new Blob([useStore.getState().source], { type: 'text/plain;charset=utf-8' }));
@@ -856,7 +891,7 @@ const EditorPage: React.FC = () => {
 
   if (routeStatus.phase !== 'ready') {
     return (
-      <div className="flex h-dvh flex-col bg-canvas">
+      <div className="hh-panel-enter flex h-dvh flex-col bg-canvas">
         <TopBar warm backTo="/" backLabel="我的谱子" />
         <main className="flex flex-1 items-center justify-center px-4">
           {routeStatus.phase === 'loading' ? (
@@ -891,7 +926,7 @@ const EditorPage: React.FC = () => {
   }
 
   return (
-    <div ref={pageRef} data-zen={zen || undefined} className="editor-page flex h-dvh flex-col overflow-hidden bg-canvas">
+    <div ref={pageRef} data-zen={zen || undefined} className="editor-page hh-panel-enter flex h-dvh flex-col overflow-hidden bg-canvas">
       {/* 顶部栏 */}
       <TopBar
         warm
@@ -965,19 +1000,28 @@ const EditorPage: React.FC = () => {
               />
             )}
             {(!isMobile || mobileView === 'read') && (
-              <>
-                <ShareCardButton
-                  onClick={() => setIsShareCardOpen(true)}
-                  disabled={!score || parseErrors.length > 0}
-                  disabledReason={!score ? '先输入可解析的曲谱' : '先修正曲谱错误再分享'}
-                />
-                {/* 图片识别 */}
-                <ImageImportButton onClick={handleImageImportOpen} />
-              </>
+              <ShareCardButton
+                onClick={() => setIsShareCardOpen(true)}
+                disabled={!score || parseErrors.length > 0}
+                disabledReason={!score ? '先输入可解析的曲谱' : '先修正曲谱错误再分享'}
+              />
             )}
+            <TopBarActionButton
+              icon={<Download size={16} />}
+              label="下载 MIDI"
+              tip="下载当前曲目的 MIDI 文件"
+              onClick={handleDownloadMidi}
+            />
+            {(!isMobile || mobileView === 'read') && <ImageImportButton onClick={handleImageImportOpen} />}
           </>
         }
       />
+
+      {midiDownloadError?.source === source && (
+        <p role="status" className="border-b border-divider bg-score-paper px-3 py-1.5 text-xs text-error sm:px-4">
+          {midiDownloadError.message}
+        </p>
+      )}
 
       {(communityLink || communityNotice) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-divider bg-score-paper px-3 py-1.5 text-xs text-secondary sm:px-4">

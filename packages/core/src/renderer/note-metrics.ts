@@ -29,6 +29,13 @@ export interface NoteMetrics {
   readonly glyphTop: number;
   /** 数字视觉底部到音符中心的距离。 */
   readonly glyphBottom: number;
+  readonly accidental: {
+    readonly fontSize: number;
+    readonly offsetX: number;
+    readonly offsetY: number;
+    readonly leftExtent: number;
+    readonly topExtent: number;
+  };
   /** 减时线与连音线共用同一组线度量。 */
   readonly line: NoteLineMetrics;
   readonly underline: NoteLineMetrics;
@@ -92,6 +99,9 @@ const BASE_FONT_SIZE = 18;
 export function createNoteMetrics(fontSize: number): NoteMetrics {
   const size = Number.isFinite(fontSize) && fontSize > 0 ? fontSize : BASE_FONT_SIZE;
   const em = (ratio: number): number => size * ratio;
+  const accidentalFontSize = em(0.66);
+  const accidentalOffsetX = em(0.35);
+  const accidentalOffsetY = em(0.40);
   // 18px 时：首线 y+12、线距 4、半长 8、粗细 1.5。
   const line: NoteLineMetrics = {
     firstOffset: em(12 / 18),
@@ -105,6 +115,13 @@ export function createNoteMetrics(fontSize: number): NoteMetrics {
     scale: size / BASE_FONT_SIZE,
     glyphTop: em(0.36),
     glyphBottom: em(0.36),
+    accidental: {
+      fontSize: accidentalFontSize,
+      offsetX: accidentalOffsetX,
+      offsetY: accidentalOffsetY,
+      leftExtent: accidentalOffsetX + accidentalFontSize * 0.65,
+      topExtent: accidentalOffsetY + accidentalFontSize / 2,
+    },
     line,
     underline: line,
     beam: line,
