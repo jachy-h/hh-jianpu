@@ -26,11 +26,13 @@ export interface MScoreModeOption {
   readonly icon: string;
 }
 
+export type MLoopMode = 'off' | 'full' | 'segment';
+
 export interface MScorePrefs {
   readonly speed: number;
   readonly fontSize: number;
   readonly transpose: number;
-  readonly loopEnabled: boolean;
+  readonly loopMode: MLoopMode;
   readonly loopStart: number;
   readonly loopEnd: number;
   readonly metronome: boolean;

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getAllMScores } from '../catalog';
-import { getMInstrument, M_INSTRUMENTS } from '../config';
+import { getMInstrument } from '../config';
 import { computePracticeStats, formatPracticeDate, formatPracticeMinutes } from '../practiceStats';
 import { useMStore } from '../store';
 import { Button, EmptyState, Icon } from '../ui';
@@ -32,7 +32,7 @@ export const PracticePage: React.FC = () => {
     <div className="m-page m-page--practice">
       <TopBar>
         <h1 className="m-page-title">乐器练习</h1>
-        <Button variant="ghost" className="m-meta-chip" onClick={() => setPickerOpen(true)} aria-label="当前主修乐器，点击切换">
+        <Button variant="ghost" className="m-meta-chip" onClick={() => setPickerOpen(true)} aria-haspopup="dialog" aria-label={`切换练习乐器，当前为${instrument.short}`}>
           <Icon name={instrument.icon} />
           <span>{instrument.short}</span>
         </Button>
@@ -41,25 +41,10 @@ export const PracticePage: React.FC = () => {
       <div className="m-page-scroll">
         <section className="m-section">
           <div className="m-instrument-hero">
-            <div className="m-instrument-hero-head">
-              <div>
-                <p>当前主修乐器（已记住偏好）</p>
-                <h2><Icon name={instrument.icon} />{instrument.short}</h2>
-              </div>
-              <span className="m-instrument-match">进入曲谱自动匹配</span>
-            </div>
-            <div className="m-instrument-chip-grid">
-              {M_INSTRUMENTS.map(item => (
-                <Button
-                  key={item.id}
-                  variant="ghost"
-                  className={`m-instrument-chip ${item.id === instrument.id ? 'is-active' : ''}`}
-                  aria-pressed={item.id === instrument.id}
-                  onClick={() => handlePick(item.id)}
-                >
-                  <Icon name={item.icon} />{item.name}
-                </Button>
-              ))}
+            <span className="m-pick-icon" aria-hidden="true"><Icon name={instrument.icon} /></span>
+            <div>
+              <p>当前练习乐器</p>
+              <h2>{instrument.short}</h2>
             </div>
           </div>
         </section>
@@ -117,13 +102,12 @@ export const PracticePage: React.FC = () => {
               icon="self_improvement"
               title="还没有练习记录"
               description="打开一首曲谱，在「跟练」或「测评」里开始第一次练习。"
-              action={<Button variant="primary" onClick={() => setPickerOpen(true)}><Icon name={instrument.icon} />选择练习乐器</Button>}
             />
           )}
         </section>
       </div>
 
-      <InstrumentPickerSheet open={pickerOpen} onClose={() => setPickerOpen(false)} value={instrument.id} onPick={handlePick} />
+      <InstrumentPickerSheet placement="center" open={pickerOpen} onClose={() => setPickerOpen(false)} value={instrument.id} onPick={handlePick} />
     </div>
   );
 };

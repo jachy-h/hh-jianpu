@@ -67,9 +67,11 @@ function normalizeScorePrefs(value: unknown, fallback: MScorePrefs): MScorePrefs
     speed: clampNumber(value.speed, 0.25, 2, fallback.speed),
     fontSize: Math.round(clampNumber(value.fontSize, M_FONT_SIZE_RANGE.min, M_FONT_SIZE_RANGE.max, fallback.fontSize)),
     transpose: Math.round(clampNumber(value.transpose, -11, 11, fallback.transpose)),
-    loopEnabled: booleanOr(value.loopEnabled, fallback.loopEnabled),
-    loopStart: integerOr(value.loopStart, 0, 999, fallback.loopStart),
-    loopEnd: integerOr(value.loopEnd, 0, 999, fallback.loopEnd),
+    loopMode: value.loopMode === 'off' || value.loopMode === 'full' || value.loopMode === 'segment'
+      ? value.loopMode
+      : value.loopEnabled === true ? 'segment' : fallback.loopMode,
+    loopStart: integerOr(value.loopStart, 0, Number.MAX_SAFE_INTEGER, fallback.loopStart),
+    loopEnd: integerOr(value.loopEnd, 0, Number.MAX_SAFE_INTEGER, fallback.loopEnd),
     metronome: booleanOr(value.metronome, fallback.metronome),
     showLyrics: booleanOr(value.showLyrics, fallback.showLyrics),
     timbreId: isTimbreId(value.timbreId) ? value.timbreId : fallback.timbreId,

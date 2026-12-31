@@ -86,6 +86,21 @@ describe('M 站偏好与持久化规范化', () => {
     expect(normalized.perScore.x?.timbreId).toBe('xiao');
   });
 
+  it('保留旧版选段循环和范围，优先读取新版循环方式', () => {
+    const preferences = normalizePreferences({
+      perScore: {
+        legacyOn: { loopEnabled: true, loopStart: 2, loopEnd: 4 },
+        legacyOff: { loopEnabled: false, loopStart: 1, loopEnd: 5 },
+        full: { loopMode: 'full', loopStart: 3, loopEnd: 6 },
+        off: { loopMode: 'off', loopEnabled: true },
+      },
+    });
+    expect(resolveScorePrefs(preferences, 'legacyOn', 8)).toMatchObject({ loopMode: 'segment', loopStart: 2, loopEnd: 4 });
+    expect(resolveScorePrefs(preferences, 'legacyOff', 8)).toMatchObject({ loopMode: 'off', loopStart: 1, loopEnd: 5 });
+    expect(resolveScorePrefs(preferences, 'full', 8)).toMatchObject({ loopMode: 'full', loopStart: 3, loopEnd: 6 });
+    expect(resolveScorePrefs(preferences, 'off', 8).loopMode).toBe('off');
+  });
+
   it('单曲偏好按真实小节数夹紧循环范围，倍速循环顺序稳定', () => {
     const base = createDefaultPreferences();
     const prefs = resolveScorePrefs({

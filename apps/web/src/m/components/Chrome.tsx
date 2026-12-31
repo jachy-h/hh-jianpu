@@ -1,26 +1,16 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
+import { APP_BRAND_MARK, APP_BRAND_WORDMARK } from '../../config';
 import { Icon } from '../ui';
 
-export const CatMark: React.FC<{ readonly size?: number }> = ({ size = 30 }) => (
-  <span className="m-cat-avatar" style={{ width: size, height: size }} aria-hidden="true">
-    <svg width={size * 0.74} height={size * 0.74} viewBox="0 0 32 32" fill="none">
-      <path d="M6 12L9 5L14 9.5C15.3 9.2 16.7 9.2 18 9.5L23 5L26 12C27.2 14 27.6 16.5 27 19C26.2 23 22.3 26 16 26C9.7 26 5.8 23 5 19C4.4 16.5 4.8 14 6 12Z" fill="#151513" stroke="#2d2d2a" strokeWidth="1" />
-      <ellipse cx="12.2" cy="17.2" rx="2.7" ry="3.1" fill="#FFDA5B" />
-      <ellipse cx="19.8" cy="17.2" rx="2.7" ry="3.1" fill="#FFDA5B" />
-      <ellipse cx="12.5" cy="17.3" rx="1.05" ry="2.2" fill="#0B0B0A" />
-      <ellipse cx="20.1" cy="17.3" rx="1.05" ry="2.2" fill="#0B0B0A" />
-      <circle cx="13.2" cy="16.1" r="0.7" fill="#FFF8DB" />
-      <circle cx="20.8" cy="16.1" r="0.7" fill="#FFF8DB" />
-    </svg>
-  </span>
+export const BrandMark: React.FC<{ readonly size?: number }> = ({ size = 18 }) => (
+  <span className="m-brand-mark" style={{ fontSize: size }} aria-hidden="true">{APP_BRAND_MARK}</span>
 );
 
-export const BrandLockup: React.FC<{ readonly compact?: boolean }> = ({ compact = false }) => (
+export const BrandLockup: React.FC = () => (
   <span className="m-brand-lockup">
-    <CatMark size={compact ? 28 : 30} />
-    <span className="m-brand-name">哈哈简谱</span>
-    {!compact && <span className="m-brand-tag">M站</span>}
+    <BrandMark />
+    <span className="m-brand-name">{APP_BRAND_WORDMARK}</span>
   </span>
 );
 
