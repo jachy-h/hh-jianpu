@@ -8,6 +8,11 @@ import { createScoreLibraryMiddleware } from './server/score-library/api.mjs';
 import { createArtworkStudioMiddleware } from './server/artwork-studio/api.mjs';
 import { buildAnalyticsScriptTags } from './src/analyticsConfig';
 import { appShellOutputPath, moduleForPathname, moduleForShellRoute } from './src/appRoutes';
+import {
+  MOBILE_REDIRECT_CONFIG,
+  MOBILE_REDIRECT_SCRIPT_MARKER,
+  buildMobileRedirectScript,
+} from './src/mobileRedirect';
 
 const dashboardHtmlPath = fileURLToPath(new URL('./dashboard-dist/index.html', import.meta.url));
 const appHtmlPath = fileURLToPath(new URL('./index.html', import.meta.url));
@@ -45,6 +50,14 @@ export default defineConfig(({ command }) => ({
   plugins: [
     appVersion(),
     react(),
+    {
+      name: 'mobile-site-redirect',
+      transformIndexHtml(html) {
+        if (!html.includes(MOBILE_REDIRECT_SCRIPT_MARKER)) return html;
+        const script = buildMobileRedirectScript(MOBILE_REDIRECT_CONFIG);
+        return html.replace(MOBILE_REDIRECT_SCRIPT_MARKER, `    <script>${script}</script>`);
+      },
+    },
     {
       name: 'module-pages',
       configureServer(server) {

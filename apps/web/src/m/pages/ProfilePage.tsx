@@ -110,7 +110,7 @@ export const ProfilePage: React.FC = () => {
             </Button>
             <a
               className="m-setting-row m-setting-row--link"
-              href="https://hh-jianpu.jinyu.cool/"
+              href="/?desktop=1"
               target="_blank"
               rel="noreferrer"
             >

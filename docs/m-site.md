@@ -14,6 +14,13 @@ M 站是 `/m/` 下的移动优先动态简谱入口，拥有独立的设计令�
 
 HTML 入口是 `apps/web/m/index.html`，模块代码在 `apps/web/src/m/`。Vite 会生成 `dist/m/index.html` 及已知路由的静态壳；动态曲谱深链由 `404.html` 回退到 `/m/` 并通过 `__hh_fallback` 还原原始地址。
 
+## 移动端自动跳转
+
+- 手机小屏设备首次进入主站时，主应用 HTML 内联脚本会在页面渲染前判断并跳转；只在首次加载执行，不监听 `resize` / 横竖屏变化，也不会在页面内导航时再次触发。
+- 跳转映射：`/` → `/m/`、`/score` → `/m/editor`、`/score/:id` → `/m/score/:id`、`/edit/:id` → `/m/editor/:id`；`/score/library/:category/:scoreId` 仅在曲谱属于 M 站精选内置曲谱时跳转。
+- M 站无对应页面的内容（`/labs/*`、`/classroom/*`、`/help`、`/changelog`、`/score/community/*`、`/_/dashboard/*`）保留主站移动页面。
+- 访问 `/?desktop=1` 后本会话留在桌面版；M 站「我的」里的桌面版入口使用该参数，避免循环跳转。
+
 ## 设计系统与文件
 
 - `apps/web/src/m/m.css`：M 站色彩、字阶、间距、圆角、动效和全部响应式样式。浅色为纸白默认；夜间模式在根节点写入 `data-m-theme="dark"`。
