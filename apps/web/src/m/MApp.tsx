@@ -3,12 +3,12 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { useMStore } from './store';
 import { Toast } from './ui';
 import { TabBar } from './components/Chrome';
-import { GlobalSheets } from './components/GlobalSheets';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { PracticePage } from './pages/PracticePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ScorePage } from './pages/ScorePage';
+import { MetronomePage, OcrPage, ToolsPage, TunerPage } from './pages/ToolPages';
 import { EditorPage } from './pages/EditorPage';
 
 const TabLayout: React.FC = () => (
@@ -41,15 +41,18 @@ export const MApp: React.FC = () => {
             <Route element={<TabLayout />}>
               <Route index element={<HomePage />} />
               <Route path="practice" element={<PracticePage />} />
+              <Route path="tools" element={<ToolsPage />} />
               <Route path="library" element={<LibraryPage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>
+            <Route path="tools/ocr" element={<OcrPage />} />
+            <Route path="tools/metronome" element={<MetronomePage />} />
+            <Route path="tools/tuner" element={<TunerPage />} />
             <Route path="score/:id" element={<ScorePage />} />
             <Route path="editor" element={<EditorPage />} />
             <Route path="editor/:id" element={<EditorPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-          <GlobalSheets />
           <Toast toast={toast} onDismiss={dismissToast} />
         </div>
       </div>

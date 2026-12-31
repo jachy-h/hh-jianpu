@@ -37,7 +37,6 @@ export const M_SCORE_MODES: readonly MScoreModeOption[] = [
   { id: 'read', label: '看谱', icon: 'visibility' },
   { id: 'listen', label: '听谱', icon: 'headphones' },
   { id: 'practice', label: '跟练', icon: 'school' },
-  { id: 'sing', label: '唱谱', icon: 'graphic_eq' },
   { id: 'assess', label: '测评', icon: 'mic' },
 ];
 

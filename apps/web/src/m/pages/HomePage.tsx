@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BUILTIN_SCORES, getAllMScores } from '../catalog';
 import { getMInstrument, M_CATEGORIES } from '../config';
 import { resolveScorePrefs } from '../preferences';
@@ -14,10 +14,32 @@ export const HomePage: React.FC = () => {
   const myScores = useMStore(state => state.myScores);
   const toggleFavorite = useMStore(state => state.toggleFavorite);
   const updatePreferences = useMStore(state => state.updatePreferences);
-  const setGlobalSheet = useMStore(state => state.setGlobalSheet);
   const notify = useMStore(state => state.notify);
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('全部');
+  const [filters, setFilters] = useSearchParams();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const query = filters.get('q') ?? '';
+  const category = M_CATEGORIES.find(item => item === filters.get('category')) ?? '全部';
+  const normalizedQuery = query.trim().toLowerCase();
+  const isBrowsingAll = !normalizedQuery && category === '全部';
+
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [normalizedQuery, category]);
+
+  const updateFilter = (key: 'q' | 'category', value: string) => {
+    setFilters(previous => {
+      const next = new URLSearchParams(previous);
+      if (!value || (key === 'category' && value === '全部')) next.delete(key);
+      else next.set(key, value);
+      return next;
+    }, { replace: true });
+  };
+
+  const clearSearch = () => {
+    updateFilter('q', '');
+    searchRef.current?.focus();
+  };
   const allScores = useMemo(() => getAllMScores(myScores), [myScores]);
 
   const resumeScore = allScores.find(score => score.id === preferences.recentIds[0])
@@ -27,8 +49,8 @@ export const HomePage: React.FC = () => {
   const resumePrefs = resumeScore && resumeScore.score
     ? resolveScorePrefs(preferences, resumeScore.id, resumeScore.score.measures.length) : null;
   const resumeInstrument = getMInstrument(resumePrefs?.instrumentId ?? preferences.instrumentId);
-  const hasResume = Boolean(resumeProgress || (resumeScore && preferences.recentIds.includes(resumeScore.id)));
-  const normalizedQuery = query.trim().toLowerCase();
+  const wasOpened = Boolean(resumeScore && preferences.recentIds.includes(resumeScore.id));
+  const practiceLabel = resumeProgress ? '继续上次练习' : wasOpened ? '最近打开' : '推荐练习';
   const filtered = allScores.filter(score => {
     const categoryOk = category === '全部' || score.category === category;
     const searchOk = !normalizedQuery
@@ -56,93 +78,94 @@ export const HomePage: React.FC = () => {
             tone="muted"
             onClick={() => updatePreferences({ darkMode: !preferences.darkMode })}
           />
-          <IconButton icon="photo_camera" label="图片识谱" tone="muted" onClick={() => setGlobalSheet('ocr')} />
         </div>
       </TopBar>
 
       <div className="m-search-area">
-        <label className="m-search-box">
+        <div className="m-search-box" role="search">
           <Icon name="search" />
           <Input
+            ref={searchRef}
             type="search"
             value={query}
-            onChange={event => setQuery(event.currentTarget.value)}
-            placeholder="搜索歌曲、歌手、乐器（如 洞箫 / 茉莉花）"
+            onChange={event => updateFilter('q', event.currentTarget.value)}
+            placeholder="搜索曲名、歌手或乐器"
             aria-label="搜索曲谱"
             enterKeyHint="search"
           />
-          {query && <IconButton icon="close" label="清空搜索" size="sm" tone="muted" onClick={() => setQuery('')} />}
-        </label>
+          {query && <IconButton icon="close" label="清空搜索" size="sm" tone="muted" onClick={clearSearch} />}
+        </div>
       </div>
 
-      <div className="m-page-scroll m-home-scroll">
-        {!normalizedQuery && resumeScore && resumePrefs && (
+      <section className="m-section m-category-section">
+        <div className="m-chip-row" role="group" aria-label="曲谱分类">
+          {M_CATEGORIES.map(item => (
+            <Button
+              key={item}
+              variant="ghost"
+              className={`m-chip ${category === item ? 'is-active' : ''}`}
+              aria-pressed={category === item}
+              onClick={() => updateFilter('category', item)}
+            >
+              {item}
+            </Button>
+          ))}
+        </div>
+      </section>
+
+      <div className="m-page-scroll m-home-scroll" ref={scrollRef}>
+        {isBrowsingAll && resumeScore && resumePrefs && (
           <section className="m-section">
             <Link to={`/score/${resumeScore.id}?mode=practice`} className="m-resume-card">
               <div className="m-resume-top">
                 <div>
-                  <span className="m-resume-kicker"><Icon name="play_circle" filled />{hasResume ? '继续上次练习' : '从推荐曲开始'}</span>
-                  <h1 className="m-resume-title">{resumeScore.title}</h1>
+                  <span className="m-resume-kicker">{practiceLabel}</span>
+                  <h2 className="m-resume-title">{resumeScore.title}</h2>
                   <p className="m-resume-meta">
-                    {resumeInstrument.short} · {resumePrefs.speed}x · 第 {resumeProgress?.measure ?? resumePrefs.loopStart + 1} 小节
+                    {resumeInstrument.short} · {resumePrefs.speed}x · 第 {resumeProgress?.measure ?? 1} 小节
                   </p>
                 </div>
                 <span className="m-resume-cta">
-                  <Icon name="play_arrow" filled />{hasResume ? '继续' : '开始'}
+                  <Icon name="play_arrow" filled />{resumeProgress ? '继续练习' : '开始练习'}
                 </span>
               </div>
-              <div className="m-resume-progress">
-                <div className="m-resume-bar"><span style={{ width: `${resumeProgress?.progressPct ?? 0}%` }} /></div>
-                <span>{resumeProgress?.progressPct ?? 0}%</span>
-              </div>
+              {resumeProgress && (
+                <div className="m-resume-progress">
+                  <div className="m-resume-bar"><span style={{ width: `${resumeProgress.progressPct}%` }} /></div>
+                  <span>上次进度 {resumeProgress.progressPct}%</span>
+                </div>
+              )}
             </Link>
           </section>
         )}
 
-        {!normalizedQuery && (
+        {isBrowsingAll && (
           <section className="m-section">
             <div className="m-quick-grid">
-              <Button variant="ghost" className="m-quick-item" onClick={() => setGlobalSheet('ocr')}>
-                <span className="m-quick-icon is-blue"><Icon name="photo_camera" /></span>
+              <Button variant="ghost" className="m-quick-item" onClick={() => navigate('/tools/ocr')}>
+                <span className="m-quick-icon"><Icon name="photo_camera" /></span>
                 <span>图片识谱</span>
               </Button>
               <Button variant="ghost" className="m-quick-item" onClick={() => navigate('/practice')}>
-                <span className="m-quick-icon is-yellow"><Icon name="air" /></span>
+                <span className="m-quick-icon"><Icon name="air" /></span>
                 <span>乐器跟谱</span>
               </Button>
-              <Button variant="ghost" className="m-quick-item" onClick={() => setGlobalSheet('metronome')}>
-                <span className="m-quick-icon is-green"><Icon name="timer" /></span>
+              <Button variant="ghost" className="m-quick-item" onClick={() => navigate('/tools/metronome')}>
+                <span className="m-quick-icon"><Icon name="timer" /></span>
                 <span>节拍器</span>
               </Button>
-              <Button variant="ghost" className="m-quick-item" onClick={() => setGlobalSheet('tuner')}>
-                <span className="m-quick-icon is-red"><Icon name="mic" /></span>
+              <Button variant="ghost" className="m-quick-item" onClick={() => navigate('/tools/tuner')}>
+                <span className="m-quick-icon"><Icon name="mic" /></span>
                 <span>音准检测</span>
               </Button>
             </div>
           </section>
         )}
 
-        <section className="m-section m-category-section">
-          <div className="m-chip-row" role="group" aria-label="曲谱分类">
-            {M_CATEGORIES.map(item => (
-              <Button
-                key={item}
-                variant="ghost"
-                className={`m-chip ${category === item ? 'is-active' : ''}`}
-                aria-pressed={category === item}
-                onClick={() => setCategory(item)}
-              >
-                {item}
-              </Button>
-            ))}
-          </div>
-        </section>
-
         <section className="m-section m-list-section">
           <SectionHeader
-            title={normalizedQuery ? `搜索结果 · ${filtered.length}` : '热门与精选曲谱'}
-            subtitle={normalizedQuery ? '找到就能直接听' : '点击即听 · 自动适配手机排谱'}
-            icon={normalizedQuery ? 'search' : 'local_fire_department'}
+            title={normalizedQuery ? '搜索结果' : category === '全部' ? '精选曲谱' : category}
+            subtitle={`${filtered.length} 首`}
           />
           {filtered.length > 0 ? (
             <div className="m-score-list">
@@ -163,11 +186,11 @@ export const HomePage: React.FC = () => {
               action={(
                 <div className="m-empty-actions">
                   {normalizedQuery ? (
-                    <Button variant="secondary" onClick={() => setQuery('')}>清空搜索</Button>
+                    <Button variant="secondary" onClick={clearSearch}>清空搜索</Button>
                   ) : (
-                    <Button variant="secondary" onClick={() => setCategory('全部')}>查看全部</Button>
+                    <Button variant="secondary" onClick={() => updateFilter('category', '全部')}>查看全部</Button>
                   )}
-                  <Button variant="primary" onClick={() => setGlobalSheet('create')}><Icon name="add" />创建曲谱</Button>
+                  <Button variant="primary" onClick={() => navigate('/tools')}><Icon name="add" />创建曲谱</Button>
                 </div>
               )}
             />

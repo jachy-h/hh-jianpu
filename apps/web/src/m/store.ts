@@ -8,7 +8,6 @@ import {
 } from '../services/myScores';
 import { loadPreferences, normalizePreferences, resolveScorePrefs, savePreferences } from './preferences';
 import type {
-  MGlobalSheet,
   MPracticeRecord,
   MPreferences,
   MScorePrefs,
@@ -20,12 +19,10 @@ interface MStoreState {
   readonly preferences: MPreferences;
   readonly myScores: readonly MyScore[];
   readonly scoresLoaded: boolean;
-  readonly globalSheet: MGlobalSheet;
   readonly toast: MToastMessage | null;
   readonly updatePreferences: (patch: Partial<MPreferences>) => void;
   readonly patchScorePrefs: (scoreId: string, patch: Partial<MScorePrefs>, measureCount: number) => void;
   readonly resetScorePrefs: (scoreId: string, measureCount: number) => void;
-  readonly setGlobalSheet: (sheet: MGlobalSheet) => void;
   readonly notify: (message: string) => void;
   readonly dismissToast: (id: number) => void;
   readonly refreshMyScores: () => void;
@@ -65,7 +62,6 @@ export const useMStore = create<MStoreState>((set, get) => ({
   preferences: typeof window === 'undefined' ? normalizePreferences(null) : loadPreferences(),
   myScores: [],
   scoresLoaded: false,
-  globalSheet: null,
   toast: null,
 
   updatePreferences: patch => {
@@ -90,7 +86,6 @@ export const useMStore = create<MStoreState>((set, get) => ({
     void measureCount;
   },
 
-  setGlobalSheet: globalSheet => set({ globalSheet }),
 
   notify: message => {
     toastSerial += 1;

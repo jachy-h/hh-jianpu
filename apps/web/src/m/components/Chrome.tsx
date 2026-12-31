@@ -1,7 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { useMStore } from '../store';
-import { Button, Icon } from '../ui';
+import { Icon } from '../ui';
 
 export const CatMark: React.FC<{ readonly size?: number }> = ({ size = 30 }) => (
   <span className="m-cat-avatar" style={{ width: size, height: size }} aria-hidden="true">
@@ -37,55 +36,30 @@ const NAV_ITEMS: readonly {
 }[] = [
   { to: '/', label: '曲谱', icon: 'queue_music', end: true },
   { to: '/practice', label: '练习', icon: 'school' },
+  { to: '/tools', label: '小工具', icon: 'widgets' },
   { to: '/library', label: '谱夹', icon: 'folder' },
   { to: '/profile', label: '我的', icon: 'person' },
 ];
 
-export const TabBar: React.FC = () => {
-  const openCreate = useMStore(state => state.setGlobalSheet);
-  return (
-    <nav className="m-tabbar" aria-label="底部主导航">
-      {NAV_ITEMS.slice(0, 2).map(item => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.end}
-          className={({ isActive }) => `m-tab-item ${isActive ? 'is-active' : ''}`}
-        >
-          {({ isActive }) => (
-            <>
-              <Icon name={item.icon} filled={isActive} />
-              <span>{item.label}</span>
-            </>
-          )}
-        </NavLink>
-      ))}
-      <Button
-        variant="primary"
-        className="m-create-fab"
-        aria-label="创建或导入曲谱"
-        onClick={() => openCreate('create')}
+export const TabBar: React.FC = () => (
+  <nav className="m-tabbar" aria-label="底部主导航">
+    {NAV_ITEMS.map(item => (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        end={item.end}
+        className={({ isActive }) => `m-tab-item${isActive ? ' is-active' : ''}`}
       >
-        <Icon name="add" />
-      </Button>
-      {NAV_ITEMS.slice(2).map(item => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.end}
-          className={({ isActive }) => `m-tab-item ${isActive ? 'is-active' : ''}`}
-        >
-          {({ isActive }) => (
-            <>
-              <Icon name={item.icon} filled={isActive} />
-              <span>{item.label}</span>
-            </>
-          )}
-        </NavLink>
-      ))}
-    </nav>
-  );
-};
+        {({ isActive }) => (
+          <>
+            <Icon name={item.icon} filled={isActive} />
+            <span>{item.label}</span>
+          </>
+        )}
+      </NavLink>
+    ))}
+  </nav>
+);
 
 export const SectionHeader: React.FC<{
   readonly title: string;
