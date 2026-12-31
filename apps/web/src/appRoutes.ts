@@ -41,6 +41,10 @@ export const LAB_MODULE_ROUTES: readonly string[] = [
 export const M_MODULE_ROUTES: readonly string[] = [
   '/m',
   '/m/practice',
+  '/m/tools',
+  '/m/tools/ocr',
+  '/m/tools/metronome',
+  '/m/tools/tuner',
   '/m/library',
   '/m/editor',
   '/m/profile',

@@ -1,5 +1,5 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import React, { forwardRef, useEffect } from 'react';
+import React, { forwardRef, useEffect, useRef } from 'react';
 import type { MToastMessage } from '../types';
 
 function cx(...values: (string | false | null | undefined)[]): string {
@@ -56,10 +56,11 @@ export interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
   readonly size?: 'sm' | 'md';
 }
 
-export const IconButton: React.FC<IconButtonProps> = ({
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(({
   icon, label, active = false, filled = false, tone = 'default', size = 'md', className, type = 'button', ...props
-}) => (
+}, ref) => (
   <button
+    ref={ref}
     type={type}
     aria-label={label}
     aria-pressed={active || undefined}
@@ -68,7 +69,8 @@ export const IconButton: React.FC<IconButtonProps> = ({
   >
     <Icon name={icon} filled={filled} />
   </button>
-);
+));
+IconButton.displayName = 'MIconButton';
 
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...props }, ref) => (
   <input ref={ref} className={cx('m-input', className)} {...props} />
@@ -135,6 +137,8 @@ export function SegmentedControl<T extends string>({
 }
 
 export interface SheetProps {
+  readonly placement?: 'bottom' | 'center';
+  readonly footer?: React.ReactNode;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly title: string;
@@ -142,25 +146,41 @@ export interface SheetProps {
   readonly className?: string;
 }
 
-export const Sheet: React.FC<SheetProps> = ({ open, onOpenChange, title, children, className }) => (
-  <Dialog.Root open={open} onOpenChange={onOpenChange}>
-    <Dialog.Portal>
-      <Dialog.Overlay className="m-sheet-backdrop" />
-      <Dialog.Content className={cx('m-sheet-panel', className)} aria-describedby={undefined}>
-        <div className="m-sheet-handle" aria-hidden="true" />
-        <div className="m-sheet-head">
-          <Dialog.Title className="m-sheet-title">{title}</Dialog.Title>
-          <Dialog.Close asChild>
-            <button type="button" className="m-icon-button m-icon-button--sm" aria-label="关闭">
-              <Icon name="close" />
-            </button>
-          </Dialog.Close>
-        </div>
-        <div className="m-sheet-scroll">{children}</div>
-      </Dialog.Content>
-    </Dialog.Portal>
-  </Dialog.Root>
-);
+export const Sheet: React.FC<SheetProps> = ({ open, onOpenChange, title, children, className, footer, placement = 'bottom' }) => {
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="m-sheet-backdrop" />
+        <Dialog.Content
+          className={cx('m-sheet-panel', placement === 'center' && 'm-sheet-panel--center', className)}
+          aria-describedby={undefined}
+          onOpenAutoFocus={() => {
+            const active = document.activeElement;
+            openerRef.current = active instanceof HTMLElement ? active : null;
+          }}
+          onCloseAutoFocus={event => {
+            event.preventDefault();
+            const opener = openerRef.current;
+            if (opener?.isConnected && !document.querySelector('.m-sheet-panel[data-state="open"]')) {
+              opener.focus({ preventScroll: true });
+            }
+          }}
+        >
+          <div className="m-sheet-head">
+            <Dialog.Title className="m-sheet-title">{title}</Dialog.Title>
+            <Dialog.Close asChild>
+              <IconButton icon="close" label="关闭" tone="muted" />
+            </Dialog.Close>
+          </div>
+          <div className="m-sheet-scroll">{children}</div>
+          {footer && <div className="m-sheet-footer">{footer}</div>}
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+};
 
 export interface ToastProps {
   readonly toast: MToastMessage | null;

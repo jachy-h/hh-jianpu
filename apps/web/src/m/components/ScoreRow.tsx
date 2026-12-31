@@ -19,13 +19,11 @@ export const ScoreRow: React.FC<ScoreRowProps> = ({
   const keyLabel = metadata ? `1=${metadata.key}` : '!';
   const timeLabel = metadata ? `${metadata.timeSignature.beats}/${metadata.timeSignature.beatValue}` : '—';
   const bpm = metadata?.tempo ?? 0;
-  const warm = score.category === '民乐' || score.category === '古风';
-  const mint = score.difficulty === '零基础';
   const target = `/score/${score.id}${mode === 'practice' ? '?mode=practice' : ''}`;
   return (
     <div className="m-score-row">
       <Link to={target} className="m-score-row-main" aria-label={`打开《${score.title}》`}>
-        <span className={`m-score-badge ${warm ? 'is-warm' : mint ? 'is-mint' : ''}`}>
+        <span className="m-score-badge">
           <span>{keyLabel}</span>
           <span className="m-score-badge-time">{timeLabel}</span>
         </span>

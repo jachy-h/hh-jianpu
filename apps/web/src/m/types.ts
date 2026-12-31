@@ -1,9 +1,8 @@
 import type { ParseError, Score } from '@hh-jianpu/core';
 
 export type MInstrumentId = 'xiao8' | 'dizi6' | 'harmonica12' | 'harmonica10' | 'vocal' | 'general';
-export type MScoreMode = 'read' | 'listen' | 'practice' | 'sing' | 'assess';
+export type MScoreMode = 'read' | 'listen' | 'practice' | 'assess';
 export type MTimbreId = 'xiao' | 'dizi' | 'harmonica' | 'natural-piano' | 'guzheng';
-export type MGlobalSheet = 'create' | 'ocr' | 'metronome' | 'tuner' | null;
 export type MLibraryTab = 'mine' | 'favorite' | 'recent';
 
 export interface MInstrument {

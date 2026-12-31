@@ -13,7 +13,6 @@ export const PracticePage: React.FC = () => {
   const preferences = useMStore(state => state.preferences);
   const myScores = useMStore(state => state.myScores);
   const updatePreferences = useMStore(state => state.updatePreferences);
-  const setGlobalSheet = useMStore(state => state.setGlobalSheet);
   const notify = useMStore(state => state.notify);
   const [pickerOpen, setPickerOpen] = useState(false);
   const instrument = getMInstrument(preferences.instrumentId);
@@ -66,19 +65,7 @@ export const PracticePage: React.FC = () => {
         </section>
 
         <section className="m-section">
-          <SectionHeader title="随身练习工具" icon="construction" />
-          <div className="m-tool-grid">
-            <Button variant="ghost" className="m-tool-card" onClick={() => setGlobalSheet('metronome')}>
-              <span className="m-tool-icon is-blue"><Icon name="timer" /></span>
-              <strong>节拍器</strong>
-              <span>BPM 调节 · 强弱拍 · 真实敲击</span>
-            </Button>
-            <Button variant="ghost" className="m-tool-card" onClick={() => setGlobalSheet('tuner')}>
-              <span className="m-tool-icon is-red"><Icon name="mic" /></span>
-              <strong>音准检测</strong>
-              <span>实时音分表 · 长音稳定度</span>
-            </Button>
-          </div>
+          <SectionHeader title="练习统计" icon="insights" />
           <div className="m-stats-strip" aria-label="练琴统计">
             <div className="m-stat-box">
               <strong className="m-stat-value">{stats.weekMinutes}<span>分</span></strong>

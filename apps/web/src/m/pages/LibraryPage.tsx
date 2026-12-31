@@ -15,7 +15,6 @@ export const LibraryPage: React.FC = () => {
   const toggleFavorite = useMStore(state => state.toggleFavorite);
   const importLocalScores = useMStore(state => state.importLocalScores);
   const notify = useMStore(state => state.notify);
-  const setGlobalSheet = useMStore(state => state.setGlobalSheet);
   const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<MLibraryTab>('mine');
   const [folder, setFolder] = useState('全部');
@@ -135,7 +134,7 @@ export const LibraryPage: React.FC = () => {
                   ) : (
                     <Button variant="secondary" onClick={() => setFolder('全部')}>查看全部</Button>
                   )}
-                  <Button variant="primary" onClick={() => setGlobalSheet('create')}><Icon name="add" />创建曲谱</Button>
+                  <Button variant="primary" onClick={() => navigate('/tools')}><Icon name="add" />创建曲谱</Button>
                 </div>
               )}
             />

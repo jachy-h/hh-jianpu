@@ -126,7 +126,7 @@ export const ProfilePage: React.FC = () => {
         <p className="m-profile-footnote">M 站强调极速找谱、单手操作与清晰的手机读谱。桌面版保留完整编辑、社区与打印能力。</p>
       </div>
 
-      <InstrumentPickerSheet open={pickerOpen} onClose={() => setPickerOpen(false)} value={instrument.id} onPick={handlePickInstrument} />
+      <InstrumentPickerSheet placement="center" open={pickerOpen} onClose={() => setPickerOpen(false)} value={instrument.id} onPick={handlePickInstrument} />
     </div>
   );
 };
