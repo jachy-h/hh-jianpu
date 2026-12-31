@@ -141,7 +141,7 @@ const ChangelogPage: React.FC = () => {
 
   return (
     <div className="hh-panel-enter fixed inset-0 flex flex-col overflow-clip bg-canvas text-ink">
-      <TopBar warm backTo="/help" backLabel="使用帮助" subtitle={<span className="hidden text-sm text-secondary sm:inline">/ 更新日志</span>} />
+      <TopBar warm backTo="/" backLabel="我的谱子" subtitle={<span className="hidden text-sm text-secondary sm:inline">/ 更新日志</span>} />
       <main ref={mainRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
         <div className="mx-auto w-full max-w-3xl ui-reading py-8 md:py-12">
           <header className="border-b border-divider pb-7 sm:pb-9">
