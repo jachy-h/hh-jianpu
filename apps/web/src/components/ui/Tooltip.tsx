@@ -24,6 +24,8 @@ import {
   type Placement,
 } from '@floating-ui/react-dom';
 
+import { isTooltipInteractiveTarget } from './tooltipFocus';
+
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
 export type TooltipTone = 'default' | 'light';
 export type TooltipTrigger = 'hover' | 'click';
@@ -332,6 +334,7 @@ const InteractiveTooltip: React.FC<TooltipProps> = ({
 
   const handleBlur: React.FocusEventHandler<HTMLElement> = (event) => {
     childProps.onBlur?.(event);
+    if (interactive && isTooltipInteractiveTarget(event.relatedTarget)) return;
     close();
   };
 

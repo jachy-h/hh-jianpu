@@ -543,3 +543,15 @@ measureStr += (needSpace ? ' ' : '') + token;
 - 来源: user_request
 - 关联文件: apps/web/src/m/pages/HomePage.tsx
 - 标签: m-site, search, ime, composition, controlled-input
+
+## [LRN-20270102-001] 交互式 Tooltip 点击内容按钮时因触发器失焦提前关闭
+
+**状态**: resolved
+
+- 点击 portal 气泡内的确认按钮会让触发器 `blur`，`relatedTarget` 正是气泡内按钮；`Tooltip` 若在 `handleBlur` 无条件 `close()`，popover 会在 `pointerup` 前卸载，确认按钮收不到 `click`。
+- 交互式气泡的 `handleBlur` 需检查 `event.relatedTarget` 是否位于 `.hh-tooltip-interactive` 内，是则保持打开。
+
+### 元数据
+- 来源: user_request
+- 关联文件: apps/web/src/components/ui/Tooltip.tsx, apps/web/src/components/ui/tooltipFocus.ts
+- 标签: tooltip, focus, popover, delete-confirm

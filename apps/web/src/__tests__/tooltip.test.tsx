@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import ButtonTip from '../components/ui/ButtonTip';
 import TextTip from '../components/ui/TextTip';
 import Tooltip from '../components/ui/Tooltip';
+import { isTooltipInteractiveTarget } from '../components/ui/tooltipFocus';
 
 describe('Tooltip', () => {
   it('克隆触发器直接渲染，不增加包裹元素，初始不输出气泡内容', () => {
@@ -56,6 +57,15 @@ describe('Tooltip', () => {
     expect(html).toContain('播放');
     expect(html).not.toContain('播放音乐');
     expect(html).not.toContain('role="tooltip"');
+  });
+
+  it('焦点移入交互气泡内容时保持打开，焦点离开触发器时关闭', () => {
+    const inside = { closest: (selector: string) => selector === '.hh-tooltip-interactive' ? {} : null };
+    const outside = { closest: () => null };
+
+    expect(isTooltipInteractiveTarget(inside as unknown as EventTarget)).toBe(true);
+    expect(isTooltipInteractiveTarget(outside as unknown as EventTarget)).toBe(false);
+    expect(isTooltipInteractiveTarget(null)).toBe(false);
   });
 
   it('TextTip 保持文字节点、样式与类名，不额外包裹元素', () => {
