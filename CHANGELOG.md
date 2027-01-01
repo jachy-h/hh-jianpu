@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.52.20] - 2027-01-02
+
 ### Added
 - MIDI 导出写入标准调号并可内嵌原简谱记录，重新导入可恢复原调号、附点、圆滑线、换气、歌词与双声部；外部 MIDI 缺少可读调号或发生冲突时先让用户选择 `1=X`。
 - 简谱核心支持最多两个符头附点（如 `1..`、`1/..`），覆盖解析、小节校验、回写、移调、排版与渲染，并同步帮助文档、语法文档与 AI 转写 Prompt。
