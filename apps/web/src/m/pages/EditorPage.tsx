@@ -7,6 +7,8 @@ import { findMScore } from '../catalog';
 import { M_EDITOR_SYMBOLS, M_NEW_SOURCE, M_SAMPLE_SOURCE } from '../config';
 import { updateSourceMetadata } from '../scoreUtils';
 import type { EditableMetadataField } from '../scoreUtils';
+import { beginProductTask, finishProductTask } from '../../services/productAnalytics';
+import { recordSiteUsageUse } from '../../services/communityUsageStats';
 import { useMStore } from '../store';
 import { Button, EmptyState, Icon, IconButton, Input, SegmentedControl, Sheet, Spinner, Textarea } from '../ui';
 import { TopBar } from '../components/Chrome';
@@ -113,8 +115,10 @@ export const EditorPage: React.FC = () => {
   };
 
   const handleSave = () => {
+    const attempt = beginProductTask('save');
     const result = parse(source);
     if (!result.score || result.errors.length > 0) {
+      finishProductTask(attempt, 'failure', { reason: 'invalid_score' });
       setSaveError(result.errors[0]?.message ?? '曲谱源码为空或存在语法问题');
       setView('code');
       return;
@@ -126,10 +130,13 @@ export const EditorPage: React.FC = () => {
         ? updateLocalScore(editingLocalId, source, nextTitle)
         : saveNewLocalScore(source, nextTitle);
       if (!saved) throw new Error('要更新的曲谱已不在本地谱夹中');
+      finishProductTask(attempt, 'success');
+      void recordSiteUsageUse();
       setSavedSource(source);
       notify(editingLocalId ? '曲谱修改已保存' : '新曲谱已保存到我的谱夹');
       navigate(`/score/${saved.id}?mode=listen`);
     } catch (reason) {
+      finishProductTask(attempt, 'failure', { reason: 'storage' });
       setSaveError(reason instanceof Error ? reason.message : '保存失败，请重试');
     }
   };

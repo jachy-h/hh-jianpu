@@ -195,6 +195,27 @@ button {
   pointer-events: none;
 }
 
+.hh-tooltip.sync-status-popover {
+  padding: 0;
+  width: 21rem;
+  max-width: min(21rem, calc(100vw - 16px));
+  border-radius: var(--ui-radius-panel);
+}
+
+.hh-tooltip.score-delete-popover {
+  padding: 0;
+  width: 16rem;
+  max-width: min(16rem, calc(100vw - 16px));
+  border-radius: var(--ui-radius-panel);
+}
+
+.hh-tooltip.delete-confirm-popover {
+  padding: 0;
+  width: 19rem;
+  max-width: min(19rem, calc(100vw - 16px));
+  border-radius: var(--ui-radius-panel);
+}
+
 .hh-tooltip p + p {
   margin-top: 0.35rem;
 }

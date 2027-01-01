@@ -1,14 +1,26 @@
-import { BUILTIN_SCORES } from './catalog';
 import {
   createDefaultScorePrefs,
-  M_DEFAULT_FONT_SIZE,
+  getMDefaultInstrumentKey,
+  isMInstrumentKey,
   M_FONT_SIZE_RANGE,
+  M_HEADER_GAP_PERCENT_RANGE,
   M_INSTRUMENTS,
+  M_LINE_GAP_PERCENT_RANGE,
+  M_LYRIC_OFFSET_PERCENT_RANGE,
+  M_LYRIC_ROW_GAP_PERCENT_RANGE,
+  M_LYRICS_FONT_SIZE_PERCENT_RANGE,
+  M_MEASURE_PADDING_PX_RANGE,
+  M_MEASURES_PER_LINE_MAX,
+  M_NOTE_SPACING_PERCENT_RANGE,
+  M_PAGE_MARGIN_RANGE,
   M_PREFS_STORAGE_KEY,
+  M_REPEAT_PADDING_PERCENT_RANGE,
   M_TIMBRES,
 } from './config';
 import type {
+  MInstrumentCalibration,
   MInstrumentId,
+  MInstrumentKey,
   MPracticeRecord,
   MPreferences,
   MScorePrefs,
@@ -36,6 +48,10 @@ function clampNumber(value: unknown, min: number, max: number, fallback: number)
   return typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
 
+function integerInRange(value: unknown, range: { readonly min: number; readonly max: number }, fallback: number): number {
+  return Math.round(clampNumber(value, range.min, range.max, fallback));
+}
+
 function integerOr(value: unknown, min: number, max: number, fallback: number): number {
   return typeof value === 'number' && Number.isInteger(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
@@ -50,10 +66,11 @@ export function createDefaultPreferences(): MPreferences {
   return {
     version: 1,
     instrumentId: 'xiao8',
+    instrumentKey: getMDefaultInstrumentKey('xiao8'),
+    instrumentCalibration: null,
     darkMode: false,
     wakeLock: true,
     countIn: true,
-    favoriteIds: BUILTIN_SCORES.filter(score => score.initiallyLiked).map(score => score.id),
     recentIds: [],
     perScore: {},
     progress: {},
@@ -66,7 +83,28 @@ function normalizeScorePrefs(value: unknown, fallback: MScorePrefs): MScorePrefs
   return {
     speed: clampNumber(value.speed, 0.25, 2, fallback.speed),
     fontSize: Math.round(clampNumber(value.fontSize, M_FONT_SIZE_RANGE.min, M_FONT_SIZE_RANGE.max, fallback.fontSize)),
-    transpose: Math.round(clampNumber(value.transpose, -11, 11, fallback.transpose)),
+    lineGapPercent: integerInRange(value.lineGapPercent, M_LINE_GAP_PERCENT_RANGE, fallback.lineGapPercent),
+    pageMargin: integerInRange(value.pageMargin, M_PAGE_MARGIN_RANGE, fallback.pageMargin),
+    fillLines: booleanOr(value.fillLines, fallback.fillLines),
+    measuresPerLine: integerInRange(
+      value.measuresPerLine,
+      { min: 0, max: M_MEASURES_PER_LINE_MAX },
+      fallback.measuresPerLine,
+    ),
+    noteSpacingPercent: integerInRange(value.noteSpacingPercent, M_NOTE_SPACING_PERCENT_RANGE, fallback.noteSpacingPercent),
+    measurePaddingPx: integerInRange(value.measurePaddingPx, M_MEASURE_PADDING_PX_RANGE, fallback.measurePaddingPx),
+    lyricsFontSizePercent: integerInRange(
+      value.lyricsFontSizePercent,
+      M_LYRICS_FONT_SIZE_PERCENT_RANGE,
+      fallback.lyricsFontSizePercent,
+    ),
+    lyricOffsetPercent: integerInRange(value.lyricOffsetPercent, M_LYRIC_OFFSET_PERCENT_RANGE, fallback.lyricOffsetPercent),
+    lyricRowGapPercent: integerInRange(value.lyricRowGapPercent, M_LYRIC_ROW_GAP_PERCENT_RANGE, fallback.lyricRowGapPercent),
+    headerMode: value.headerMode === 'full' || value.headerMode === 'compact' || value.headerMode === 'minimal'
+      ? value.headerMode
+      : fallback.headerMode,
+    headerGapPercent: integerInRange(value.headerGapPercent, M_HEADER_GAP_PERCENT_RANGE, fallback.headerGapPercent),
+    repeatPaddingPercent: integerInRange(value.repeatPaddingPercent, M_REPEAT_PADDING_PERCENT_RANGE, fallback.repeatPaddingPercent),
     loopMode: value.loopMode === 'off' || value.loopMode === 'full' || value.loopMode === 'segment'
       ? value.loopMode
       : value.loopEnabled === true ? 'segment' : fallback.loopMode,
@@ -76,6 +114,36 @@ function normalizeScorePrefs(value: unknown, fallback: MScorePrefs): MScorePrefs
     showLyrics: booleanOr(value.showLyrics, fallback.showLyrics),
     timbreId: isTimbreId(value.timbreId) ? value.timbreId : fallback.timbreId,
     instrumentId: isInstrumentId(value.instrumentId) ? value.instrumentId : fallback.instrumentId,
+  };
+}
+
+function normalizeCalibration(
+  value: unknown,
+  instrumentId: MInstrumentId,
+  key: MInstrumentKey,
+): MInstrumentCalibration | null {
+  if (!isRecord(value) || value.instrumentId !== instrumentId || value.key !== key) return null;
+  const steps = Array.isArray(value.steps)
+    ? value.steps.flatMap(rawStep => {
+      if (!isRecord(rawStep) || (rawStep.degree !== '1' && rawStep.degree !== '3' && rawStep.degree !== '5')) return [];
+      if (typeof rawStep.pitchLabel !== 'string') return [];
+      return [{
+        degree: rawStep.degree,
+        pitchLabel: rawStep.pitchLabel.slice(0, 12),
+        deviationCents: Math.round(clampNumber(rawStep.deviationCents, -100, 100, 0)),
+        spreadCents: Math.round(clampNumber(rawStep.spreadCents, 0, 100, 0)),
+      } as const];
+    }).slice(0, 3)
+    : [];
+  if (steps.length !== 3) return null;
+  return {
+    instrumentId,
+    key,
+    offsetCents: Math.round(clampNumber(value.offsetCents, -100, 100, 0)),
+    stabilityCents: Math.round(clampNumber(value.stabilityCents, 0, 100, 0)),
+    consistencyCents: Math.round(clampNumber(value.consistencyCents, 0, 100, 0)),
+    calibratedAt: Math.round(clampNumber(value.calibratedAt, 0, Number.MAX_SAFE_INTEGER, 0)),
+    steps,
   };
 }
 
@@ -109,6 +177,10 @@ export function normalizePreferences(value: unknown): MPreferences {
   const defaults = createDefaultPreferences();
   if (!isRecord(value)) return defaults;
   const instrumentId = isInstrumentId(value.instrumentId) ? value.instrumentId : defaults.instrumentId;
+  const instrumentKey = isMInstrumentKey(value.instrumentKey)
+    ? value.instrumentKey
+    : getMDefaultInstrumentKey(instrumentId);
+  const instrumentCalibration = normalizeCalibration(value.instrumentCalibration, instrumentId, instrumentKey);
   const basePrefs = createDefaultScorePrefs(instrumentId, 8);
   const perScore: Record<string, MScorePrefs> = {};
   if (isRecord(value.perScore)) {
@@ -129,10 +201,11 @@ export function normalizePreferences(value: unknown): MPreferences {
   return {
     version: 1,
     instrumentId,
+    instrumentKey,
+    instrumentCalibration,
     darkMode: booleanOr(value.darkMode, defaults.darkMode),
     wakeLock: booleanOr(value.wakeLock, defaults.wakeLock),
     countIn: booleanOr(value.countIn, defaults.countIn),
-    favoriteIds: stringList(value.favoriteIds),
     recentIds: stringList(value.recentIds, 24),
     perScore,
     progress,
@@ -164,11 +237,11 @@ export function resolveScorePrefs(preferences: MPreferences, scoreId: string, me
   const fallback = createDefaultScorePrefs(preferences.instrumentId, measureCount);
   const stored = preferences.perScore[scoreId];
   const merged = stored ? { ...fallback, ...stored } : fallback;
-  const loopStart = Math.min(merged.loopStart, lastMeasureIndex);
-  const loopEnd = Math.min(Math.max(merged.loopEnd, loopStart), lastMeasureIndex);
+  const normalized = normalizeScorePrefs(merged, fallback);
+  const loopStart = Math.min(normalized.loopStart, lastMeasureIndex);
+  const loopEnd = Math.min(Math.max(normalized.loopEnd, loopStart), lastMeasureIndex);
   return {
-    ...merged,
-    fontSize: Math.round(clampNumber(merged.fontSize, M_FONT_SIZE_RANGE.min, M_FONT_SIZE_RANGE.max, M_DEFAULT_FONT_SIZE)),
+    ...normalized,
     loopStart,
     loopEnd,
   };

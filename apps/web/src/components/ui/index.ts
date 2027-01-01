@@ -23,3 +23,9 @@ export type { TagMergeResult } from './tagInputUtils';
 
 export { default as Receipt, ReceiptRows, ReceiptPopover } from './Receipt';
 export type { ReceiptPopoverProps, ReceiptProps, ReceiptRow, ReceiptRowsProps } from './Receipt';
+
+export { default as TagCombobox } from './TagCombobox';
+export type { TagComboboxProps } from './TagCombobox';
+
+export { default as DeleteConfirmPopover, DeleteConfirmPopoverContent } from './DeleteConfirmPopover';
+export type { DeleteConfirmPopoverProps, DeleteConfirmPopoverContentProps } from './DeleteConfirmPopover';

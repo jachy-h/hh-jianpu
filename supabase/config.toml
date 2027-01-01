@@ -2,3 +2,6 @@ project_id = "hh-jianpu"
 
 [functions.community-register]
 verify_jwt = false
+
+[functions.analytics-geo]
+verify_jwt = false

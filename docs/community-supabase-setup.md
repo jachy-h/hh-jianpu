@@ -41,11 +41,22 @@
 
 31. 运行[社区曲谱更新与来源迁移](../supabase/migrations/20270102000000_community_score_updates.sql)。`community_scores` 追加可空 `parent_id`（父曲谱删除时置空）、`parent_short_id`（来源短码快照）与 `parent_version`；新增 `update_my_community_score(target_id, expected_version, score_title, score_source, submission_id, score_tags)` 供发布者按同一社区 ID 更新标题、源码、标签，版本递增并保留 `id / short_id / created_at / parent_*`，版本不匹配返回 `conflict` 与当前版本，非本人或已隐藏返回 `missing`，同一 `submission_id` 重试保持幂等。重建 `publish_community_score(...)`：保留旧参数，带 `expected_id` / `expected_version` 的覆盖请求仍被拒绝；新增 `parent_id` / `parent_version` 参数（必须成对提供且父曲谱可见、版本合法），返回 `owned` 标记重复曲谱是否属于当前账号。重建 `community_score_feed` 追加 `parent_id / parent_short_id / parent_version / parent_title`（父级隐藏时不返回标题），重建 `list_my_community_scores()` 返回 `source_hash` 与来源字段。迁移只增加可空列、索引、函数与视图，不改写历史数据；新 Web 使用抽取父级字段的查询，需先应用本迁移再部署 Web。应用后可在测试数据库运行 [社区曲谱更新与来源测试](../supabase/tests/community_score_updates.sql)、[发布测试](../supabase/tests/community_scores.sql) 与 [账号测试](../supabase/tests/community_accounts.sql)（均事务回滚）。
 
+32. 运行[统计地理归属地迁移](../supabase/migrations/20270108000000_analytics_geo.sql)。`site_usage_events` 与 `product_analytics.events` 增加可空 `country_code / region / city` 列与格式约束，仅 `visit` 事件允许携带；重建 `record_site_usage_events`、`get_public_site_usage_insights`、`record_product_analytics` 与 `product_analytics.ops_insights`，站点与产品公开聚合新增国家/地区、省/州、城市分组（旧记录归 `unknown`），并重建近 90 天产品结算快照。只保存 IP 归属地派生字段，不保存原始 IP。应用后可在测试数据库运行 [地理归属地测试](../supabase/tests/analytics_geo.sql)（事务回滚）。
+
 ## 部署注册函数
 
 在 Supabase Dashboard 的 Edge Functions 创建 `community-register`，部署 [index.ts](../supabase/functions/community-register/index.ts)。在该函数的详情中关闭网关 JWT 检查，以允许未登录用户提交邀请码。注册函数会验证邀请码，数据库在创建账号时核销邀请码。函数使用 Supabase 自带的 `SUPABASE_URL` 和服务端密钥，不需要向前端提供管理凭据。v0.27.0 起，注册未提供或传入空白昵称时，函数自动生成唯一的 `社区乐友 + 时间戳(36进制) + 随机数(36进制，去掉 0. 前缀)` 作为展示昵称并写入账号资料，创建前查重并由数据库唯一索引兜底；更新该函数后需要重新部署。[Dashboard 部署方法](https://supabase.com/docs/guides/functions/quickstart-dashboard) · [函数 JWT 设置](https://supabase.com/kb/troubleshooting/edge-function-401-error-response)
 
-如果已在本地登录 Supabase CLI，可从仓库根目录部署。
+## 部署地理归属地函数
+
+`analytics-geo` 通过请求头识别访问者 IP，由服务端查询 `ipwho.is` 并只返回清洗后的国家/地区、省/州和城市字段；不接收请求体中的 IP，不保存原始 IP，上游失败时降级为请求头中的国家码或空对象。`supabase/config.toml` 已设置 `verify_jwt = false`，匿名统计请求无需登录。
+
+```bash
+supabase functions deploy analytics-geo --project-ref aplmbczsugxfgjtczltv
+node --test supabase/functions/analytics-geo/geo.test.ts
+```
+
+如果已在本地登录 Supabase CLI，可从仓库根目录部署注册函数。
 
 ```bash
 supabase functions deploy community-register --project-ref <项目引用>
@@ -111,5 +122,7 @@ join saved on saved.code_hash = encode(sha256(convert_to(new_codes.code, 'UTF8')
 
 练法移除联调：确认目标库已应用 `20261226000000_remove_community_relay.sql`。社区列表只保留「最新曲谱」（显示分享人昵称与北京时间日期，昵称缺失回退「匿名分享」），不出现「大家在练」「社区回应」、举报入口或练法未读角标；读谱页没有底部跟练面板与播放完成后的「接一棒 / 分享练法」；社区账号弹窗未登录仅显示登录/注册，不再出现匿名乐友身份或「我的练法」，社区账号入口未登录显示「社区账号」；首页没有次日练习提醒。旧邀请链接（带 `version/from/to/speed` 参数）仍可打开公开曲谱全谱且不套用循环段与倍速。社区曲谱与账号、练习统计、社区练习记录与独立匿名使用统计仍正常。可在测试数据库运行 [练法移除校验](../supabase/tests/community_relay_removed.sql)，测试数据在脚本结束后回滚。
 
+
+32. 运行[运营后台迁移](../supabase/migrations/20270104000000_ops_admin_backend.sql)，再运行[示例曲谱合并迁移](../supabase/migrations/20270105000000_sync_example_scores_syntax_demo.sql)。`public.example_scores` 表初始化内置示例后同步为 1 首单声部《常用语法示例》、1 首《上下双声部》示例与经典曲目，共 12 首（`anon` / `authenticated` 仅通过 `get_public_example_scores()` 公开只读）；新增后台管理 RPC（`admin_*`）校验 `auth.uid()` 同时属于 `product_analytics.maintainers` 与 `community_profiles`，支持社区用户查看/改昵称/删除、管理员白名单增删、社区曲谱查看/隐藏/恢复/删除、示例曲谱 CRUD；首个管理员按社区用户名 `jachy` 写入白名单。配套后台项目为 `../hh-jinapu-backend`。应用后可运行 [后台回归测试](../supabase/tests/admin_backend.sql)（事务回滚）。Web 主站与 M 站启动时通过 `get_public_example_scores()` 动态替换「示例曲谱」分类，失败/为空时回退内置示例；内置 JSONC 与线上配置需要同步维护。
 
 社区曲谱更新与来源联调：确认目标库已应用 `20270102000000_community_score_updates.sql`。发布者发布一首曲谱后进入「我的谱子」确认显示「已发布到社区 · 第 1 版」；修改本地谱文后确认显示「本地有修改，可更新到社区」，打开「分享/打印 → 分享到社区」确认出现「更新社区版本」说明，更新后仍指向同一社区短码、版本变为第 2 版，练习记录与历史链接不变；另一设备同样修改并更新后，旧设备再次打开分享窗口应提示「社区已有新版本」，可选择改用社区最新版或再次确认以本地内容更新。用另一个账号/未登录窗口打开社区曲谱，确认自动在「我的谱子」生成带本地 ID 的只读副本并在编辑器顶部显示「来自社区 @短码 · 第 N 版」；发布者更新后重新打开该副本，确认自动同步最新标题与谱文，同时保留本地练习与录音；该副本在确认修改前无法改源码或识谱导入，点击「继续修改」确认后状态变为「我的修改版」，之后社区再次更新不再覆盖它；在「分享/打印」重新发布会得到新的社区短码并在社区列表、读谱页与「我分享的曲谱」显示来源曲谱与版本，原社区曲谱保持不变。删除原社区曲谱后，本地副本仍保留并提示可转为本地曲谱。可在测试数据库运行 [社区曲谱更新与来源测试](../supabase/tests/community_score_updates.sql)，测试数据在脚本结束后回滚。

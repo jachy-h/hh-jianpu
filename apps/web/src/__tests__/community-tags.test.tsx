@@ -5,6 +5,7 @@ import CommunityTagList from '../components/CommunityScores/CommunityTagList';
 import CommunityTagFilter from '../components/CommunityScores/CommunityTagFilter';
 import Tag from '../components/ui/Tag';
 import TagInput from '../components/ui/TagInput';
+import TagCombobox from '../components/ui/TagCombobox';
 import { isTagCommitKey, mergeTagDraft } from '../components/ui/tagInputUtils';
 import {
   COMMUNITY_TAG_LIMIT, COMMUNITY_TAG_SUGGESTIONS,
@@ -153,6 +154,33 @@ describe('统一标签输入组件', () => {
     const loading = renderToStaticMarkup(<TagInput {...base} matchesLoading />);
     expect(loading).toContain(copy.tagSearching);
     expect(loading).not.toContain(copy.tagNoMatches);
+  });
+});
+
+
+describe('全局标签组合框', () => {
+  it('默认展示请输入标签输入框与下拉列表容器', () => {
+    const html = renderToStaticMarkup(
+      <TagCombobox
+        placeholder={copy.tagInlinePlaceholder}
+        searchTags={async () => []}
+        maxTagLength={20}
+        maxTags={5}
+        onPick={() => undefined}
+        loadingText={copy.tagInlineLoading}
+        emptyText={copy.tagInlineEmpty}
+        createLabel={copy.tagInlineCreate}
+        invalidMessage={copy.tagInlineInvalid}
+        optionsLabel={copy.tagInlineOptionsLabel}
+        autoFocus
+      />,
+    );
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain(`placeholder="${copy.tagInlinePlaceholder}"`);
+    expect(html).toContain('autofocus=""');
+    expect(html).toContain('role="listbox"');
+    expect(html).toContain(copy.tagInlineOptionsLabel);
+    expect(html).toContain(copy.tagInlineLoading);
   });
 });
 

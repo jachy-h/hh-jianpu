@@ -7,7 +7,7 @@ const MOVED_NAMES = ['两只老虎', '茉莉花', '玛丽有只小羊羔', '铃�
 
 describe('示例曲谱中的儿歌简谱', () => {
   it('儿歌并入示例曲谱，不再保留单独的儿歌分类', () => {
-    expect(SCORE_CATEGORIES.map(category => category.id)).toEqual(['examples', 'bamboo']);
+    expect(SCORE_CATEGORIES.map(category => category.id)).toEqual(['examples']);
     const examples = SCORE_CATEGORIES.find(category => category.id === 'examples');
     expect(examples?.name).toBe('示例曲谱');
     expect(examples?.scores.map(score => score.name)).toEqual(expect.arrayContaining(NURSERY_NAMES));

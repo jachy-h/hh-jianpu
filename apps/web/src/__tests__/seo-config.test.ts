@@ -80,6 +80,8 @@ describe('站点关键词与页面元信息', () => {
     expect(resolveRouteSeo('/score/')).toEqual(ROUTE_SEO['/score']);
     expect(resolveRouteSeo('/labs/staff')).toEqual(ROUTE_SEO['/labs']);
     expect(resolveRouteSeo('/changelog')).toEqual(ROUTE_SEO['/changelog']);
+    expect(resolveRouteSeo('/me')).toEqual(ROUTE_SEO['/me']);
+    expect(resolveRouteSeo('/me').robots).toBe('noindex');
   });
 
   it('robots.txt 与 sitemap.xml 可被搜索引擎读取并包含独立教室页面', () => {

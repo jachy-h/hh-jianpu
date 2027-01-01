@@ -47,6 +47,8 @@ export interface TooltipProps {
   className?: string;
   /** 气泡打开/关闭时回调（仅交互式 Tooltip 生效） */
   onOpenChange?: (open: boolean) => void;
+  /** 受控打开状态；传入后由外部控制显示与关闭。 */
+  open?: boolean;
 }
 
 interface TriggerProps {
@@ -178,17 +180,29 @@ const InteractiveTooltip: React.FC<TooltipProps> = ({
   disabled = false,
   className,
   onOpenChange,
+  open: controlledOpen,
 }) => {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const tooltipId = useId();
   const closeTimerRef = useRef<number | null>(null);
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
+  const lastNotifiedOpenRef = useRef<boolean | null>(null);
+
+  const setOpen = useCallback((next: boolean) => {
+    if (!isControlled) setInternalOpen(next);
+    if (next === open) return;
+    lastNotifiedOpenRef.current = next;
+    onOpenChangeRef.current?.(next);
+  }, [isControlled, open]);
 
   useEffect(() => {
-    onOpenChangeRef.current?.(open);
+    if (lastNotifiedOpenRef.current === open) return;
+    lastNotifiedOpenRef.current = open;
   }, [open]);
 
   const clearCloseTimer = useCallback(() => {
@@ -202,7 +216,7 @@ const InteractiveTooltip: React.FC<TooltipProps> = ({
     clearCloseTimer();
     setOpen(false);
     setPortalTarget(null);
-  }, [clearCloseTimer]);
+  }, [clearCloseTimer, setOpen]);
 
   const show = useCallback(() => {
     if (disabled) return;
@@ -211,7 +225,7 @@ const InteractiveTooltip: React.FC<TooltipProps> = ({
     clearCloseTimer();
     setPortalTarget(target);
     setOpen(true);
-  }, [disabled, clearCloseTimer]);
+  }, [disabled, clearCloseTimer, setOpen]);
 
   const scheduleClose = useCallback(() => {
     if (!interactive) {
@@ -228,7 +242,7 @@ const InteractiveTooltip: React.FC<TooltipProps> = ({
       setOpen(false);
       setPortalTarget(null);
     }, 180);
-  }, [interactive, close, clearCloseTimer]);
+  }, [interactive, close, clearCloseTimer, setOpen]);
 
   useEffect(() => () => clearCloseTimer(), [clearCloseTimer]);
 

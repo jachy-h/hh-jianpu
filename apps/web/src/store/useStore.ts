@@ -4,7 +4,7 @@ import { parse } from '@hh-jianpu/core';
 import type { Player } from '../adapters/audio/synth';
 import { TRIANGLE_INSTRUMENT } from '../adapters/audio/triangle-instrument';
 import type { Score, ParseError, PlaybackStatus } from '@hh-jianpu/core';
-import { DEFAULT_SCORE_SOURCE, getLibraryScore } from '../services/scoreLibrary';
+import { getDefaultScoreSource, getLibraryScore } from '../services/scoreLibrary';
 import type { ScoreTemplate } from '../services/scoreLibrary';
 import { AUTO_SAVE_DELAY_MS } from '../config';
 import { loadInstrumentPreference, saveInstrumentPreference } from '../services/playbackInstruments';
@@ -474,7 +474,7 @@ export const useStore = create<AppState>((set, get) => {
   const initialSavedScore = initialCurrentScoreId ? findMyScore(initialCurrentScoreId) : null;
   const libraryIsNewer = initialSavedScore && persisted.sourceUpdatedAt !== undefined
     && initialSavedScore.updatedAt > persisted.sourceUpdatedAt;
-  const initialSource = libraryIsNewer ? initialSavedScore.source : persisted.source ?? DEFAULT_SCORE_SOURCE;
+  const initialSource = libraryIsNewer ? initialSavedScore.source : persisted.source ?? getDefaultScoreSource();
   const initialParse = parseEditorSource(initialSource);
   // 输入时写入 localStorage 的源码是页面崩溃/刷新后的恢复草稿。
   // 启动时按草稿绑定的曲谱 ID 回写库，避免恢复后再次离开时丢失最新编辑。

@@ -1,21 +1,23 @@
 # 维护公共曲谱库
 
-所有公共曲谱统一放在 `packages/score-library/resources/scores/`。示例曲谱、竹笛入门及后续分类共用 JSONC 格式、加载逻辑和页面组件，不再维护单独的 TypeScript 曲谱列表。
+所有公共曲谱统一放在 `packages/score-library/resources/scores/`。示例曲谱及后续分类共用 JSONC 格式、加载逻辑和页面组件，不再维护单独的 TypeScript 曲谱列表。
+
+> 示例曲谱支持线上配置：Web 主站与 M 站启动时读取 Supabase 公开 RPC `get_public_example_scores()`（后台 `../hh-jinapu-backend` 维护），成功且非空时替换「示例曲谱」分类，读取失败/为空时回退本目录内置 JSONC。调整示例曲目时需同时更新本目录和线上 `example_scores`（迁移 `20270105000000_sync_example_scores_syntax_demo.sql` 已同步为 1 首《常用语法示例》+ 1 首《上下双声部》+ 经典曲目，共 12 首）。静态 `/scores/` 公开页面仍在构建时按本目录与 `SCORE_CATALOG` 生成。
 
 ```text
 packages/score-library/resources/scores/
-├── examples/
-│   ├── category.jsonc
-│   ├── 001-duetDemo.jsonc
-│   ├── 002-twinkle.jsonc
-│   ├── 012-two-tigers.jsonc
-│   ├── 014-jasmine.jsonc
-│   ├── 015-mary-lamb.jsonc
-│   ├── 016-jingle-bells.jsonc
-│   └── ...
-└── bamboo/
+└── examples/
     ├── category.jsonc
-    └── 001-practice-1.jsonc
+    ├── 001-duetDemo.jsonc
+    ├── 002-twinkle.jsonc
+    ├── 003-happyBirthday.jsonc
+    ├── 004-odeToJoy.jsonc
+    ├── 005-syntaxDemo.jsonc
+    ├── 012-two-tigers.jsonc
+    ├── 014-jasmine.jsonc
+    ├── 015-mary-lamb.jsonc
+    ├── 016-jingle-bells.jsonc
+    └── ...
 ```
 
 ## 新增曲谱
@@ -72,8 +74,10 @@ packages/score-library/resources/scores/
 
 通过根目录 `pnpm dev` 或 `pnpm dev:minitool` 开发时，资源变化会触发共享包重建与页面更新；已部署的网站需要重新构建和部署。先运行 `pnpm build:shared` 校验所有启用资源的解析与播放事件，再运行 `pnpm test` 检查分类与曲谱行为，配置错误与重复 ID 会指出文件名；`pnpm build:web` 验证打包。打开新增曲目检查谱面、播放及移调。
 
-示例分类除语法示例外，也包含可确认公版的儿歌与童谣，方便直接从「我的谱子 → 示例曲谱」选择：
+示例分类包含 1 首单声部《常用语法示例》（合并八度、时值、连线、装饰音、反复与变拍号等常用写法）、1 首《上下双声部》示例，以及可确认公版的儿歌与童谣和已内置的经典曲目，方便直接从「我的谱子 → 示例曲谱」选择：
 
+- 常用语法示例（哈哈简谱示例，应用原创）
+- 上下双声部（哈哈简谱示例，应用原创）
 - 小星星（法国民歌 / Jane Taylor，公版）
 - 两只老虎（法国民歌《Frère Jacques》，传统中文词）
 - 生日快乐（Mildred J. Hill / Patty Hill，公版）
@@ -106,7 +110,7 @@ packages/score-library/resources/scores/
 
 收录规则：
 
-1. 只有出现在 `SCORE_CATALOG` 且 `categoryId` + `scoreId` 能在已开放分类中定位的内置谱源才会生成页面。未核实版权或来源的曲目暂不公开；目前 `圣诞快乐劳伦斯先生`、`沧海一声笑`、`爱尔兰画眉` 与竹笛 `练习(1)`–`练习(5)` 暂缓收录。
+1. 只有出现在 `SCORE_CATALOG` 且 `categoryId` + `scoreId` 能在已开放分类中定位的内置谱源才会生成页面。未核实版权或来源的曲目暂不公开；目前 `圣诞快乐劳伦斯先生`、`沧海一声笑`、`爱尔兰画眉` 暂缓收录；原竹笛分类的 `练习(1)`–`练习(5)` 已移入用户的「我的谱子」，不再作为公共分类曲目公开收录。
 2. `slug` 是稳定网址的一部分，标题或谱源调整时保持不变；`scoreKey` 与曲谱 ID 共同定位原谱。重复 slug、失效引用、解析错误和未知主题会在构建或测试时报告；空分类与空主题不生成页面。
 3. 来源与署名逐首记录在清单的 `credit` 中，无法核实的信息留空，不改动原谱在现有页面的显示。小星星的谱源署名为与本文档一致，已将“作曲：莫扎特”校正为“作曲：法国民歌”，并补充公版署名。
 4. 单个曲目的主题归属与首页标签独立；新增收录时补充 `summary`、`keywords`、`difficulty` / `difficultyReason`、`instruments`、`practiceTips`、`topics` 和来源核对结果。

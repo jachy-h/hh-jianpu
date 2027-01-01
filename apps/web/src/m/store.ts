@@ -7,6 +7,7 @@ import {
   updateMyScore,
 } from '../services/myScores';
 import { loadPreferences, normalizePreferences, resolveScorePrefs, savePreferences } from './preferences';
+import { syncProductPracticeSummary } from '../services/productAnalytics';
 import type {
   MPracticeRecord,
   MPreferences,
@@ -26,7 +27,6 @@ interface MStoreState {
   readonly notify: (message: string) => void;
   readonly dismissToast: (id: number) => void;
   readonly refreshMyScores: () => void;
-  readonly toggleFavorite: (scoreId: string) => void;
   readonly markOpened: (scoreId: string) => void;
   readonly recordProgress: (scoreId: string, measure: number, progressPct: number) => void;
   readonly recordPracticeSession: (record: MPracticeRecord) => void;
@@ -100,12 +100,6 @@ export const useMStore = create<MStoreState>((set, get) => ({
     set({ myScores: safeLoadMyScores(), scoresLoaded: true });
   },
 
-  toggleFavorite: scoreId => {
-    const current = get().preferences.favoriteIds;
-    const favoriteIds = current.includes(scoreId) ? current.filter(id => id !== scoreId) : [scoreId, ...current];
-    persistAndSet(get, set, normalizePreferences({ ...get().preferences, favoriteIds }));
-  },
-
   markOpened: scoreId => {
     const current = get().preferences.recentIds;
     const recentIds = [scoreId, ...current.filter(id => id !== scoreId)].slice(0, 24);
@@ -131,6 +125,7 @@ export const useMStore = create<MStoreState>((set, get) => ({
       practiceHistory: [record, ...get().preferences.practiceHistory].slice(0, 200),
     });
     persistAndSet(get, set, next);
+    syncProductPracticeSummary();
   },
 
   saveNewLocalScore: (source, title) => {

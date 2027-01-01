@@ -12,7 +12,6 @@ export const LibraryPage: React.FC = () => {
   const navigate = useNavigate();
   const preferences = useMStore(state => state.preferences);
   const myScores = useMStore(state => state.myScores);
-  const toggleFavorite = useMStore(state => state.toggleFavorite);
   const importLocalScores = useMStore(state => state.importLocalScores);
   const notify = useMStore(state => state.notify);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -20,10 +19,6 @@ export const LibraryPage: React.FC = () => {
   const [folder, setFolder] = useState('全部');
   const [importing, setImporting] = useState(false);
   const allScores = useMemo(() => getAllMScores(myScores), [myScores]);
-  const favoriteScores = preferences.favoriteIds.flatMap(id => {
-    const score = allScores.find(item => item.id === id);
-    return score ? [score] : [];
-  });
   const recentScores = preferences.recentIds.flatMap(id => {
     const score = allScores.find(item => item.id === id);
     return score ? [score] : [];
@@ -31,7 +26,7 @@ export const LibraryPage: React.FC = () => {
   const mineScores = allScores
     .filter(score => folder === '全部' || score.folder === folder)
     .sort((a, b) => Number(a.builtIn) - Number(b.builtIn));
-  const scores: readonly MScoreEntry[] = tab === 'mine' ? mineScores : tab === 'favorite' ? favoriteScores : recentScores;
+  const scores: readonly MScoreEntry[] = tab === 'mine' ? mineScores : recentScores;
 
   const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -50,20 +45,11 @@ export const LibraryPage: React.FC = () => {
     }
   };
 
-  const handleFavorite = (scoreId: string) => {
-    const score = allScores.find(item => item.id === scoreId);
-    const wasFavorite = preferences.favoriteIds.includes(scoreId);
-    toggleFavorite(scoreId);
-    notify(wasFavorite ? `已取消收藏《${score?.title ?? ''}》` : `已收藏《${score?.title ?? ''}》`);
-  };
-
-  const emptyContent = tab === 'favorite'
-    ? { icon: 'favorite_border', title: '还没有收藏曲谱', description: '在曲谱列表点一下爱心，常练的谱就会出现在这里。' }
-    : tab === 'recent'
-      ? { icon: 'history', title: '还没有最近浏览', description: '打开一首曲谱后，这里会记住你最近看过的谱。' }
-      : folder === '我的创作'
-        ? { icon: 'edit_note', title: '还没有自己的创作', description: '从空白曲谱开始，或粘贴 AI 转写的简谱源码。' }
-        : { icon: 'folder_open', title: '这个分类还没有曲谱', description: '切换分类看看，或导入一首自己的曲谱。' };
+  const emptyContent = tab === 'recent'
+    ? { icon: 'history', title: '还没有最近浏览', description: '打开一首曲谱后，这里会记住你最近看过的谱。' }
+    : folder === '我的创作'
+      ? { icon: 'edit_note', title: '还没有自己的创作', description: '从空白曲谱开始，或粘贴 AI 转写的简谱源码。' }
+      : { icon: 'folder_open', title: '这个分类还没有曲谱', description: '切换分类看看，或导入一首自己的曲谱。' };
 
   return (
     <div className="m-page m-page--library">
@@ -81,7 +67,6 @@ export const LibraryPage: React.FC = () => {
           onChange={setTab}
           options={[
             { id: 'mine', label: '我的曲谱' },
-            { id: 'favorite', label: `我的收藏 (${preferences.favoriteIds.length})` },
             { id: 'recent', label: '最近浏览' },
           ]}
         />
@@ -108,18 +93,13 @@ export const LibraryPage: React.FC = () => {
 
         <section className="m-section m-list-section">
           <SectionHeader
-            title={tab === 'mine' ? (folder === '全部' ? '全部曲谱' : folder) : tab === 'favorite' ? '收藏的曲谱' : '最近浏览'}
+            title={tab === 'mine' ? (folder === '全部' ? '全部曲谱' : folder) : '最近浏览'}
             subtitle={`共 ${scores.length} 首`}
           />
           {scores.length > 0 ? (
             <div className="m-score-list">
               {scores.map(score => (
-                <ScoreRow
-                  key={score.id}
-                  score={score}
-                  favorite={preferences.favoriteIds.includes(score.id)}
-                  onToggleFavorite={handleFavorite}
-                />
+                <ScoreRow key={score.id} score={score} />
               ))}
             </div>
           ) : (

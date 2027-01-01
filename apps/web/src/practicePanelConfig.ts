@@ -8,10 +8,10 @@ import {
   type PracticeCalendarDayBase,
 } from './services/practiceCalendar';
 
-/** 不显示个人练习记录的公共曲谱分类：示例曲谱、竹笛入门。 */
-const HIDDEN_PRACTICE_PANEL_TABS: ReadonlySet<string> = new Set(['examples', 'bamboo']);
+/** 不显示个人练习记录的公共曲谱分类：示例曲谱。 */
+const HIDDEN_PRACTICE_PANEL_TABS: ReadonlySet<string> = new Set(['examples']);
 
-/** 示例曲谱、竹笛入门下不显示底部练习记录；其他分类按是否社区分类选择对应卡片。 */
+/** 示例曲谱下不显示底部练习记录；其他分类按是否社区分类选择对应卡片。 */
 export function shouldShowPracticePanel(libraryTab: string): boolean {
   return !HIDDEN_PRACTICE_PANEL_TABS.has(libraryTab);
 }

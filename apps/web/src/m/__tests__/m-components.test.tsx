@@ -15,24 +15,19 @@ function renderWithRouter(node: React.ReactNode): string {
 }
 
 describe('M 站曲谱行组件', () => {
-  it('输出真实曲谱信息、收藏语义与可访问链接', () => {
+  it('输出真实曲谱信息与可访问链接', () => {
     const score = BUILTIN_SCORES[0]!;
-    const toggle = vi.fn();
-    const html = renderWithRouter(<ScoreRow score={score} favorite onToggleFavorite={toggle} />);
+    const html = renderWithRouter(<ScoreRow score={score} />);
     expect(html).toContain('茉莉花');
     expect(html).toContain('江苏民歌');
     expect(html).toContain('八孔洞箫');
     expect(html).toContain(`href="/score/${score.id}"`);
-    expect(html).toContain('aria-label="取消收藏"');
-    expect(html).toContain('aria-pressed="true"');
   });
 
-  it('跟练模式带直达参数且不出现收藏控件', () => {
+  it('跟练模式带直达参数与进入箭头', () => {
     const score = BUILTIN_SCORES[0]!;
-    const html = renderWithRouter(<ScoreRow score={score} favorite={false} mode="practice" compactMeta />);
+    const html = renderWithRouter(<ScoreRow score={score} mode="practice" compactMeta />);
     expect(html).toContain(`href="/score/${score.id}?mode=practice"`);
-    expect(html).not.toContain('aria-label="收藏"');
-    expect(html).not.toContain('aria-label="取消收藏"');
     expect(html).toContain('chevron_right');
   });
 });

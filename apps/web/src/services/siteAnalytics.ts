@@ -13,6 +13,13 @@ import { APP_VERSION } from '../config';
 import { detectAnalyticsDevice } from './analyticsDevice';
 import { withBrowserLock } from './browserLock';
 import { ensureSiteUsageBrowserId, isUsageStatsEnabled } from './communityUsageStats';
+import {
+  canLookupClientGeo as canLookupGeo,
+  clearClientGeoCache,
+  geoEventFields,
+  getCachedClientGeo,
+  resolveClientGeo,
+} from './clientGeo';
 import { classifyProductSource } from './productAnalytics';
 
 const SITE_URL = import.meta.env.VITE_SUPABASE_URL?.trim();
@@ -21,7 +28,7 @@ export const SITE_USAGE_EVENTS_RPC = 'record_site_usage_events';
 export const SITE_USAGE_INSIGHTS_RPC = 'get_public_site_usage_insights';
 
 export type SitePage =
-  | 'home' | 'editor' | 'score' | 'help' | 'changelog' | 'labs' | 'classroom' | 'scores' | 'other';
+  | 'home' | 'editor' | 'score' | 'help' | 'changelog' | 'labs' | 'classroom' | 'scores' | 'm' | 'other';
 export type SiteSource = 'search' | 'share' | 'external' | 'direct';
 export type SiteBrowser = 'chrome' | 'safari' | 'firefox' | 'edge' | 'other';
 export type SiteOs = 'windows' | 'macos' | 'ios' | 'android' | 'linux' | 'other';
@@ -65,6 +72,9 @@ interface SiteEvent {
   readonly utm_source?: string;
   readonly utm_medium?: string;
   readonly utm_campaign?: string;
+  readonly country_code?: string;
+  readonly region?: string;
+  readonly city?: string;
   readonly metric?: SiteVitalMetric;
   readonly value?: number;
 }
@@ -73,7 +83,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FIRST_SOURCE_KEY = 'hh-jianpu:site-analytics:first-source';
 const UTM = /^[a-z0-9][a-z0-9._~-]{0,63}$/;
 const PAGE_VALUES: readonly SitePage[] = [
-  'home', 'editor', 'score', 'help', 'changelog', 'labs', 'classroom', 'scores', 'other',
+  'home', 'editor', 'score', 'help', 'changelog', 'labs', 'classroom', 'scores', 'm', 'other',
 ];
 
 let flushTimer: number | undefined;
@@ -122,6 +132,7 @@ function canCollect(): boolean {
 /** 把站点路径归一为固定页面类别，不保存完整 URL、查询参数或曲谱 ID。 */
 export function classifySitePage(pathname: string): SitePage {
   const path = (pathname.split('?')[0]?.split('#')[0] ?? '').replace(/\/+$/, '') || '/';
+  if (path === '/m' || path.startsWith('/m/')) return 'm';
   if (path === '/') return 'home';
   if (path === '/score' || path === '/edit') return 'editor';
   if (path.startsWith('/score/') || path.startsWith('/edit/')) return 'score';
@@ -251,16 +262,39 @@ function readQueue(): SiteEvent[] {
   }
 }
 
-function queueSiteEvent(event: Omit<SiteEvent, 'id'>): void {
-  if (!canCollect() || !isUsageStatsEnabled()) return;
-  const rows = [...readQueue(), { ...event, id: crypto.randomUUID() }]
+function queueSiteEvent(event: Omit<SiteEvent, 'id'>, id: string = crypto.randomUUID()): string | null {
+  if (!canCollect() || !isUsageStatsEnabled()) return null;
+  const rows = [...readQueue(), { ...event, id }]
     .slice(-SITE_ANALYTICS_QUEUE_LIMIT);
   try {
     localStorage.setItem(SITE_ANALYTICS_QUEUE_KEY, JSON.stringify(rows));
   } catch {
-    return;
+    return null;
   }
   scheduleSiteAnalyticsFlush();
+  return id;
+}
+
+function attachQueuedVisitGeo(eventId: string, owner: string): void {
+  void resolveClientGeo().then((geo) => {
+    if (!geo || !isUsageStatsEnabled() || ensureSiteUsageBrowserId() !== owner) return;
+    const fields = geoEventFields(geo);
+    if (!fields.country_code) return;
+    const rows = readQueue();
+    let changed = false;
+    const next = rows.map((row) => {
+      if (row.id !== eventId || row.kind !== 'visit' || row.country_code) return row;
+      changed = true;
+      return { ...row, ...fields };
+    });
+    if (!changed) return;
+    try {
+      localStorage.setItem(SITE_ANALYTICS_QUEUE_KEY, JSON.stringify(next));
+    } catch {
+      return;
+    }
+    scheduleSiteAnalyticsFlush();
+  });
 }
 
 function scheduleSiteAnalyticsFlush(): void {
@@ -360,7 +394,9 @@ export function recordSitePageView(pathname: string): void {
   writeStoredVisit(visit);
   if (isNewVisit) {
     const context = currentVisitContext();
-    queueSiteEvent({
+    const cachedGeo = getCachedClientGeo();
+    const eventId = crypto.randomUUID();
+    const queuedId = queueSiteEvent({
       at: now,
       visit: visit.id,
       kind: 'visit',
@@ -376,7 +412,9 @@ export function recordSitePageView(pathname: string): void {
       ...(context.utmSource ? { utm_source: context.utmSource } : {}),
       ...(context.utmMedium ? { utm_medium: context.utmMedium } : {}),
       ...(context.utmCampaign ? { utm_campaign: context.utmCampaign } : {}),
-    });
+      ...geoEventFields(cachedGeo),
+    }, eventId);
+    if (queuedId && !cachedGeo && canLookupGeo()) attachQueuedVisitGeo(queuedId, owner);
   }
   queueSiteEvent({ at: now, visit: visit.id, kind: 'pageview', page });
 }
@@ -437,6 +475,7 @@ export function listenForSiteAnalytics(): () => void {
       flushTimer = undefined;
     }
     inFlight?.abort();
+    clearClientGeoCache();
     clearStoredVisit();
     removeValue(SITE_ANALYTICS_QUEUE_KEY);
     removeValue(FIRST_SOURCE_KEY);

@@ -8,13 +8,12 @@ export const MOBILE_REDIRECT_DESKTOP_STORAGE_KEY = 'hh-jianpu:desktop-mode';
 export const MOBILE_REDIRECT_DESKTOP_QUERY_PARAM = 'desktop';
 export const MOBILE_REDIRECT_FALLBACK_PARAM = '__hh_fallback';
 
-/** M 站当前收录的 7 首精选内置曲谱 ID，与 m/catalog.ts 的 BUILTIN_SCORES 保持一致。 */
+/** M 站当前收录的 6 首精选内置曲谱 ID，与 m/catalog.ts 的 BUILTIN_SCORES 保持一致。 */
 export const M_BUILTIN_SCORE_IDS: readonly string[] = [
   'l_nrsry0000005',
   'l_mxpsrp0s4c7f',
   'l_mxpsrp0u4n19',
   'l_mxpsrp0uetfg',
-  'l_mxpsrp0r9hl2',
   'l_mxpsrp0t5e5c',
   'l_mxpsrp0uow3a',
 ];

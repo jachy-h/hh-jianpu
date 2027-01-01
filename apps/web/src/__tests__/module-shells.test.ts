@@ -7,6 +7,7 @@ import {
   LAB_MODULE_ROUTES,
   M_MODULE_ROUTES,
   appShellCanonicalPath,
+  isPrivateAppRoute,
   moduleForPathname,
   moduleForShellRoute,
 } from '../appRoutes';
@@ -23,7 +24,10 @@ const webFile = (relativePath: string): string => fileURLToPath(new URL(`../../$
 
 describe('Web 模块路由清单', () => {
   it('主应用、实验室与 M 站入口各自归属唯一模块', () => {
-    expect(APP_MODULE_ROUTES).toEqual(expect.arrayContaining(['/score', '/help', '/changelog']));
+    expect(APP_MODULE_ROUTES).toEqual(expect.arrayContaining(['/score', '/help', '/changelog', '/me']));
+    expect(isPrivateAppRoute('/me')).toBe(true);
+    expect(isPrivateAppRoute('/me/')).toBe(true);
+    expect(isPrivateAppRoute('/help')).toBe(false);
     expect(APP_MODULE_ROUTES.some(route => route.startsWith('/labs') || route.startsWith('/lab/'))).toBe(false);
     expect(LAB_MODULE_ROUTES).toContain('/labs');
     expect(LAB_MODULE_ROUTES).toContain('/labs/instruments');
@@ -106,9 +110,10 @@ describe('站点地图覆盖多模块路由', () => {
   it('包含主应用与实验室公开路由，排除兼容跳转路径', () => {
     const sitemap = renderSiteSitemapXml();
     for (const route of [...APP_MODULE_ROUTES, ...LAB_MODULE_ROUTES]) {
-      if (appShellCanonicalPath(route) !== route) continue;
+      if (appShellCanonicalPath(route) !== route || isPrivateAppRoute(route)) continue;
       expect(sitemap).toContain(`<loc>${SITE_URL}${route.replace(/^\//, '')}</loc>`);
     }
+    expect(sitemap).not.toContain(`${SITE_URL}me</loc>`);
     expect(sitemap).not.toContain(`${SITE_URL}edit</loc>`);
     expect(sitemap).not.toContain(`${SITE_URL}labs/harmonica</loc>`);
     expect(sitemap).not.toContain(`${SITE_URL}lab/beat-visualizer</loc>`);

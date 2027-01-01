@@ -1,5 +1,3 @@
-import { AnimatePresence, motion } from 'motion/react';
-import { useDialogFade } from '../ui/useDialogFade';
 import { OctaveControl } from '../InstrumentFollow/OctaveControl';
 import { InstrumentPicker } from './InstrumentPicker';
 import { isRecordingInstrument } from '../../services/recordingInstruments';
@@ -8,19 +6,16 @@ import './recordingSetup.css';
 import type { PlaybackLayoutMode } from '../../features/time-score/layoutOptions';
 import Select from '../ui/Select';
 import { Button } from '../ui/shadcn';
-import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useRecording, type RecordingClip } from './useRecording';
-import { shouldHideRecordingClips } from './recordingStackVisibility';
+import { useRecording } from './useRecording';
 import RecordingResult from './RecordingResult';
 import ButtonTip from '../ui/ButtonTip';
 import Modal from '../ui/Modal';
 import Tooltip from '../ui/Tooltip';
-import { formatRecordingDuration, formatRecordingTime } from '../../services/recording';
-import { scoreRecording } from '../../services/recordingScore';
-import { RECORDING_DELETE_COPY } from '../../services/recordingDeleteConfig';
+import { formatRecordingDuration } from '../../services/recording';
 import { RECORDING_PITCH_LEGEND } from './recordingPitchLegendConfig';
-import { RECORDING_TOO_SHORT_COPY, recordingScoreSummary } from '../../services/recordingScoreConfig';
+import { RECORDING_TOO_SHORT_COPY } from '../../services/recordingScoreConfig';
 import {
   KEY_OPTIONS,
   needsKeyChange,
@@ -28,10 +23,9 @@ import {
   readLastInstrumentKey,
   readTodayKeyPromptSkip,
   saveInstrumentKeyChoice,
-  withScoreKey,
 } from '../../services/recordingKeyPrompt';
 import { useStore } from '../../store/useStore';
-import { parse, type KeyName, type Score } from '@hh-jianpu/core';
+import { parse, type KeyName } from '@hh-jianpu/core';
 import { trackProductFeature } from '../../services/productAnalytics';
 
 const MicrophoneIcon: React.FC = () => (
@@ -47,294 +41,6 @@ const StopIcon: React.FC = () => (
     <rect x="6" y="6" width="12" height="12" rx="2" />
   </svg>
 );
-
-/** 播放栏最多展示的录音条数，更早的录音仍保存在存储里。 */
-const VISIBLE_CLIP_LIMIT = 3;
-
-const PlayIcon: React.FC = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <polygon points="8,5 20,12 8,19" />
-  </svg>
-);
-
-const PauseIcon: React.FC = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <rect x="6" y="5" width="4" height="14" rx="1" />
-    <rect x="14" y="5" width="4" height="14" rx="1" />
-  </svg>
-);
-
-interface RecordingClipItemProps {
-  readonly clip: RecordingClip;
-  readonly score: Score | null;
-  readonly active: boolean;
-  readonly onDelete: (id: string, deleteScore?: boolean) => void;
-  readonly onSelect: (clip: RecordingClip) => void;
-  readonly onPlaybackState: (clip: RecordingClip, playing: boolean, currentTime: number) => void;
-}
-
-/** 删除确认浮层的估算尺寸，用来决定弹在 ✕ 下方还是上方。 */
-const DELETE_MENU_WIDTH = 176;
-const DELETE_MENU_HEIGHT = 112;
-
-const RecordingClipItem: React.FC<RecordingClipItemProps> = ({ clip, score, active, onDelete, onSelect, onPlaybackState }) => {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const deleteButtonRef = useRef<HTMLButtonElement>(null);
-  const fade = useDialogFade();
-  const deleteMenuRef = useRef<HTMLDivElement>(null);
-  const [playing, setPlaying] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [deleteMenu, setDeleteMenu] = useState<{ left: number; top: number } | null>(null);
-  const [deleteScoreChecked, setDeleteScoreChecked] = useState(false);
-  const lastReportedTimeRef = useRef(-1);
-  const hasPitch = clip.pitchTrack.length > 0;
-  const ratedScore = useMemo(
-    () => (score ? withScoreKey(score, clip.scoreKey) : null),
-    [score, clip.scoreKey],
-  );
-  const rating = useMemo(() => scoreRecording(ratedScore, clip.pitchTrack, clip.completeness, clip.performanceCoverage), [ratedScore, clip.pitchTrack, clip.completeness, clip.performanceCoverage]);
-
-  useEffect(() => () => { audioRef.current?.pause(); }, []);
-
-  // 删除确认浮层：点击外部、按 Esc、滚动或缩放窗口时收起。
-  useEffect(() => {
-    if (!deleteMenu) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (deleteMenuRef.current?.contains(target) || deleteButtonRef.current?.contains(target)) return;
-      setDeleteMenu(null);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setDeleteMenu(null);
-    };
-    const close = () => setDeleteMenu(null);
-    document.addEventListener('pointerdown', handlePointerDown, true);
-    document.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown, true);
-      document.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-    };
-  }, [deleteMenu]);
-
-  // MediaRecorder 的 webm 在部分浏览器里 duration 为 Infinity，
-  // 不能等 timeupdate 里的 duration 校验通过才上报进度，否则偏差竖线不会前进。
-  useEffect(() => {
-    if (!playing) return;
-    let frame = 0;
-    const tick = () => {
-      const audio = audioRef.current;
-      if (audio && !audio.paused) {
-        const current = audio.currentTime;
-        if (current - lastReportedTimeRef.current >= 0.04 || current < lastReportedTimeRef.current) {
-          lastReportedTimeRef.current = current;
-          onPlaybackState(clip, true, current);
-          if (Number.isFinite(audio.duration) && audio.duration > 0) {
-            setProgress(Math.min(1, current / audio.duration));
-          }
-        }
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [playing, clip, onPlaybackState]);
-
-  const handleToggle = () => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (audio.paused) {
-      if (Number.isFinite(audio.duration) && audio.currentTime >= audio.duration - 0.05) audio.currentTime = 0;
-      void audio.play().catch(() => setPlaying(false));
-    } else {
-      audio.pause();
-    }
-  };
-
-  const handleSelect = () => {
-    if (hasPitch) onSelect(clip);
-  };
-
-  const handleSelectKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    event.preventDefault();
-    handleSelect();
-  };
-
-  const handleOpenDelete = (event: React.MouseEvent<HTMLButtonElement>) => {
-    event.stopPropagation();
-    if (deleteMenu) {
-      setDeleteMenu(null);
-      setDeleteScoreChecked(false);
-      return;
-    }
-    setDeleteScoreChecked(false);
-    const rect = event.currentTarget.getBoundingClientRect();
-    const margin = 8;
-    const left = Math.min(
-      Math.max(margin, rect.right - DELETE_MENU_WIDTH),
-      Math.max(margin, window.innerWidth - DELETE_MENU_WIDTH - margin),
-    );
-    const below = rect.bottom + 6;
-    const top = below + DELETE_MENU_HEIGHT > window.innerHeight - margin
-      ? Math.max(margin, rect.top - DELETE_MENU_HEIGHT - 6)
-      : below;
-    setDeleteMenu({ left, top });
-  };
-
-  const handleConfirmDelete = () => {
-    const deleteScore = deleteScoreChecked;
-    setDeleteMenu(null);
-    setDeleteScoreChecked(false);
-    audioRef.current?.pause();
-    onDelete(clip.id, deleteScore);
-  };
-
-  return (
-    <div
-      className={`flex w-full items-center gap-2 rounded-xl border px-2 py-1.5 shadow-md transition-colors ${
-        active
-          ? 'border-select-border bg-selection'
-          : 'border-divider bg-score-paper/95'
-      }`}
-    >
-      <audio
-        ref={audioRef}
-        src={clip.url}
-        data-clip-id={clip.id}
-        preload="metadata"
-        onPlay={() => {
-          setPlaying(true);
-          onPlaybackState(clip, true, audioRef.current?.currentTime ?? 0);
-        }}
-        onPause={() => {
-          setPlaying(false);
-          onPlaybackState(clip, false, audioRef.current?.currentTime ?? 0);
-        }}
-        onEnded={() => {
-          setPlaying(false);
-          setProgress(0);
-          onPlaybackState(clip, false, 0);
-        }}
-        onTimeUpdate={() => {
-          const audio = audioRef.current;
-          if (!audio) return;
-          if (Number.isFinite(audio.duration) && audio.duration > 0) {
-            setProgress(Math.min(1, audio.currentTime / audio.duration));
-          }
-          if (!audio.paused) onPlaybackState(clip, true, audio.currentTime);
-        }}
-      />
-      <Tooltip content={playing ? '暂停试听' : '试听录音'} placement="top">
-        <Button variant="unstyled" size={null}
-          type="button"
-          onClick={handleToggle}
-          aria-label={playing ? '暂停试听录音' : `试听录音 ${formatRecordingDuration(clip.durationSec)}`}
-          className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${playing ? 'playback-button-active' : 'playback-button'}`}
-        >
-          {playing ? <PauseIcon /> : <PlayIcon />}
-        </Button>
-      </Tooltip>
-      <Tooltip
-        content={(
-          <>
-            <p>{hasPitch ? (active ? '当前显示的录音' : '点击切换音高对照') : '这条录音没有音高数据，无法显示音高对照'}</p>
-            {rating && (
-              <p>{recordingScoreSummary(rating)}</p>
-            )}
-          </>
-        )}
-        placement="top"
-      >
-        <div
-          className={`min-w-0 flex-1 ${hasPitch ? 'cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus' : ''}`}
-          role={hasPitch ? 'button' : undefined}
-          tabIndex={hasPitch ? 0 : undefined}
-          aria-pressed={hasPitch ? active : undefined}
-          aria-label={hasPitch ? `${formatRecordingTime(clip.createdAt)}${rating ? ` · ${rating.gradeLabel}` : ''}，${active ? '当前显示音高对照' : '点击显示音高对照'}` : undefined}
-          onClick={handleSelect}
-          onKeyDown={hasPitch ? handleSelectKeyDown : undefined}
-        >
-          <div className="flex items-center justify-between gap-2 text-[11px] leading-none text-ink">
-            <span className="truncate">
-              {formatRecordingTime(clip.createdAt)}
-              {rating ? ` · ${rating.gradeLabel}` : ''}
-            </span>
-            <span className="tabular-nums text-played">{formatRecordingDuration(clip.durationSec)}</span>
-          </div>
-          {rating && (
-            <div className="mt-1 flex items-center gap-2 text-[10px] leading-none">
-              <span className="whitespace-nowrap font-semibold text-link">{rating.total} 分</span>
-            </div>
-          )}
-          <div className="mt-1 h-0.5 w-full overflow-hidden rounded-full bg-divider">
-            <div className="h-full rounded-full bg-brand transition-[width] duration-150" style={{ width: `${progress * 100}%` }} />
-          </div>
-        </div>
-      </Tooltip>
-      <Tooltip content="删除录音" placement="top">
-        <Button variant="unstyled" size={null}
-          ref={deleteButtonRef}
-          type="button"
-          onClick={handleOpenDelete}
-          aria-label="删除录音"
-          aria-haspopup="dialog"
-          aria-expanded={deleteMenu !== null}
-          className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-played transition-colors hover:bg-error-soft hover:text-error"
-        >
-          ✕
-        </Button>
-      </Tooltip>
-      {typeof document !== 'undefined' && createPortal(
-        <AnimatePresence>
-        {deleteMenu && <motion.div {...fade}
-          ref={deleteMenuRef}
-          role="dialog"
-          aria-label="删除录音确认"
-          className="fixed z-[80] rounded-xl border border-barline bg-paper p-2 shadow-xl"
-          style={{ left: deleteMenu.left, top: deleteMenu.top, width: DELETE_MENU_WIDTH }}
-        >
-          <p className="px-1 pb-1.5 text-xs text-ink">{RECORDING_DELETE_COPY.prompt}</p>
-          <label
-            htmlFor={`recording-delete-score-${clip.id}`}
-            className="mb-2 flex cursor-pointer select-none items-center gap-1.5 px-1 text-[11px] leading-4 text-played"
-          >
-            <input
-              id={`recording-delete-score-${clip.id}`}
-              type="checkbox"
-              checked={deleteScoreChecked}
-              onChange={event => setDeleteScoreChecked(event.target.checked)}
-              className="h-3.5 w-3.5 shrink-0 accent-focus"
-            />
-            <span>{RECORDING_DELETE_COPY.deleteScoreLabel}</span>
-          </label>
-          <div className="flex justify-end gap-1.5">
-            <Button variant="unstyled" size={null}
-              type="button"
-              autoFocus
-              onClick={() => setDeleteMenu(null)}
-              className="rounded-lg border border-divider px-2.5 py-1 text-xs text-played transition-colors hover:bg-canvas"
-            >
-              取消
-            </Button>
-            <Button variant="destructive" size={null}
-              type="button"
-              onClick={handleConfirmDelete}
-              className="rounded-lg danger-action px-2.5 py-1 text-xs font-medium"
-            >
-              删除
-            </Button>
-          </div>
-        </motion.div>}
-        </AnimatePresence>,
-        document.body,
-      )}
-    </div>
-  );
-};
 
 export interface RecordingControlHandle {
   start(): void;
@@ -354,7 +60,7 @@ interface KeyPromptState {
   readonly scoreId: string | null;
 }
 
-/** 播放栏里的录音按钮：静音播放曲谱动画，同时录制麦克风；完成的片段在按钮上方试听/删除。 */
+/** 播放栏里的录音按钮：静音播放曲谱动画，同时录制麦克风；完成的片段在右侧练习记录面板试听/删除。 */
 const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layoutMode, onLayoutModeChange, controlRef }) => {
   const {
     phase,
@@ -370,26 +76,16 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
     selectStorageDirectory,
     authorizeDirectory,
     dismissStoragePrompt,
-    showClipPitch,
-    selectClip,
-    deleteClip,
     dismissError,
     dismissResult,
     dismissTooShort,
   } = useRecording();
   const score = useStore(state => state.score);
   const currentScoreId = useStore(state => state.currentScoreId);
-  const playbackStatus = useStore(state => state.playbackStatus);
-  const countdownValue = useStore(state => state.countdownValue);
-  const isLoading = useStore(state => state.isLoading);
-  const visibleClips = useMemo(
-    () => [...clips].sort((a, b) => b.createdAt - a.createdAt).slice(0, VISIBLE_CLIP_LIMIT),
-    [clips],
-  );
   const rootRef = useRef<HTMLDivElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
 
-  // 点击录音条以外的空白区域时收起其焦点，避免残留焦点环或提示。
+  // 点击录音控件以外的空白区域时收起其焦点，避免残留焦点环或提示。
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
       const root = rootRef.current;
@@ -406,16 +102,7 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
     return () => document.removeEventListener('pointerdown', handlePointerDown, true);
   }, []);
 
-  const handleSelectClip = (clip: RecordingClip) => {
-    if (clip.pitchTrack.length === 0) return;
-    // 切换线条时停掉别的录音试听，避免声音和谱面不同步。
-    stackRef.current?.querySelectorAll('audio').forEach(audio => {
-      if (audio.dataset.clipId !== clip.id) audio.pause();
-    });
-    selectClip(clip);
-  };
   const isRecording = phase !== 'idle';
-  const hideSavedClips = shouldHideRecordingClips({ phase, playbackStatus, countdownValue, isLoading });
   const [layoutPromptOpen, setLayoutPromptOpen] = useState(false);
   const [keyPrompt, setKeyPrompt] = useState<KeyPromptState | null>(null);
   const [currentInstrumentKey, setCurrentInstrumentKey] = useState<KeyName>(() => readLastInstrumentKey() ?? 'C');
@@ -541,19 +228,6 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
     beginWithInput(pendingRecordingKeyRef.current ?? undefined);
   };
 
-  // 开始新录音时暂停之前的试听，避免麦克风录入扬声器声音。
-  useEffect(() => {
-    if (!isRecording) return;
-    stackRef.current?.querySelectorAll('audio').forEach(audio => audio.pause());
-  }, [isRecording]);
-
-  // 点击底部常规播放时（含预备拍倒计时），立刻停掉录音试听。
-  useEffect(() => {
-    if (phase !== 'idle') return;
-    if (playbackStatus !== 'playing' && countdownValue === 0 && !isLoading) return;
-    stackRef.current?.querySelectorAll('audio').forEach(audio => audio.pause());
-  }, [countdownValue, isLoading, playbackStatus, phase]);
-
   const statusText = phase === 'arming' ? '准备录音…' : phase === 'paused' ? '已暂停' : '录音中';
   const displayedInstrumentKey = recordingKey ?? currentInstrumentKey;
   const temporaryKeyLabel = recordingKey && score && needsKeyChange(score.metadata.key, recordingKey)
@@ -601,17 +275,6 @@ const RecordingControl: React.FC<RecordingControlProps> = ({ keyContainer, layou
             </span>
           </div>
         )}
-        {!hideSavedClips && visibleClips.map(clip => (
-          <RecordingClipItem
-            key={clip.id}
-            clip={clip}
-            score={score}
-            active={clip.id === activeClipId}
-            onDelete={deleteClip}
-            onSelect={handleSelectClip}
-            onPlaybackState={showClipPitch}
-          />
-        ))}
         {error && (
           <div role="alert" className="flex items-start gap-2 rounded-xl border border-divider bg-error-soft px-3 py-1.5 text-xs text-error shadow-md">
             <span className="flex-1">{error}</span>

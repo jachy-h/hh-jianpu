@@ -3,7 +3,7 @@ import { communityAvatarText as copy, isCommunityAvatarUrl } from '../../communi
 
 interface CommunityAvatarProps {
   readonly avatarUrl?: string | null;
-  readonly size?: 'xs' | 'sm' | 'md' | 'lg';
+  readonly size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'topbar';
   /** 作为装饰图时不暴露 img 语义。 */
   readonly decorative?: boolean;
   readonly className?: string;
@@ -14,6 +14,8 @@ const SIZE_CLASS: Record<NonNullable<CommunityAvatarProps['size']>, string> = {
   sm: 'h-9 w-9',
   md: 'h-12 w-12',
   lg: 'h-16 w-16',
+  xl: 'h-[54px] w-[54px]',
+  topbar: 'h-6 w-6',
 };
 
 /** 社区账号头像：只展示 xxapi 随机头像，未设置或加载失败时显示通用占位图。 */

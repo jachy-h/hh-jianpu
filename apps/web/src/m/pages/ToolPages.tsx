@@ -10,6 +10,13 @@ import { validateImage } from '../../services/ocr/preprocessor';
 import { useMStore } from '../store';
 import { Button, Icon, IconButton, Spinner, Textarea } from '../ui';
 import { usePitchMicrophone } from '../../components/InstrumentFollow/usePitchMicrophone';
+import {
+  beginProductTask,
+  finishProductTask,
+  recordProductRecognitionApplied,
+  trackProductFeature,
+  type ProductAttempt,
+} from '../../services/productAnalytics';
 import { SectionHeader, TopBar } from '../components/Chrome';
 
 const ToolPage: React.FC<{ readonly title: string; readonly children: React.ReactNode }> = ({ title, children }) => {
@@ -116,6 +123,7 @@ export const OcrPage: React.FC = () => {
   const camera = params.get('capture') === '1';
   const saveNewLocalScore = useMStore(state => state.saveNewLocalScore);
   const abortRef = useRef<AbortController | null>(null);
+  const recognitionAttemptRef = useRef<ProductAttempt | undefined>(undefined);
   const previewRef = useRef<Player | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
@@ -130,6 +138,8 @@ export const OcrPage: React.FC = () => {
 
   useEffect(() => () => {
     abortRef.current?.abort();
+    finishProductTask(recognitionAttemptRef.current, 'cancel');
+    recognitionAttemptRef.current = undefined;
     previewRef.current?.dispose();
     previewRef.current = null;
   }, []);
@@ -164,8 +174,11 @@ export const OcrPage: React.FC = () => {
 
   const recognize = async () => {
     if (!file || status === 'recognizing') return;
+    const attempt = beginProductTask('recognition');
+    recognitionAttemptRef.current = attempt;
     const invalid = validateImage(file);
     if (invalid) {
+      finishProductTask(attempt, 'failure', { reason: 'invalid_image' });
       setError(invalid.message);
       return;
     }
@@ -176,20 +189,34 @@ export const OcrPage: React.FC = () => {
     setError('');
     setWarnings([]);
     setProgress({ stage: 'decode', fraction: 0, label: '正在读取图片…' });
+    let cache: 'warm' | 'cold' | 'unknown' = 'unknown';
+    let loadingModel = false;
     try {
       const image = await loadRecognitionImage(file);
       if (controller.signal.aborted) return;
       const draft = await recognizeInBrowser(image.preview, {
         signal: controller.signal,
-        onProgress: next => { if (!controller.signal.aborted) setProgress(next); },
+        onModelCache: hit => {
+          if (cache !== 'cold') cache = hit ? 'warm' : 'cold';
+          loadingModel = true;
+        },
+        onProgress: next => {
+          if (next.stage === 'verify' || next.stage === 'assemble') loadingModel = false;
+          if (!controller.signal.aborted) setProgress(next);
+        },
       });
       if (controller.signal.aborted) return;
       setWarnings(draft.issues);
       setSourceText(draft.source);
       setStatus('done');
       setProgress(null);
+      if (draft.source.trim()) finishProductTask(attempt, 'success', { cache });
+      else finishProductTask(attempt, 'failure', { reason: 'processing', cache });
     } catch (reason) {
       if (controller.signal.aborted || (reason instanceof DOMException && reason.name === 'AbortError')) return;
+      const failure = reason instanceof DOMException && reason.name === 'TimeoutError' ? 'timeout'
+        : loadingModel ? 'model' : 'processing';
+      finishProductTask(attempt, 'failure', { reason: failure, cache });
       setStatus('error');
       setError(reason instanceof Error ? reason.message : '图片识谱失败，请重试');
       setProgress(null);
@@ -197,6 +224,8 @@ export const OcrPage: React.FC = () => {
   };
 
   const cancelRecognition = () => {
+    finishProductTask(recognitionAttemptRef.current, 'cancel');
+    recognitionAttemptRef.current = undefined;
     abortRef.current?.abort();
     setStatus('idle');
     setProgress(null);
@@ -233,6 +262,8 @@ export const OcrPage: React.FC = () => {
     }
     try {
       const saved = saveNewLocalScore(sourceText.trim(), parsed.score.metadata.title ?? '图片识谱');
+      recordProductRecognitionApplied(recognitionAttemptRef.current);
+      recognitionAttemptRef.current = undefined;
       previewRef.current?.dispose();
       previewRef.current = null;
       navigate(`/score/${saved.id}?mode=listen`);
@@ -398,7 +429,10 @@ export const MetronomePage: React.FC = () => {
       const audio = contextRef.current ?? new Constructor();
       contextRef.current = audio;
       await audio.resume();
-      if (contextRef.current === audio) setRunning(true);
+      if (contextRef.current === audio) {
+        trackProductFeature('metronome');
+        setRunning(true);
+      }
     } catch {
       setError('无法开始节拍器，请检查浏览器声音权限');
     } finally {

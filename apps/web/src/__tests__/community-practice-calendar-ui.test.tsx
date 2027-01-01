@@ -29,7 +29,6 @@ vi.mock('../services/communityScores', () => ({
 
 import { communityPracticeCalendarText as copy } from '../communityPracticeCalendarConfig';
 import { buildCommunityPracticeCalendar } from '../services/communityPracticeCalendar';
-import { buildPracticeHeatmap } from '../services/practiceLog';
 
 const TODAY = new Date(2026, 11, 19, 12);
 const AVATAR_A = 'https://images.xxapi.cn/images/head/calendar_a.jpg';
@@ -309,48 +308,34 @@ describe('我的谱子底部练习记录切换', () => {
     expect(shouldShowCommunityPracticeCalendar('examples', false)).toBe(false);
   });
 
-  it('社区分类不显示个人下载入口与个人数据；搜索与个人分类保留个人热力图', () => {
-    const personalData = buildPracticeHeatmap({ '2026-12-19': 7, '2026-12-18': 2 }, TODAY);
-
+  it('社区分类不显示个人数据；搜索与个人分类不再显示个人热力图', () => {
     const community = renderToStaticMarkup(
-      <MyScoresPracticePanel libraryTab="community" isSearching={false} personalData={personalData} />,
+      <MyScoresPracticePanel libraryTab="community" isSearching={false} />,
     );
     expect(community).toContain(copy.heading);
     expect(community).not.toContain('practice-heatmap-heading');
     expect(community).not.toContain('下载练习记录');
-    expect(community).not.toContain('练习 9 遍');
 
     const searching = renderToStaticMarkup(
-      <MyScoresPracticePanel libraryTab="community" isSearching personalData={personalData} />,
+      <MyScoresPracticePanel libraryTab="community" isSearching />,
     );
-    expect(searching).toContain('practice-heatmap-heading');
-    expect(searching).toContain('下载练习记录');
-    expect(searching).toContain('过去一年练习 9 遍 · 坚持 2 天');
-    expect(searching).not.toContain('community-practice-heading');
+    expect(searching).toBe('');
 
     const mine = renderToStaticMarkup(
-      <MyScoresPracticePanel libraryTab="mine" isSearching={false} personalData={personalData} />,
+      <MyScoresPracticePanel libraryTab="mine" isSearching={false} />,
     );
-    expect(mine).toContain('下载练习记录');
-    expect(mine).not.toContain('community-practice-heading');
+    expect(mine).toBe('');
   });
 
-  it('示例曲谱与竹笛入门不显示练习记录', () => {
-    const personalData = buildPracticeHeatmap({ '2026-12-19': 7 }, TODAY);
-
+  it('示例曲谱不显示练习记录', () => {
     expect(shouldShowPracticePanel('examples')).toBe(false);
-    expect(shouldShowPracticePanel('bamboo')).toBe(false);
     expect(shouldShowPracticePanel('mine')).toBe(true);
     expect(shouldShowPracticePanel('community')).toBe(true);
 
     const examples = renderToStaticMarkup(
-      <MyScoresPracticePanel libraryTab="examples" isSearching={false} personalData={personalData} />,
+      <MyScoresPracticePanel libraryTab="examples" isSearching={false} />,
     );
     expect(examples).toBe('');
-    const bamboo = renderToStaticMarkup(
-      <MyScoresPracticePanel libraryTab="bamboo" isSearching={false} personalData={personalData} />,
-    );
-    expect(bamboo).toBe('');
   });
 
   it('未挂载搜索时社区卡片只渲染自己的加载/不可用状态，不回退个人数据', () => {

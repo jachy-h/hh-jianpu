@@ -150,6 +150,7 @@ describe('社区账号管理与练习分享接口解析', () => {
     expect(formatDeleteScorePrompt('茉莉花')).toBe('确认从社区删除《茉莉花》？');
     expect(formatPracticeDuration(0)).toBe('0 秒');
     expect(formatPracticeDuration(75)).toBe('1 分钟 15 秒');
+    expect(formatPracticeDuration(3600)).toBe('1 小时');
     expect(formatPracticeDuration(3661)).toBe('1 小时 1 分钟');
     expect(formatPracticeSharingStats({
       practice_count: 4, practice_duration_seconds: 120, active_days: 2,

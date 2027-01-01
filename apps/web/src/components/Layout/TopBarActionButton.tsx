@@ -26,6 +26,8 @@ export interface TopBarActionButtonProps {
   readonly openInNewTab?: boolean;
   /** 跨模块入口使用普通文档链接，触发整页导航与独立模块加载。 */
   readonly href?: string;
+  /** 仅显示图标，文字留给悬浮提示与无障碍名称。 */
+  readonly iconOnly?: boolean;
 }
 
 /**
@@ -48,15 +50,23 @@ const TopBarActionButton: React.FC<TopBarActionButtonProps> = ({
   to,
   openInNewTab = false,
   href,
+  iconOnly = false,
 }) => {
-  const actionClassName = `topbar-action inline-flex h-8 max-md:h-10 max-md:min-w-10 shrink-0 select-none items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-secondary transition-colors duration-150 enabled:hover:bg-selection enabled:active:bg-selection-hover enabled:hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:bg-disabled disabled:text-muted ${shortLabel ? 'max-sm:px-2' : 'max-sm:w-10 max-sm:px-0'} ${active ? 'bg-selection text-link' : ''} ${className}`.trim();
+  const sizeClassName = iconOnly
+    ? 'w-8 px-0 max-md:w-10'
+    : `px-2.5 ${shortLabel ? 'max-sm:px-2' : 'max-sm:w-10 max-sm:px-0'}`;
+  const actionClassName = `topbar-action inline-flex h-8 max-md:h-10 max-md:min-w-10 shrink-0 select-none items-center justify-center gap-1.5 rounded-md text-sm font-medium text-secondary transition-colors duration-150 enabled:hover:bg-selection enabled:active:bg-selection-hover enabled:hover:text-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:bg-disabled disabled:text-muted ${sizeClassName} ${active ? 'bg-selection text-link' : ''} ${className}`.trim();
   const content = (
     <>
       <span aria-hidden="true" className="grid shrink-0 place-items-center">
         {icon}
       </span>
-      <span className="hidden whitespace-nowrap md:inline">{label}</span>
-      {shortLabel && <span className="whitespace-nowrap md:hidden">{shortLabel}</span>}
+      {!iconOnly && (
+        <>
+          <span className="hidden whitespace-nowrap md:inline">{label}</span>
+          {shortLabel && <span className="whitespace-nowrap md:hidden">{shortLabel}</span>}
+        </>
+      )}
       {badge}
     </>
   );

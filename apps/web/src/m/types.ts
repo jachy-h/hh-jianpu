@@ -1,9 +1,27 @@
 import type { ParseError, Score } from '@hh-jianpu/core';
 
 export type MInstrumentId = 'xiao8' | 'dizi6' | 'harmonica12' | 'harmonica10' | 'vocal' | 'general';
+export type MInstrumentKey = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'Bb';
 export type MScoreMode = 'read' | 'listen' | 'practice' | 'assess';
 export type MTimbreId = 'xiao' | 'dizi' | 'harmonica' | 'natural-piano' | 'guzheng';
-export type MLibraryTab = 'mine' | 'favorite' | 'recent';
+export type MLibraryTab = 'mine' | 'recent';
+
+export interface MCalibrationStepRecord {
+  readonly degree: '1' | '3' | '5';
+  readonly pitchLabel: string;
+  readonly deviationCents: number;
+  readonly spreadCents: number;
+}
+
+export interface MInstrumentCalibration {
+  readonly instrumentId: MInstrumentId;
+  readonly key: MInstrumentKey;
+  readonly offsetCents: number;
+  readonly stabilityCents: number;
+  readonly consistencyCents: number;
+  readonly calibratedAt: number;
+  readonly steps: readonly MCalibrationStepRecord[];
+}
 
 export interface MInstrument {
   readonly id: MInstrumentId;
@@ -27,11 +45,26 @@ export interface MScoreModeOption {
 }
 
 export type MLoopMode = 'off' | 'full' | 'segment';
+export type MScoreHeaderMode = 'full' | 'compact' | 'minimal';
 
-export interface MScorePrefs {
-  readonly speed: number;
+export interface MScoreLayoutPrefs {
   readonly fontSize: number;
-  readonly transpose: number;
+  readonly lineGapPercent: number;
+  readonly pageMargin: number;
+  readonly fillLines: boolean;
+  readonly measuresPerLine: number;
+  readonly noteSpacingPercent: number;
+  readonly measurePaddingPx: number;
+  readonly lyricsFontSizePercent: number;
+  readonly lyricOffsetPercent: number;
+  readonly lyricRowGapPercent: number;
+  readonly headerMode: MScoreHeaderMode;
+  readonly headerGapPercent: number;
+  readonly repeatPaddingPercent: number;
+}
+
+export interface MScorePrefs extends MScoreLayoutPrefs {
+  readonly speed: number;
   readonly loopMode: MLoopMode;
   readonly loopStart: number;
   readonly loopEnd: number;
@@ -60,10 +93,11 @@ export interface MScoreProgress {
 export interface MPreferences {
   readonly version: 1;
   readonly instrumentId: MInstrumentId;
+  readonly instrumentKey: MInstrumentKey;
+  readonly instrumentCalibration: MInstrumentCalibration | null;
   readonly darkMode: boolean;
   readonly wakeLock: boolean;
   readonly countIn: boolean;
-  readonly favoriteIds: readonly string[];
   readonly recentIds: readonly string[];
   readonly perScore: Readonly<Record<string, MScorePrefs>>;
   readonly progress: Readonly<Record<string, MScoreProgress>>;
@@ -83,7 +117,6 @@ export interface MScoreEntry {
   readonly instruments: readonly string[];
   readonly hot: number;
   readonly folder: string;
-  readonly initiallyLiked?: boolean;
   readonly updatedAt?: number;
 }
 

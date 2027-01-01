@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createLayout, parse } from '@hh-jianpu/core';
+import { parse } from '@hh-jianpu/core';
 import { SCORE_CATEGORIES, DEFAULT_SCORE_SOURCE, getLibraryScore, loadScoreLibrary } from '../services/scoreLibrary';
 
 const category = (id: string, order = 10, enabled = true): string => JSON.stringify({ id, name: id, order, enabled });
@@ -13,48 +13,23 @@ import {
   TIMED_SCORE_ID_PATTERN,
   createTimedScoreId,
 } from '@hh-jianpu/score-library';
-const bambooLessons = SCORE_CATEGORIES.find(item => item.id === 'bamboo')!.scores;
 
 const template = (id: string): string => JSON.stringify({ id, name: id, source: '1 2 3 4 ||' });
 
 describe('公共曲谱资源库', () => {
-  it('练习(2)在宽度足够时按源码显示五小节和六小节，窄屏保留第二行起点', () => {
-    const lesson = getLibraryScore('bamboo', 'l_mxpsrp0rp9fv')!;
-    const result = parse(lesson.source);
-    expect(result.errors).toEqual([]);
-    const score = result.score!;
-    expect(score.measures.filter(measure => measure.lineBreakBefore).map(measure => measure.number)).toEqual([6]);
-    const wide = createLayout(score, { width: 1100 });
-    expect(wide.lines.map(line => line.measures.map(item => item.measure.number)))
-      .toEqual([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]]);
-    const narrow = createLayout(score, { width: 360 });
-    expect(narrow.lines.length).toBeGreaterThan(2);
-    expect(narrow.lines.some(line => line.measures[0].measure.number === 6)).toBe(true);
+  it('只保留示例曲谱分类，竹笛入门分类已删除', () => {
+    expect(SCORE_CATEGORIES.map(item => item.id)).toEqual(['examples']);
+    expect(getLibraryScore('bamboo', 'l_mxpsrp0r9hl2')).toBeUndefined();
+    expect(getLibraryScore('bamboo', 'l_mxpsrp0rp9fv')).toBeUndefined();
   });
 
   it('自动加载所有 JSONC 文件，且全部曲谱没有解析诊断', () => {
-    expect(bambooLessons.length).toBeGreaterThan(0);
+    expect(allCategories.flatMap(item => item.scores).length).toBeGreaterThan(0);
     for (const lesson of allCategories.flatMap(item => item.scores)) {
       const result = parse(lesson.source);
       expect(result.errors, lesson.id).toEqual([]);
       expect(result.score, lesson.id).not.toBeNull();
     }
-  });
-
-  it('完整保留练习(1)的元信息、十二小节、反复和换气', () => {
-    const lesson = bambooLessons.find(item => item.id === 'l_mxpsrp0r9hl2')!;
-    expect(lesson.name).toBe('练习(1)');
-    const score = parse(lesson.source).score!;
-    expect(score.metadata).toMatchObject({ title: '练习(1)', key: 'C', tempo: 80, timeSignature: { beats: 4, beatValue: 4 } });
-    expect(score.measures).toHaveLength(12);
-    expect(score.measures[4].repeatEnd).toBe(true);
-    expect(score.measures[11].finalBarline).toBe(true);
-    expect(score.measures.flatMap(measure => measure.notes).filter(note => note.type === 'breath')).toHaveLength(10);
-    expect(lesson.source.split('\n').filter(line => line.startsWith('Q '))).toEqual([
-      'Q 1 - - - |v 2 - - - |v 3 - - - |v 2 - - - |v',
-      'Q 1 - - - :|| 3 - - - |v 1 - - - |v 2 - - - |v',
-      'Q 3 - - - |v 1 - - - |v 3 - - - |v 1 - - - ||',
-    ]);
   });
 
   it('支持 JSONC 注释、尾随逗号和逐行谱文，字符串中的注释符号不会被删除', () => {
@@ -100,13 +75,26 @@ describe('公共曲谱资源库', () => {
     }
   });
 
-  it('首页示例曲谱包含可播放的变拍号示例', () => {
-    const example = getLibraryScore('examples', 'l_mxpsrp0tzit2')!;
-    expect(example.name).toBe('变拍号示例');
+  it('首页示例曲谱只保留常用语法示例、上下双声部和经典曲目', () => {
+    const examples = SCORE_CATEGORIES.find(item => item.id === 'examples')!;
+    expect(examples.scores.map(score => score.name)).toEqual([
+      '上下双声部', '小星星', '生日快乐', '欢乐颂', '常用语法示例',
+      '两只老虎', '茉莉花', '玛丽有只小羊羔', '铃儿响叮当',
+      '圣诞快乐劳伦斯先生', '沧海一声笑', '爱尔兰画眉',
+    ]);
+    for (const id of ['l_mxpsrp0ttoie', 'l_mxpsrp0t0swy', 'l_mxpsrp0tx50l', 'l_mxpsrp0tqtc4', 'l_mxpsrp0t352i', 'l_mxpsrp0tzit2']) {
+      expect(getLibraryScore('examples', id)).toBeUndefined();
+    }
+  });
+
+  it('首页示例曲谱包含可播放的常用语法示例', () => {
+    const example = getLibraryScore('examples', 'l_myd0bo6gbz3n')!;
+    expect(example.name).toBe('常用语法示例');
     const score = parse(example.source).score!;
     expect(score.metadata.timeSignature).toEqual({ beats: 4, beatValue: 4 });
-    expect(score.measures[2].timeSignatureChange).toEqual({ beats: 3, beatValue: 4 });
-    expect(score.measures[4].timeSignatureChange).toEqual({ beats: 4, beatValue: 4 });
+    expect(score.measures[25].timeSignatureChange).toEqual({ beats: 3, beatValue: 4 });
+    expect(score.measures[27].timeSignatureChange).toEqual({ beats: 4, beatValue: 4 });
+    expect(score.measures.some(measure => measure.repeatStart)).toBe(true);
   });
 
   it('首页示例曲谱不再包含已迁入社区的六首曲目和东北民谣移调版', () => {

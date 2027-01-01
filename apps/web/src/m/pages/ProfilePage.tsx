@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { getAllMScores } from '../catalog';
-import { getMInstrument } from '../config';
+import { getMDefaultInstrumentKey, getMInstrument } from '../config';
+import { formatCalibrationOffset } from '../../utils/instrumentCalibration';
 import { serializeMyScoresBackup } from '../../services/myScores';
 import { useMStore } from '../store';
 import { Button, Icon, Switch } from '../ui';
@@ -14,12 +15,19 @@ export const ProfilePage: React.FC = () => {
   const updatePreferences = useMStore(state => state.updatePreferences);
   const notify = useMStore(state => state.notify);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const instrument = getMInstrument(preferences.instrumentId);
+  const instrument = getMInstrument(preferences.instrumentId, preferences.instrumentKey);
+  const calibration = preferences.instrumentCalibration;
   const allScores = useMemo(() => getAllMScores(myScores), [myScores]);
 
   const handlePickInstrument = (id: MInstrumentId) => {
-    updatePreferences({ instrumentId: id });
-    notify(`已记住主修乐器：${getMInstrument(id).short}`);
+    const keepCalibration = id === preferences.instrumentId;
+    const instrumentKey = keepCalibration ? preferences.instrumentKey : getMDefaultInstrumentKey(id);
+    updatePreferences({
+      instrumentId: id,
+      instrumentKey,
+      instrumentCalibration: keepCalibration ? preferences.instrumentCalibration : null,
+    });
+    notify(`已记住主修乐器：${getMInstrument(id, instrumentKey).short}`);
   };
 
   const handleExport = () => {
@@ -70,7 +78,11 @@ export const ProfilePage: React.FC = () => {
             <Button variant="ghost" className="m-setting-row m-setting-row--button" onClick={() => setPickerOpen(true)}>
               <span className="m-setting-copy">
                 <strong>默认练习乐器</strong>
-                <span>跟练时自动展示对应指法</span>
+                <span>
+                  {calibration
+                    ? `已校准 ${preferences.instrumentKey} 调 · ${formatCalibrationOffset(calibration.offsetCents)}`
+                    : `当前 ${preferences.instrumentKey} 调 · 跟练时自动展示对应指法`}
+                </span>
               </span>
               <span className="m-setting-value">{instrument.short}<Icon name="chevron_right" /></span>
             </Button>

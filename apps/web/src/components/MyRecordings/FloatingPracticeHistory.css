@@ -1,0 +1,120 @@
+/* 播放页右侧悬浮的当前曲谱练习记录面板。 */
+.floating-practice-history {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: clamp(320px, 28vw, 380px);
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  overflow: hidden;
+  border: 1px solid var(--hh-border);
+  border-radius: var(--ui-radius-panel);
+  background: var(--hh-surface);
+  box-shadow: var(--ui-shadow-overlay);
+  color: var(--hh-text-primary);
+}
+
+.floating-practice-history.is-collapsed {
+  width: auto;
+  max-width: calc(100% - 24px);
+}
+
+.floating-practice-history-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1px solid var(--hh-border);
+  background: var(--hh-background);
+}
+
+.floating-practice-history.is-collapsed .floating-practice-history-head {
+  border-bottom-color: transparent;
+}
+
+.floating-practice-history-icon {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--hh-selection, var(--hh-primary-soft));
+  color: var(--hh-link);
+}
+
+.floating-practice-history-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--hh-text-primary);
+}
+
+.floating-practice-history-count {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--hh-surface);
+  color: var(--hh-text-secondary);
+  font-size: 0.625rem;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.floating-practice-history-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  min-height: 28px;
+  margin-left: auto;
+  padding: 4px 8px;
+  border: 1px solid var(--hh-border);
+  border-radius: var(--ui-radius-small);
+  background: var(--hh-surface);
+  color: var(--hh-text-primary);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--hh-action-duration) var(--hh-motion-ease),
+    border-color var(--hh-action-duration) var(--hh-motion-ease);
+}
+
+.floating-practice-history-toggle:hover {
+  background: var(--hh-primary-soft);
+  border-color: var(--hh-control-border);
+}
+
+.floating-practice-history-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.floating-practice-history-state {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
+}
+
+@media (max-width: 767px) {
+  .floating-practice-history {
+    top: 8px;
+    right: 8px;
+    width: min(340px, calc(100% - 16px));
+    max-width: calc(100% - 16px);
+    max-height: calc(100% - 16px);
+  }
+}

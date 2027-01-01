@@ -849,7 +849,7 @@ describe('公共曲谱模板加载', () => {
   it('连续打开示例时，源码和预览始终对应当前曲目', async () => {
     const { useStore } = await setup();
     const { getLibraryScore } = await import('../services/scoreLibrary');
-    for (const id of ['l_mxpsrp0uow3a', 'l_mxpsrp0tx50l', 'l_mxpsrp0s4c7f']) {
+    for (const id of ['l_mxpsrp0uow3a', 'l_myd0bo6gbz3n', 'l_mxpsrp0s4c7f']) {
       const template = getLibraryScore('examples', id)!;
       expect(useStore.getState().loadTemplate(template)).toBe(true);
       expect(useStore.getState().source).toBe(template.source);
@@ -858,20 +858,17 @@ describe('公共曲谱模板加载', () => {
     }
   });
 
-  it('示例和静态竹笛曲谱复用安全模板入口，未知曲目返回 false', async () => {
+  it('示例曲谱复用安全模板入口，未知曲目返回 false', async () => {
     const { useStore, library } = await setup();
     const { getLibraryScore } = await import('../services/scoreLibrary');
-    const practice = getLibraryScore('bamboo', 'l_mxpsrp0r9hl2')!;
-    expect(practice).toBeDefined();
-    expect(useStore.getState().loadLibraryScore('bamboo', 'missing')).toBe(false);
+    const example = getLibraryScore('examples', 'l_mxpsrp0s4c7f')!;
+    expect(example).toBeDefined();
     expect(useStore.getState().loadLibraryScore('examples', 'missing')).toBe(false);
     expect(useStore.getState().loadLibraryScore('examples', 'toString')).toBe(false);
-    expect(useStore.getState().loadLibraryScore('bamboo', practice.id)).toBe(true);
-    expect(useStore.getState().source).toBe(practice.source);
+    expect(useStore.getState().loadLibraryScore('bamboo', example.id)).toBe(false);
+    expect(useStore.getState().loadLibraryScore('examples', example.id)).toBe(true);
+    expect(useStore.getState().source).toBe(example.source);
     expect(useStore.getState().parseErrors).toEqual([]);
-    expect(useStore.getState().currentScoreId).toBeNull();
-    expect(library.loadMyScores()).toHaveLength(0);
-    expect(useStore.getState().loadLibraryScore('examples', 'l_mxpsrp0s4c7f')).toBe(true);
     expect(useStore.getState().currentScoreId).toBeNull();
     expect(library.loadMyScores()).toHaveLength(0);
   });

@@ -9,6 +9,7 @@ import { useAppRuntimeEffects } from './components/useAppRuntimeEffects';
 const EditorPage = lazy(() => import('./pages/EditorPage'));
 const HelpPage = lazy(() => import('./pages/HelpPage'));
 const ChangelogPage = lazy(() => import('./pages/ChangelogPage'));
+const MePage = lazy(() => import('./pages/MePage'));
 const editorRoute = (
   <Suspense fallback={<LoadingState overlay />}>
     <EditorPage />
@@ -43,6 +44,9 @@ const App: React.FC = () => {
 
         {/* 更新日志 */}
         <Route path="/changelog" element={<Suspense fallback={<LoadingState overlay />}><ChangelogPage /></Suspense>} />
+
+        {/* 个人中心：私有社区账号资料、分享与练习记录 */}
+        <Route path="/me" element={<Suspense fallback={<LoadingState overlay />}><MePage /></Suspense>} />
 
         {/* 其他路由重定向到首页 */}
         <Route path="*" element={<Navigate to="/" replace />} />

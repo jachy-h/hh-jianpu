@@ -9,7 +9,6 @@ export const STAFF_SAMPLES = [
   getLibraryScore('examples', 'l_mxpsrp0s58bg'),
   getLibraryScore('examples', 'l_mxpsrp0u4n19'),
   getLibraryScore('examples', 'l_mxpsrp0uow3a'),
-  getLibraryScore('bamboo', 'l_mxpsrp0rp9fv'),
 ].filter(sample => sample !== undefined);
 
 export const STAFF_LAB_COPY = {

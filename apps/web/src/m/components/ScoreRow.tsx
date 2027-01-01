@@ -1,19 +1,17 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import type { MScoreEntry } from '../types';
-import { Icon, IconButton } from '../ui';
+import { Icon } from '../ui';
 import { TonePill } from './Chrome';
 
 export interface ScoreRowProps {
   readonly score: MScoreEntry;
-  readonly favorite: boolean;
-  readonly onToggleFavorite?: (scoreId: string) => void;
   readonly mode?: 'listen' | 'practice';
   readonly compactMeta?: boolean;
 }
 
 export const ScoreRow: React.FC<ScoreRowProps> = ({
-  score, favorite, onToggleFavorite, mode = 'listen', compactMeta = false,
+  score, mode = 'listen', compactMeta = false,
 }) => {
   const metadata = score.score?.metadata;
   const keyLabel = metadata ? `1=${metadata.key}` : '!';
@@ -40,17 +38,6 @@ export const ScoreRow: React.FC<ScoreRowProps> = ({
           )}
         </span>
       </Link>
-      {onToggleFavorite && (
-        <IconButton
-          icon={favorite ? 'favorite' : 'favorite_border'}
-          label={favorite ? '取消收藏' : '收藏'}
-          filled={favorite}
-          active={favorite}
-          aria-pressed={favorite}
-          tone={favorite ? 'danger' : 'muted'}
-          onClick={() => onToggleFavorite(score.id)}
-        />
-      )}
       {mode === 'practice' && (
         <span className="m-row-arrow" aria-hidden="true"><Icon name="chevron_right" /></span>
       )}

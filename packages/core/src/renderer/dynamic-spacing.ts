@@ -1,10 +1,17 @@
-import { NoteElement } from '../types/index.js';
+import type { NoteElement } from '../types/index.js';
 import { calculateNoteBoundingBox } from './bounding-box.js';
+import { LAYOUT_TUNING, type LayoutTuning } from './layout-tuning.js';
+
+export type DynamicSpacingTuning = Pick<
+  LayoutTuning['natural'],
+  'noteSpacingFactor' | 'noteSafetySpacingRatio' | 'minNoteSpacingRatio'
+>;
 
 export function calculateDynamicSpacing(
   notes: NoteElement[],
   fontSize: number,
-  maxWidth: number = 200
+  maxWidth: number = 200,
+  tuning: DynamicSpacingTuning = LAYOUT_TUNING.natural
 ): number {
   if (notes.length === 0) {
     return fontSize; // 默认间距
@@ -28,17 +35,17 @@ export function calculateDynamicSpacing(
   }
   
   // 基础间距（基于音符宽度）
-  let spacing = maxHorizontalWidth * 1.5; // 1.5倍音符宽度
-  
-  // 添加安全间距（10%字体大小）
-  const safetySpacing = fontSize * 0.1;
+  let spacing = maxHorizontalWidth * tuning.noteSpacingFactor;
+
+  // 添加安全间距（按基准字号比例）
+  const safetySpacing = fontSize * tuning.noteSafetySpacingRatio;
   spacing += safetySpacing;
-  
+
   // 确保不超过最大间距
   spacing = Math.min(spacing, maxWidth);
-  
-  // 确保最小间距（50%字体大小）
-  const minSpacing = fontSize * 0.5;
+
+  // 确保最小间距
+  const minSpacing = fontSize * tuning.minNoteSpacingRatio;
   spacing = Math.max(spacing, minSpacing);
   
   return spacing;

@@ -3,6 +3,10 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { useMStore } from './store';
 import { Toast } from './ui';
 import { TabBar } from './components/Chrome';
+import { RouteAnalyticsObserver } from '../components/RouteAnalyticsObserver';
+import { useSiteUsageStartup } from '../components/useSiteUsageStartup';
+import { setProductPracticeSummarySource, syncProductPracticeSummary } from '../services/productAnalytics';
+import { mPracticeSecondsForDay, toMAnalyticsPath } from './analytics';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { PracticePage } from './pages/PracticePage';
@@ -24,9 +28,17 @@ export const MApp: React.FC = () => {
   const toast = useMStore(state => state.toast);
   const dismissToast = useMStore(state => state.dismissToast);
 
+  useSiteUsageStartup();
+
   useEffect(() => {
     refreshMyScores();
   }, [refreshMyScores]);
+
+  useEffect(() => {
+    setProductPracticeSummarySource(mPracticeSecondsForDay);
+    syncProductPracticeSummary();
+    return () => setProductPracticeSummarySource(undefined);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.mTheme = darkMode ? 'dark' : 'light';
@@ -35,6 +47,7 @@ export const MApp: React.FC = () => {
 
   return (
     <BrowserRouter basename="/m">
+      <RouteAnalyticsObserver toAnalyticsPath={toMAnalyticsPath} />
       <div className="m-shell">
         <div className="m-app-frame">
           <Routes>

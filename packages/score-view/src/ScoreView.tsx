@@ -80,6 +80,8 @@ export interface ScoreViewProps {
   pitchOverlay?: PitchOverlaySource | null;
   /** 谱面宿主可覆盖当前排版的显示参数。 */
   layoutConfig?: Partial<LayoutConfig>;
+  /** 布局计算完成后回传实际使用的布局，供宿主复用同一份坐标与音符顺序。 */
+  onLayoutChange?: (layout: ScoreLayout) => void;
   /** 可选的外部布局变换：在共享布局上增加附加谱行空间（如五线谱+简谱对齐）。 */
   layoutTransform?: (layout: ScoreLayout) => ScoreLayout;
   /** 播放游标下方的 SVG 标注，共用简谱的坐标和居中偏移。 */
@@ -111,6 +113,7 @@ const ScoreView: React.FC<ScoreViewProps> = ({
   measuresPerLine,
   respectSourceLineBreaks,
   layoutMode,
+  onLayoutChange,
   compactHeader = false,
   hideNotation = false,
   isPlaying = false,
@@ -235,6 +238,10 @@ const ScoreView: React.FC<ScoreViewProps> = ({
       : transformedLayout,
     [transformedLayout, showNoteProgress, layoutMode, noteFontSize]
   );
+
+  useEffect(() => {
+    onLayoutChange?.(layout);
+  }, [layout, onLayoutChange]);
 
   const firstNote = useMemo(
     () => layout.allNotes.find(position => (!loopSelection?.endMeasure || position.measureNumber === loopSelection.startMeasure) && (position.note.type === 'note' || position.note.type === 'rest')) ?? layout.allNotes[0],

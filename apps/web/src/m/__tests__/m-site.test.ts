@@ -1,17 +1,32 @@
-import { describe, expect, it } from 'vitest';
-import { parse } from '@hh-jianpu/core';
+import { describe, expect, it, vi } from 'vitest';
+import { LAYOUT_PRESETS, parse } from '@hh-jianpu/core';
 import {
   BUILTIN_SCORES,
   findMScore,
   getAllMScores,
   toLocalScoreEntry,
 } from '../catalog';
+import { inferMCalibration, matchMCalibrationPitch } from '../calibration';
 import { getFingeringDisplay } from '../fingering';
-import { M_NEW_SOURCE, M_SAMPLE_SOURCE } from '../config';
+import {
+  createDefaultScorePrefs,
+  getMInstrument,
+  getMScoreLayoutConfig,
+  M_DEFAULT_FONT_SIZE,
+  M_FONT_SIZE_RANGE,
+  M_NEW_SOURCE,
+  M_PREFS_STORAGE_KEY,
+  M_SAMPLE_SOURCE,
+} from '../config';
 import { computePracticeStats, formatPracticeMinutes } from '../practiceStats';
 import { createDefaultPreferences, findNextSpeed, normalizePreferences, resolveScorePrefs } from '../preferences';
-import { effectiveScore, hideScoreLyrics, sliceScoreFromMeasure, updateSourceMetadata } from '../scoreUtils';
-import type { MPracticeRecord } from '../types';
+import { firstNoteIndexForMeasure, hideScoreLyrics, sliceScoreFromMeasure, updateSourceMetadata } from '../scoreUtils';
+import type { MPracticeRecord, MScorePrefs } from '../types';
+
+const layoutPrefs = (overrides: Partial<MScorePrefs> = {}): MScorePrefs => ({
+  ...createDefaultScorePrefs('xiao8', 8),
+  ...overrides,
+});
 
 function sampleScore() {
   const result = parse([
@@ -29,10 +44,10 @@ function sampleScore() {
 }
 
 describe('M 站曲谱目录', () => {
-  it('内置 7 首精选曲谱都来自共享曲库且真实可解析', () => {
-    expect(BUILTIN_SCORES).toHaveLength(7);
+  it('内置 6 首精选曲谱都来自共享曲库且真实可解析', () => {
+    expect(BUILTIN_SCORES).toHaveLength(6);
     expect(BUILTIN_SCORES.map(score => score.title)).toEqual(expect.arrayContaining([
-      '茉莉花', '小星星', '沧海一声笑', '圣诞快乐劳伦斯先生', '竹笛入门 · 练习(1)', '欢乐颂', '爱尔兰画眉',
+      '茉莉花', '小星星', '沧海一声笑', '圣诞快乐劳伦斯先生', '欢乐颂', '爱尔兰画眉',
     ]));
     for (const entry of BUILTIN_SCORES) {
       expect(entry.builtIn).toBe(true);
@@ -57,9 +72,8 @@ describe('M 站曲谱目录', () => {
 });
 
 describe('M 站偏好与持久化规范化', () => {
-  it('首次访问预置 3 首收藏，未知值不会破坏偏好', () => {
+  it('首次访问使用默认偏好，未知值与旧收藏字段不会破坏偏好', () => {
     const defaults = createDefaultPreferences();
-    expect(defaults.favoriteIds).toHaveLength(3);
     expect(defaults.darkMode).toBe(false);
     expect(defaults.countIn).toBe(true);
     const normalized = normalizePreferences({
@@ -71,6 +85,7 @@ describe('M 站偏好与持久化规范化', () => {
         x: {
           speed: 999,
           fontSize: 5,
+          lineGapPercent: 999,
           transpose: 100,
           timbreId: 'unknown',
           instrumentId: 'xiao8',
@@ -79,11 +94,50 @@ describe('M 站偏好与持久化规范化', () => {
     });
     expect(normalized.instrumentId).toBe('xiao8');
     expect(normalized.darkMode).toBe(false);
-    expect(normalized.favoriteIds).toEqual(['a']);
+    expect(normalized).not.toHaveProperty('favoriteIds');
     expect(normalized.perScore.x?.speed).toBe(2);
-    expect(normalized.perScore.x?.fontSize).toBe(18);
-    expect(normalized.perScore.x?.transpose).toBe(11);
+    expect(normalized.perScore.x?.fontSize).toBe(16);
+    expect(normalized.perScore.x?.lineGapPercent).toBe(160);
+    expect(normalized.perScore.x).not.toHaveProperty('transpose');
     expect(normalized.perScore.x?.timbreId).toBe('xiao');
+  });
+
+  it('默认乐器调与校准属性可持久化，旧偏好和失效校准会安全回退', () => {
+    const defaults = createDefaultPreferences();
+    expect(defaults.instrumentKey).toBe('G');
+    expect(defaults.instrumentCalibration).toBeNull();
+    const calibration = {
+      instrumentId: 'dizi6',
+      key: 'D',
+      offsetCents: -12,
+      stabilityCents: 8,
+      consistencyCents: 5,
+      calibratedAt: 123,
+      steps: [
+        { degree: '1', pitchLabel: 'D4', deviationCents: -10, spreadCents: 6 },
+        { degree: '3', pitchLabel: 'F♯4', deviationCents: -12, spreadCents: 8 },
+        { degree: '5', pitchLabel: 'A4', deviationCents: -14, spreadCents: 4 },
+      ],
+    };
+    const normalized = normalizePreferences({
+      instrumentId: 'dizi6',
+      instrumentKey: 'D',
+      instrumentCalibration: calibration,
+    });
+    expect(normalized.instrumentKey).toBe('D');
+    expect(normalized.instrumentCalibration).toEqual(calibration);
+
+    const legacy = normalizePreferences({ instrumentId: 'harmonica12' });
+    expect(legacy.instrumentKey).toBe('C');
+    expect(legacy.instrumentCalibration).toBeNull();
+
+    const stale = normalizePreferences({
+      instrumentId: 'xiao8',
+      instrumentKey: 'X',
+      instrumentCalibration: calibration,
+    });
+    expect(stale.instrumentKey).toBe('G');
+    expect(stale.instrumentCalibration).toBeNull();
   });
 
   it('保留旧版选段循环和范围，优先读取新版循环方式', () => {
@@ -126,11 +180,8 @@ describe('M 站曲谱工具', () => {
     }
   });
 
-  it('移调、隐藏歌词和后段切片都保留真实曲谱结构', () => {
+  it('隐藏歌词和后段切片都保留真实曲谱结构', () => {
     const score = sampleScore();
-    const transposed = effectiveScore(score, 2);
-    expect(transposed.metadata.key).toBe('D');
-    expect(score.metadata.key).toBe('C');
     const noLyrics = hideScoreLyrics(score);
     expect(noLyrics.measures.every(measure => !('lyrics' in measure))).toBe(true);
     const sliced = sliceScoreFromMeasure(score, 2);
@@ -160,6 +211,197 @@ describe('M 站曲谱工具', () => {
     const harmonica = getFingeringDisplay('harmonica12', note, score);
     expect(harmonica.kind).toBe('harmonica');
     expect(getFingeringDisplay('xiao8', null, score).hint).toBe('已到曲末');
+  });
+});
+
+describe('M 站音准校准', () => {
+  it('按所选调验证 1、3、5 并计算整体偏差与稳定度', () => {
+    const result = inferMCalibration('G', [
+      { stepIndex: 0, midi: 67.1, spreadCents: 8 },
+      { stepIndex: 1, midi: 71.1, spreadCents: 6 },
+      { stepIndex: 2, midi: 74.1, spreadCents: 10 },
+    ]);
+    expect(result.status).toBe('complete');
+    if (result.status !== 'complete') throw new Error('应该完成校准');
+    expect(result.result.offsetCents).toBe(10);
+    expect(result.result.stabilityCents).toBe(10);
+    expect(result.result.consistencyCents).toBe(0);
+    expect(result.result.steps.map(step => [step.degree, step.pitchLabel])).toEqual([
+      ['1', 'G4'], ['3', 'B4'], ['5', 'D5'],
+    ]);
+  });
+
+  it('不同八度仍可校准，错误音高会拒绝并指出应奏音级', () => {
+    expect(matchMCalibrationPitch('G', 0, 55.02)).toMatchObject({ ok: true, deviationCents: 2, pitchLabel: 'G3' });
+    expect(matchMCalibrationPitch('G', 0, 69)).toEqual({ ok: false, expectedDegree: '1', detectedPitch: 'A4' });
+    expect(matchMCalibrationPitch('C', 2, 79.03)).toMatchObject({ ok: true, deviationCents: 3, pitchLabel: 'G5' });
+  });
+
+  it('音准不一致或波动过大时要求重奏对应步骤', () => {
+    const interval = inferMCalibration('C', [
+      { stepIndex: 0, midi: 60, spreadCents: 5 },
+      { stepIndex: 1, midi: 64, spreadCents: 5 },
+      { stepIndex: 2, midi: 67.4, spreadCents: 5 },
+    ]);
+    expect(interval).toEqual({ status: 'retry', stepIndex: 2, reason: 'interval', residualCents: 40 });
+    const unstable = inferMCalibration('C', [
+      { stepIndex: 0, midi: 60, spreadCents: 30 },
+      { stepIndex: 1, midi: 64, spreadCents: 5 },
+      { stepIndex: 2, midi: 67, spreadCents: 5 },
+    ]);
+    expect(unstable).toEqual({ status: 'retry', stepIndex: 0, reason: 'unstable', spreadCents: 30 });
+  });
+
+  it('默认乐器名称跟随校准后的调', () => {
+    expect(getMInstrument('xiao8', 'D').short).toBe('八孔 D 调洞箫');
+    expect(getMInstrument('dizi6', 'F').short).toBe('六孔 F 调竹笛');
+    expect(getMInstrument('harmonica12', 'A').short).toBe('12 孔 A 调口琴');
+  });
+});
+
+describe('M 站谱面排版', () => {
+  it('详情页使用 core 紧凑预设，默认字号 28px 且可上下调整', () => {
+    const defaults = layoutPrefs();
+    expect(getMScoreLayoutConfig(defaults).tuning).toEqual(LAYOUT_PRESETS.compact);
+    expect(M_DEFAULT_FONT_SIZE).toBe(28);
+    expect(M_FONT_SIZE_RANGE).toEqual({ min: 16, max: 40 });
+    const prefs = resolveScorePrefs(createDefaultPreferences(), 'any-score', 8);
+    expect(prefs.fontSize).toBe(28);
+    expect(prefs.lineGapPercent).toBe(100);
+    expect(prefs.pageMargin).toBe(10);
+    expect(prefs.fillLines).toBe(true);
+    expect(prefs.measuresPerLine).toBe(0);
+    expect(prefs.noteSpacingPercent).toBe(100);
+    expect(prefs.measurePaddingPx).toBe(3);
+    expect(prefs.lyricsFontSizePercent).toBe(85);
+    expect(prefs.lyricOffsetPercent).toBe(100);
+    expect(prefs.lyricRowGapPercent).toBe(100);
+    expect(prefs.headerMode).toBe('full');
+    expect(prefs.headerGapPercent).toBe(100);
+    expect(prefs.repeatPaddingPercent).toBe(100);
+  });
+
+  it('行距设置可放大或收紧歌词与下一行的距离', () => {
+    const base = getMScoreLayoutConfig(layoutPrefs()).tuning!;
+    const loose = getMScoreLayoutConfig(layoutPrefs({ lineGapPercent: 130 })).tuning!;
+    const tight = getMScoreLayoutConfig(layoutPrefs({ lineGapPercent: 70 })).tuning!;
+    expect(loose.natural.lineGapRatio).toBeCloseTo(base.natural.lineGapRatio * 1.3);
+    expect(loose.natural.minLineGap).toBeCloseTo(base.natural.minLineGap * 1.3);
+    expect(loose.natural.lyricClearanceRatio).toBeCloseTo(base.natural.lyricClearanceRatio * 1.3);
+    expect(tight.natural.lyricClearanceRatio).toBeCloseTo(base.natural.lyricClearanceRatio * 0.7);
+  });
+
+  it('字号放大时上下左右边距轻微增加', () => {
+    const base = getMScoreLayoutConfig(layoutPrefs()).tuning!;
+    const large = getMScoreLayoutConfig(layoutPrefs({ fontSize: 40 })).tuning!;
+    expect(large.shared.marginLeft).toBeGreaterThan(base.shared.marginLeft);
+    expect(large.shared.marginTop).toBeGreaterThan(base.shared.marginTop);
+    expect(large.shared.marginLeft - base.shared.marginLeft).toBeLessThanOrEqual(6);
+    expect(getMScoreLayoutConfig(layoutPrefs({ fontSize: 16 })).tuning).toEqual(LAYOUT_PRESETS.compact);
+  });
+
+  it('全部谱面参数可调节并映射到布局配置', () => {
+    const base = getMScoreLayoutConfig(layoutPrefs()).tuning!;
+    const tuned = getMScoreLayoutConfig(layoutPrefs({
+      fontSize: 40,
+      pageMargin: 20,
+      fillLines: false,
+      measuresPerLine: 2,
+      noteSpacingPercent: 120,
+      measurePaddingPx: 6,
+      lyricsFontSizePercent: 95,
+      lyricOffsetPercent: 120,
+      lyricRowGapPercent: 130,
+      headerMode: 'minimal',
+      headerGapPercent: 120,
+      repeatPaddingPercent: 130,
+    }));
+    expect(tuned.measuresPerLine).toBe(2);
+    expect(tuned.marginTop).toBeGreaterThan(48);
+    expect(tuned.tuning!.natural.fillLines).toBe(false);
+    expect(tuned.tuning!.natural.measurePaddingRatio).toBeCloseTo(6 / 18);
+    expect(tuned.tuning!.natural.noteSpacingFactor).toBeCloseTo(base.natural.noteSpacingFactor * 1.2);
+    expect(tuned.tuning!.natural.lyricRowGapRatio).toBeCloseTo(base.natural.lyricRowGapRatio * 1.3);
+    expect(tuned.tuning!.natural.repeatPaddingRatio).toBeCloseTo(base.natural.repeatPaddingRatio * 1.3);
+    expect(tuned.tuning!.shared.marginLeft).toBe(24);
+    expect(tuned.tuning!.shared.lyricsFontSizeRatio).toBeCloseTo(0.95);
+    expect(tuned.tuning!.shared.lyricOffsetRatio).toBeCloseTo(base.shared.lyricOffsetRatio * 1.2);
+  });
+
+  it('新谱面偏好越界值会被归一化夹取', () => {
+    const normalized = normalizePreferences({
+      perScore: {
+        x: {
+          pageMargin: 999,
+          fillLines: false,
+          measuresPerLine: 99,
+          noteSpacingPercent: 1,
+          measurePaddingPx: 99,
+          lyricsFontSizePercent: 200,
+          lyricOffsetPercent: 1,
+          lyricRowGapPercent: 999,
+          headerMode: 'unknown',
+          headerGapPercent: 999,
+          repeatPaddingPercent: 1,
+        },
+      },
+    });
+    const prefs = normalized.perScore.x!;
+    expect(prefs.pageMargin).toBe(24);
+    expect(prefs.fillLines).toBe(false);
+    expect(prefs.measuresPerLine).toBe(4);
+    expect(prefs.noteSpacingPercent).toBe(80);
+    expect(prefs.measurePaddingPx).toBe(8);
+    expect(prefs.lyricsFontSizePercent).toBe(100);
+    expect(prefs.lyricOffsetPercent).toBe(60);
+    expect(prefs.lyricRowGapPercent).toBe(140);
+    expect(prefs.headerMode).toBe('full');
+    expect(prefs.headerGapPercent).toBe(160);
+    expect(prefs.repeatPaddingPercent).toBe(60);
+  });
+
+  it('谱面设置修改后自动写入 localStorage，重新加载后恢复', async () => {
+    const storage = new Map<string, string>();
+    const localStorage = {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => { storage.set(key, value); },
+      removeItem: (key: string) => { storage.delete(key); },
+    };
+    vi.stubGlobal('window', { localStorage });
+    try {
+      const { useMStore } = await import('../store');
+      const patch = {
+        fontSize: 34,
+        lineGapPercent: 120,
+        pageMargin: 16,
+        fillLines: false,
+        measuresPerLine: 2,
+        noteSpacingPercent: 110,
+        measurePaddingPx: 5,
+        lyricsFontSizePercent: 90,
+        lyricOffsetPercent: 110,
+        lyricRowGapPercent: 120,
+        headerMode: 'compact' as const,
+        headerGapPercent: 120,
+        repeatPaddingPercent: 120,
+      };
+      useMStore.getState().patchScorePrefs('score-storage', patch, 8);
+      const raw = localStorage.getItem(M_PREFS_STORAGE_KEY);
+      expect(raw).toBeTruthy();
+      const stored = JSON.parse(raw!) as { perScore: Record<string, unknown> };
+      expect(stored.perScore['score-storage']).toMatchObject(patch);
+      const reloaded = normalizePreferences(JSON.parse(raw!));
+      expect(resolveScorePrefs(reloaded, 'score-storage', 8)).toMatchObject(patch);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('小节首音索引直接由曲谱结构计算，不依赖参考布局', () => {
+    const score = parse('Q 1 2 3 4 | 5 6 7 1 ||').score!;
+    expect(firstNoteIndexForMeasure(score, 1)).toBe(0);
+    expect(firstNoteIndexForMeasure(score, 2)).toBe(4);
+    expect(firstNoteIndexForMeasure(score, 99)).toBe(0);
   });
 });
 

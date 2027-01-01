@@ -314,8 +314,7 @@ hh-jianpu/
 │       │   └── index.css
 │       ├── resources/
 │       │   └── scores/      # 分类配置与 JSONC 公共曲谱
-│       │       ├── examples/
-│       │       └── bamboo/
+│       │       └── examples/
 │       ├── index.html
 │       ├── package.json
 │       ├── tsconfig.json
@@ -400,6 +399,6 @@ hh-jianpu/
 - [ ] 部署（Vercel / GitHub Pages）
 
 
-公共曲谱按分类目录自动发现，示例曲谱与竹笛入门共用数据格式、页面和加载入口；新增分类不修改业务代码。配置和维护步骤见 [维护公共曲谱库](../score-library.md)。
+公共曲谱按分类目录自动发现，各分类共用数据格式、页面和加载入口；新增分类不修改业务代码。配置和维护步骤见 [维护公共曲谱库](../score-library.md)。
 
 播放音色通过工厂注册表注入 Player，默认网页钢琴和原有合成音共用调度层；后续扩充音色无需修改解析、布局或时间轴。采样共享和生命周期说明见 [播放音色](../playback-instruments.md)。

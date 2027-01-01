@@ -29,8 +29,8 @@ export const communityAvatarText = {
   randomAvatarError: '暂时无法获取随机头像，请重试。',
   avatarSaved: '头像已更新。',
   avatarLoadError: '暂时无法读取头像，请重试。',
-  editProfile: '编辑',
+  avatarSectionLabel: '头像',
+  avatarHint: '更换后立即生效，并同步到顶栏。',
+  editProfile: '编辑资料',
   editProfileTip: '编辑头像和昵称',
-  finishEdit: '完成',
-  finishEditTip: '完成编辑',
 } as const;

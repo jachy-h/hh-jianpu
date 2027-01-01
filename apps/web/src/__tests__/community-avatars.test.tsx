@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import CommunityAvatar from '../components/CommunityScores/CommunityAvatar';
 import CommunityIdentityCard from '../components/CommunityScores/CommunityIdentityCard';
+import CommunityProfileEditor from '../components/CommunityScores/CommunityProfileEditor';
 import {
   communityAvatarText as avatarCopy,
   isCommunityAvatarUrl,
@@ -10,7 +11,13 @@ import {
 } from '../communityAvatars';
 import { fetchRandomCommunityAvatar } from '../services/communityAvatarApi';
 import { communityText as copy, formatCommunityAccountLabel } from '../communityScoresConfig';
-import CommunityAccountButtonContent from '../components/CommunityScores/CommunityAccountButtonContent';
+import { CommunityAccountButtonView } from '../components/CommunityScores/CommunityAccountButton';
+
+vi.mock('react-router-dom', () => ({
+  Link: ({ to, children, ...rest }: { to: string; children?: React.ReactNode } & Record<string, unknown>) => (
+    <a href={to} {...rest}>{children}</a>
+  ),
+}));
 
 const noop = () => undefined;
 const AVATAR_URL = 'https://images.xxapi.cn/images/head/5379702217.jpg';
@@ -94,38 +101,61 @@ describe('社区头像组件', () => {
 });
 
 describe('社区账号按钮入口', () => {
-  it('已登录时在「社区账号 · 昵称」后展示随机头像', () => {
-    const html = renderToStaticMarkup(
-      <CommunityAccountButtonContent nickname="小星星" avatarUrl={AVATAR_URL} />,
+  const noop = () => undefined;
+
+  const renderWithRouter = (node: React.ReactElement) => renderToStaticMarkup(node);
+
+  it('已登录时展示随机头像，昵称不直接铺在按钮上，并链接到个人中心', () => {
+    const html = renderWithRouter(
+      <CommunityAccountButtonView visible nickname="小星星" avatarUrl={AVATAR_URL} onClick={noop} />,
     );
-    expect(html).toContain(`${copy.communityAccount} · 小星星`);
     expect(html).toContain(`src="${AVATAR_URL}"`);
-    expect(html).toContain('h-[18px] w-[18px]');
+    expect(html).toContain('h-6 w-6');
+    expect(html).toContain(`aria-label="${copy.communityAccount} · 小星星"`);
+    expect(html).toContain('href="/me"');
+    expect(html).not.toContain('md:inline">小星星');
+    expect(html).not.toContain(copy.login);
   });
 
-  it('已登录但未设置头像时在昵称后显示占位头像', () => {
-    const html = renderToStaticMarkup(
-      <CommunityAccountButtonContent nickname="小星星" avatarUrl={null} />,
+  it('已登录位于个人中心时显示选中态', () => {
+    const html = renderWithRouter(
+      <CommunityAccountButtonView visible nickname="小星星" avatarUrl={null} active onClick={noop} />,
     );
-    expect(html).toContain(`${copy.communityAccount} · 小星星`);
+    expect(html).toContain('href="/me"');
+    expect(html).toContain('data-active="true"');
+  });
+
+  it('已登录但未设置头像时显示占位头像', () => {
+    const html = renderWithRouter(
+      <CommunityAccountButtonView visible nickname="小星星" avatarUrl={null} onClick={noop} />,
+    );
+    expect(html).toContain(`aria-label="${copy.communityAccount} · 小星星"`);
     expect(html).not.toContain('<img');
     expect(html).toContain('<svg');
   });
 
-  it('未登录时显示社区账号入口且不展示头像', () => {
-    const html = renderToStaticMarkup(
-      <CommunityAccountButtonContent nickname="" avatarUrl={AVATAR_URL} />,
+  it('未登录时显示「登录」按钮且不展示头像', () => {
+    const html = renderWithRouter(
+      <CommunityAccountButtonView visible nickname="" avatarUrl={AVATAR_URL} onClick={noop} />,
     );
-    expect(html).toContain(copy.communityAccount);
-    expect(html).not.toContain('匿名乐友');
+    expect(html).toContain('aria-label="登录"');
+    expect(html).toContain(`>${copy.login}</span>`);
+    expect(html).not.toContain('href="/me"');
     expect(html).not.toContain('<img');
-    expect(html).not.toContain('<svg');
+    expect(html).toContain('<svg');
   });
 
-  it('悬浮提示与按钮共用带昵称的账号标签，未登录回退社区账号', () => {
+  it('未加载或不显示时不渲染入口', () => {
+    const hidden = renderWithRouter(
+      <CommunityAccountButtonView visible={false} nickname="小星星" avatarUrl={AVATAR_URL} onClick={noop} />,
+    );
+    expect(hidden).toBe('');
+  });
+
+  it('无障碍标签已登录显示带昵称的账号标签，未登录回退登录', () => {
     expect(formatCommunityAccountLabel(' 小星星 ')).toBe(`${copy.communityAccount} · 小星星`);
-    expect(formatCommunityAccountLabel('')).toBe(copy.communityAccount);
-    expect(formatCommunityAccountLabel(null)).toBe(copy.communityAccount);
+    expect(formatCommunityAccountLabel('')).toBe(copy.login);
+    expect(formatCommunityAccountLabel(null)).toBe(copy.login);
   });
 });
 
@@ -135,12 +165,8 @@ describe('社区账号身份卡', () => {
     avatarUrl: null,
     profileLoading: false,
     profileError: '',
-    saveError: '',
-    randomLoading: false,
-    message: '',
     editing: false,
     onToggleEdit: noop,
-    onRandomAvatar: noop,
     onRetryProfile: noop,
   } as const;
 
@@ -149,18 +175,16 @@ describe('社区账号身份卡', () => {
     expect(html).toContain(avatarCopy.cardAriaLabel);
     expect(html).toContain('小星星');
     expect(html).toContain(avatarCopy.cardBadge);
+    expect(html).toContain(copy.accountHeaderSubtitle);
     expect(html).toContain(avatarCopy.editProfile);
     expect(html).not.toContain(avatarCopy.randomAvatar);
-    expect(html).not.toContain('随机头像来自 xxapi.cn');
-    expect(html).toContain(avatarCopy.avatarAlt(avatarCopy.defaultAvatarLabel));
     expect(html).not.toContain('aria-pressed');
   });
 
-  it('点击编辑后才显示换一个随机头像按钮', () => {
+  it('编辑时隐藏头部编辑入口，由编辑面板提供保存与取消', () => {
     const html = renderToStaticMarkup(<CommunityIdentityCard {...baseProps} editing />);
-    expect(html).toContain(avatarCopy.randomAvatar);
-    expect(html).toContain(avatarCopy.finishEdit);
-    expect(html).toContain('aria-expanded="true"');
+    expect(html).not.toContain(avatarCopy.editProfile);
+    expect(html).not.toContain(avatarCopy.editProfileTip);
   });
 
   it('已设置随机头像时展示图片且不显示占位图', () => {
@@ -171,7 +195,7 @@ describe('社区账号身份卡', () => {
     expect(html).not.toContain(avatarCopy.avatarAlt(avatarCopy.defaultAvatarLabel));
   });
 
-  it('展示加载、失败重试、保存中、保存错误与成功提示', () => {
+  it('展示加载、失败重试与资料加载状态', () => {
     const loading = renderToStaticMarkup(<CommunityIdentityCard {...baseProps} profileLoading />);
     expect(loading).toContain(avatarCopy.loadingProfile);
     expect(loading).toContain('aria-busy="true"');
@@ -181,17 +205,53 @@ describe('社区账号身份卡', () => {
     );
     expect(loadFailed).toContain(avatarCopy.avatarLoadError);
     expect(loadFailed).toContain(copy.retry);
+  });
 
-    const saveFailed = renderToStaticMarkup(
-      <CommunityIdentityCard {...baseProps} saveError={avatarCopy.randomAvatarError} />,
+  it('编辑面板展示随机头像按钮、昵称规则、保存与取消', () => {
+    const html = renderToStaticMarkup(
+      <CommunityProfileEditor
+        nickname="小星星"
+        accountNickname="小星星"
+        busy={false}
+        nicknameError=""
+        randomLoading={false}
+        randomError=""
+        randomMessage=""
+        onNicknameChange={noop}
+        onRandomAvatar={noop}
+        onCancel={noop}
+        onSubmit={noop}
+      />,
     );
-    expect(saveFailed).toContain(avatarCopy.randomAvatarError);
+    expect(html).toContain(avatarCopy.avatarSectionLabel);
+    expect(html).toContain(avatarCopy.randomAvatar);
+    expect(html).toContain(copy.editNickname);
+    expect(html).toContain(copy.nicknameRule);
+    expect(html).toContain(copy.saveNickname);
+    expect(html).toContain(copy.cancel);
+    expect(html).toContain('disabled=""');
+  });
 
+  it('编辑面板展示随机头像保存中、错误、成功与昵称错误', () => {
     const fetching = renderToStaticMarkup(
-      <CommunityIdentityCard {...baseProps} editing randomLoading message={avatarCopy.avatarSaved} />,
+      <CommunityProfileEditor
+        nickname="小星星"
+        accountNickname="小星星"
+        busy={false}
+        nicknameError={copy.nicknameTooLong}
+        randomLoading
+        randomError={avatarCopy.randomAvatarError}
+        randomMessage={avatarCopy.avatarSaved}
+        onNicknameChange={noop}
+        onRandomAvatar={noop}
+        onCancel={noop}
+        onSubmit={noop}
+      />,
     );
     expect(fetching).toContain(avatarCopy.fetchingRandomAvatar);
+    expect(fetching).toContain('aria-busy="true"');
+    expect(fetching).toContain(avatarCopy.randomAvatarError);
     expect(fetching).toContain(avatarCopy.avatarSaved);
-    expect(fetching).toContain('disabled=""');
+    expect(fetching).toContain(copy.nicknameTooLong);
   });
 });

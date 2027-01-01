@@ -12,6 +12,7 @@ import { ScoreLibrarySaveModal } from '../components/ScoreLibrarySave';
 import TopBar from '../components/Layout/TopBar';
 import ButtonTip from '../components/ui/ButtonTip';
 import Tooltip from '../components/ui/Tooltip';
+import DeleteConfirmPopover from '../components/ui/DeleteConfirmPopover';
 import { FolderOpen, HardDrive, TriangleAlert, X } from 'lucide-react';
 import LoadingDialog from '../components/ui/LoadingDialog';
 import Modal from '../components/ui/Modal';
@@ -20,8 +21,8 @@ import MyScoresPracticePanel from '../components/MyScores/MyScoresPracticePanel'
 import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from '../components/CommunityScores/CommunityScoreSkeleton';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
-import { buildPracticeHeatmap, clearPracticeLog, migratePracticeLogToFileSystem, scanPracticeLogFromFileSystem } from '../services/practiceLog';
-import { buildPersonalGrowthFeedback, formatScoreMilestone } from '../services/practiceGrowth';
+import { clearPracticeLog, scanPracticeLogFromFileSystem } from '../services/practiceLog';
+import { formatScoreMilestone } from '../services/practiceGrowth';
 import { loadPracticeSessions } from '../services/practiceSessions';
 import {
   clearPersonalPracticeLocalState, queuePersonalPracticeSync, refreshPersonalPracticeView,
@@ -37,22 +38,24 @@ import {
   resolveInitialLibraryTab,
 } from '../services/libraryTabPreference';
 import type { MyScore } from '../services/myScores';
-import { COMMUNITY_TAB_ID, communityText } from '../communityScoresConfig';
+import { COMMUNITY_TAB_ID, communityText, shouldShowCommunityPracticeCalendar } from '../communityScoresConfig';
 import { hasLocalCommunityChanges } from '../services/communityScoreLink';
 import { communityConfigured, countCommunityScores } from '../services/communityScores';
+import {
+  subscribeCommunityAccountChanged, subscribeCommunityPracticeChanged,
+} from '../services/communityEvents';
 import { communityScorePath, libraryScorePath, myScorePath, scoreNewPath } from '../services/scoreRoutes';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
-import { migrateScoresToFileSystem, scanScoresFromFileSystem, clearAllScores, createMyScore, importScoreFile, getFilesystemSyncError, getFilesystemSyncState, reauthorizeFilesystemSync } from '../services/myScores';
+import { scanScoresFromFileSystem, clearAllScores, createMyScore, importScoreFile, getFilesystemSyncError, getFilesystemSyncState, reauthorizeFilesystemSync } from '../services/myScores';
 import { convertMidiToScore, isMidiScoreFile } from '../services/midiImport';
-import { clearAllRecordings, countRecordingClips, migrateRecordingsToFileSystem, prepareRecordingDirectory } from '../services/recordings';
+import { clearAllRecordings, countRecordingClips } from '../services/recordings';
 import {
   getStorageLocation,
-  pickStorageDirectory,
-  getSavedDirectoryHandle,
-  isFileSystemAccessSupported,
   abandonStorage,
   type StorageLocation,
 } from '../services/storageLocation';
+import { changeStorageLocation } from '../services/changeStorageLocation';
+import { formatStorageChangeError, storageLocationText as storageCopy } from '../storageLocationConfig';
 
 const QUICK_START_DISMISSED_KEY = 'hh-jianpu:quick-start-dismissed';
 const LIBRARY_SAVE_MESSAGE_KEY = 'hh-jianpu:library-save-message';
@@ -135,23 +138,21 @@ const MyScoresPage: React.FC = () => {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const { isSearching, visibleScores, libraryMatches, activityMarkers } =
     useMemo(() => searchScoreCatalog(myScores, searchQuery), [myScores, searchQuery]);
-  // 个人面板与下载统一读取当前视图（游客或当前账号）的练习记录。
+  // 当前视图（游客或当前账号）的练习记录：仅用于本机未上传记录提示，热力图在个人中心展示。
   const personalPractice = usePersonalPracticeState();
-  const practiceHeatmap = useMemo(
-    () => buildPracticeHeatmap(personalPractice.log, new Date(), personalPractice.durationLog),
-    [personalPractice.log, personalPractice.durationLog],
-  );
-  const personalGrowth = useMemo(
-    () => buildPersonalGrowthFeedback(personalPractice.log),
-    [personalPractice.log],
-  );
   const refreshPracticeData = useCallback(() => {
     refreshPersonalPracticeView();
     queuePersonalPracticeSync(0);
   }, []);
   const [communityPracticeRefreshKey, setCommunityPracticeRefreshKey] = useState(0);
-  const handleCommunityPracticeRefresh = useCallback(() => {
-    setCommunityPracticeRefreshKey(previous => previous + 1);
+  useEffect(() => {
+    const handleRefresh = () => setCommunityPracticeRefreshKey(previous => previous + 1);
+    const unsubscribeAccount = subscribeCommunityAccountChanged(handleRefresh);
+    const unsubscribePractice = subscribeCommunityPracticeChanged(handleRefresh);
+    return () => {
+      unsubscribeAccount();
+      unsubscribePractice();
+    };
   }, []);
   // 每条曲谱的练习评分趋势：同步读取会话缓存，不读录音、不解析曲谱。
   // 录音发生在本页之外，返回列表会重新挂载；以 myScores 刷新作为失效信号。
@@ -319,7 +320,6 @@ const MyScoresPage: React.FC = () => {
   }, []);
 
   // ---- 删除 ----
-  const deleteTarget = deleteConfirmId ? myScores.find(score => score.id === deleteConfirmId) : null;
   const handleDeleteClick = useCallback((id: string) => {
     const request = ++deleteCountRequestRef.current;
     setIncludeRecordings(false);
@@ -471,34 +471,16 @@ const MyScoresPage: React.FC = () => {
   // ---- 更改存储位置 ----
   const handleChangeStorage = useCallback(async () => {
     setStorageError(null);
-    if (!isFileSystemAccessSupported()) {
-      setStorageError('您的浏览器不支持本地文件系统访问，请使用 Chrome 86+ 或 Edge 86+ 浏览器');
-      return;
-    }
     setIsChangingStorage(true);
     try {
-      // 加载已有句柄，让 picker 默认定位到当前目录
-      const currentHandle = await getSavedDirectoryHandle();
-      const location = await pickStorageDirectory(currentHandle);
-      // 迁移现有数据到新目录（曲谱/录音两个子目录）
-      await migrateScoresToFileSystem();
-      await prepareRecordingDirectory().catch(() => undefined);
-      await migrateRecordingsToFileSystem().catch(() => undefined);
-      await migratePracticeLogToFileSystem().catch(() => undefined);
+      const { location, backupError } = await changeStorageLocation();
       refreshPracticeData();
       setStorageLocation(location);
       setDirectoryPermissionDenied(false);
-      const backupError = getFilesystemSyncError();
-      setStorageError(backupError ? `浏览器曲谱已保存，但本地文件夹备份失败：${backupError}` : null);
+      setStorageError(backupError ? storageCopy.backupFailed(backupError) : null);
     } catch (e) {
-      const err = e as Error;
-      if (err.name === 'AbortError') {
-        // 用户主动取消，不报错
-      } else if (err.message === 'NOT_SUPPORTED') {
-        setStorageError('您的浏览器不支持本地文件系统访问，请使用 Chrome 86+ 或 Edge 86+ 浏览器');
-      } else {
-        setStorageError('更改存储位置失败，请重试');
-      }
+      const message = formatStorageChangeError(e);
+      if (message) setStorageError(message);
     } finally {
       setIsChangingStorage(false);
     }
@@ -601,7 +583,8 @@ const MyScoresPage: React.FC = () => {
           <Tabs value={libraryTab} onValueChange={selectLibraryTab} asChild>
           <section aria-labelledby="score-library-heading">
             <h2 id="score-library-heading" className="sr-only">曲谱库</h2>
-            <div className="mb-3 grid items-center gap-2 md:grid-cols-[minmax(0,1fr)_15rem] md:gap-3">
+            <div className="sticky top-0 z-30 -mx-[var(--ui-gutter)] space-y-3 bg-canvas px-[var(--ui-gutter)] pb-3 pt-2">
+            <div className="grid items-center gap-2 md:grid-cols-[minmax(0,1fr)_15rem] md:gap-3">
               <TabsList aria-label="曲谱库" className="w-full min-w-0">
                 {libraryTabs.map((tab) => {
                   const selected = !isSearching && libraryTab === tab.id;
@@ -650,6 +633,55 @@ const MyScoresPage: React.FC = () => {
                   </kbd>
                 </Tooltip>
               </label>
+            </div>
+            {!isSearching && libraryTab === MY_SCORES_TAB_ID && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {myScores.length > 0 && (
+                    <span className="text-xs text-secondary">
+                      共 {myScores.length} 首
+                    </span>
+                  )}
+                  <Button variant="default" size="md"
+                    onClick={handleNew}
+                  >
+                    新建曲谱
+                  </Button>
+                  <ButtonTip
+                    tipContent="导入 JSON / JSONC 曲谱、备份或 MIDI 文件"
+                    onClick={() => setIsImportOpen(true)}
+                    variant="secondary"
+                    size="md"
+                  >
+                    导入曲谱
+                  </ButtonTip>
+                </div>
+                <div className="flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-divider bg-paper py-1 pl-3 pr-2 text-xs">
+                  <Tooltip placement="bottom" content={storageLocation.type === 'localStorage'
+                    ? '曲谱保存在当前浏览器中'
+                    : '存储位置：本地文件夹「' + storageLocation.directoryName + '」'}>
+                    <span className="inline-flex min-w-0 items-center gap-1.5 text-secondary">
+                      {storageLocation.type === 'localStorage'
+                        ? <><HardDrive size={15} aria-hidden />浏览器存储</>
+                        : <><FolderOpen size={15} className="shrink-0" aria-hidden />
+                          <span className="max-w-[min(9rem,28vw)] truncate">{storageLocation.directoryName}</span></>}
+                    </span>
+                  </Tooltip>
+                  <span aria-hidden className="h-4 w-px shrink-0 bg-divider" />
+                  <Button variant="unstyled" size={null} type="button" onClick={handleChangeStorage} disabled={isChangingStorage}
+                    className="min-h-6 shrink-0 rounded px-1 font-medium text-link hover:bg-selection disabled:opacity-50">
+                    {isChangingStorage ? storageCopy.changing : storageCopy.change}
+                  </Button>
+                  {storageLocation.type !== 'localStorage' && (
+                    <Button variant="unstyled" size={null} type="button" disabled={isChangingStorage}
+                      onClick={() => { setIsAbandonDialogOpen(true); setAbandonInput(''); setAbandonError(false); }}
+                      className="min-h-6 shrink-0 rounded px-1 text-secondary hover:bg-error-soft hover:text-error">
+                      放弃存储
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
             </div>
 
             {isSearching ? (
@@ -780,7 +812,6 @@ const MyScoresPage: React.FC = () => {
                 )}>
                   <CommunityScoreList
                     onOpen={handleOpenCommunity}
-                    onPracticeSharingChanged={handleCommunityPracticeRefresh}
                     onTotalCountChange={handleCommunityTotalCountChange}
                   />
                 </Suspense>
@@ -793,52 +824,6 @@ const MyScoresPage: React.FC = () => {
               aria-labelledby={`library-tab-${MY_SCORES_TAB_ID}`}
               hidden={isSearching || libraryTab !== MY_SCORES_TAB_ID}
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {myScores.length > 0 && (
-                    <span className="text-xs text-secondary">
-                      共 {myScores.length} 首
-                    </span>
-                  )}
-                  <Button variant="default" size="md"
-                    onClick={handleNew}
-                  >
-                    新建曲谱
-                  </Button>
-                  <ButtonTip
-                    tipContent="导入 JSON / JSONC 曲谱、备份或 MIDI 文件"
-                    onClick={() => setIsImportOpen(true)}
-                    variant="secondary"
-                    size="md"
-                  >
-                    导入曲谱
-                  </ButtonTip>
-                </div>
-                <div className="flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-divider bg-paper py-1 pl-3 pr-2 text-xs">
-                  <Tooltip placement="bottom" content={storageLocation.type === 'localStorage'
-                    ? '曲谱保存在当前浏览器中'
-                    : '存储位置：本地文件夹「' + storageLocation.directoryName + '」'}>
-                    <span className="inline-flex min-w-0 items-center gap-1.5 text-secondary">
-                      {storageLocation.type === 'localStorage'
-                        ? <><HardDrive size={15} aria-hidden />浏览器存储</>
-                        : <><FolderOpen size={15} className="shrink-0" aria-hidden />
-                          <span className="max-w-[min(9rem,28vw)] truncate">{storageLocation.directoryName}</span></>}
-                    </span>
-                  </Tooltip>
-                  <span aria-hidden className="h-4 w-px shrink-0 bg-divider" />
-                  <Button variant="unstyled" size={null} type="button" onClick={handleChangeStorage} disabled={isChangingStorage}
-                    className="min-h-6 shrink-0 rounded px-1 font-medium text-link hover:bg-selection disabled:opacity-50">
-                    {isChangingStorage ? '选择中…' : '更改存储位置'}
-                  </Button>
-                  {storageLocation.type !== 'localStorage' && (
-                    <Button variant="unstyled" size={null} type="button" disabled={isChangingStorage}
-                      onClick={() => { setIsAbandonDialogOpen(true); setAbandonInput(''); setAbandonError(false); }}
-                      className="min-h-6 shrink-0 rounded px-1 text-secondary hover:bg-error-soft hover:text-error">
-                      放弃存储
-                    </Button>
-                  )}
-                </div>
-              </div>
               {backupMessage && <p className="mb-3 text-xs text-secondary" role="status">{backupMessage}</p>}
               {saveError && (
                 <div role="alert" className="mb-3 rounded-lg bg-warning-soft px-3 py-2 text-xs text-error">
@@ -978,16 +963,42 @@ const MyScoresPage: React.FC = () => {
                               存入曲谱库
                             </ButtonTip>
                           )}
-                          <ButtonTip
-                            tipContent="删除"
-                            position="top"
-                            onClick={() => handleDeleteClick(score.id)}
-                            variant="ghost"
-                            size="sm"
-                            className="text-secondary border border-divider hover:border-divider hover:bg-error-soft hover:text-error"
-                          >
-                            删除
-                          </ButtonTip>
+                          <DeleteConfirmPopover
+                            open={deleteConfirmId === score.id}
+                            onOpenChange={next => { if (!next) resetDeletePrompt(); }}
+                            trigger={(
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                aria-expanded={deleteConfirmId === score.id}
+                                onClick={() => handleDeleteClick(score.id)}
+                                className={`border border-divider hover:border-divider hover:bg-error-soft hover:text-error ${
+                                  deleteConfirmId === score.id ? 'bg-selection text-error' : 'text-secondary'
+                                }`}
+                              >
+                                删除
+                              </Button>
+                            )}
+                            prompt="删除这首曲谱？"
+                            detail={`《${score.title || '未命名曲谱'}》`}
+                            description={isCountingRecordings ? '正在检查录音…'
+                              : deleteRecordingCount === null ? '未能读取录音数量。仅删除曲谱，保留所有录音。'
+                              : deleteRecordingCount === 0 ? '曲谱删除后无法恢复。'
+                              : includeRecordings ? '曲谱和录音删除后均无法恢复。'
+                              : '曲谱删除后无法恢复。录音仍可在「我的练习」中查看。'}
+                            extra={!!deleteRecordingCount && !isCountingRecordings ? (
+                              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                                <input type="checkbox" checked={includeRecordings}
+                                  onChange={event => setIncludeRecordings(event.target.checked)} />
+                                同时删除 {deleteRecordingCount} 条录音
+                              </label>
+                            ) : undefined}
+                            confirmLabel={includeRecordings ? '删除曲谱和录音' : '删除曲谱'}
+                            confirmDisabled={isCountingRecordings}
+                            onCancel={resetDeletePrompt}
+                            onConfirm={() => handleDeleteConfirm(score.id, includeRecordings && !!deleteRecordingCount)}
+                          />
                         </div>
                       </li>
                     );
@@ -998,22 +1009,16 @@ const MyScoresPage: React.FC = () => {
           </section>
           </Tabs>
 
-          <div className="my-scores-footer sticky bottom-0 z-20 -mx-4 space-y-2 bg-canvas px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-gradient-to-t before:from-canvas before:to-transparent before:content-[''] sm:space-y-3">
-            {/* 练习记录：社区分类显示公开汇总，其他分类与搜索保留本机记录 */}
-            <MyScoresPracticePanel
-              libraryTab={libraryTab}
-              isSearching={isSearching}
-              personalData={practiceHeatmap}
-              personalGrowth={personalGrowth}
-              personalDownloadLog={personalPractice.log}
-              personalStatus={personalPractice.status}
-              personalSyncing={personalPractice.syncing}
-              personalError={personalPractice.error}
-              personalIsAccountView={personalPractice.accountId !== null}
-              onRetryPersonal={() => { void import('../services/practicePersonal').then(module => module.syncPersonalPracticeNow()).catch(() => undefined); }}
-              communityRefreshKey={communityPracticeRefreshKey}
-            />
-          </div>
+          {shouldShowCommunityPracticeCalendar(libraryTab, isSearching) && (
+            <div className="my-scores-footer sticky bottom-0 z-20 -mx-4 space-y-2 bg-canvas px-4 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-8 before:bg-gradient-to-t before:from-canvas before:to-transparent before:content-[''] sm:space-y-3">
+              {/* 社区分类显示公开汇总；个人热力图在个人中心（/me）展示 */}
+              <MyScoresPracticePanel
+                libraryTab={libraryTab}
+                isSearching={isSearching}
+                communityRefreshKey={communityPracticeRefreshKey}
+              />
+            </div>
+          )}
         </div>
       </main>
 
@@ -1023,35 +1028,6 @@ const MyScoresPage: React.FC = () => {
           极简动态谱
         </p>
       </footer> */}
-
-      <Modal open={!!deleteTarget} onClose={resetDeletePrompt} labelledBy="delete-score-title"
-        describedBy="delete-score-desc" className="max-w-sm">
-        {deleteTarget && <div className="overflow-y-auto p-5">
-          <h3 id="delete-score-title" className="text-lg font-semibold">删除这首曲谱？</h3>
-          <p className="mt-3 break-words text-sm font-medium">《{deleteTarget.title || '未命名曲谱'}》</p>
-          <p id="delete-score-desc" role="status" className="mt-2 text-sm leading-6 text-secondary">
-            {isCountingRecordings ? '正在检查录音…'
-              : deleteRecordingCount === null ? '未能读取录音数量。仅删除曲谱，保留所有录音。'
-              : deleteRecordingCount === 0 ? '曲谱删除后无法恢复。'
-              : includeRecordings ? '曲谱和录音删除后均无法恢复。'
-              : '曲谱删除后无法恢复。录音仍可在「我的练习」中查看。'}
-          </p>
-          {!!deleteRecordingCount && !isCountingRecordings && (
-            <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" checked={includeRecordings}
-                onChange={event => setIncludeRecordings(event.target.checked)} />
-              同时删除 {deleteRecordingCount} 条录音
-            </label>
-          )}
-          <div className="mt-5 flex justify-end gap-2">
-            <Button type="button" variant="outline" data-modal-autofocus onClick={resetDeletePrompt}>取消</Button>
-            <Button type="button" variant="destructive" className="danger-action" disabled={isCountingRecordings}
-              onClick={() => handleDeleteConfirm(deleteTarget.id, includeRecordings && !!deleteRecordingCount)}>
-              {includeRecordings ? '删除曲谱和录音' : '删除曲谱'}
-            </Button>
-          </div>
-        </div>}
-      </Modal>
 
       {/* 放弃存储确认弹框 */}
       <Modal

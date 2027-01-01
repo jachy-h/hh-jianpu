@@ -531,3 +531,15 @@ measureStr += (needSpace ? ' ' : '') + token;
 
 - 连续吐音后接长音时，后续延续片段分别写成单音括号。把整个长音括起来可能将紧邻的同音前音并入同一连线。
 - 生成后用 parse 和 scheduleNotes 比较实际发声事件，忽略用于高亮的静默延续事件。弱起用显式元信息放宽首尾少拍校验，保留中间小节的诊断。
+
+## [LRN-20270101-001] M 站搜索框中文输入法组合被打断
+
+**状态**: resolved
+
+- 受控搜索框直接把 IME 组合中的中间拼音同步到 URL 查询参数，会触发路由/受控值刷新并打断中文组合输入。
+- 搜索框需要维护本地草稿值，在 `compositionstart` 到 `compositionend` 期间只更新草稿、不回写 URL；组合结束后再把最终文本同步到查询参数，空值/外部返回时再同步草稿。
+
+### 元数据
+- 来源: user_request
+- 关联文件: apps/web/src/m/pages/HomePage.tsx
+- 标签: m-site, search, ime, composition, controlled-input

@@ -15,6 +15,8 @@ export const SITE_DEFINITION =
 export interface RouteSeo {
   readonly title: string;
   readonly description: string;
+  /** 私有页面需要禁止搜索引擎收录时为 `noindex`。 */
+  readonly robots?: string;
 }
 
 export const DEFAULT_SEO: RouteSeo = {
@@ -77,6 +79,11 @@ export const ROUTE_SEO: Readonly<Record<string, RouteSeo>> = {
   '/changelog': {
     title: '更新日志 - 版本更新记录 | 哈哈简谱',
     description: '查看哈哈简谱的版本更新记录、功能改进与修复说明。',
+  },
+  '/me': {
+    title: '个人中心 | 哈哈简谱',
+    description: '查看社区账号的练习热力图、练习统计与我的谱子。',
+    robots: 'noindex',
   },
 };
 

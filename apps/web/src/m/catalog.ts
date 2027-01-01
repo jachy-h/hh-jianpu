@@ -13,29 +13,24 @@ interface CuratedScoreConfig {
   readonly instruments: readonly string[];
   readonly hot: number;
   readonly folder: string;
-  readonly initiallyLiked?: boolean;
 }
 
 const CURATED_SCORE_CONFIG: readonly CuratedScoreConfig[] = [
   {
     name: '茉莉花', artist: '江苏民歌', category: '民乐', difficulty: '入门',
-    instruments: ['八孔洞箫', '竹笛', '口琴'], hot: 9840, folder: '洞箫常练', initiallyLiked: true,
+    instruments: ['八孔洞箫', '竹笛', '口琴'], hot: 9840, folder: '洞箫常练',
   },
   {
     name: '小星星', artist: '法国民歌 · Jane Taylor', category: '儿歌', difficulty: '零基础',
-    instruments: ['口琴', '竹笛', '声乐'], hot: 12450, folder: '入门曲单', initiallyLiked: true,
+    instruments: ['口琴', '竹笛', '声乐'], hot: 12450, folder: '入门曲单',
   },
   {
     name: '沧海一声笑', artist: '黄霑 · 经典武侠', category: '古风', difficulty: '入门',
-    instruments: ['竹笛', '八孔洞箫', '口琴'], hot: 11200, folder: '洞箫常练', initiallyLiked: true,
+    instruments: ['竹笛', '八孔洞箫', '口琴'], hot: 11200, folder: '洞箫常练',
   },
   {
     name: '圣诞快乐劳伦斯先生', artist: '坂本龙一', category: '流行', difficulty: '进阶',
     instruments: ['口琴', '声乐'], hot: 8760, folder: '演出曲单',
-  },
-  {
-    name: '练习(1)', title: '竹笛入门 · 练习(1)', artist: '哈哈简谱官方教程', category: '民乐', difficulty: '零基础',
-    instruments: ['竹笛', '八孔洞箫'], hot: 6420, folder: '入门曲单',
   },
   {
     name: '欢乐颂', artist: '贝多芬 · 经典交响', category: '经典', difficulty: '零基础',
@@ -62,7 +57,6 @@ function parseTemplate(template: ScoreTemplate, config: CuratedScoreConfig): MSc
     instruments: config.instruments,
     hot: config.hot,
     folder: config.folder,
-    ...(config.initiallyLiked ? { initiallyLiked: true } : {}),
   };
 }
 

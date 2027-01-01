@@ -1,8 +1,9 @@
-import { Input } from '../ui/shadcn';
+import { Input, Button } from '../ui/shadcn';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/Tabs';
 import React, { useRef, useState } from 'react';
 import { communityText as copy } from '../../communityScoresConfig';
 import { registerCommunityAccount, signInToCommunity } from '../../services/communityScores';
-import ButtonTip from '../ui/ButtonTip';
+import { notifyCommunityAccountChanged } from '../../services/communityEvents';
 
 interface CommunityAuthFormProps {
   readonly onAuthenticated: (nickname: string) => void;
@@ -38,47 +39,91 @@ const CommunityAuthForm: React.FC<CommunityAuthFormProps> = ({ onAuthenticated, 
       onBusyChange?.(false);
     }
     if (result) {
+      notifyCommunityAccountChanged();
       onAuthenticated(result);
     }
   };
 
-  const inputClass = 'field-control w-full px-3 py-2';
+  const handleModeChange = (nextMode: string) => {
+    if (busy) return;
+    const nextRegistering = nextMode === 'register';
+    if (nextRegistering === registering) return;
+    setMessage('');
+    setPassword('');
+    if (!nextRegistering) setInvite('');
+    setRegistering(nextRegistering);
+  };
+
   const label = registering ? copy.createAccount : copy.login;
-  const toggle = registering ? copy.login : copy.register;
 
   return (
-    <form className="space-y-3" onSubmit={event => void handleSubmit(event)} aria-busy={busy}>
-      <p className="text-xs leading-5 text-secondary">{copy.practiceMergeOnLogin}</p>
-      <fieldset className="space-y-3" disabled={busy}>
-        <label className="block space-y-1 text-sm">
-          <span>{copy.username}</span>
-          <Input required autoComplete="username" autoCapitalize="none" spellCheck={false} className={inputClass}
-            title={copy.usernameHint} pattern="[A-Za-z0-9_]{3,24}" value={username}
-            onChange={event => setUsername(event.target.value)} />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{copy.password}</span>
-          <Input type="password" required autoComplete={registering ? 'new-password' : 'current-password'} className={inputClass}
-            minLength={registering ? 10 : undefined} title={registering ? copy.passwordHint : undefined}
-            value={password} onChange={event => setPassword(event.target.value)} />
-        </label>
-        {registering && <label className="block space-y-1 text-sm">
-          <span>{copy.invite}</span>
-          <Input required autoComplete="off" autoCapitalize="characters" spellCheck={false} className={inputClass}
-            pattern="[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{6}" title={copy.inviteHint}
-            value={invite} onChange={event => setInvite(event.target.value)} />
-        </label>}
-        <div className="flex flex-wrap gap-2">
-          <ButtonTip tipContent={label} variant="primary" type="submit" disabled={busy}>{label}</ButtonTip>
-          <ButtonTip type="button" tipContent={toggle} disabled={busy} onClick={() => {
-            setMessage('');
-            setPassword('');
-            setRegistering(!registering);
-          }}>{toggle}</ButtonTip>
-        </div>
-      </fieldset>
-      {message && <p role="alert" className="text-sm text-error">{message}</p>}
-    </form>
+    <Tabs value={registering ? 'register' : 'login'} onValueChange={handleModeChange}>
+      <TabsList className="grid w-full grid-cols-2" aria-label={copy.accountAuthModeLabel}>
+        <TabsTrigger className="w-full" value="login" disabled={busy}>{copy.login}</TabsTrigger>
+        <TabsTrigger className="w-full" value="register" disabled={busy}>{copy.register}</TabsTrigger>
+      </TabsList>
+      <form className="mt-4 space-y-4" onSubmit={event => void handleSubmit(event)} aria-busy={busy}>
+        <p className="text-xs leading-5 text-secondary">{copy.practiceMergeOnLogin}</p>
+        <fieldset className="space-y-3" disabled={busy}>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-ink">{copy.username}</span>
+            <Input
+              required
+              autoFocus
+              data-modal-autofocus
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="w-full"
+              title={copy.usernameHint}
+              pattern="[A-Za-z0-9_]{3,24}"
+              value={username}
+              onChange={event => setUsername(event.target.value)}
+            />
+            <span className="block text-xs leading-5 text-secondary">{copy.usernameHint}</span>
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium text-ink">{copy.password}</span>
+            <Input
+              type="password"
+              required
+              autoComplete={registering ? 'new-password' : 'current-password'}
+              className="w-full"
+              minLength={registering ? 10 : undefined}
+              title={registering ? copy.passwordHint : undefined}
+              value={password}
+              onChange={event => setPassword(event.target.value)}
+            />
+            {registering && <span className="block text-xs leading-5 text-secondary">{copy.passwordHint}</span>}
+          </label>
+          <TabsContent value="register" className="space-y-3 focus-visible:outline-none">
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium text-ink">{copy.invite}</span>
+              <Input
+                required
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                className="w-full"
+                pattern="[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{6}"
+                title={copy.inviteHint}
+                value={invite}
+                onChange={event => setInvite(event.target.value)}
+              />
+              <span className="block text-xs leading-5 text-secondary">{copy.inviteHint}</span>
+            </label>
+          </TabsContent>
+          <Button type="submit" className="w-full" disabled={busy} aria-busy={busy}>
+            {label}
+          </Button>
+        </fieldset>
+        {message && (
+          <p role="alert" className="rounded-md border border-error/30 bg-error-soft px-3 py-2 text-sm leading-5 text-error">
+            {message}
+          </p>
+        )}
+      </form>
+    </Tabs>
   );
 };
 

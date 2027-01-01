@@ -8,6 +8,12 @@ export const PRACTICE_HISTORY_COPY = {
   emptyDetail: '在编辑器的播放栏点击「播放」或「录音」，练习过程会自动记在这里。',
   listTitle: '练习记录',
   listHint: '录音从早到晚编号，播放跟练模式不占录音序号',
+  panelTitle: '练习记录',
+  panelAriaLabel: '当前曲谱练习记录',
+  panelExpand: '展开练习记录',
+  panelCollapse: '折叠练习记录',
+  panelRetry: '重试',
+  loadErrorTitle: '练习记录没有加载出来',
   playbackTag: '播放跟练模式',
   playbackStatus: '未录音',
   durationUnknown: '时长未记录',
@@ -21,6 +27,7 @@ export const PRACTICE_HISTORY_COPY = {
 export const PRACTICE_HISTORY_TEXT = {
   subtitleWithItems: (scoreCount: number, practiceCount: number, recordingCount: number) =>
     `共 ${scoreCount} 首曲谱 · ${practiceCount} 次练习 · ${recordingCount} 条录音`,
+  panelCount: (itemCount: number) => `${itemCount} 条`,
   recordingOrderLabel: (orderNo: number) => `第 ${orderNo} 条录音`,
   playbackCountSuffix: (playbackCount: number) => `（其中播放跟练模式 ${playbackCount} 遍）`,
   durationPrefix: '累计练习',

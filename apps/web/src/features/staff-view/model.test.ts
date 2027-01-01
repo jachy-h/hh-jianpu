@@ -41,7 +41,7 @@ describe('staff lab conversion', () => {
   });
 
   it('converts all selected library samples with matching pitch and total time per bar', () => {
-    expect(STAFF_SAMPLES).toHaveLength(5);
+    expect(STAFF_SAMPLES).toHaveLength(4);
     for (const sample of STAFF_SAMPLES) {
       const { model, problem } = readStaffSource(sample.source);
       expect(problem, sample.name).toBeUndefined();

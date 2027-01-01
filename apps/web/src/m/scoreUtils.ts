@@ -1,18 +1,10 @@
 import {
-  createLayout,
   KEY_SEMITONE_OFFSET,
   noteToAbsoluteMidi,
-  transposeScore,
 } from '@hh-jianpu/core';
 import type { NoteElement, NotePosition, Score } from '@hh-jianpu/core';
-import type { LayoutConfig } from '@hh-jianpu/core';
 
-const REFERENCE_LAYOUT: Partial<LayoutConfig> = { width: 390, noteFontSize: 20 };
 const SOLFEGE: Readonly<Record<number, string>> = { 1: 'do', 2: 're', 3: 'mi', 4: 'fa', 5: 'sol', 6: 'la', 7: 'si' };
-
-export function effectiveScore(score: Score, transpose: number): Score {
-  return transpose === 0 ? score : transposeScore(score, transpose);
-}
 
 export function hideScoreLyrics(score: Score): Score {
   const strip = <T extends { readonly lyrics?: unknown; readonly lyricLines?: unknown }>(measure: T): T => {
@@ -28,13 +20,13 @@ export function hideScoreLyrics(score: Score): Score {
   };
 }
 
-export function layoutNotePositions(score: Score): readonly NotePosition[] {
-  return createLayout(score, REFERENCE_LAYOUT).allNotes;
-}
-
 export function firstNoteIndexForMeasure(score: Score, measureNumber: number): number {
-  const positions = layoutNotePositions(score);
-  return positions.find(position => position.measureNumber === measureNumber)?.index ?? 0;
+  let index = 0;
+  for (const measure of score.measures) {
+    if (measure.number === measureNumber) return index;
+    index += measure.notes.length;
+  }
+  return 0;
 }
 
 export function findNextPlayable(positions: readonly NotePosition[], index: number): NotePosition | null {

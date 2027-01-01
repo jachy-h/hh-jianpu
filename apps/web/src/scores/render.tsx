@@ -3,7 +3,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SITE_NAME, SITE_URL } from '../seoConfig';
 import { classroomSitemapEntries } from '../classroom/render';
-import { APP_MODULE_ROUTES, LAB_MODULE_ROUTES, appShellCanonicalPath } from '../appRoutes';
+import { APP_MODULE_ROUTES, LAB_MODULE_ROUTES, appShellCanonicalPath, isPrivateAppRoute } from '../appRoutes';
 import {
   PUBLIC_SCORE_CATALOG,
   findPublicCategoryBySlug,
@@ -338,7 +338,7 @@ export function renderScoreDocument(
 }
 
 const moduleSitemapEntries = [...APP_MODULE_ROUTES, ...LAB_MODULE_ROUTES]
-  .filter(path => appShellCanonicalPath(path) === path)
+  .filter(path => appShellCanonicalPath(path) === path && !isPrivateAppRoute(path))
   .map(path => absoluteUrl(path));
 
 export function renderSiteSitemapXml(pages: readonly ScorePageDefinition[] = SCORE_PAGES): string {

@@ -13,6 +13,7 @@ import { PRACTICE_SESSIONS_FILE_NAME, isSafeStorageSegment } from './storageLayo
 import { toPracticeDateKey } from './practiceDate';
 import { collectScoreIds, resolveScoreAlias } from './scoreAliases';
 import { rememberPracticeAccount } from './practiceAccount';
+import { notifyPracticeRecordsChanged } from './practiceRecordsEvents';
 
 const STORAGE_KEY = 'hh-jianpu-practice-sessions';
 const ARCHIVE_STORAGE_KEY = 'hh-jianpu-practice-sessions-v2';
@@ -272,6 +273,7 @@ function persistPracticeSessions(snapshot: PracticeSessionsSnapshot): PracticeSe
   } catch {
     // 存储不可用时不阻塞播放或录音，次数最多缺失这一次。
   }
+  notifyPracticeRecordsChanged();
   return snapshot;
 }
 
@@ -760,9 +762,11 @@ export function consolidatePracticeBaselines(aliases: Readonly<Record<string, st
 }
 
 /** 计算某首曲谱的累计次数与最近练习时间。 */
-export function getDerivedPractice(scoreId: string): DerivedPractice {
+export function getDerivedPractice(
+  scoreId: string,
+  snapshot: PracticeSessionsSnapshot = loadPracticeSessions(),
+): DerivedPractice {
   const ids = new Set(collectScoreIds(scoreId));
-  const snapshot = loadPracticeSessions();
   let baselineCount = 0;
   let lastPracticedAt = 0;
   for (const id of ids) {

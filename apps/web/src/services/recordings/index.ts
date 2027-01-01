@@ -28,6 +28,7 @@ import { collectScoreIds, ensureScoreAliases, resolveScoreAlias } from '../score
 import { isRecordingCompleteness } from '../recordingScore';
 import { KEY_SEMITONE_OFFSET, type KeyName } from '@hh-jianpu/core';
 import type { PitchSample } from '@hh-jianpu/score-view';
+import { notifyPracticeRecordsChanged } from '../practiceRecordsEvents';
 
 const DB_NAME = 'hh-jianpu-recordings';
 const DB_VERSION = 1;
@@ -658,6 +659,7 @@ export async function saveRecordingClip(input: SaveRecordingInput): Promise<Save
   if (!browserSaved && !directorySaved) {
     throw new RecordingStorageError('write-failed', '录音保存失败，请检查浏览器存储空间或目录权限');
   }
+  notifyPracticeRecordsChanged();
   return { recording, warning };
 }
 
@@ -679,6 +681,7 @@ export async function deleteRecordingClip(storageScoreId: string, clipId: string
   } else {
     await deleteBrowserRecording(clipId);
   }
+  notifyPracticeRecordsChanged();
 }
 
 /** 删除一首曲谱（含已合并旧 ID）的全部录音。 */
@@ -695,6 +698,7 @@ export async function deleteRecordingsForScore(scoreId: string): Promise<void> {
   }
   const handle = await getActiveDirectoryHandle().catch(() => null);
   if (handle) await recordRecordingDeletions([...clipIds], handle).catch(() => undefined);
+  notifyPracticeRecordsChanged();
 }
 
 /** 在所选目录下创建“录音”文件夹（选择存储位置后立即调用，便于用户确认布局）。 */
@@ -720,4 +724,5 @@ export async function migrateRecordingsToFileSystem(): Promise<void> {
 /** 清空浏览器中的全部录音（放弃存储时调用）。 */
 export async function clearAllRecordings(): Promise<void> {
   await clearBrowserRecordings().catch(() => undefined);
+  notifyPracticeRecordsChanged();
 }

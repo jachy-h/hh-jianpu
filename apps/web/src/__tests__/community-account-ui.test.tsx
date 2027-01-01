@@ -1,11 +1,16 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import CommunityMyScoresSection from '../components/CommunityScores/CommunityMyScoresSection';
+import CommunityMyScoresSummary from '../components/CommunityScores/CommunityMyScoresSummary';
+import { DeleteConfirmPopoverContent } from '../components/ui/DeleteConfirmPopover';
 import CommunityPracticeSharingSection from '../components/CommunityScores/CommunityPracticeSharingSection';
 import {
-  communityText as copy, formatScoreTagsActionLabel, isCommunityNicknameErrorMessage,
+  communityText as copy, isCommunityNicknameErrorMessage,
 } from '../communityScoresConfig';
+import type { MyScore } from '../services/myScores';
+
+const today = new Date();
+const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
 const ITEMS = [{
   id: 'id-1',
@@ -18,7 +23,7 @@ const ITEMS = [{
 }] as const;
 
 const LOCAL_SUMMARY = {
-  days: [{ date: '2026-12-18', practice_count: 4, duration_seconds: 75 }],
+  days: [{ date: todayKey, practice_count: 4, duration_seconds: 75 }],
   practice_count: 4,
   practice_duration_seconds: 75,
   active_days: 1,
@@ -36,162 +41,113 @@ const SHARING_DISABLED = {
 
 const noop = () => undefined;
 
-describe('社区账号：我分享的曲谱区域', () => {
-  it('展示曲名、版本、Tag 与删除入口，并可在行内进入删除确认', () => {
-    const html = renderToStaticMarkup(
-      <CommunityMyScoresSection
-        items={ITEMS}
-        loading={false}
-        error=""
-        statusMessage=""
-        confirmingId={null}
-        deletingId={null}
-        onRequestDelete={noop}
-        onCancelDelete={noop}
-        onConfirmDelete={noop}
-        onRetry={noop}
-      />,
-    );
-    expect(html).toContain(copy.myScoresTitle);
-    expect(html).toContain('管理测试曲');
-    expect(html).toContain('第 2 版');
-    expect(html).toContain('>古风<');
-    expect(html).toContain(`aria-label="${copy.deleteScore}"`);
-    expect(html).not.toContain('danger-action');
-    expect(html).toContain('text-secondary');
-    expect(html).toContain('<svg');
-    expect(html).not.toContain(copy.deleteScoreNotice);
+describe('社区账号：我的谱子汇总', () => {
+  const localScores = [
+    {
+      id: 'l-owner', title: '本机已分享谱', source: '1', createdAt: 1, updatedAt: 3, practiceCount: 5,
+      community: { scoreId: 'id-1', shortId: 'c_abc', version: 2, sourceHash: 'a'.repeat(64), role: 'owner' },
+    },
+    {
+      id: 'l-sub', title: '社区云同步副本', source: '2', createdAt: 1, updatedAt: 2, practiceCount: 3,
+      community: { scoreId: 'c_remote', shortId: 'c_def', version: 1, sourceHash: 'b'.repeat(64), role: 'subscriber' },
+    },
+    { id: 'l-plain', title: '本机谱', source: '3', createdAt: 1, updatedAt: 1, practiceCount: 4 },
+    { id: 'l-plain2', title: '本机谱 2', source: '4', createdAt: 1, updatedAt: 1 },
+  ] as readonly MyScore[];
+  const remoteItems = [
+    ITEMS[0],
+    { ...ITEMS[0], id: 'id-2', short_id: 'c_xyz', title: '云端分享谱', updated_at: '2026-12-19T10:00:00.000Z' },
+  ];
 
-    const confirming = renderToStaticMarkup(
-      <CommunityMyScoresSection
-        items={ITEMS}
+  it('展示统计数量、分享状态与云同步状态', () => {
+    const html = renderToStaticMarkup(
+      <CommunityMyScoresSummary
+        items={remoteItems}
+        localScores={localScores}
         loading={false}
         error=""
-        statusMessage=""
-        confirmingId="id-1"
-        deletingId={null}
-        onRequestDelete={noop}
-        onCancelDelete={noop}
-        onConfirmDelete={noop}
         onRetry={noop}
       />,
     );
-    expect(confirming).toContain('确认从社区删除《管理测试曲》？');
-    expect(confirming).toContain(copy.deleteScoreNotice);
-    expect(confirming).toContain(copy.confirmDeleteScore);
-    expect(confirming).toContain(copy.cancel);
+    expect(html).toContain(`aria-label="${copy.myScoresTitle}"`);
+    expect(html).toContain(copy.myScoresManageHint);
+    expect(html).not.toContain('<h3');
+    expect(html).not.toContain('<h4');
+    expect(html).toContain(copy.myScoresBetaLabel);
+    expect(html).toContain('-rotate-6');
+    expect(html).toContain('absolute');
+    const stat = (label: string, value: string) =>
+      new RegExp(`${label}</dt><dd[^>]*>\\s*${value}<`);
+    expect(html).toMatch(stat(copy.myScoresStatLocal, '4'));
+    expect(html).toMatch(stat(copy.myScoresStatShared, '2'));
+    expect(html).toMatch(stat(copy.myScoresStatCloudSynced, '1'));
+    expect(html).toMatch(stat(copy.myScoresStatPractice, '12'));
+    expect(html).toContain(copy.myScoresShareStatusActive(2));
+    expect(html).toContain(copy.myScoresShareStatusHint);
+    expect(html).toContain(copy.myScoresSyncStatusActive(1));
+    expect(html).toContain(copy.myScoresSyncStatusHint);
+    expect(html).not.toContain(copy.myScoresShareStatusEmpty);
+    expect(html).not.toContain(copy.myScoresSyncStatusEmpty);
   });
 
-  it('展示加载、空列表、失败重试与删除中状态', () => {
+  it('空曲谱展示零值与空状态', () => {
+    const html = renderToStaticMarkup(
+      <CommunityMyScoresSummary items={[]} localScores={[]} loading={false} error="" onRetry={noop} />,
+    );
+    expect(html).toContain(copy.myScoresShareStatusEmpty);
+    expect(html).toContain(copy.myScoresSyncStatusEmpty);
+    expect(html).toMatch(/本机谱子<\/dt><dd[^>]*>\s*0</);
+  });
+
+  it('加载与失败状态展示同步状态、错误提示与重试', () => {
     const loading = renderToStaticMarkup(
-      <CommunityMyScoresSection
-        items={[]} loading error="" statusMessage="" confirmingId={null} deletingId={null}
-        onRequestDelete={noop} onCancelDelete={noop} onConfirmDelete={noop} onRetry={noop}
-      />,
+      <CommunityMyScoresSummary items={[]} localScores={localScores} loading error="" onRetry={noop} />,
     );
-    expect(loading).toContain(copy.myScoresLoading);
-
-    const empty = renderToStaticMarkup(
-      <CommunityMyScoresSection
-        items={[]} loading={false} error="" statusMessage="" confirmingId={null} deletingId={null}
-        onRequestDelete={noop} onCancelDelete={noop} onConfirmDelete={noop} onRetry={noop}
-      />,
-    );
-    expect(empty).toContain(copy.myScoresEmpty);
-
+    expect(loading).toContain(copy.myScoresCommunityLoading);
     const failed = renderToStaticMarkup(
-      <CommunityMyScoresSection
-        items={[]} loading={false} error={copy.myScoresError} statusMessage=""
-        confirmingId={null} deletingId={null}
-        onRequestDelete={noop} onCancelDelete={noop} onConfirmDelete={noop} onRetry={noop}
+      <CommunityMyScoresSummary
+        items={[]}
+        localScores={localScores}
+        loading={false}
+        error={copy.myScoresError}
+        onRetry={noop}
       />,
     );
     expect(failed).toContain(copy.myScoresError);
     expect(failed).toContain(copy.retry);
+    expect(failed).toContain(copy.myScoresSyncStatusError);
+  });
+});
+
+describe('全局删除确认 popover', () => {
+  it('展示删除提示、说明、取消与确认，并在删除中禁用按钮', () => {
+    const html = renderToStaticMarkup(
+      <DeleteConfirmPopoverContent
+        prompt="确认从社区删除《管理测试曲》？"
+        description={copy.deleteScoreNotice}
+        confirmLabel={copy.confirmDeleteScore}
+        cancelLabel={copy.cancel}
+        onCancel={noop}
+        onConfirm={noop}
+      />,
+    );
+    expect(html).toContain('确认从社区删除《管理测试曲》？');
+    expect(html).toContain(copy.deleteScoreNotice);
+    expect(html).toContain(copy.confirmDeleteScore);
+    expect(html).toContain(copy.cancel);
 
     const deleting = renderToStaticMarkup(
-      <CommunityMyScoresSection
-        items={ITEMS} loading={false} error="" statusMessage={copy.scoreDeleted}
-        confirmingId="id-1" deletingId="id-1"
-        onRequestDelete={noop} onCancelDelete={noop} onConfirmDelete={noop} onRetry={noop}
+      <DeleteConfirmPopoverContent
+        prompt="确认从社区删除《管理测试曲》？"
+        confirmLabel={copy.confirmDeleteScore}
+        deletingLabel={copy.deletingScore}
+        busy
+        onCancel={noop}
+        onConfirm={noop}
       />,
     );
     expect(deleting).toContain(copy.deletingScore);
-    expect(deleting).toContain(copy.scoreDeleted);
     expect(deleting).toContain('disabled=""');
-  });
-
-  it('删除失败时保留列表并显示操作错误', () => {
-    const failed = renderToStaticMarkup(
-      <CommunityMyScoresSection
-        items={ITEMS}
-        loading={false}
-        error=""
-        actionError={copy.deleteScoreError}
-        statusMessage=""
-        confirmingId="id-1"
-        deletingId={null}
-        onRequestDelete={noop}
-        onCancelDelete={noop}
-        onConfirmDelete={noop}
-        onRetry={noop}
-      />,
-    );
-    expect(failed).toContain(copy.deleteScoreError);
-    expect(failed).toContain('管理测试曲');
-    expect(failed).toContain(copy.confirmDeleteScore);
-  });
-
-  it('为我的分享曲谱提供添加／编辑标签入口，并展开统一标签编辑器', () => {
-    const withoutTags = [{ ...ITEMS[0], tags: [] }];
-    const add = renderToStaticMarkup(
-      <CommunityMyScoresSection
-        items={withoutTags} loading={false} error="" statusMessage=""
-        confirmingId={null} deletingId={null}
-        onRequestDelete={noop} onCancelDelete={noop} onConfirmDelete={noop} onRetry={noop}
-        onRequestEditTags={noop}
-      />,
-    );
-    expect(add).toContain(copy.addScoreTags);
-    expect(add).toContain(`aria-label="${formatScoreTagsActionLabel('管理测试曲', false)}"`);
-
-    const edit = renderToStaticMarkup(
-      <CommunityMyScoresSection
-        items={ITEMS} loading={false} error="" statusMessage=""
-        confirmingId={null} deletingId={null}
-        onRequestDelete={noop} onCancelDelete={noop} onConfirmDelete={noop} onRetry={noop}
-        onRequestEditTags={noop}
-      />,
-    );
-    expect(edit).toContain(copy.editScoreTags);
-    expect(edit).toContain(`aria-label="${formatScoreTagsActionLabel('管理测试曲', true)}"`);
-
-    const editing = renderToStaticMarkup(
-      <CommunityMyScoresSection
-        items={ITEMS} loading={false} error="" statusMessage={copy.scoreTagsSaved}
-        confirmingId={null} deletingId={null} editingId="id-1"
-        onRequestDelete={noop} onCancelDelete={noop} onConfirmDelete={noop} onRetry={noop}
-        onRequestEditTags={noop} onCancelEditTags={noop} onSaveTags={noop}
-      />,
-    );
-    expect(editing).toContain(copy.tagLabel);
-    expect(editing).toContain('>古风<');
-    expect(editing).toContain(copy.tagSuggestionsLabel);
-    expect(editing).toContain(copy.saveScoreTags);
-    expect(editing).toContain(copy.cancel);
-    expect(editing).toContain(copy.scoreTagsSaved);
-
-    const saving = renderToStaticMarkup(
-      <CommunityMyScoresSection
-        items={ITEMS} loading={false} error="" statusMessage=""
-        confirmingId={null} deletingId={null} editingId="id-1" savingTagsId="id-1"
-        tagsError={copy.scoreTagsUpdateError}
-        onRequestDelete={noop} onCancelDelete={noop} onConfirmDelete={noop} onRetry={noop}
-        onRequestEditTags={noop} onCancelEditTags={noop} onSaveTags={noop}
-      />,
-    );
-    expect(saving).toContain(copy.savingScoreTags);
-    expect(saving).toContain(copy.scoreTagsUpdateError);
   });
 });
 
@@ -239,9 +195,16 @@ describe('社区账号：练习数据分享选择框', () => {
       />,
     );
     expect(html).not.toContain(copy.sharePracticeToggle);
-    expect(html).toContain(copy.localSharePreviewTitle);
-    expect(html).toContain('练习 4 遍 · 时长 1 分钟 15 秒 · 活跃 1 天');
-    expect(html).toContain(copy.accountSharePreviewTitle);
+    expect(html).toContain(copy.accountPracticeStatsTitle);
+    expect(html).toContain(copy.practiceSummaryAriaLabel);
+    expect(html).toContain(copy.practiceTrendTitle);
+    expect(html).toContain(copy.practiceTrendCount);
+    expect(html).toContain(copy.practiceTrendDuration);
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).not.toContain(copy.practiceCompareTitle);
+    expect(html).not.toContain(copy.localSharePreviewTitle);
+    expect(html).not.toContain(copy.accountSharePreviewTitle);
   });
 
   it('开启时显示账号聚合统计和最近练习时间', () => {
@@ -260,7 +223,9 @@ describe('社区账号：练习数据分享选择框', () => {
         onRetry={noop}
       />,
     );
-    expect(html).toContain(copy.accountSharePreviewTitle);
+    expect(html).not.toContain(copy.localSharePreviewTitle);
+    expect(html).not.toContain(copy.accountSharePreviewTitle);
+    expect(html).toContain(copy.practiceTrendAria(copy.practiceTrendCount, '4 遍'));
     expect(html).toContain('练习 9 遍 · 时长 1 小时 1 分钟 · 活跃 3 天');
     expect(html).toContain(copy.lastPracticedLabel);
     expect(html).not.toContain('type="checkbox"');
@@ -290,7 +255,8 @@ describe('社区账号：练习数据分享选择框', () => {
         error="" onRetry={noop}
       />,
     );
-    expect(disabled).toContain(copy.localSharePreviewTitle);
+    expect(disabled).not.toContain(copy.localSharePreviewTitle);
+    expect(disabled).toContain(copy.accountShareDisabledNote);
     expect(disabled).not.toContain('type="checkbox"');
   });
 });

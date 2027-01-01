@@ -77,6 +77,40 @@ export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTML
 ));
 Input.displayName = 'MInput';
 
+export interface RangeControlProps {
+  readonly id: string;
+  readonly label: string;
+  readonly value: number;
+  readonly min: number;
+  readonly max: number;
+  readonly step?: number;
+  readonly displayValue: string;
+  readonly hint?: string;
+  readonly onChange: (value: number) => void;
+}
+
+export const RangeControl: React.FC<RangeControlProps> = ({
+  id, label, value, min, max, step = 1, displayValue, hint, onChange,
+}) => (
+  <section className="m-ctrl-section">
+    <label className="m-ctrl-label" htmlFor={id}>
+      <span>{label}</span>
+      <strong>{displayValue}</strong>
+    </label>
+    <input
+      id={id}
+      className="m-range"
+      type="range"
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      onChange={event => onChange(Number(event.currentTarget.value))}
+    />
+    {hint && <p className="m-field-hint m-range-hint">{hint}</p>}
+  </section>
+);
+
 export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(({ className, ...props }, ref) => (
   <textarea ref={ref} className={cx('m-textarea', className)} {...props} />
 ));

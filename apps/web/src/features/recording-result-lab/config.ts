@@ -1,4 +1,4 @@
-import { DEFAULT_SCORE_SOURCE, getLibraryScore } from '@hh-jianpu/score-library';
+import { getDefaultScoreSource, getLibraryScore } from '@hh-jianpu/score-library';
 import { DEFAULT_RECORDING_RESULT } from '../../components/Player/recordingResultDefaults';
 import type { ResultInstrument } from '../../components/Player/recordingResultPreference';
 import { XIAO_ARTWORKS } from '../../components/Player/result-templates/xiaoArtworks';
@@ -10,10 +10,12 @@ export const RESULT_LAB_PATH = '/labs/recording-result';
 export const RESULT_LAB_TITLE = '结算展示';
 export const RESULT_LAB_DESCRIPTION = '试排练习明信片，调整布局、插画和谱面，并下载实际效果。';
 
+const defaultSampleSource = getDefaultScoreSource();
+
 export const SCORE_SAMPLES = {
-  short: { label: '小星星 · 短曲', source: DEFAULT_SCORE_SOURCE },
-  dense: { label: '沧海一声笑 · 密集谱', source: getLibraryScore('examples', 'l_mxpsrp0u4n19')?.source ?? DEFAULT_SCORE_SOURCE },
-  duet: { label: '上下双声部', source: getLibraryScore('examples', 'l_mxpsrp0ssfs7')?.source ?? DEFAULT_SCORE_SOURCE },
+  short: { label: '小星星 · 短曲', source: defaultSampleSource },
+  dense: { label: '沧海一声笑 · 密集谱', source: getLibraryScore('examples', 'l_mxpsrp0u4n19')?.source ?? defaultSampleSource },
+  duet: { label: '上下双声部', source: getLibraryScore('examples', 'l_mxpsrp0ssfs7')?.source ?? defaultSampleSource },
 };
 
 export const LAYOUT_LABELS: Record<PostcardLayout, string> = {

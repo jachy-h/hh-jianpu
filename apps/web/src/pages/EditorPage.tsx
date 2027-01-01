@@ -20,6 +20,7 @@ import { ResizablePanels } from '../components/ResizablePanels';
 import { ImageImportButton } from '../components/ImageImport/ImageImportButton';
 import { clipboardImageFile } from '../components/ImageImport/clipboardImage';
 import { FloatingScoreImage } from '../components/FloatingScoreImage/FloatingScoreImage';
+import FloatingPracticeHistory from '../components/MyRecordings/FloatingPracticeHistory';
 import { ShareCardButton } from '../components/ShareCard/ShareCardButton';
 import TopBar from '../components/Layout/TopBar';
 import TopBarActionButton from '../components/Layout/TopBarActionButton';
@@ -958,7 +959,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
       {/* 主内容区 */}
       <main className="flex flex-1 flex-col overflow-hidden">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="min-h-0 flex-1">
+          <div className="relative min-h-0 flex-1">
             <ResizablePanels
               expandRequest={problemRequest}
               defaultExpanded={openEditor}
@@ -972,6 +973,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
               minRightWidth={300}
               defaultLeftWidth={35}
             />
+            {!zen && <FloatingPracticeHistory scoreId={currentScoreId} />}
           </div>
           {problems}
         </div>

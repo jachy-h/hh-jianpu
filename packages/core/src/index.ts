@@ -3,8 +3,12 @@ export { getScoreVoices, durationInBeats, isLyricNote, getMeasureTimeSignatures 
 export { parse } from './parser/index.js';
 export { createLayout } from './renderer/index.js';
 export type { LayoutConfig } from './renderer/index.js';
-export { LAYOUT_TUNING } from './renderer/layout-tuning.js';
-export type { LayoutTuning } from './renderer/layout-tuning.js';
+export {
+  LAYOUT_TUNING,
+  COMPACT_LAYOUT_TUNING,
+  LAYOUT_PRESETS,
+} from './renderer/layout-tuning.js';
+export type { LayoutTuning, LayoutPresetName } from './renderer/layout-tuning.js';
 export {
   createNoteMetrics,
   lineCountForBase,

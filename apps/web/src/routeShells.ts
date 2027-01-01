@@ -52,6 +52,7 @@ export function buildAppShellMetadata(pathname: string): AppShellMetadata {
     description: seo.description,
     keywords: SITE_KEYWORDS,
     canonical: canonicalUrlForPath(appShellCanonicalPath(pathname)),
+    ...(seo.robots ? { robots: seo.robots } : {}),
   };
 }
 

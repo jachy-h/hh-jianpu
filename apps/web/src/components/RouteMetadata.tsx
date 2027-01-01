@@ -23,6 +23,20 @@ const setPropertyContent = (property: string, content: string): void => {
   meta.content = content;
 };
 
+const setRobots = (content?: string): void => {
+  let meta = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
+  if (!content) {
+    meta?.remove();
+    return;
+  }
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.name = 'robots';
+    document.head.appendChild(meta);
+  }
+  meta.content = content;
+};
+
 const setCanonical = (href: string): void => {
   let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
   if (!link) {
@@ -62,6 +76,7 @@ export const RouteMetadata: React.FC = () => {
     setMetaContent('twitter:title', seo.title);
     setMetaContent('twitter:description', seo.description);
     setCanonical(canonical);
+    setRobots(seo.robots);
     setJsonLd(canonical === FAQ_PAGE_URL);
   }, [seo, canonical]);
 

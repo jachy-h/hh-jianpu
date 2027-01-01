@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { KEY_SEMITONE_OFFSET, noteToAbsoluteMidi } from '@hh-jianpu/core';
-import type { NoteElement, PlaybackStatus, Score } from '@hh-jianpu/core';
+import type { NoteElement, PlaybackStatus, Score, ScoreLayout } from '@hh-jianpu/core';
 import { Player } from '../../adapters/audio/synth';
 import { TRIANGLE_INSTRUMENT } from '../../adapters/audio/triangle-instrument';
 import { Select } from '../../components/ui/Select';
@@ -9,41 +9,59 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import ScoreView from '../../components/ScoreView/ScoreView';
 import { usePitchMicrophone } from '../../components/InstrumentFollow/usePitchMicrophone';
 import { TIMBRE_CATALOG } from '../../services/timbres';
-import { findMScore, getAllMScores } from '../catalog';
-import { useRecorder } from '../../features/melody-lab/useRecorder';
-import { formatRecordingDuration } from '../../services/recording';
+import { beginProductTask, finishProductTask, trackProductFeature, type ProductAttempt } from '../../services/productAnalytics';
+import { recordSiteUsageUse } from '../../services/communityUsageStats';
+import { findMScore } from '../catalog';
 import {
+  getMDefaultInstrumentKey,
   getMInstrument,
+  getMScoreEdgeExtraPadding,
+  getMScoreLayoutConfig,
+  M_FONT_SIZE_RANGE,
+  M_HEADER_GAP_PERCENT_RANGE,
+  M_HEADER_MODE_OPTIONS,
+  M_LINE_GAP_PERCENT_RANGE,
+  M_LINE_GAP_PRESETS,
   M_LOOP_GAP_BEATS,
+  M_LYRIC_OFFSET_PERCENT_RANGE,
+  M_LYRIC_ROW_GAP_PERCENT_RANGE,
+  M_LYRICS_FONT_SIZE_PERCENT_RANGE,
+  M_MEASURE_PADDING_PX_RANGE,
+  M_MEASURES_PER_LINE_MAX,
+  M_NOTE_SPACING_PERCENT_RANGE,
+  M_PAGE_MARGIN_RANGE,
+  M_REPEAT_PADDING_PERCENT_RANGE,
   M_SCORE_MODES,
   M_SCROLL_SPEEDS,
   M_SPEED_OPTIONS,
   M_TIMBRES,
-  M_TRANSPOSE_KEYS,
 } from '../config';
 import { makePracticeRecordId, useMStore } from '../store';
 import { resolveScorePrefs } from '../preferences';
 import {
   effectiveKeyLabel,
-  effectiveScore,
   firstNoteIndexForMeasure,
   fmtPitch,
   hideScoreLyrics,
-  layoutNotePositions,
   midiForTargetNote,
   sliceScoreFromMeasure,
   solfegeForNote,
 } from '../scoreUtils';
 import { useScreenWakeLock } from '../useScreenWakeLock';
-import type { MLoopMode, MScoreMode, MScorePrefs, MTimbreId } from '../types';
-import { Button, EmptyState, Icon, IconButton, Input, Sheet, Spinner, Switch } from '../ui';
+import type { MInstrumentCalibration, MLoopMode, MScoreMode, MScorePrefs, MTimbreId } from '../types';
+import { Button, EmptyState, Icon, IconButton, Input, RangeControl, SegmentedControl, Sheet, Spinner, Switch } from '../ui';
 import { BrandMark, TopBar } from '../components/Chrome';
+import { CalibrationSheet } from '../components/CalibrationSheet';
 import { FingeringPanel } from '../components/FingeringPanel';
 import { InstrumentPickerSheet } from '../components/InstrumentPickerSheet';
 
 const M_PLAYER_INSTRUMENTS = [...TIMBRE_CATALOG.map(({ voice }) => voice), TRIANGLE_INSTRUMENT];
 const M_PLAYER_FALLBACK = { id: TRIANGLE_INSTRUMENT.id, timeoutMs: 9000 } as const;
 const KEY_OFFSETS = KEY_SEMITONE_OFFSET as Readonly<Record<string, number>>;
+const M_MEASURE_LINE_CHOICES = Array.from(
+  { length: M_MEASURES_PER_LINE_MAX + 1 },
+  (_, count) => ({ id: String(count), label: count === 0 ? '自动' : String(count) }),
+);
 
 function modeFromQuery(value: string | null): MScoreMode {
   return M_SCORE_MODES.find(mode => mode.id === value)?.id ?? 'listen';
@@ -75,7 +93,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-type ScoreSheet = 'recording' | 'scores' | 'settings' | 'score-settings' | 'more' | 'share' | 'instrument' | null;
+type ScoreSheet = 'calibration' | 'settings' | 'score-settings' | 'more' | 'share' | 'instrument' | null;
 
 function auditionTone(
   contextRef: React.MutableRefObject<AudioContext | null>,
@@ -127,7 +145,6 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
   const preferences = useMStore(state => state.preferences);
   const myScores = useMStore(state => state.myScores);
   const scoresLoaded = useMStore(state => state.scoresLoaded);
-  const toggleFavorite = useMStore(state => state.toggleFavorite);
   const markOpened = useMStore(state => state.markOpened);
   const notify = useMStore(state => state.notify);
   const updatePreferences = useMStore(state => state.updatePreferences);
@@ -138,10 +155,25 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
   const entry = useMemo(() => (id ? findMScore(id, myScores) : undefined), [id, myScores]);
   const baseScore = entry?.score ?? null;
   const measureCount = Math.max(1, baseScore?.measures.length ?? 1);
-  const prefs = resolveScorePrefs(preferences, entry?.id ?? id ?? '', measureCount);
-  const score = useMemo(() => (baseScore ? effectiveScore(baseScore, prefs.transpose) : null), [baseScore, prefs.transpose]);
-  const displayScore = useMemo(() => (score ? (prefs.showLyrics ? score : hideScoreLyrics(score)) : null), [score, prefs.showLyrics]);
-  const positions = useMemo(() => (score ? layoutNotePositions(score) : []), [score]);
+  const prefs = useMemo(
+    () => resolveScorePrefs(preferences, entry?.id ?? id ?? '', measureCount),
+    [preferences, entry?.id, id, measureCount],
+  );
+  const score = baseScore;
+  const displayScore = useMemo(() => {
+    if (!score) return null;
+    let next = prefs.showLyrics ? score : hideScoreLyrics(score);
+    if (prefs.headerMode === 'compact' && next.metadata.custom && Object.keys(next.metadata.custom).length > 0) {
+      const { custom: _custom, ...metadata } = next.metadata;
+      next = { ...next, metadata };
+    }
+    return next;
+  }, [score, prefs.showLyrics, prefs.headerMode]);
+  const scoreLayoutConfig = useMemo(() => getMScoreLayoutConfig(prefs), [prefs]);
+  const scoreEdgeExtra = getMScoreEdgeExtraPadding(prefs.fontSize);
+  const isMinimalHeader = prefs.headerMode === 'minimal';
+  const [scoreLayout, setScoreLayout] = useState<ScoreLayout | null>(null);
+  const positions = useMemo(() => scoreLayout?.allNotes ?? [], [scoreLayout]);
   const totalNotes = Math.max(1, positions.length);
 
   const mode = modeFromQuery(searchParams.get('mode'));
@@ -152,28 +184,8 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
   const [selectedStartMeasure, setSelectedStartMeasure] = useState(1);
   const [scrollToMeasure, setScrollToMeasure] = useState<number | undefined>(undefined);
   const [sheet, setSheet] = useState<ScoreSheet>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const isLandscape = useMediaQuery('(orientation: landscape)');
-  const [recording, setRecording] = useState<{ readonly file: File; readonly url: string } | null>(null);
-  const recordingUrl = useRef<string | null>(null);
-  const recorder = useRecorder(file => {
-    if (!file.size) {
-      notify('录音为空，请重新录制');
-      return;
-    }
-    if (recordingUrl.current) URL.revokeObjectURL(recordingUrl.current);
-    const url = URL.createObjectURL(file);
-    recordingUrl.current = url;
-    setRecording({ file, url });
-    setSheet('recording');
-  }, () => notify('录音失败，请检查麦克风权限后重试'));
-
-  useEffect(() => () => {
-    if (recordingUrl.current) {
-      URL.revokeObjectURL(recordingUrl.current);
-      recordingUrl.current = null;
-    }
-  }, []);
-
   const [pureScrollActive, setPureScrollActive] = useState(false);
   const [pureScrollSpeed, setPureScrollSpeed] = useState(1);
   const [isCountingIn, setIsCountingIn] = useState(false);
@@ -184,6 +196,8 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
   const [assessScore, setAssessScore] = useState<{ readonly hits: number; readonly total: number }>({ hits: 0, total: 0 });
 
   const playerRef = useRef<Player | null>(null);
+  const playAttemptRef = useRef<ProductAttempt | undefined>(undefined);
+  const usageRecordedRef = useRef(false);
   const loadedOffsetRef = useRef(0);
   const loadedScoreRef = useRef<Score | null>(null);
   const manualStopRef = useRef(false);
@@ -212,6 +226,8 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
   countingRef.current = isCountingIn;
 
   const stopPlayback = useCallback(() => {
+    finishProductTask(playAttemptRef.current, 'cancel');
+    playAttemptRef.current = undefined;
     const player = playerRef.current;
     if (!player) return;
     manualStopRef.current = true;
@@ -259,7 +275,14 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
       const previous = statusRef.current;
       statusRef.current = next;
       setStatus(next);
+      if (next === 'idle') usageRecordedRef.current = false;
       if (next === 'playing' && previous !== 'playing') {
+        finishProductTask(playAttemptRef.current, 'success');
+        playAttemptRef.current = undefined;
+        if (!usageRecordedRef.current) {
+          usageRecordedRef.current = true;
+          void recordSiteUsageUse();
+        }
         const currentEntry = entryRef.current;
         if (currentEntry) {
           practiceSessionRef.current = {
@@ -283,6 +306,8 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
       }
     });
     return () => {
+      finishProductTask(playAttemptRef.current, 'cancel');
+      playAttemptRef.current = undefined;
       const session = practiceSessionRef.current;
       practiceSessionRef.current = null;
       if (session) {
@@ -370,6 +395,7 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
     }
     const cents = Math.round((frame.midi - target) * 100);
     const stats = assessStatsRef.current;
+    if (stats.total === 0) trackProductFeature('scoring');
     stats.total += 1;
     if (Math.abs(cents) <= 20) stats.hits += 1;
     setAssessPitch({ cents, active: true });
@@ -430,6 +456,19 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
     patchScorePrefs(entry.id, patch, measureCount);
   }, [entry, measureCount, patchScorePrefs]);
 
+  const handleCalibrationSaved = useCallback((calibration: MInstrumentCalibration) => {
+    updatePreferences({
+      instrumentId: calibration.instrumentId,
+      instrumentKey: calibration.key,
+      instrumentCalibration: calibration,
+    });
+    patchPrefs({
+      instrumentId: calibration.instrumentId,
+      timbreId: getMInstrument(calibration.instrumentId).timbreId,
+    });
+    notify(`已校准并设为默认乐器：${getMInstrument(calibration.instrumentId, calibration.key).short}`);
+  }, [notify, patchPrefs, updatePreferences]);
+
   const clearAssessStats = useCallback(() => {
     assessStatsRef.current = { hits: 0, total: 0 };
     setAssessScore({ hits: 0, total: 0 });
@@ -455,6 +494,8 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
     if (!player || !score) return;
     setPlaybackError('');
     if (isCountingIn) {
+      finishProductTask(playAttemptRef.current, 'cancel');
+      playAttemptRef.current = undefined;
       player.stopMetronomeWarmup();
       setIsCountingIn(false);
       setCountInRemaining(0);
@@ -472,6 +513,15 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
       }
       return;
     }
+
+    const attempt = beginProductTask('play');
+    playAttemptRef.current = attempt;
+    let failed = false;
+    const failPlayback = () => {
+      failed = true;
+      finishProductTask(playAttemptRef.current, 'failure', { reason: 'audio' });
+      playAttemptRef.current = undefined;
+    };
 
     let playScore = score;
     let offset = 0;
@@ -504,14 +554,19 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
         await player.startMetronomeWarmup(4, () => {
           setIsCountingIn(false);
           setCountInRemaining(0);
-          void player.play().catch(() => {
+          void player.play().then(() => {
+            if (player.status !== 'playing') failPlayback();
+          }).catch(() => {
+            failPlayback();
             setPlaybackError('播放失败，请检查浏览器声音权限或切换播放音色后重试');
           });
         }, remaining => setCountInRemaining(remaining));
       } else {
         await player.play();
+        if (player.status !== 'playing') failPlayback();
       }
     } catch {
+      if (!failed) failPlayback();
       setIsCountingIn(false);
       setCountInRemaining(0);
       setPlaybackError('播放失败，请检查浏览器声音权限或切换播放音色后重试');
@@ -546,6 +601,7 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
 
   const updateLoop = (patch: Pick<Partial<MScorePrefs>, 'loopMode' | 'loopStart' | 'loopEnd'>) => {
     if (statusRef.current !== 'idle' || countingRef.current) stopPlayback();
+    if (patch.loopMode && patch.loopMode !== 'off') trackProductFeature('loop');
     patchPrefs(patch);
   };
 
@@ -559,27 +615,10 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
     if (measure !== prefs[field] + 1) updateLoop({ [field]: measure - 1 });
   };
 
-  const setTranspose = (value: number) => {
-    const next = Math.min(11, Math.max(-11, Math.round(value)));
-    if (next === prefs.transpose) return;
-    if (statusRef.current !== 'idle' || countingRef.current) stopPlayback();
-    patchPrefs({ transpose: next });
-  };
-
-  const handleTargetKey = (target: string) => {
-    if (!baseScore) return;
-    const from = KEY_OFFSETS[baseScore.metadata.key] ?? 0;
-    const to = KEY_OFFSETS[target];
-    if (to === undefined) return;
-    let diff = (to - from) % 12;
-    if (diff > 6) diff -= 12;
-    if (diff < -6) diff += 12;
-    setTranspose(diff);
-  };
-
   const handlePickTimbre = (timbreId: MTimbreId) => {
     if (timbreId === prefs.timbreId) return;
     if (statusRef.current !== 'idle' || countingRef.current) stopPlayback();
+    trackProductFeature('timbre');
     patchPrefs({ timbreId });
     notify(`播放音色已切换为${M_TIMBRES.find(timbre => timbre.id === timbreId)?.label ?? ''}`);
   };
@@ -587,8 +626,9 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
   const handlePickInstrument = (instrumentId: MScorePrefs['instrumentId']) => {
     if (instrumentId === prefs.instrumentId) return;
     if (statusRef.current !== 'idle' || countingRef.current) stopPlayback();
-    patchPrefs({ instrumentId, timbreId: getMInstrument(instrumentId).timbreId });
-    notify(`已切换练习乐器：${getMInstrument(instrumentId).short}`);
+    const instrumentKey = instrumentId === preferences.instrumentId ? preferences.instrumentKey : undefined;
+    patchPrefs({ instrumentId, timbreId: getMInstrument(instrumentId, instrumentKey).timbreId });
+    notify(`已切换练习乐器：${getMInstrument(instrumentId, instrumentKey).short}`);
   };
 
   const handlePaperTap = () => {
@@ -598,13 +638,10 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
     }
   };
 
-  const handleRecording = () => {
-    if (recorder.seconds !== undefined) {
-      recorder.stop();
-      return;
-    }
-    if (mode === 'assess') microphone.stop();
-    void recorder.start();
+  const openCalibration = () => {
+    if (statusRef.current !== 'idle' || countingRef.current) stopPlayback();
+    if (microphone.state === 'listening' || microphone.state === 'opening') microphone.stop();
+    setSheet('calibration');
   };
 
   const handleBack = () => {
@@ -620,15 +657,28 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
     else notify('复制失败，请检查浏览器剪贴板权限');
   };
   const handleCopyLink = async () => {
-    if (await copyText(shareUrl)) notify('分享链接已复制');
-    else notify('复制失败，请检查浏览器剪贴板权限');
+    const attempt = beginProductTask('share', 'link');
+    if (await copyText(shareUrl)) {
+      finishProductTask(attempt, 'success');
+      notify('分享链接已复制');
+    } else {
+      finishProductTask(attempt, 'failure', { reason: 'generation' });
+      notify('复制失败，请检查浏览器剪贴板权限');
+    }
   };
   const handleNativeShare = async () => {
     if (!entry || typeof navigator.share !== 'function') return;
+    const attempt = beginProductTask('share', 'link');
     try {
       await navigator.share({ title: `${entry.title} · 哈哈简谱 M 站`, text: `1=${entry.score?.metadata.key ?? ''} · 打开即可看谱跟练`, url: shareUrl });
+      finishProductTask(attempt, 'success');
     } catch (reason) {
-      if (!(reason instanceof DOMException && reason.name === 'AbortError')) notify('系统分享未完成，可改用复制链接');
+      if (reason instanceof DOMException && reason.name === 'AbortError') {
+        finishProductTask(attempt, 'cancel');
+        return;
+      }
+      finishProductTask(attempt, 'failure', { reason: 'generation' });
+      notify('系统分享未完成，可改用复制链接');
     }
   };
 
@@ -657,12 +707,10 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
     );
   }
 
-  const isFavorite = preferences.favoriteIds.includes(entry.id);
   const isPlaying = status === 'playing';
   const isCounting = isCountingIn;
   const isReadMode = mode === 'read';
   const isActive = isPlaying || isCounting || (isReadMode && pureScrollActive);
-  const isRecording = recorder.seconds !== undefined;
   const playbackLabel = isActive ? (isReadMode ? '暂停滚谱' : '暂停播放') : isReadMode
     ? '开始滚谱'
     : status === 'paused' ? '继续播放' : '开始播放';
@@ -686,8 +734,6 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
   const speed = isReadMode ? pureScrollSpeed : prefs.speed;
   const speedChoices: readonly number[] = isReadMode ? M_SCROLL_SPEEDS : M_SPEED_OPTIONS;
   const speeds = speedChoices.includes(speed) ? speedChoices : [...speedChoices, speed];
-  const targetKeys: readonly string[] = M_TRANSPOSE_KEYS;
-  const keys = targetKeys.includes(effectiveKey) ? targetKeys : [effectiveKey, ...targetKeys];
   const accuracy = assessScore.total > 0 ? Math.round((assessScore.hits / assessScore.total) * 100) : null;
   const assessStatus = !assessPitch.active
     ? (microphone.state === 'listening' ? '等待声音…' : '开启麦克风后开始收音')
@@ -708,22 +754,17 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
           <span className="m-score-top-title">{entry.title}</span>
         </div>
         <div className="m-top-actions">
-          <IconButton
-            icon={isFavorite ? 'favorite' : 'favorite_border'}
-            label={isFavorite ? '取消收藏' : '收藏'}
-            filled={isFavorite}
-            active={isFavorite}
-            aria-pressed={isFavorite}
-            tone={isFavorite ? 'danger' : 'muted'}
-            onClick={() => { toggleFavorite(entry.id); notify(isFavorite ? `已取消收藏《${entry.title}》` : `已收藏《${entry.title}》`); }}
-          />
           <IconButton icon="ios_share" label="分享曲谱" tone="muted" onClick={() => setSheet('share')} />
           <IconButton icon="more_horiz" label="更多曲谱操作" tone="muted" onClick={() => setSheet('more')} />
         </div>
       </TopBar>
 
       <div className={`m-score-body ${mode === 'practice' ? 'has-fingering' : ''}`}>
-        <div className="m-score-canvas-wrap" ref={scoreWrapRef}>
+        <div
+          className="m-score-canvas-wrap"
+          ref={scoreWrapRef}
+          style={{ '--m-score-edge-extra': `${scoreEdgeExtra}px` } as React.CSSProperties}
+        >
           <ScoreView
             score={displayScore}
             currentNoteIndex={currentIndex}
@@ -733,8 +774,11 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
             playbackStatus={status}
             followMode="smooth"
             showDefaultTimeCursor={false}
+            compactHeader={isMinimalHeader}
             loopSelection={!isReadMode && prefs.loopMode === 'segment' ? segmentRange : null}
             scrollToMeasure={scrollToMeasure}
+            layoutConfig={scoreLayoutConfig}
+            onLayoutChange={setScoreLayout}
             onNoteClick={handleNoteClick}
             onPlaybackMeasureChange={(number: number) => setCurrentMeasure(number)}
             onMeasureClick={(number: number) => { moveMeasure(number - currentMeasure); }}
@@ -807,13 +851,12 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
         </div>
         <div className="m-transport-row">
           <Button
-            variant={isRecording ? 'danger' : 'ghost'}
+            variant="ghost"
             className="m-transport-action"
-            onClick={handleRecording}
-            aria-label={isRecording ? '停止录音' : '开始录音'}
+            aria-haspopup="dialog"
+            onClick={openCalibration}
           >
-            <Icon name={isRecording ? 'stop_circle' : 'mic'} />
-            {recorder.seconds === undefined ? '录音' : recorder.seconds < 0 ? '取消' : formatRecordingDuration(recorder.seconds)}
+            <Icon name="graphic_eq" />音准测评
           </Button>
           <Button
             variant="primary"
@@ -827,43 +870,24 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
           <Button variant="ghost" className="m-transport-action" aria-haspopup="dialog" onClick={() => setSheet('score-settings')}>
             <Icon name="tune" />谱面设置
           </Button>
-          <Button variant="ghost" className="m-transport-action m-transport-score-list" aria-haspopup="dialog" onClick={() => setSheet('scores')}>
-            <Icon name="queue_music" />曲谱列表
-          </Button>
         </div>
         {instrumentProgress !== null && (
           <p className="m-loading-hint" role="status">正在准备{prefs.timbreId === 'natural-piano' ? '钢琴' : '演奏'}音色 {Math.round(instrumentProgress * 100)}%</p>
         )}
       </div>
 
-      <Sheet placement="center" open={sheet === 'scores'} onOpenChange={open => { if (!open) setSheet(null); }} title="曲谱列表">
-        <div className="m-sheet-action-list">
-          {getAllMScores(myScores).filter(item => item.score).map(item => (
-            <Button
-              key={item.id}
-              variant="ghost"
-              className="m-score-list-option"
-              aria-current={item.id === entry.id ? 'true' : undefined}
-              onClick={() => {
-                setSheet(null);
-                if (item.id !== entry.id) navigate(`/score/${item.id}?mode=${mode}`);
-              }}
-            >
-              <span className="m-sheet-action-copy"><strong>{item.title}</strong><small>{item.artist}</small></span>
-              <Icon name={item.id === entry.id ? 'check' : 'chevron_right'} />
-            </Button>
-          ))}
-        </div>
-      </Sheet>
-
-      <Sheet placement="center" open={sheet === 'recording'} onOpenChange={open => { if (!open) setSheet(null); }} title="本次录音">
-        {recording && (
-          <div className="m-recording-preview">
-            <audio controls src={recording.url} aria-label="试听本次录音" />
-            <a href={recording.url} download={recording.file.name}>下载录音</a>
-          </div>
-        )}
-      </Sheet>
+      {sheet === 'calibration' && (
+        <CalibrationSheet
+          open
+          tone={preferences.darkMode ? 'dark' : 'light'}
+          initialInstrumentId={prefs.instrumentId}
+          initialKey={prefs.instrumentId === preferences.instrumentId
+            ? preferences.instrumentKey
+            : getMDefaultInstrumentKey(prefs.instrumentId)}
+          onClose={() => setSheet(null)}
+          onSaved={handleCalibrationSaved}
+        />
+      )}
 
       <Sheet
         placement="center"
@@ -898,28 +922,15 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
               value={String(speed)}
               options={speeds.map(value => ({ value: String(value), label: `${value}×` }))}
               onChange={value => {
-                if (isReadMode) setPureScrollSpeed(Number(value));
-                else patchPrefs({ speed: Number(value) });
+                if (isReadMode) {
+                  setPureScrollSpeed(Number(value));
+                } else {
+                  trackProductFeature('tempo');
+                  patchPrefs({ speed: Number(value) });
+                }
               }}
               tone={selectTone}
             />
-          </div>
-          <div className="m-playback-field-wide">
-            <label className="m-ctrl-label" htmlFor="m-playback-key">
-              <span>移调</span><strong>原调 1={effectiveKeyLabel(baseScore.metadata.key)}</strong>
-            </label>
-            <Select
-              id="m-playback-key"
-              value={effectiveKey}
-              options={keys.map(value => ({ value, label: `1=${value}` }))}
-              onChange={handleTargetKey}
-              tone={selectTone}
-            />
-            <div className="m-transpose-actions">
-              <Button variant="secondary" size="sm" onClick={() => setTranspose(prefs.transpose - 1)}>降半音</Button>
-              <Button variant="secondary" size="sm" onClick={() => setTranspose(0)}>原调</Button>
-              <Button variant="secondary" size="sm" onClick={() => setTranspose(prefs.transpose + 1)}>升半音</Button>
-            </div>
           </div>
           {!isReadMode && (
             <div>
@@ -937,7 +948,14 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
             <div>
               <span className="m-ctrl-label">节拍器伴奏</span>
               <div className="m-playback-switch">
-                <Switch checked={prefs.metronome} label="节拍器伴奏" onChange={value => patchPrefs({ metronome: value })} />
+                <Switch
+                  checked={prefs.metronome}
+                  label="节拍器伴奏"
+                  onChange={value => {
+                    if (value) trackProductFeature('metronome');
+                    patchPrefs({ metronome: value });
+                  }}
+                />
               </div>
             </div>
           )}
@@ -998,34 +1016,190 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
       <Sheet
         placement="center"
         open={sheet === 'score-settings'}
-        onOpenChange={open => { if (!open) setSheet(null); }}
+        onOpenChange={open => {
+          if (!open) {
+            setSheet(null);
+            setAdvancedOpen(false);
+          }
+        }}
         title="谱面设置"
       >
-        <section className="m-ctrl-section">
-          <label className="m-ctrl-label" htmlFor="m-score-font-size">
-            <span>简谱字号</span>
-            <strong>{prefs.fontSize}px</strong>
-          </label>
-          <input
-            id="m-score-font-size"
-            className="m-range"
-            type="range"
-            min={18}
-            max={28}
-            step={1}
-            value={prefs.fontSize}
-            onChange={event => patchPrefs({ fontSize: Number(event.currentTarget.value) })}
-          />
-        </section>
+        <RangeControl
+          id="m-score-font-size"
+          label="简谱字号"
+          value={prefs.fontSize}
+          min={M_FONT_SIZE_RANGE.min}
+          max={M_FONT_SIZE_RANGE.max}
+          step={1}
+          displayValue={`${prefs.fontSize}px`}
+          onChange={fontSize => patchPrefs({ fontSize })}
+        />
         <div className="m-setting-group">
           <div className="m-setting-row">
-            <span>显示歌词</span>
-            <Switch checked={prefs.showLyrics} label="显示歌词" onChange={value => patchPrefs({ showLyrics: value })} />
+            <span>每行铺满整行</span>
+            <Switch
+              checked={prefs.fillLines}
+              label="每行铺满整行"
+              onChange={fillLines => patchPrefs({ fillLines })}
+            />
           </div>
           <div className="m-setting-row">
-            <span>深色护眼谱面</span>
-            <Switch checked={preferences.darkMode} label="深色护眼谱面" onChange={value => updatePreferences({ darkMode: value })} />
+            <span>显示歌词</span>
+            <Switch
+              checked={prefs.showLyrics}
+              label="显示歌词"
+              onChange={value => {
+                trackProductFeature('lyrics');
+                patchPrefs({ showLyrics: value });
+              }}
+            />
           </div>
+          <div className="m-setting-row">
+            <span>深色模式</span>
+            <Switch checked={preferences.darkMode} label="深色模式" onChange={value => updatePreferences({ darkMode: value })} />
+          </div>
+        </div>
+        <Button
+          variant="ghost"
+          className="m-advanced-toggle"
+          aria-expanded={advancedOpen}
+          aria-controls="m-score-advanced-settings"
+          onClick={() => setAdvancedOpen(open => !open)}
+        >
+          {advancedOpen ? '折叠高级配置' : '高级设置'}
+        </Button>
+        <div id="m-score-advanced-settings" className="m-advanced-panel" hidden={!advancedOpen}>
+          <section className="m-ctrl-section">
+            <label className="m-ctrl-label">
+              <span>行距预设</span>
+              <strong>{prefs.lineGapPercent}%</strong>
+            </label>
+            <SegmentedControl
+              label="行距预设"
+              value={M_LINE_GAP_PRESETS.find(preset => preset.value === prefs.lineGapPercent)?.id ?? ''}
+              options={M_LINE_GAP_PRESETS.map(preset => ({ id: preset.id, label: preset.label }))}
+              onChange={id => {
+                const preset = M_LINE_GAP_PRESETS.find(item => item.id === id);
+                if (preset) patchPrefs({ lineGapPercent: preset.value });
+              }}
+            />
+          </section>
+          <RangeControl
+            id="m-score-line-gap"
+            label="行距（歌词与下一行）"
+            value={prefs.lineGapPercent}
+            min={M_LINE_GAP_PERCENT_RANGE.min}
+            max={M_LINE_GAP_PERCENT_RANGE.max}
+            step={5}
+            displayValue={`${prefs.lineGapPercent}%`}
+            onChange={lineGapPercent => patchPrefs({ lineGapPercent })}
+          />
+          <RangeControl
+            id="m-score-page-margin"
+            label="左右页边距"
+            value={prefs.pageMargin}
+            min={M_PAGE_MARGIN_RANGE.min}
+            max={M_PAGE_MARGIN_RANGE.max}
+            step={1}
+            displayValue={`${prefs.pageMargin + scoreEdgeExtra}px`}
+            onChange={pageMargin => patchPrefs({ pageMargin })}
+          />
+          <section className="m-ctrl-section">
+            <label className="m-ctrl-label">
+              <span>谱头显示</span>
+              <strong>{M_HEADER_MODE_OPTIONS.find(option => option.id === prefs.headerMode)?.label}</strong>
+            </label>
+            <SegmentedControl
+              label="谱头显示"
+              value={prefs.headerMode}
+              options={M_HEADER_MODE_OPTIONS}
+              onChange={headerMode => patchPrefs({ headerMode })}
+            />
+          </section>
+          <section className="m-ctrl-section">
+            <label className="m-ctrl-label">
+              <span>每行小节数</span>
+              <strong>{prefs.measuresPerLine === 0 ? '自动' : `${prefs.measuresPerLine} 小节`}</strong>
+            </label>
+            <SegmentedControl
+              label="每行小节数"
+              value={String(prefs.measuresPerLine)}
+              options={M_MEASURE_LINE_CHOICES}
+              onChange={value => patchPrefs({ measuresPerLine: Number(value) })}
+            />
+          </section>
+          <RangeControl
+            id="m-score-note-spacing"
+            label="音符间距"
+            value={prefs.noteSpacingPercent}
+            min={M_NOTE_SPACING_PERCENT_RANGE.min}
+            max={M_NOTE_SPACING_PERCENT_RANGE.max}
+            step={5}
+            displayValue={`${prefs.noteSpacingPercent}%`}
+            hint="关闭「每行铺满整行」时横向松紧变化更明显"
+            onChange={noteSpacingPercent => patchPrefs({ noteSpacingPercent })}
+          />
+          <RangeControl
+            id="m-score-measure-padding"
+            label="小节内左右留白"
+            value={prefs.measurePaddingPx}
+            min={M_MEASURE_PADDING_PX_RANGE.min}
+            max={M_MEASURE_PADDING_PX_RANGE.max}
+            step={1}
+            displayValue={`${prefs.measurePaddingPx}px`}
+            onChange={measurePaddingPx => patchPrefs({ measurePaddingPx })}
+          />
+          <RangeControl
+            id="m-score-lyrics-font-size"
+            label="歌词字号"
+            value={prefs.lyricsFontSizePercent}
+            min={M_LYRICS_FONT_SIZE_PERCENT_RANGE.min}
+            max={M_LYRICS_FONT_SIZE_PERCENT_RANGE.max}
+            step={5}
+            displayValue={`${prefs.lyricsFontSizePercent}%`}
+            hint="相对音符字号"
+            onChange={lyricsFontSizePercent => patchPrefs({ lyricsFontSizePercent })}
+          />
+          <RangeControl
+            id="m-score-lyric-offset"
+            label="歌词与音符距离"
+            value={prefs.lyricOffsetPercent}
+            min={M_LYRIC_OFFSET_PERCENT_RANGE.min}
+            max={M_LYRIC_OFFSET_PERCENT_RANGE.max}
+            step={5}
+            displayValue={`${prefs.lyricOffsetPercent}%`}
+            onChange={lyricOffsetPercent => patchPrefs({ lyricOffsetPercent })}
+          />
+          <RangeControl
+            id="m-score-lyric-row-gap"
+            label="多行歌词行距"
+            value={prefs.lyricRowGapPercent}
+            min={M_LYRIC_ROW_GAP_PERCENT_RANGE.min}
+            max={M_LYRIC_ROW_GAP_PERCENT_RANGE.max}
+            step={10}
+            displayValue={`${prefs.lyricRowGapPercent}%`}
+            onChange={lyricRowGapPercent => patchPrefs({ lyricRowGapPercent })}
+          />
+          <RangeControl
+            id="m-score-header-gap"
+            label="顶部谱头留白"
+            value={prefs.headerGapPercent}
+            min={M_HEADER_GAP_PERCENT_RANGE.min}
+            max={M_HEADER_GAP_PERCENT_RANGE.max}
+            step={10}
+            displayValue={`${prefs.headerGapPercent}%`}
+            onChange={headerGapPercent => patchPrefs({ headerGapPercent })}
+          />
+          <RangeControl
+            id="m-score-repeat-padding"
+            label="反复记号留白"
+            value={prefs.repeatPaddingPercent}
+            min={M_REPEAT_PADDING_PERCENT_RANGE.min}
+            max={M_REPEAT_PADDING_PERCENT_RANGE.max}
+            step={10}
+            displayValue={`${prefs.repeatPaddingPercent}%`}
+            onChange={repeatPaddingPercent => patchPrefs({ repeatPaddingPercent })}
+          />
         </div>
       </Sheet>
 
@@ -1050,13 +1224,6 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
               <small>复制到剪贴板</small>
             </span>
           </Button>
-          {recording && (
-            <Button variant="ghost" className="m-sheet-action-row" onClick={() => setSheet('recording')}>
-              <span className="m-sheet-action-icon"><Icon name="mic" /></span>
-              <span className="m-sheet-action-copy"><strong>本次录音</strong><small>试听或下载</small></span>
-              <Icon name="chevron_right" />
-            </Button>
-          )}
         </div>
       </Sheet>
 

@@ -33,6 +33,16 @@ export interface LayoutTuning {
     readonly minAvailableWidthRatio: number;
     /** 反复记号占用的额外边距。 */
     readonly repeatPaddingRatio: number;
+    /** 音符间基础间距相对于音符边界宽度的倍数。 */
+    readonly noteSpacingFactor: number;
+    /** 音符间额外保留的安全间隙，按基准字号比例。 */
+    readonly noteSafetySpacingRatio: number;
+    /** 音符间最小间距，按基准字号比例。 */
+    readonly minNoteSpacingRatio: number;
+    /** 歌词与相邻符位之间的最小横向间隙，×18。 */
+    readonly lyricGapRatio: number;
+    /** 每行是否拉伸到可用宽度，使行尾与行首对齐；默认保持自然留白。 */
+    readonly fillLines: boolean;
   };
   /** 小节对齐在自然排版基础上的列参数。 */
   readonly aligned: {
@@ -125,6 +135,11 @@ export const LAYOUT_TUNING: LayoutTuning = {
     beatSpacingRatio: 1.8,
     minAvailableWidthRatio: 2,
     repeatPaddingRatio: 1,
+    noteSpacingFactor: 1.5,
+    noteSafetySpacingRatio: 0.1,
+    minNoteSpacingRatio: 0.5,
+    lyricGapRatio: 0.4,
+    fillLines: false,
   },
   aligned: {
     minAvailableWidthRatio: 2,
@@ -185,3 +200,37 @@ export const LAYOUT_TUNING: LayoutTuning = {
     },
   },
 };
+
+/**
+ * 移动端等窄屏谱面使用的紧凑预设：
+ * 上下行间距减半，音符左右与小节内边距收紧，其余模式沿用默认值。
+ */
+export const COMPACT_LAYOUT_TUNING: LayoutTuning = {
+  ...LAYOUT_TUNING,
+  shared: {
+    ...LAYOUT_TUNING.shared,
+    marginLeft: 10,
+    lyricOffsetRatio: 0.715,
+  },
+  natural: {
+    ...LAYOUT_TUNING.natural,
+    lineGapRatio: 1.04,
+    minLineGap: 19.5,
+    lyricClearanceRatio: 0.325,
+    measurePaddingRatio: 3 / 18,
+    beatSpacingRatio: 0.8,
+    repeatPaddingRatio: 0.7,
+    noteSpacingFactor: 1.05,
+    noteSafetySpacingRatio: 0.03,
+    minNoteSpacingRatio: 0.22,
+    lyricGapRatio: 0.1,
+    fillLines: true,
+  },
+};
+
+export const LAYOUT_PRESETS = {
+  default: LAYOUT_TUNING,
+  compact: COMPACT_LAYOUT_TUNING,
+} as const;
+
+export type LayoutPresetName = keyof typeof LAYOUT_PRESETS;

@@ -10,6 +10,12 @@ import { APP_VERSION } from '../config';
 import { withBrowserLock } from './browserLock';
 import { loadPracticeSessions, practiceSessionDateKey } from './practiceSessions';
 import { detectAnalyticsDevice, type AnalyticsDevice } from './analyticsDevice';
+import {
+  clearClientGeoCache,
+  geoEventFields,
+  getCachedClientGeo,
+  resolveClientGeo,
+} from './clientGeo';
 
 const SITE_URL = import.meta.env.VITE_SUPABASE_URL?.trim();
 const PUBLIC_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
@@ -23,7 +29,7 @@ const FIRST_SOURCE = PREFIX + 'first-source';
 const PRACTICE_DAY = PREFIX + 'practice-day';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-type Entry = 'home' | 'editor' | 'score' | 'content';
+type Entry = 'home' | 'editor' | 'score' | 'content' | 'm';
 type Source = 'search' | 'share' | 'external' | 'direct';
 type TaskKind = 'play' | 'save' | 'recognition' | 'export' | 'share';
 type Failure = 'invalid_score' | 'audio' | 'storage' | 'duplicate' | 'invalid_image' | 'model' | 'timeout' | 'processing' | 'generation';
@@ -54,6 +60,9 @@ interface AnalyticsEvent {
   readonly format?: ExportFormat | ShareFormat;
   readonly feature?: ProductFeature;
   readonly minutes?: PracticeMinutes;
+  readonly country_code?: string;
+  readonly region?: string;
+  readonly city?: string;
 }
 
 interface Visit {
@@ -80,6 +89,12 @@ let hasVisited = false;
 let timer: number | undefined;
 let inFlight: AbortController | undefined;
 const featuredInVisit = new Set<string>();
+let practiceSecondsSource: ((now: number) => number) | undefined;
+
+/** 注册额外的当日练习秒数来源（例如 M 站本地练习记录），并入产品每日练习摘要。 */
+export function setProductPracticeSummarySource(source: ((now: number) => number) | undefined): void {
+  practiceSecondsSource = source;
+}
 
 function getValue(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -140,8 +155,10 @@ function currentPracticeSummary(now = Date.now()): { readonly day: string; reado
   try {
     const day = practiceSessionDateKey({ at: now });
     const sessions = loadPracticeSessions().sessions.filter(session => practiceSessionDateKey(session) === day);
-    if (!sessions.length) return null;
-    const totalSeconds = sessions.reduce((sum, session) => sum + (session.durationSec ?? 0), 0);
+    const mainSeconds = sessions.reduce((sum, session) => sum + (session.durationSec ?? 0), 0);
+    const extraSeconds = practiceSecondsSource?.(now) ?? 0;
+    const totalSeconds = mainSeconds + (Number.isFinite(extraSeconds) && extraSeconds > 0 ? extraSeconds : 0);
+    if (!sessions.length && totalSeconds <= 0) return null;
     return { day, minutes: practiceMinutesBucket(totalSeconds) };
   } catch {
     return null;
@@ -186,6 +203,13 @@ function readQueue(): AnalyticsEvent[] {
 }
 
 export function classifyProductEntry(path: string): Entry | null {
+  if (path === '/m' || path.startsWith('/m/')) {
+    const mPath = path.replace(/\/+$/, '') || '/m';
+    if (mPath === '/m') return 'm';
+    if (mPath === '/m/score' || mPath.startsWith('/m/score/')) return 'score';
+    if (mPath === '/m/editor' || mPath.startsWith('/m/editor/')) return 'editor';
+    return 'm';
+  }
   if (path === '/') return 'home';
   if (path === '/score' || path === '/edit') return 'editor';
   if (path.startsWith('/score/') || path.startsWith('/edit/')) return 'score';
@@ -211,12 +235,48 @@ export function setProductAnalyticsRoute(path: string): void {
   syncProductPracticeSummary();
 }
 
-function queueEvent(owner: string, event: Omit<AnalyticsEvent, 'id'>): void {
+function queueEvent(
+  owner: string,
+  event: Omit<AnalyticsEvent, 'id'> & { readonly id?: string },
+): string {
+  const id = event.id ?? crypto.randomUUID();
   void withBrowserLock('product-analytics-data', async () => {
     if (consent() !== owner) return;
-    const rows = [...readQueue(), { ...event, id: crypto.randomUUID() }].slice(-PRODUCT_ANALYTICS_QUEUE_LIMIT);
+    const rows = [...readQueue(), { ...event, id }].slice(-PRODUCT_ANALYTICS_QUEUE_LIMIT);
     localStorage.setItem(QUEUE, JSON.stringify(rows));
   }).then(scheduleFlush).catch(() => undefined);
+  return id;
+}
+
+function attachQueuedVisitGeo(owner: string, eventId: string): void {
+  void resolveClientGeo().then((geo) => {
+    if (!geo || consent() !== owner) return;
+    const fields = geoEventFields(geo);
+    if (!fields.country_code) return;
+    void withBrowserLock('product-analytics-data', async () => {
+      if (consent() !== owner) return;
+      const rows = readQueue();
+      let changed = false;
+      const next = rows.map((row) => {
+        if (row.id !== eventId || row.kind !== 'visit' || row.country_code) return row;
+        changed = true;
+        return { ...row, ...fields };
+      });
+      if (!changed) return;
+      localStorage.setItem(QUEUE, JSON.stringify(next));
+    }).then(scheduleFlush).catch(() => undefined);
+  });
+}
+
+function queueVisitEvent(owner: string, event: Omit<AnalyticsEvent, 'id' | 'country_code' | 'region' | 'city'>): void {
+  const cachedGeo = getCachedClientGeo();
+  const eventId = crypto.randomUUID();
+  queueEvent(owner, {
+    ...event,
+    ...geoEventFields(cachedGeo),
+    id: eventId,
+  });
+  if (!cachedGeo) attachQueuedVisitGeo(owner, eventId);
 }
 
 function readStoredVisit(owner: string): Visit | null {
@@ -242,7 +302,7 @@ function observeVisit(inlineTool = false): Visit | null {
   if (!visit || visit.owner !== owner || at - visit.lastAt >= PRODUCT_ANALYTICS_VISIT_TIMEOUT_MS) {
     const visitSource = hasVisited ? 'direct' : classifyProductSource(document.referrer, location.origin);
     visit = { owner, id: crypto.randomUUID(), lastAt: at, tool: false };
-    queueEvent(owner, {
+    queueVisitEvent(owner, {
       kind: 'visit', visit: visit.id, at, entry: route,
       source: visitSource,
       first_source: getOrCreateFirstSource(owner, visitSource),
@@ -264,7 +324,8 @@ function observeVisit(inlineTool = false): Visit | null {
 
 export function beginProductTask(kind: TaskKind, format?: ExportFormat | ShareFormat): ProductAttempt | undefined {
   if (route !== 'editor' && route !== 'score'
-    && !(route === 'content' && (kind === 'play' || kind === 'share'))) return undefined;
+    && !(route === 'content' && (kind === 'play' || kind === 'share'))
+    && !(route === 'm' && kind === 'recognition')) return undefined;
   const visit = observeVisit(true);
   if (!visit) return undefined;
   syncProductPracticeSummary();
@@ -392,6 +453,7 @@ export function listenForProductAnalytics(): () => void {
     if (event.key !== null && event.key !== CONSENT) return;
     inFlight?.abort();
     activeVisit = null;
+    clearClientGeoCache();
     clearStoredVisit();
     removeValue(FIRST_SOURCE);
     removeValue(PRACTICE_DAY);

@@ -10,7 +10,6 @@ import {
 
 const communityId = '12345678-1234-1234-1234-1234567890ab';
 const libraryId = 'l_mxpsrp0s4c7f';
-const bambooId = 'l_mxpsrp0r9hl2';
 
 describe('曲谱直达路由', () => {
   it('生成统一使用 /score 的稳定地址', () => {
@@ -25,8 +24,8 @@ describe('曲谱直达路由', () => {
     expect(parseScoreRoute('/score')).toEqual({ kind: 'new' });
     expect(parseScoreRoute('/score/')).toEqual({ kind: 'new' });
     expect(parseScoreRoute('/score/m_00lq9z5k4f2a')).toEqual({ kind: 'local', id: 'm_00lq9z5k4f2a' });
-    expect(parseScoreRoute(`/score/library/bamboo/${bambooId}`)).toEqual({
-      kind: 'library', categoryId: 'bamboo', scoreId: bambooId,
+    expect(parseScoreRoute(`/score/library/examples/${libraryId}`)).toEqual({
+      kind: 'library', categoryId: 'examples', scoreId: libraryId,
     });
     expect(parseScoreRoute('/score/community/c_00lq9z5k0001')).toEqual({ kind: 'community', id: 'c_00lq9z5k0001' });
     expect(parseScoreRoute(`/score/community/${communityId}`)).toEqual({ kind: 'community', id: communityId });

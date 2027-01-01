@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { BUILTIN_SCORES, getAllMScores } from '../catalog';
 import { getMInstrument, M_CATEGORIES } from '../config';
@@ -12,13 +12,13 @@ export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const preferences = useMStore(state => state.preferences);
   const myScores = useMStore(state => state.myScores);
-  const toggleFavorite = useMStore(state => state.toggleFavorite);
   const updatePreferences = useMStore(state => state.updatePreferences);
-  const notify = useMStore(state => state.notify);
   const [filters, setFilters] = useSearchParams();
   const scrollRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const isComposingRef = useRef(false);
   const query = filters.get('q') ?? '';
+  const [searchDraft, setSearchDraft] = useState(query);
   const category = M_CATEGORIES.find(item => item === filters.get('category')) ?? '全部';
   const normalizedQuery = query.trim().toLowerCase();
   const isBrowsingAll = !normalizedQuery && category === '全部';
@@ -26,6 +26,10 @@ export const HomePage: React.FC = () => {
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [normalizedQuery, category]);
+
+  useEffect(() => {
+    if (!isComposingRef.current) setSearchDraft(query);
+  }, [query]);
 
   const updateFilter = (key: 'q' | 'category', value: string) => {
     setFilters(previous => {
@@ -36,7 +40,26 @@ export const HomePage: React.FC = () => {
     }, { replace: true });
   };
 
+  const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = event.currentTarget.value;
+    setSearchDraft(value);
+    if (isComposingRef.current) return;
+    updateFilter('q', value);
+  };
+
+  const handleCompositionStart = () => {
+    isComposingRef.current = true;
+  };
+
+  const handleCompositionEnd = (event: React.CompositionEvent<HTMLInputElement>) => {
+    isComposingRef.current = false;
+    const value = event.currentTarget.value;
+    setSearchDraft(value);
+    updateFilter('q', value);
+  };
+
   const clearSearch = () => {
+    setSearchDraft('');
     updateFilter('q', '');
     searchRef.current?.focus();
   };
@@ -48,7 +71,11 @@ export const HomePage: React.FC = () => {
   const resumeProgress = resumeScore ? preferences.progress[resumeScore.id] : undefined;
   const resumePrefs = resumeScore && resumeScore.score
     ? resolveScorePrefs(preferences, resumeScore.id, resumeScore.score.measures.length) : null;
-  const resumeInstrument = getMInstrument(resumePrefs?.instrumentId ?? preferences.instrumentId);
+  const resumeInstrumentId = resumePrefs?.instrumentId ?? preferences.instrumentId;
+  const resumeInstrument = getMInstrument(
+    resumeInstrumentId,
+    resumeInstrumentId === preferences.instrumentId ? preferences.instrumentKey : undefined,
+  );
   const wasOpened = Boolean(resumeScore && preferences.recentIds.includes(resumeScore.id));
   const practiceLabel = resumeProgress ? '继续上次练习' : wasOpened ? '最近打开' : '推荐练习';
   const filtered = allScores.filter(score => {
@@ -59,13 +86,6 @@ export const HomePage: React.FC = () => {
       || score.instruments.some(instrument => instrument.toLowerCase().includes(normalizedQuery));
     return categoryOk && searchOk;
   });
-
-  const handleFavorite = (scoreId: string) => {
-    const score = allScores.find(item => item.id === scoreId);
-    const wasFavorite = preferences.favoriteIds.includes(scoreId);
-    toggleFavorite(scoreId);
-    notify(wasFavorite ? `已取消收藏《${score?.title ?? ''}》` : `已收藏《${score?.title ?? ''}》`);
-  };
 
   return (
     <div className="m-page m-page--home">
@@ -87,8 +107,10 @@ export const HomePage: React.FC = () => {
           <Input
             ref={searchRef}
             type="search"
-            value={query}
-            onChange={event => updateFilter('q', event.currentTarget.value)}
+            value={searchDraft}
+            onChange={handleSearchChange}
+            onCompositionStart={handleCompositionStart}
+            onCompositionEnd={handleCompositionEnd}
             placeholder="搜索曲名、歌手或乐器"
             aria-label="搜索曲谱"
             enterKeyHint="search"
@@ -147,12 +169,7 @@ export const HomePage: React.FC = () => {
           {filtered.length > 0 ? (
             <div className="m-score-list">
               {filtered.map(score => (
-                <ScoreRow
-                  key={score.id}
-                  score={score}
-                  favorite={preferences.favoriteIds.includes(score.id)}
-                  onToggleFavorite={handleFavorite}
-                />
+                <ScoreRow key={score.id} score={score} />
               ))}
             </div>
           ) : (

@@ -1,12 +1,11 @@
 import CommunityEmptyState from './CommunityEmptyState';
-import { AnimatePresence } from 'motion/react';
 import { Button } from '../ui/shadcn';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  communityText as copy, formatCommunityAccountLabel, formatCommunityDay, formatCommunitySharerName,
+  communityText as copy, formatCommunityDay, formatCommunitySharerName,
 } from '../../communityScoresConfig';
 import {
-  communityConfigured, communityTitleKey, getCommunityAccountProfileIfSignedIn, listCommunityScores,
+  communityConfigured, communityTitleKey, listCommunityScores,
   searchCommunityTags, type CommunityScoreSummary,
 } from '../../services/communityScores';
 import {
@@ -16,10 +15,9 @@ import {
   getCommunityScorePracticeSummaries,
   type CommunityScorePracticeSummary,
 } from '../../services/communityScorePractice';
+import { subscribeCommunityScoresChanged } from '../../services/communityEvents';
 import ButtonTip from '../ui/ButtonTip';
 import Tooltip from '../ui/Tooltip';
-import CommunityAccountDialog from './CommunityAccountDialog';
-import CommunityAccountButtonContent from './CommunityAccountButtonContent';
 import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from './CommunityScoreSkeleton';
 import CommunityTagList from './CommunityTagList';
 import CommunityTagFilter from './CommunityTagFilter';
@@ -28,12 +26,11 @@ import CommunityScorePracticeAvatars from './CommunityScorePracticeAvatars';
 
 interface CommunityScoreListProps {
   readonly onOpen: (id: string) => void;
-  readonly onPracticeSharingChanged?: () => void;
   readonly onTotalCountChange?: (total: number | undefined) => void;
 }
 
 const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
-  onOpen, onPracticeSharingChanged, onTotalCountChange,
+  onOpen, onTotalCountChange,
 }) => {
   const [entries, setEntries] = useState<readonly CommunityScoreSummary[]>([]);
   const [nextPage, setNextPage] = useState<CommunityScoreSummary>();
@@ -43,30 +40,10 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
   const [request, setRequest] = useState<{ cursor?: CommunityScoreSummary; tag?: string }>({});
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [showAccount, setShowAccount] = useState(false);
-  const [accountNickname, setAccountNickname] = useState('');
-  const [accountAvatarUrl, setAccountAvatarUrl] = useState<string | null>(null);
   const [totalCount, setTotalCount] = useState<number>();
   const [practiceSummaries, setPracticeSummaries] = useState<
     Readonly<Record<string, CommunityScorePracticeSummary>>
   >({});
-
-  useEffect(() => {
-    if (!communityConfigured) return;
-    let active = true;
-    void getCommunityAccountProfileIfSignedIn()
-      .then(profile => {
-        if (!active) return;
-        setAccountNickname(profile?.nickname ?? '');
-        setAccountAvatarUrl(profile?.avatar_url ?? null);
-      })
-      .catch(() => {
-        if (!active) return;
-        setAccountNickname('');
-        setAccountAvatarUrl(null);
-      });
-    return () => { active = false; };
-  }, [showAccount]);
 
   useEffect(() => {
     if (!communityConfigured) return;
@@ -128,11 +105,19 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
     return () => controller.abort();
   }, [entries]);
 
-  const handleRequest = (cursor?: CommunityScoreSummary, tag: string | undefined = activeTag) => {
+  const handleRequest = useCallback((cursor?: CommunityScoreSummary, tag: string | undefined = activeTag) => {
     setLoading(true);
     setFailed(false);
     setRequest({ cursor, tag });
-  };
+  }, [activeTag]);
+
+  useEffect(() => {
+    if (!communityConfigured) return;
+    return subscribeCommunityScoresChanged(() => {
+      setTagsVersion(previous => previous + 1);
+      handleRequest();
+    });
+  }, [handleRequest]);
 
   const handleSelectTag = (tag?: string) => {
     const next = typeof tag === 'string' && tag.trim() ? tag.trim() : undefined;
@@ -165,15 +150,6 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
           {totalCount !== undefined && totalCount > 0 && (
             <span className="pl-1 text-xs text-secondary">共 {totalCount} 首</span>
           )}
-          <ButtonTip
-            tipContent={formatCommunityAccountLabel(accountNickname)}
-            tone="light"
-            onClick={() => setShowAccount(true)}
-            size="sm"
-            className="ml-auto flex h-[26px] max-w-64 items-center"
-          >
-            <CommunityAccountButtonContent nickname={accountNickname} avatarUrl={accountAvatarUrl} />
-          </ButtonTip>
         </div>
         {filterTags.length > 0 && (
           <CommunityTagFilter tags={filterTags} activeTag={activeTag} onSelect={handleSelectTag} />
@@ -243,26 +219,6 @@ const CommunityScoreList: React.FC<CommunityScoreListProps> = ({
           </ButtonTip>
         )}
       </section>
-
-      <AnimatePresence>
-        {showAccount && (
-          <CommunityAccountDialog
-            onClose={() => {
-              setShowAccount(false);
-              onPracticeSharingChanged?.();
-            }}
-            onNicknameChanged={() => {
-              handleRequest();
-              onPracticeSharingChanged?.();
-            }}
-            onScoresChanged={() => {
-              handleRequest();
-              setTagsVersion(previous => previous + 1);
-            }}
-            onPracticeSharingChanged={onPracticeSharingChanged}
-          />
-        )}
-      </AnimatePresence>
     </div>
   );
 };

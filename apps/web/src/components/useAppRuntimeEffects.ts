@@ -6,23 +6,11 @@ import { useStore } from '../store/useStore';
 import { sweepTimbreCache } from '../services/timbreCache';
 import { reconcileStorageOnStartup } from '../services/myScores';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
-import { recordSiteUsageVisit, retryPendingSiteUsage } from '../services/communityUsageStats';
-import { retryPendingSiteAnalytics } from '../services/siteAnalytics';
+import { useSiteUsageStartup } from './useSiteUsageStartup';
 
 /** 应用启动副作用：站点统计、练习账号监听、本地数据同步与音色缓存清理。 */
 export function useAppRuntimeEffects(): void {
-  // 首次成功打开站点只记一次访客统计；离线时下次联网再试，不阻塞页面。
-  useEffect(() => {
-    void recordSiteUsageVisit();
-    retryPendingSiteUsage();
-    retryPendingSiteAnalytics();
-    const handleOnline = () => {
-      retryPendingSiteUsage();
-      retryPendingSiteAnalytics();
-    };
-    window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
-  }, []);
+  useSiteUsageStartup();
 
   useEffect(() => {
     const controller = new AbortController();

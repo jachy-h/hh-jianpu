@@ -61,6 +61,12 @@ export const communityText = {
   tagLabel: '标签（Tag）',
   tagHint: `最多 ${COMMUNITY_TAG_LIMIT} 个，每个不超过 ${COMMUNITY_TAG_LENGTH_LIMIT} 字，回车、空格或逗号添加`,
   tagPlaceholder: '如：流行',
+  tagInlinePlaceholder: '请输入标签',
+  tagInlineCreate: (tag: string) => `新增标签「${tag}」`,
+  tagInlineEmpty: '暂无已有标签，输入即可新增',
+  tagInlineLoading: '正在搜索标签…',
+  tagInlineInvalid: `标签最多 ${COMMUNITY_TAG_LIMIT} 个，每个 ${COMMUNITY_TAG_LENGTH_LIMIT} 个字符以内，不能包含控制字符。`,
+  tagInlineOptionsLabel: '已有标签',
   tagSuggestionsLabel: '推荐：',
   tagMatchesLabel: '已有标签：',
   tagSearching: '正在搜索…',
@@ -97,9 +103,18 @@ export const communityText = {
   invite: '邀请码',
   inviteHint: '6 位字母或数字，不区分大小写',
   login: '登录',
+  loginTip: '登录社区账号',
   register: '使用邀请码注册',
   createAccount: '注册并登录',
   communityAccount: '社区账号',
+  accountAuthTitle: '登录社区账号',
+  accountAuthDescription: '发布曲谱，并在不同设备间同步练习记录。',
+  accountPageTitle: '个人中心',
+  accountHeaderSubtitle: '管理社区分享与练习记录',
+  accountTabsLabel: '社区账号内容',
+  accountTabScores: '我的谱子',
+  accountTabPractice: '练习统计',
+  accountAuthModeLabel: '登录或注册',
   loadingAccount: '加载中',
   editNickname: '修改昵称',
   saveNickname: '保存昵称',
@@ -119,7 +134,13 @@ export const communityText = {
   usernameTaken: '用户名已被使用，请换一个。',
   signIn: '登录后即可发布曲谱。',
   sharedBy: '分享者',
-  switchAccount: '退出社区账号',
+  switchAccount: '登出',
+  accountSignOutConfirmTitle: '确认登出？',
+  accountSignOutConfirmNotice: '登出后，本机「我的谱子」与未同步的练习记录仍会保留。',
+  accountSignOutSectionTitle: '登录状态',
+  accountSignOutSectionNotice: '当前已登录社区账号，可随时切换或登出。',
+  accountSignOutConfirm: '确认登出',
+  accountSigningOut: '正在登出…',
   publish: '确认发布',
   publishing: '正在处理…',
   published: '已分享到社区。',
@@ -131,9 +152,28 @@ export const communityText = {
   viewCommunity: '查看社区分享',
   cancel: '取消',
   close: '关闭',
-  myScoresTitle: '我分享的曲谱',
+  myScoresTitle: '我的谱子',
+  myScoresManageHint: '汇总本机曲谱、社区分享与云同步状态。',
+  myScoresBetaLabel: 'BETA',
+  myScoresStatLocal: '本机谱子',
+  myScoresStatShared: '已分享',
+  myScoresStatCloudSynced: '已云同步',
+  myScoresStatPractice: '累计练习',
+  myScoresUnitScore: '首',
+  myScoresUnitTimes: '遍',
+  myScoresShareStatusActive: (count: number) => `已分享 ${count} 首社区曲谱`,
+  myScoresShareStatusEmpty: '暂未分享社区曲谱',
+  myScoresShareStatusHint: '已分享到社区的曲谱会公开显示在社区分享中。',
+  myScoresSyncStatusActive: (count: number) => `已云同步 ${count} 首曲谱`,
+  myScoresSyncStatusEmpty: '暂无云同步曲谱',
+  myScoresSyncStatusError: '社区分享状态读取失败',
+  myScoresSyncStatusHint: '来自社区并自动跟随云端更新的本地副本计为已云同步。',
   myScoresLoading: '加载中',
-  myScoresEmpty: '还没有分享过社区曲谱。',
+  myScoresCommunityLoading: '正在更新社区分享状态…',
+  myScoresEmpty: '还没有曲谱。',
+  myScoresEmptyHint: '在首页新建或导入曲谱后，会显示在这里。',
+  scoreMarkShared: '已分享',
+  scoreMarkCloudSynced: '已云同步',
   myScoresError: '暂时无法读取我分享的曲谱，请重试。',
   deleteScore: '删除',
   confirmDeleteScore: '确认删除',
@@ -149,7 +189,13 @@ export const communityText = {
   sharePracticeNotice: '参与统计后，本机历史中尚未归属的练习需确认后才会并入当前账号，已归属的练习随原账号保留。所有曲谱的练习按日公开汇总人数、遍数和时长，匹配到社区曲谱的练习还会公开练习者头像、昵称和最近一次练习时间。社区练习记录最多显示 5 个头像和昵称，曲谱卡片最多显示 3 个。当天至少有 1 个账号练习就展示汇总。上传内容不含曲谱源码、歌词或录音。同一条会话跨设备只计一次。关闭后会删除已公开的统计，重新参与会同步该账号的本机练习历史。',
   practiceMergeOnLogin: '参与社区统计时，本机尚未归属的练习需确认后才会并入当前账号。',
   personalPracticeTitle: '个人练习记录',
-  personalPracticeScopeNotice: '登录后自动同步个人练习日历与时长。首次同步会先确认本机尚未归属的历史；单曲累计遍数、趋势、评分、录音、曲谱和本地目录仍按本机管理，同一浏览器中的本地曲库继续共用。',
+  personalPracticeSynced: '已同步',
+  syncStatusTitle: '同步状态',
+  syncStatusSyncing: '同步中…',
+  syncStatusError: '同步失败',
+  syncStatusIdle: '未同步',
+  practiceScopeSummary: '同步范围说明',
+  personalPracticeScopeNotice: '登录后自动同步个人练习日历与时长。录音不会同步。',
   personalPracticeLoading: '加载中',
   personalPracticeSyncing: '正在同步个人练习记录…',
   personalPracticeSyncError: '个人练习记录同步失败，请检查网络后重试。',
@@ -182,8 +228,20 @@ export const communityText = {
   sharingError: '暂时无法更新社区统计设置，请重试。',
   sharingEnabledMessage: '已参与社区统计。',
   sharingDisabledMessage: '已退出社区统计，并删除已统计的数据。',
+  accountPracticeStatsTitle: '练习统计',
+  practiceSummaryAriaLabel: '练习统计摘要',
+  practiceTrendTitle: '近14天',
+  practiceTrendMetricLabel: '统计指标',
+  practiceTrendCount: '次数',
+  practiceTrendDuration: '时长',
+  practiceTrendToday: '今天',
+  practiceTrendTotalLabel: '合计',
+  practiceTrendEmpty: '近 14 天还没有练习记录',
+  practiceTrendAria: (metricLabel: string, total: string) => `近 14 天练习${metricLabel}合计：${total}`,
+  practiceCompareTitle: '本机与账号汇总对比',
   localSharePreviewTitle: '本机练习记录',
   accountSharePreviewTitle: '账号汇总',
+  accountShareDisabledNote: '当前未参与社区统计。',
   practiceCountLabel: '练习次数',
   practiceDurationLabel: '练习时长',
   activeDaysLabel: '活跃天数',
@@ -221,10 +279,10 @@ export function formatScoreTagsActionLabel(title: string, hasTags: boolean): str
   return `${hasTags ? communityText.editScoreTags : communityText.addScoreTags}：${title}`;
 }
 
-/** 社区账号入口与悬浮提示共用的标签：已登录显示「社区账号 · 昵称」。 */
+/** 账号入口的无障碍标签：已登录显示「社区账号 · 昵称」，未登录显示「登录」。 */
 export function formatCommunityAccountLabel(nickname?: string | null): string {
   const trimmed = typeof nickname === 'string' ? nickname.trim() : '';
-  return trimmed ? `${communityText.communityAccount} · ${trimmed}` : communityText.communityAccount;
+  return trimmed ? `${communityText.communityAccount} · ${trimmed}` : communityText.login;
 }
 
 export function formatPracticeDuration(seconds: number): string {
@@ -232,9 +290,19 @@ export function formatPracticeDuration(seconds: number): string {
   const hours = Math.floor(safe / 3600);
   const minutes = Math.floor((safe % 3600) / 60);
   const remainingSeconds = safe % 60;
-  if (hours > 0) return `${hours} 小时 ${minutes} 分钟`;
+  if (hours > 0) return `${hours} 小时${minutes > 0 ? ` ${minutes} 分钟` : ''}`;
   if (minutes > 0) return `${minutes} 分钟${remainingSeconds > 0 ? ` ${remainingSeconds} 秒` : ''}`;
   return `${remainingSeconds} 秒`;
+}
+
+export function formatPracticeCount(count: number): string {
+  const safe = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  return `${safe} 遍`;
+}
+
+export function formatPracticeActiveDays(days: number): string {
+  const safe = Number.isFinite(days) && days > 0 ? Math.floor(days) : 0;
+  return `${safe} 天`;
 }
 
 export function formatPracticeSharingStats(stats: {
@@ -242,11 +310,13 @@ export function formatPracticeSharingStats(stats: {
   readonly practice_duration_seconds: number;
   readonly active_days: number;
 }): string {
-  const count = Number.isFinite(stats.practice_count) && stats.practice_count > 0
-    ? Math.floor(stats.practice_count) : 0;
-  const activeDays = Number.isFinite(stats.active_days) && stats.active_days > 0
-    ? Math.floor(stats.active_days) : 0;
-  return `练习 ${count} 遍 · 时长 ${formatPracticeDuration(stats.practice_duration_seconds)} · 活跃 ${activeDays} 天`;
+  return `练习 ${formatPracticeCount(stats.practice_count)} · 时长 ${formatPracticeDuration(stats.practice_duration_seconds)} · 活跃 ${formatPracticeActiveDays(stats.active_days)}`;
+}
+
+/** 社区分享曲谱计数。 */
+export function formatCommunityScoreCount(count: number): string {
+  const safe = Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  return `${safe} 首`;
 }
 
 export function formatLastPracticed(value: string | null | undefined): string {

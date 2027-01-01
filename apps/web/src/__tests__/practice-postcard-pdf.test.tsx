@@ -137,7 +137,7 @@ describe('练习卡 PDF 导出', () => {
       expect(postcard.match(/type="checkbox"/g)).toHaveLength(2);
       expect(postcard).not.toContain('checked=""');
       expect(postcard).not.toContain('系统分享');
-      expect(postcard).toContain('下载原图');
+      expect(postcard).toContain('下载');
       expect(postcard).not.toContain('分享卡尺寸');
     } finally {
       vi.unstubAllGlobals();

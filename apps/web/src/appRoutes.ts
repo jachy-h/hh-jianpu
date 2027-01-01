@@ -5,13 +5,22 @@
  */
 export type WebModuleId = 'app' | 'labs' | 'm';
 
-/** 主应用模块路由（列表、播放/编辑、帮助、更新日志）。 */
+/** 主应用模块路由（列表、播放/编辑、帮助、更新日志、个人中心）。 */
 export const APP_MODULE_ROUTES: readonly string[] = [
   '/score',
   '/edit',
   '/help',
   '/changelog',
+  '/me',
 ];
+
+/** 私有页面：需要静态壳以便直接刷新，但不进入站点地图，并标记 noindex。 */
+export const APP_PRIVATE_ROUTES: readonly string[] = ['/me'];
+
+export function isPrivateAppRoute(pathname: string): boolean {
+  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  return APP_PRIVATE_ROUTES.includes(normalized);
+}
 
 /** 实验室模块路由。 */
 export const LAB_MODULE_ROUTES: readonly string[] = [

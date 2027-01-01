@@ -8,6 +8,15 @@ let storage: TestStorage;
 let request: ReturnType<typeof vi.fn>;
 let online: { onLine: boolean };
 
+const geoResponse = () => ({
+  ok: true,
+  json: async () => ({ country_code: 'CN', region: 'Guangdong', city: 'Shenzhen' }),
+});
+const isGeoUrl = (url: unknown) => String(url).includes('/functions/v1/analytics-geo');
+const rpcCalls = () => (request.mock.calls as [string, RequestInit][])
+  .filter(([url]) => !isGeoUrl(url));
+const rpcEvents = () => rpcCalls().flatMap(call => JSON.parse(String(call[1].body)).p_events as Record<string, unknown>[]);
+
 beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers();
@@ -15,7 +24,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_URL', 'https://stats.example.invalid');
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'test-key');
   storage = new TestStorage();
-  request = vi.fn(async () => ({ ok: true }));
+  request = vi.fn(async (url: unknown) => isGeoUrl(url) ? geoResponse() : { ok: true });
   online = { onLine: true };
   vi.stubGlobal('localStorage', storage);
   vi.stubGlobal('sessionStorage', new TestStorage());
@@ -49,8 +58,9 @@ describe('默认参与的产品统计', () => {
     stats.finishProductTask(attempt, 'success');
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(request).toHaveBeenCalledTimes(1);
-    const [url, options] = request.mock.calls[0] as unknown as [string, RequestInit];
+    const calls = rpcCalls();
+    expect(calls).toHaveLength(1);
+    const [url, options] = calls[0]!;
     expect(url).toContain('/record_product_analytics');
     expect(options.headers).toEqual({ apikey: 'test-key', 'Content-Type': 'application/json' });
     expect(options.body).not.toContain('sensitive-id');
@@ -58,6 +68,7 @@ describe('默认参与的产品统计', () => {
     expect(JSON.parse(String(options.body)).p_events).toEqual([
       expect.objectContaining({
         kind: 'visit', entry: 'score', source: 'search', first_source: 'search', version: expect.stringMatching(/^v\d+\.\d+\.\d+$/),
+        country_code: 'CN', region: 'Guangdong', city: 'Shenzhen',
       }),
       expect.objectContaining({ kind: 'tool' }),
       expect.objectContaining({ kind: 'play', phase: 'start' }),
@@ -74,7 +85,7 @@ describe('默认参与的产品统计', () => {
 
     expect(storage.getItem(prefix + 'revoke')).toBeNull();
     expect(storage.getItem(prefix + 'consent')).toMatch(/^[0-9a-f-]{36}$/);
-    expect(request).toHaveBeenCalledTimes(1);
+    expect(rpcCalls()).toHaveLength(1);
     expect(request).toHaveBeenCalledWith(expect.stringContaining('/record_product_analytics'), expect.any(Object));
     expect(request).not.toHaveBeenCalledWith(expect.stringContaining('/revoke_product_analytics'), expect.any(Object));
   });
@@ -86,13 +97,13 @@ describe('默认参与的产品统计', () => {
     stats.setProductAnalyticsRoute('/score');
     stats.finishProductTask(stats.beginProductTask('save'), 'success');
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(request).not.toHaveBeenCalled();
+    expect(rpcCalls()).toHaveLength(0);
     expect(storage.getItem(prefix + 'queue')).toContain('save');
 
     online.onLine = true;
     events.dispatchEvent(new Event('online'));
     await vi.advanceTimersByTimeAsync(0);
-    expect(request).toHaveBeenCalledTimes(1);
+    expect(rpcCalls()).toHaveLength(1);
     expect(request).toHaveBeenCalledWith(expect.stringContaining('/record_product_analytics'), expect.any(Object));
     expect(storage.getItem(prefix + 'queue')).not.toContain('save');
     stop();
@@ -104,11 +115,19 @@ describe('默认参与的产品统计', () => {
     expect(storage.getItem(prefix + 'consent')).toBeNull();
     expect(stats.beginProductTask('play')).toBeUndefined();
     stats.setProductAnalyticsRoute('/classroom/basics/');
-    request.mockResolvedValueOnce({ ok: false });
+    let failed = false;
+    request.mockImplementation(async (url: unknown) => {
+      if (isGeoUrl(url)) return geoResponse();
+      if (!failed) {
+        failed = true;
+        return { ok: false };
+      }
+      return { ok: true };
+    });
     await vi.advanceTimersByTimeAsync(120_000);
-    expect(request).toHaveBeenCalledTimes(2);
-    const [first, second] = request.mock.calls as unknown as [string, RequestInit][];
-    expect(first[1].body).toBe(second[1].body);
+    const calls = rpcCalls();
+    expect(calls).toHaveLength(2);
+    expect(calls[0]![1].body).toBe(calls[1]![1].body);
   });
 
   it('首次触达来源持久化：回访会话保留首访来源，并记录功能使用与分享任务', async () => {
@@ -131,8 +150,7 @@ describe('默认参与的产品统计', () => {
     const share = second.beginProductTask('share', 'card');
     second.finishProductTask(share, 'success');
     await vi.advanceTimersByTimeAsync(60_000);
-    const calls = request.mock.calls as unknown as [string, RequestInit][];
-    const events = calls.flatMap(call => JSON.parse(String(call[1].body)).p_events as Record<string, unknown>[]);
+    const events = rpcEvents();
     const visits = events.filter(event => event.kind === 'visit');
     expect(visits[0]).toMatchObject({ source: 'search', first_source: 'search' });
     expect(visits[1]).toMatchObject({ source: 'external', first_source: 'search' });
@@ -150,8 +168,7 @@ describe('默认参与的产品统计', () => {
     stats.setProductAnalyticsRoute('/score');
     stats.syncProductPracticeSummary(now);
     await vi.advanceTimersByTimeAsync(60_000);
-    const calls = request.mock.calls as unknown as [string, RequestInit][];
-    const events = calls.flatMap(call => JSON.parse(String(call[1].body)).p_events as Record<string, unknown>[]);
+    const events = rpcEvents();
     expect(events.filter(event => event.kind === 'practice')).toEqual([
       expect.objectContaining({ phase: 'seen', minutes: '5to15' }),
     ]);
@@ -162,6 +179,53 @@ describe('默认参与的产品统计', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  it('识别 M 站入口，接受 m 入口访问与工具页识谱任务', async () => {
+    const stats = await import('../services/productAnalytics');
+    expect(stats.classifyProductEntry('/m')).toBe('m');
+    expect(stats.classifyProductEntry('/m/')).toBe('m');
+    expect(stats.classifyProductEntry('/m/tools/ocr')).toBe('m');
+    expect(stats.classifyProductEntry('/m/score/m_001')).toBe('score');
+    expect(stats.classifyProductEntry('/m/editor')).toBe('editor');
+    expect(stats.classifyProductEntry('/m/editor/m_001')).toBe('editor');
+
+    stats.setProductAnalyticsRoute('/m');
+    const attempt = stats.beginProductTask('play');
+    expect(attempt).toBeUndefined();
+    stats.setProductAnalyticsRoute('/m/tools/ocr');
+    const recognition = stats.beginProductTask('recognition');
+    stats.finishProductTask(recognition, 'success', { cache: 'warm' });
+    stats.trackProductFeature('metronome');
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    const events = rpcEvents();
+    const visits = events.filter(event => event.kind === 'visit');
+    expect(visits[0]).toMatchObject({ entry: 'm', device: 'desktop' });
+    expect(events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'recognition', phase: 'start' }),
+      expect.objectContaining({ kind: 'recognition', phase: 'success', cache: 'warm' }),
+      expect.objectContaining({ kind: 'feature', feature: 'metronome' }),
+    ]));
+    expect(JSON.stringify(events)).not.toContain('/m/');
+  });
+
+  it('M 站本地练习时长并入每日练习摘要', async () => {
+    const now = new Date(2026, 11, 30, 10, 0, 0).getTime();
+    vi.setSystemTime(now);
+    const stats = await import('../services/productAnalytics');
+    stats.setProductPracticeSummarySource(() => 700);
+    try {
+      stats.setProductAnalyticsRoute('/m');
+      stats.syncProductPracticeSummary(now);
+      await vi.advanceTimersByTimeAsync(60_000);
+      const events = rpcEvents();
+      expect(events.filter(event => event.kind === 'practice')).toEqual([
+        expect.objectContaining({ phase: 'seen', minutes: '5to15' }),
+      ]);
+    } finally {
+      stats.setProductPracticeSummarySource(undefined);
+    }
+  });
+
   it('产品访问设备与站点共用 UA 分类，支持平板', async () => {
     vi.stubGlobal('navigator', {
       onLine: true,
@@ -170,8 +234,28 @@ describe('默认参与的产品统计', () => {
     const stats = await import('../services/productAnalytics');
     stats.setProductAnalyticsRoute('/score');
     await vi.advanceTimersByTimeAsync(60_000);
-    const calls = request.mock.calls as unknown as [string, RequestInit][];
-    const events = calls.flatMap(call => JSON.parse(String(call[1].body)).p_events as Record<string, unknown>[]);
-    expect(events.find(event => event.kind === 'visit')).toMatchObject({ device: 'tablet' });
+    expect(rpcEvents().find(event => event.kind === 'visit')).toMatchObject({
+      device: 'tablet', country_code: 'CN', region: 'Guangdong', city: 'Shenzhen',
+    });
+  });
+
+  it('地理查询失败时照常上报访问且不包含原始 IP', async () => {
+    request.mockImplementation(async (url: unknown) => {
+      if (isGeoUrl(url)) return { ok: false };
+      return { ok: true };
+    });
+    const stats = await import('../services/productAnalytics');
+    stats.setProductAnalyticsRoute('/score/community');
+    await vi.advanceTimersByTimeAsync(60_000);
+    const events = rpcEvents();
+    const visit = events.find(event => event.kind === 'visit');
+    expect(visit).toMatchObject({ kind: 'visit', entry: 'score' });
+    expect(visit).not.toHaveProperty('country_code');
+    const geoCall = (request.mock.calls as [string, RequestInit][]).find(([url]) => isGeoUrl(url));
+    expect(geoCall?.[1].headers).toMatchObject({
+      apikey: 'test-key',
+      Authorization: 'Bearer test-key',
+    });
+    expect(String(geoCall?.[1].body)).not.toContain(origin);
   });
 });

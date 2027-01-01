@@ -7,12 +7,17 @@ import '@fontsource/noto-sans-sc/700.css';
 import '@fontsource/jetbrains-mono/700.css';
 import 'material-symbols/outlined.css';
 import './m.css';
-import { MApp } from './MApp';
+import { initializeExampleScores } from '../services/exampleScores';
 
-if (prepareEntryLocation('m')) {
+async function mountMobileApp(): Promise<void> {
+  if (!prepareEntryLocation('m')) return;
+  await initializeExampleScores();
+  const { MApp } = await import('./MApp');
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <MApp />
     </React.StrictMode>,
   );
 }
+
+void mountMobileApp();

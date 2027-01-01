@@ -37,7 +37,7 @@ function jsonLdGraphs(html: string): Array<Record<string, unknown>> {
 
 describe('公共曲谱收录清单', () => {
   it('只收录可核对的曲目，稳定 slug 与路径唯一，且所有谱源解析无诊断', () => {
-    expect(PUBLIC_SCORE_CATALOG.entries.length).toBeGreaterThanOrEqual(10);
+    expect(PUBLIC_SCORE_CATALOG.entries.length).toBeGreaterThanOrEqual(9);
     expect(new Set(PUBLIC_SCORE_CATALOG.entries.map(entry => entry.slug)).size).toBe(PUBLIC_SCORE_CATALOG.entries.length);
     expect(new Set(PUBLIC_SCORE_CATALOG.entries.map(entry => entry.path)).size).toBe(PUBLIC_SCORE_CATALOG.entries.length);
     for (const entry of PUBLIC_SCORE_CATALOG.entries) {

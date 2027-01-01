@@ -387,7 +387,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
             disabled={status !== 'ready'}
             className="rounded-lg primary-action px-3 py-2 text-xs font-medium"
           >
-            {pageCount > 1 ? `下载全部 ${pageCount} 张` : '下载原图'}
+            {pageCount > 1 ? `下载全部 ${pageCount} 张` : '下载'}
           </Button>
         </div>
       </div>

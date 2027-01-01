@@ -27,6 +27,8 @@ interface PracticeHeatmapProps {
   readonly isAccountView?: boolean;
   readonly offlineHint?: boolean;
   readonly onRetry?: () => void;
+  /** 标题右侧附加操作，例如个人中心的同步状态 popover。 */
+  readonly headerAction?: React.ReactNode;
 }
 
 /**
@@ -36,7 +38,7 @@ interface PracticeHeatmapProps {
  */
 const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
   data, growth, downloadLog, syncStatus = 'guest', syncing = false, error = null,
-  isAccountView = false, offlineHint = false, onRetry,
+  isAccountView = false, offlineHint = false, onRetry, headerAction,
 }) => {
   const now = useMemo(() => new Date(), []);
   const { containerRef, visibleWeekCount } = useVisiblePracticeCalendarWeeks(data.weeks.length);
@@ -147,6 +149,7 @@ const PracticeHeatmap: React.FC<PracticeHeatmapProps> = ({
               连续 {data.currentStreak} 天
             </span>
           )}
+          {headerAction}
         </div>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-1 text-xs">
           <p data-practice-heatmap-hover="" aria-live="polite" aria-hidden={!hoverSummary}

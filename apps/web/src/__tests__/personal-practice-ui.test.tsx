@@ -30,7 +30,7 @@ vi.mock('../services/practicePersonal', () => ({
   dismissPersonalPracticeMerge: vi.fn(async () => undefined),
 }));
 
-import CommunityPersonalPracticeSection from '../components/CommunityScores/CommunityPersonalPracticeSection';
+import CommunityPracticeSyncStatus, { CommunityPracticeSyncStatusContent } from '../components/CommunityScores/CommunityPracticeSyncStatus';
 import PracticeMergeDialog from '../components/CommunityScores/PracticeMergeDialog';
 import PracticeHeatmap from '../components/MyScores/PracticeHeatmap';
 import { communityText as copy } from '../communityScoresConfig';
@@ -69,27 +69,40 @@ const BASE_STATE: PersonalPracticeState = {
 const noop = () => undefined;
 
 describe('个人练习记录界面', () => {
-  it('账号弹窗展示同步状态、待上传数量、冲突提示与合并入口', () => {
-    const html = renderToStaticMarkup(
-      <CommunityPersonalPracticeSection state={BASE_STATE} onRetry={noop} onOpenMerge={noop} />,
+  it('练习记录右侧同步状态与 popover 展示最近同步、待上传、冲突、合并与范围说明', () => {
+    const trigger = renderToStaticMarkup(
+      <CommunityPracticeSyncStatus state={BASE_STATE} onRetry={noop} onOpenMerge={noop} />,
     );
-    expect(html).toContain(copy.personalPracticeTitle);
+    expect(trigger).toContain(copy.personalPracticeSynced);
+    expect(trigger).toContain(copy.syncStatusTitle);
+
+    const html = renderToStaticMarkup(
+      <CommunityPracticeSyncStatusContent state={BASE_STATE} onRetry={noop} onOpenMerge={noop} />,
+    );
+    expect(html).toContain(copy.syncStatusTitle);
     expect(html).toContain(copy.personalPracticeScopeNotice);
-    expect(html).toContain(`${copy.personalPracticePendingLabel}：2 条`);
+    expect(html).toContain(copy.personalPracticePendingLabel);
+    expect(html).toContain('>2 条<');
     expect(html).toContain(copy.personalPracticeLastSyncedLabel);
+    expect(html).toContain(copy.personalPracticeSynced);
+    expect(html).toContain(copy.practiceScopeSummary);
     expect(html).toContain('有 1 条记录已归属其他社区账号');
     expect(html).toContain('2026-12-09 至 2026-12-11，共 3 天 4 遍');
     expect(html).toContain(copy.personalPracticeMergeEntry);
     expect(html).not.toContain(copy.personalPracticeSyncError);
   });
 
-  it('加载与失败状态区分重试入口', () => {
+  it('同步 loading / error 状态在 popover 中展示重试入口', () => {
     const loading = renderToStaticMarkup(
-      <CommunityPersonalPracticeSection state={{ ...BASE_STATE, status: 'loading', mergePreview: null }} onRetry={noop} onOpenMerge={noop} />,
+      <CommunityPracticeSyncStatusContent
+        state={{ ...BASE_STATE, status: 'loading', mergePreview: null }}
+        onRetry={noop}
+        onOpenMerge={noop}
+      />,
     );
     expect(loading).toContain(copy.personalPracticeLoading);
     const failed = renderToStaticMarkup(
-      <CommunityPersonalPracticeSection
+      <CommunityPracticeSyncStatusContent
         state={{ ...BASE_STATE, status: 'error', error: copy.personalPracticeSyncError }}
         onRetry={noop}
         onOpenMerge={noop}
@@ -97,6 +110,7 @@ describe('个人练习记录界面', () => {
     );
     expect(failed).toContain(copy.personalPracticeSyncError);
     expect(failed).toContain(copy.personalPracticeRetry);
+    expect(failed).toContain(copy.syncStatusError);
   });
 
   it('合并弹窗展示目标昵称、范围、旧版限制、公开影响与先关闭统计入口', () => {

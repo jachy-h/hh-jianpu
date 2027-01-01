@@ -2204,7 +2204,7 @@ body {
 
 .m-score-canvas-wrap .score-view {
   height: 100%;
-  padding-bottom: 26px;
+  padding-bottom: calc(26px + var(--m-score-edge-extra, 0px));
   outline: none;
 }
 
@@ -2553,13 +2553,9 @@ body {
 
 .m-transport-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) 52px repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr);
   align-items: center;
   gap: 4px;
-}
-
-.m-transport-row > :first-child {
-  grid-column: 2;
 }
 
 .m-transport-row .m-transport-action {
@@ -2570,16 +2566,6 @@ body {
   border-radius: 8px;
   font-size: 11px;
   font-weight: 600;
-}
-
-.m-transport-score-list {
-  justify-self: end;
-  min-inline-size: var(--ui-height-touch);
-}
-
-.m-transport-score-list.m-button--ghost:hover {
-  background: transparent;
-  color: var(--m-text);
 }
 
 .m-transport-action .m-icon {
@@ -2641,47 +2627,275 @@ body {
   font-size: 12px;
 }
 
-.m-transpose-actions {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
+.m-calibration {
+  display: grid;
+  gap: 14px;
 }
 
-.m-transpose-actions .m-button {
-  flex: 1;
+.m-calibration .m-sheet-paragraph {
+  margin: 0;
 }
 
-.m-score-list-option {
-  width: 100%;
-  min-height: 52px;
-  justify-content: space-between;
+.m-calibration-start {
+  display: grid;
+  gap: 10px;
+}
+
+.m-calibration-panel {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--m-border);
+  border-radius: 12px;
+  background: var(--m-surface-muted);
+  transition: border-color var(--m-panel-duration) var(--m-motion-ease),
+    background-color var(--m-panel-duration) var(--m-motion-ease);
+}
+
+.m-calibration-panel.is-success {
+  border-color: var(--m-success);
+  background: var(--m-success-soft);
+}
+
+.m-calibration-panel.is-success .m-calibration-result-steps li {
+  background: transparent;
+}
+
+.m-calibration-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  padding: 8px 10px;
-  border-radius: 0;
-  text-align: left;
-  white-space: normal;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.m-score-list-option + .m-score-list-option {
-  border-top-color: var(--m-border);
+.m-calibration-steps li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 42px;
+  padding: 6px 4px;
+  border: 1px solid var(--m-border);
+  border-radius: 10px;
+  background: var(--m-surface);
+  color: var(--m-text-muted);
+  transition: border-color var(--m-action-duration) var(--m-motion-ease),
+    background-color var(--m-action-duration) var(--m-motion-ease),
+    color var(--m-action-duration) var(--m-motion-ease);
 }
 
-.m-score-list-option[aria-current] {
+.m-calibration-steps li > span {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--m-surface-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.m-calibration-steps li > span .m-icon {
+  font-size: 14px;
+}
+
+.m-calibration-steps li > strong {
+  color: var(--m-text);
+  font-size: 14px;
+}
+
+.m-calibration-steps li > small {
+  font-size: 10.5px;
+}
+
+.m-calibration-steps li.is-current {
+  border-color: var(--m-primary);
   background: var(--m-primary-soft);
   color: var(--m-on-primary-soft);
 }
 
-.m-recording-preview {
+.m-calibration-steps li.is-current > span {
+  background: var(--m-primary);
+  color: var(--m-on-primary);
+}
+
+.m-calibration-steps li.is-done {
+  border-color: transparent;
+  background: var(--m-success-soft);
+  color: var(--m-success-text);
+}
+
+.m-calibration-steps li.is-done > span {
+  background: var(--m-success);
+  color: var(--m-on-primary);
+}
+
+.m-calibration-guide {
   display: grid;
-  gap: 12px;
+  gap: 4px;
 }
 
-.m-recording-preview audio {
-  width: 100%;
-}
-
-.m-recording-preview a {
+.m-calibration-guide > span {
   color: var(--m-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.m-calibration-guide > strong {
+  font-size: 15px;
+}
+
+.m-calibration-guide > p {
+  margin: 0;
+  color: var(--m-text-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.m-calibration-notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.m-calibration-notice.is-info {
+  background: var(--m-primary-soft);
+  color: var(--m-on-primary-soft);
+}
+
+.m-calibration-notice.is-warn {
+  background: var(--m-warning-soft);
+  color: var(--m-warning-text);
+}
+
+.m-calibration-live {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--m-border);
+  border-radius: 10px;
+  background: var(--m-surface);
+}
+
+.m-calibration-live-pitch {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.m-calibration-live-pitch span {
+  color: var(--m-text-muted);
+  font-size: 11px;
+}
+
+.m-calibration-live-pitch strong {
+  font-family: var(--m-font-mono);
+  font-size: 13px;
+}
+
+.m-calibration-live-status {
+  display: grid;
+  gap: 6px;
+  color: var(--m-text-muted);
+  font-size: 11.5px;
+}
+
+.m-calibration-progress {
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--m-border);
+}
+
+.m-calibration-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--m-primary);
+  transition: width 80ms linear;
+}
+
+.m-calibration-result {
+  display: grid;
+  gap: 8px;
+}
+
+.m-calibration-kicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--m-success-text);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.m-calibration-kicker .m-icon {
+  font-size: 18px;
+}
+
+.m-calibration-result > strong {
+  font-size: 16px;
+}
+
+.m-calibration-result > p {
+  margin: 0;
+  color: var(--m-text-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.m-calibration-result > p:first-of-type {
+  color: var(--m-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.m-calibration-result-steps {
+  display: grid;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.m-calibration-result-steps li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--m-surface);
+  font-size: 12px;
+}
+
+.m-calibration-result-steps li span {
+  color: var(--m-text-muted);
+}
+
+.m-calibration-result-steps li strong {
+  font-family: var(--m-font-mono);
+  font-size: 11.5px;
+}
+
+.m-calibration-result > p.m-calibration-note {
+  margin: 0;
+  font-size: 11.5px;
+}
+
+.m-calibration-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.m-calibration-actions .m-button {
+  flex: 1;
+  min-width: 0;
 }
 
 .m-loading-hint {
@@ -2713,6 +2927,31 @@ body {
   font-family: var(--m-font-mono);
   font-size: 11.5px;
   font-weight: 600;
+}
+
+.m-range-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.m-advanced-toggle {
+  width: 100%;
+  margin-top: 12px;
+  color: var(--m-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.m-advanced-toggle:hover {
+  background: var(--m-primary-soft);
+  color: var(--m-primary);
+}
+
+.m-advanced-panel {
+  margin-top: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--m-border);
 }
 
 .m-score-actions-heading {

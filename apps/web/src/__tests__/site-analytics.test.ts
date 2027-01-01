@@ -6,6 +6,14 @@ let storage: TestStorage;
 let session: TestStorage;
 let request: ReturnType<typeof vi.fn>;
 
+const geoResponse = () => ({
+  ok: true,
+  json: async () => ({ country_code: 'CN', region: 'Guangdong', city: 'Shenzhen' }),
+});
+const isGeoUrl = (url: unknown) => String(url).includes('/functions/v1/analytics-geo');
+const rpcCalls = () => (request.mock.calls as [string, RequestInit][])
+  .filter(([url]) => !isGeoUrl(url));
+
 beforeEach(() => {
   vi.resetModules();
   vi.useFakeTimers();
@@ -14,7 +22,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'test-key');
   storage = new TestStorage();
   session = new TestStorage();
-  request = vi.fn(async () => ({ ok: true }));
+  request = vi.fn(async (url: unknown) => isGeoUrl(url) ? geoResponse() : { ok: true });
   vi.stubGlobal('localStorage', storage);
   vi.stubGlobal('sessionStorage', session);
   vi.stubGlobal('fetch', request);
@@ -56,6 +64,9 @@ describe('默认开启的站点访问明细统计', () => {
     expect(analytics.classifySitePage('/scores/two-tigers/')).toBe('scores');
     expect(analytics.classifySitePage('/classroom/xiao/')).toBe('classroom');
     expect(analytics.classifySitePage('/labs/instruments')).toBe('labs');
+    expect(analytics.classifySitePage('/m/')).toBe('m');
+    expect(analytics.classifySitePage('/m/score/private-score-id')).toBe('m');
+    expect(analytics.classifySitePage('/m/tools/ocr')).toBe('m');
     expect(analytics.classifySitePage('/unknown/private-path')).toBe('other');
     expect(analytics.normalizeUtmValue(' Newsletter ')).toBe('newsletter');
     expect(analytics.normalizeUtmValue('bad value')).toBeUndefined();
@@ -123,9 +134,11 @@ describe('默认开启的站点访问明细统计', () => {
     expect(JSON.stringify(queue)).not.toContain('secret-score-id');
     expect(JSON.stringify(queue)).not.toContain('Newsletter');
 
+    await vi.advanceTimersByTimeAsync(0);
     await analytics.flushSiteAnalytics();
-    expect(request).toHaveBeenCalledTimes(1);
-    const [url, options] = request.mock.calls[0] as unknown as [string, RequestInit];
+    const calls = rpcCalls();
+    expect(calls).toHaveLength(1);
+    const [url, options] = calls[0]!;
     expect(url).toBe('https://stats.example.invalid/rest/v1/rpc/record_site_usage_events');
     expect(options).toMatchObject({
       method: 'POST',
@@ -146,6 +159,57 @@ describe('默认开启的站点访问明细统计', () => {
     expect(storage.getItem('hh-jianpu:site-analytics:queue')).toBeNull();
     await analytics.flushSiteAnalytics();
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it('访问事件附带 IP 归属地字段，同会话只请求一次且不包含原始 IP', async () => {
+    const analytics = await import('../services/siteAnalytics');
+    analytics.recordSitePageView('/');
+    await vi.advanceTimersByTimeAsync(0);
+    const queue = JSON.parse(storage.getItem('hh-jianpu:site-analytics:queue') ?? '[]');
+    expect(queue[0]).toMatchObject({
+      kind: 'visit',
+      country_code: 'CN',
+      region: 'Guangdong',
+      city: 'Shenzhen',
+    });
+    expect(JSON.stringify(queue)).not.toContain('"ip"');
+    const geoCalls = (request.mock.calls as [string, RequestInit][]).filter(([url]) => isGeoUrl(url));
+    expect(geoCalls).toHaveLength(1);
+    expect(geoCalls[0]?.[0]).toBe('https://stats.example.invalid/functions/v1/analytics-geo');
+    expect(geoCalls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      headers: {
+        apikey: 'test-key',
+        Authorization: 'Bearer test-key',
+        'Content-Type': 'application/json',
+      },
+    });
+    // 同一会话内后续页面浏览不再查询地理信息。
+    analytics.recordSitePageView('/help');
+    await vi.advanceTimersByTimeAsync(0);
+    expect((request.mock.calls as [string, RequestInit][]).filter(([url]) => isGeoUrl(url))).toHaveLength(1);
+  });
+
+  it('地理查询失败时照常上报访问，不带地理字段', async () => {
+    request.mockImplementation(async (url: unknown) => isGeoUrl(url) ? { ok: false } : { ok: true });
+    const analytics = await import('../services/siteAnalytics');
+    analytics.recordSitePageView('/');
+    await vi.advanceTimersByTimeAsync(0);
+    const queue = JSON.parse(storage.getItem('hh-jianpu:site-analytics:queue') ?? '[]');
+    const visit = queue.find((event: { kind: string }) => event.kind === 'visit');
+    expect(visit).toMatchObject({ kind: 'visit', page: 'home' });
+    expect(visit).not.toHaveProperty('country_code');
+  });
+
+  it('M 站路径归入独立的 m 页面类别，且不保存曲谱 ID', async () => {
+    const analytics = await import('../services/siteAnalytics');
+    analytics.recordSitePageView('/m/score/private-score-id');
+    const queue = JSON.parse(storage.getItem('hh-jianpu:site-analytics:queue') ?? '[]');
+    expect(queue.map((event: { kind: string; page: string }) => [event.kind, event.page])).toEqual([
+      ['visit', 'm'],
+      ['pageview', 'm'],
+    ]);
+    expect(JSON.stringify(queue)).not.toContain('private-score-id');
   });
 
   it('超过 30 分钟无活动开启新的访问会话', async () => {

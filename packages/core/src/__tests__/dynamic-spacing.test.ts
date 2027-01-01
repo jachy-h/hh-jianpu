@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { calculateDynamicSpacing, calculateNotePositions } from '../renderer/dynamic-spacing.js';
+import { LAYOUT_TUNING } from '../renderer/layout-tuning.js';
 import { NoteElement } from '../types/index.js';
 
 describe('DynamicSpacingCalculator', () => {
@@ -96,6 +97,20 @@ describe('DynamicSpacingCalculator', () => {
     const spacing = calculateDynamicSpacing([], 18, 200);
     
     expect(spacing).toBe(18); // 默认间距应该是字体大小
+  });
+
+  it('should keep the default spacing formula and allow tighter compact spacing', () => {
+    const notes: NoteElement[] = [
+      { type: 'note', pitch: 5, octave: 0, duration: { base: 4, dots: 0 }, dot: false },
+    ];
+    const base = calculateDynamicSpacing(notes, 18, 200);
+    expect(base).toBeCloseTo(18 * 1.5 + 18 * 0.1);
+    const compact = calculateDynamicSpacing(notes, 18, 200, {
+      ...LAYOUT_TUNING.natural,
+      noteSpacingFactor: 1.05,
+      noteSafetySpacingRatio: 0.03,
+    });
+    expect(compact).toBeLessThan(base);
   });
 
   it('should respect max width constraint', () => {

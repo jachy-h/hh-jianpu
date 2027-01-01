@@ -103,7 +103,12 @@ export function createLayout(score: Score, config: Partial<LayoutConfig> = {}): 
   const padding = 18 * tuning.natural.measurePaddingRatio;
   // 每个音符拥有独立的空间；长歌词组会扩展该音符的空间，避免与相邻歌词重叠。
   const metrics = score.measures.map((measure) => {
-    const spacing = calculateDynamicSpacing(measure.notes.filter(note => note.type !== 'breath' || !note.barlineSide), 18);
+    const spacing = calculateDynamicSpacing(
+      measure.notes.filter(note => note.type !== 'breath' || !note.barlineSide),
+      18,
+      200,
+      tuning.natural,
+    );
     let syllableIndex = 0;
     const slots = measure.notes.map((note) => {
       if (note.type === 'breath' && note.barlineSide) return 0;
@@ -118,7 +123,12 @@ export function createLayout(score: Score, config: Partial<LayoutConfig> = {}): 
           lyricWidth = Math.max(lyricWidth, units * cfg.noteFontSize * cfg.lyricsFontSizeRatio);
         }
       }
-      return Math.max(spacing, 2 * Math.max(-box.left, box.right), note.type === 'note' && note.accidental ? cfg.noteFontSize * 1.25 : 0, lyricWidth + 18 * 0.4);
+      return Math.max(
+        spacing,
+        2 * Math.max(-box.left, box.right),
+        note.type === 'note' && note.accidental ? cfg.noteFontSize * 1.25 : 0,
+        lyricWidth + 18 * tuning.natural.lyricGapRatio,
+      );
     });
     const leftPadding = padding + (measure.repeatStart ? cfg.noteFontSize * tuning.natural.repeatPaddingRatio : 0);
     const rightPadding = padding + (measure.repeatEnd ? cfg.noteFontSize * tuning.natural.repeatPaddingRatio : 0);
@@ -148,8 +158,8 @@ export function createLayout(score: Score, config: Partial<LayoutConfig> = {}): 
       const mid = (low + high) / 2;
       if (rowWidth(mid) <= availableWidth) low = mid; else high = mid;
     }
-    let scale = Math.min(low, 1.5);
-    if (lineIndex === groups.length - 1 || lineGroup.length === 1) {
+    let scale = tuning.natural.fillLines ? low : Math.min(low, 1.5);
+    if (!tuning.natural.fillLines && (lineIndex === groups.length - 1 || lineGroup.length === 1)) {
       const sorted = [...scales].sort((a, b) => a - b);
       const reference = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 1;
       if (rowWidth(reference) < availableWidth * 0.75) scale = Math.min(scale, reference);

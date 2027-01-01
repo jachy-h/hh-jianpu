@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { trackProductFeature } from '../../services/productAnalytics';
 import { getAllMScores } from '../catalog';
-import { getMInstrument } from '../config';
+import { getMDefaultInstrumentKey, getMInstrument } from '../config';
 import { computePracticeStats, formatPracticeDate, formatPracticeMinutes } from '../practiceStats';
 import { useMStore } from '../store';
 import { Button, EmptyState, Icon } from '../ui';
@@ -15,7 +16,7 @@ export const PracticePage: React.FC = () => {
   const updatePreferences = useMStore(state => state.updatePreferences);
   const notify = useMStore(state => state.notify);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const instrument = getMInstrument(preferences.instrumentId);
+  const instrument = getMInstrument(preferences.instrumentId, preferences.instrumentKey);
   const allScores = useMemo(() => getAllMScores(myScores), [myScores]);
   const stats = useMemo(() => computePracticeStats(preferences.practiceHistory), [preferences.practiceHistory]);
   const recent = preferences.practiceHistory.slice(0, 3);
@@ -23,9 +24,19 @@ export const PracticePage: React.FC = () => {
     || score.instruments.some(name => name === instrument.name || name === instrument.short));
   const recommendedList = (recommended.length > 0 ? recommended : allScores).slice(0, 4);
 
+  useEffect(() => {
+    trackProductFeature('practice_history');
+  }, []);
+
   const handlePick = (id: typeof preferences.instrumentId) => {
-    updatePreferences({ instrumentId: id });
-    notify(`已记住主修乐器：${getMInstrument(id).short}`);
+    const keepCalibration = id === preferences.instrumentId;
+    const instrumentKey = keepCalibration ? preferences.instrumentKey : getMDefaultInstrumentKey(id);
+    updatePreferences({
+      instrumentId: id,
+      instrumentKey,
+      instrumentCalibration: keepCalibration ? preferences.instrumentCalibration : null,
+    });
+    notify(`已记住主修乐器：${getMInstrument(id, instrumentKey).short}`);
   };
 
   return (
@@ -71,7 +82,7 @@ export const PracticePage: React.FC = () => {
           <SectionHeader title={`适合「${instrument.name}」的跟练曲谱`} subtitle="直达跟练模式" icon="track_changes" />
           <div className="m-score-list">
             {recommendedList.map(score => (
-              <ScoreRow key={score.id} score={score} favorite={preferences.favoriteIds.includes(score.id)} mode="practice" compactMeta />
+              <ScoreRow key={score.id} score={score} mode="practice" compactMeta />
             ))}
           </div>
         </section>

@@ -4,7 +4,7 @@ import {
   resolveInitialLibraryTab,
 } from '../services/libraryTabPreference';
 
-const validTabIds = ['mine', 'community', 'examples', 'bamboo'] as const;
+const validTabIds = ['mine', 'community', 'examples'] as const;
 
 describe('首页曲谱库初始标签', () => {
   it('首次进入没有标签记录时默认展示示例曲谱', () => {
@@ -20,6 +20,7 @@ describe('首页曲谱库初始标签', () => {
 
   it('记录为空或已不存在时回到示例曲谱', () => {
     expect(resolveInitialLibraryTab('', validTabIds)).toBe('examples');
+    expect(resolveInitialLibraryTab('bamboo', validTabIds)).toBe('examples');
     expect(resolveInitialLibraryTab('removed-category', validTabIds)).toBe('examples');
   });
 });
