@@ -11,7 +11,10 @@ function trackFile(format: number, ...tracks: number[][]) {
 }
 
 function parseImported(data: ArrayBuffer, filename = '导入测试.MIDI') {
-  const imported = convertMidiToScore(data, filename);
+  let imported = convertMidiToScore(data, filename);
+  // 未携带 MIDI 调号的文件现在先要求选调；旧用例模拟用户选 C。
+  if (imported.keySelectionRequired) imported = convertMidiToScore(data, filename, { key: 'C' });
+  if (imported.keySelectionRequired) throw new Error('选调后仍要求选择调号');
   const { score, errors } = parse(imported.source);
   expect(errors).toEqual([]);
   if (!score) throw new Error('导入后的谱文解析失败');

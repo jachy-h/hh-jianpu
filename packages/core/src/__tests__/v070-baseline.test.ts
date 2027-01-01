@@ -30,14 +30,20 @@ describe('v0.7.0 notation baseline', () => {
     expect(result.score?.measures[0].notes).toHaveLength(4);
   });
 
-  it('preserves dotted rest duration and diagnoses unsupported repeated dots', () => {
+  it('preserves dotted rest duration and supports double dots, rejecting a third dot', () => {
     const dotted = parse('---\n拍号: 4/4\n---\n0. 1 2 3 |');
     expect(dotted.score?.measures[0].notes[0]).toMatchObject({
       type: 'rest', duration: { base: 4, dots: 1 },
     });
 
-    const repeated = parse('---\n拍号: 4/4\n---\n1.. 2 3 |');
-    expect(repeated.errors.some((error) => error.message.includes('双附点'))).toBe(true);
+    const doubleDotted = parse('---\n拍号: 4/4\n---\n1.. 2 3 4// |');
+    expect(doubleDotted.errors).toEqual([]);
+    expect(doubleDotted.score?.measures[0].notes[0]).toMatchObject({
+      type: 'note', duration: { base: 4, dots: 2 }, dot: true,
+    });
+
+    const repeated = parse('---\n拍号: 4/4\n---\n1... 2 3 4 |');
+    expect(repeated.errors.some((error) => error.message.includes('两个附点'))).toBe(true);
   });
 
   it('diagnoses durations that exceed the supported thirty-second note', () => {

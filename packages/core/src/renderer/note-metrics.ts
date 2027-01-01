@@ -163,6 +163,11 @@ export function createNoteMetrics(fontSize: number): NoteMetrics {
   };
 }
 
+/** 相邻两个符头附点的水平间距（与字号一起缩放）。 */
+export function dotSpacing(metrics: NoteMetrics): number {
+  return metrics.dot.radius * 3;
+}
+
 /** 减时线 / 符杠数量：八分 1、十六分 2、三十二分 3。 */
 export function lineCountForBase(base: number): number {
   if (base >= 32) return 3;

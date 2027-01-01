@@ -87,6 +87,9 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, trillWidth, index, isAc
   const metrics = createNoteMetrics(fontSize);
   const noteMetrics = createNoteMetrics(noteFontSize);
   const dot = (compact && !isGrace ? metrics : noteMetrics).dot;
+  const dotCount = !isGrace && (note.type === 'note' || note.type === 'rest')
+    ? Math.min(2, note.duration.dots > 0 ? note.duration.dots : (note.type === 'note' && note.dot ? 1 : 0))
+    : 0;
   const underline = compact ? noteMetrics : metrics;
   const underlineHalfWidth = compact ? compactBeamOverhang(compact.fontSize, true) : metrics.line.halfWidth;
   const highlightWidth = compact?.highlightWidth ?? 28;
@@ -333,23 +336,16 @@ const NoteView: React.FC<NoteViewProps> = ({ note, x, y, trillWidth, index, isAc
         </>
       )}
 
-      {/* 附点 */}
-      {note.type === 'note' && note.dot && (
+      {/* 附点：单附点与双附点共用统一度量，第二点紧邻第一点。 */}
+      {Array.from({ length: dotCount }, (_, i) => (
         <circle
-          cx={x + dot.offsetX}
+          key={`dot-${i}`}
+          cx={x + dot.offsetX + i * dot.radius * 3}
           cy={y}
           r={dot.radius}
           fill={fillColor}
         />
-      )}
-      {note.type === 'rest' && note.duration.dots > 0 && (
-        <circle
-          cx={x + dot.offsetX}
-          cy={y}
-          r={dot.radius}
-          fill={fillColor}
-        />
-      )}
+      ))}
     </g>
   );
 };

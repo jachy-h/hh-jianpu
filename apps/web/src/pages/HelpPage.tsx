@@ -268,7 +268,7 @@ const HelpPage: React.FC = () => {
                       <li><code>~1</code> 单波音、<code>~~2</code> 复波音、<code>~.3</code> 下波音，占拍不变。</li>
                       <li><code>||</code>：结束线。</li>
                     </ul>
-                    <p>短顿音暂不能与倚音、波音、圆滑线、同音连线或延长线组合。最多支持三条减时线、一个附点，倚音最多两条减时线；<code>_</code> 只用于歌词占位。</p>
+                    <p>短顿音暂不能与倚音、波音、圆滑线、同音连线或延长线组合。最多支持三条减时线、两个附点：单附点写 <code>1.</code>、<code>6/.</code>，双附点写 <code>1..</code>、<code>1/..</code>、<code>2//..</code>；两个附点把原时值乘 1.75。倚音最多两条减时线。<code>_</code> 只用于歌词占位。</p>
                   </Fold>
                   <Fold title="让一段旋律演奏两遍">
                     <p>把要重复的部分放在 <code>||:</code> 和 <code>:||</code> 之间。</p>

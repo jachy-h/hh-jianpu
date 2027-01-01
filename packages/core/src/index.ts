@@ -7,6 +7,7 @@ export { LAYOUT_TUNING } from './renderer/layout-tuning.js';
 export type { LayoutTuning } from './renderer/layout-tuning.js';
 export {
   createNoteMetrics,
+  dotSpacing,
   lineCountForBase,
   lineOffset,
   lowOctaveOffset,
