@@ -24,7 +24,7 @@ export const TabsTrigger = forwardRef<ElementRef<typeof TabsPrimitive.Trigger>, 
       <TabsPrimitive.Trigger ref={ref} className={cn(
         'inline-flex items-center justify-center gap-1 whitespace-nowrap font-medium text-secondary outline-none transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand data-[disabled]:text-secondary data-[disabled]:bg-disabled',
         variant === 'panel'
-          ? 'h-full border-b-2 border-transparent px-3 text-sm aria-selected:border-ink aria-selected:text-ink'
+          ? 'hh-underline-tab h-full px-3 text-sm [--hh-underline-tab-color:var(--hh-text-primary)] aria-selected:text-ink'
           : 'h-8 max-md:min-h-10 rounded-md px-2 text-sm active:bg-selection-hover aria-selected:bg-selection aria-selected:text-link',
         className,
       )} {...props} />

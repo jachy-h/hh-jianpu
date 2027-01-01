@@ -1,12 +1,13 @@
 import { RotateCcw } from 'lucide-react';
 import { LAYOUT_OPTIONS } from '../../features/time-score/layoutOptions';
-import type { PracticeCardLayout } from './practicePostcard';
+import { PRACTICE_CARD_PAGE_MARGIN_LIMITS, type PracticeCardLayout } from './practicePostcard';
 import { Button } from '../ui/shadcn';
 
 const sliders = [
   { key: 'noteSize', label: '音符字号', min: 16, max: 34, unit: ' px' },
   { key: 'columns', label: '每行最多', min: 1, max: 6, unit: ' 小节' },
   { key: 'staffGap', label: '谱行间距', min: 4, max: 36, unit: ' px' },
+  { key: 'pageMargin', label: '页面边距', ...PRACTICE_CARD_PAGE_MARGIN_LIMITS, unit: ' px' },
 ] as const;
 
 export function CardLayoutControls({ layout, change, reset }: {
@@ -47,7 +48,7 @@ export function CardLayoutControls({ layout, change, reset }: {
       </label>
     ))}
     <div className="space-y-1 border-t border-divider pt-3">
-      {([['respectSourceLineBreaks', '按源码换行'], ['showLyrics', '显示歌词']] as const).map(([key, label]) => (
+      {([['respectSourceLineBreaks', '按源码换行'], ['showLyrics', '显示歌词'], ['showBackground', '显示背景']] as const).map(([key, label]) => (
         <Button variant="unstyled" size={null} key={key} type="button" role="switch" aria-checked={layout[key]}
           onClick={() => change({ ...layout, [key]: !layout[key] })}
           className="flex min-h-9 w-full items-center justify-between text-sm">

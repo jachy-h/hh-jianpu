@@ -79,6 +79,8 @@ describe('分享练习卡', () => {
     const score = parseScore('Q 1 2 3 4 |\nQ 4 3 2 1 |');
     const layout = initialCardLayout(score);
     expect(layout.noteSize).toBeGreaterThan(initialCardLayout(longSong(6)).noteSize);
+    expect(layout.pageMargin).toBe(56);
+    expect(layout.showBackground).toBe(false);
     expect(createPracticePostcardPages(score, { layout })[0].page.layout.lines).toHaveLength(1);
     const pages = createPracticePostcardPages(score, { layout: { ...layout, respectSourceLineBreaks: true } });
     expect(pages[0].page.layout.lines).toHaveLength(2);
@@ -127,6 +129,75 @@ describe('分享练习卡', () => {
     expect(pages[0].title).toBe('列表标题');
     expect(pages[0].caption).toBe('全谱 · 4 小节');
     expect(pages[0].footerLeft).toBe('哈哈简谱 · hh-jianpu.jinyu.cool');
+  });
+
+  it('页面边距可调，页眉、分隔线和页脚使用同一左右边距', () => {
+    const score = parseScore(`Q ${FOUR_MEASURES}`);
+    const pages = createPracticePostcardPages(score, {
+      layout: { ...initialCardLayout(score), pageMargin: 72 },
+    });
+    expect(pages[0].page.settings.margin).toBe(72);
+    const html = renderToStaticMarkup(<PracticePostcard data={pages[0]} artwork="data:image/jpeg;base64,test" />);
+    expect(html).toContain('x="72" y="52"');
+    expect(html).toContain('x="72" y="127"');
+    expect(html).toContain('M72 171H576M72 803H576');
+    expect(html).toContain('x="72" y="833"');
+  });
+
+  it('练习卡使用纯白纸面，关闭邮票后不绘制插画、标签和邮戳', () => {
+    const score = parseScore(`Q ${FOUR_MEASURES}`);
+    const pages = createPracticePostcardPages(score, { layout: initialCardLayout(score) });
+    const html = renderToStaticMarkup(<PracticePostcard data={pages[0]} artwork="data:image/jpeg;base64,test" />);
+    expect(html).toContain('fill="#ffffff"');
+    expect(html).not.toContain('feTurbulence');
+    expect(html).not.toContain('#f8f3e7');
+    expect(html).toContain('data-postcard-artwork');
+
+    const hidden = createPracticePostcardPages(score, { showStamp: false });
+    expect(hidden[0].showStamp).toBe(false);
+    const hiddenHtml = renderToStaticMarkup(<PracticePostcard data={hidden[0]} artwork="data:image/jpeg;base64,test" />);
+    expect(hiddenHtml).not.toContain('data-postcard-artwork');
+    expect(hiddenHtml).not.toContain(PRACTICE_CARD_STAMP_LABEL);
+    expect(hiddenHtml).toContain('音乐明信片 · POSTCARD');
+
+    const withBackground = createPracticePostcardPages(score, {
+      layout: { ...initialCardLayout(score), showBackground: true },
+    });
+    expect(withBackground[0].showBackground).toBe(true);
+    const backgroundHtml = renderToStaticMarkup(
+      <PracticePostcard data={withBackground[0]} artwork="data:image/jpeg;base64,test" />,
+    );
+    expect(backgroundHtml).toContain('#f8f3e7');
+    expect(backgroundHtml).toContain('feTurbulence');
+  });
+
+  it('本地上传的邮票只绘制图片本身，邮戳仍盖在图片上；内置插画保留票框与印字', () => {
+    const score = parseScore(`Q ${FOUR_MEASURES}`);
+    const custom = createPracticePostcardPages(score, { artworkSource: 'data:image/jpeg;base64,AAAA' });
+    expect(custom[0].customStamp).toBe(true);
+    const customHtml = renderToStaticMarkup(
+      <PracticePostcard data={custom[0]} artwork="data:image/jpeg;base64,AAAA" />,
+    );
+    expect(customHtml).toContain('data-postcard-artwork');
+    expect(customHtml).not.toContain(PRACTICE_CARD_STAMP_LABEL);
+    expect(customHtml).not.toContain('#fffdf3');
+    expect(customHtml).not.toContain('#395874');
+    expect(customHtml).not.toContain('clip-path');
+    expect(customHtml).not.toContain('stroke-dasharray="2 3"');
+    expect(customHtml).toContain('translate(452 86) rotate(-14)');
+    expect(customHtml.indexOf('translate(452 86) rotate(-14)')).toBeGreaterThan(customHtml.indexOf('data-postcard-artwork'));
+
+    const builtIn = createPracticePostcardPages(score);
+    expect(builtIn[0].customStamp).toBe(false);
+    const builtInHtml = renderToStaticMarkup(
+      <PracticePostcard data={builtIn[0]} artwork="data:image/jpeg;base64,test" />,
+    );
+    expect(builtInHtml).toContain(PRACTICE_CARD_STAMP_LABEL);
+    expect(builtInHtml).toContain('#fffdf3');
+    expect(builtInHtml).toContain('#395874');
+    expect(builtInHtml).toContain('clip-path');
+    expect(builtInHtml).toContain('translate(452 86) rotate(-14)');
+    expect(builtInHtml.indexOf('translate(452 86) rotate(-14)')).toBeGreaterThan(builtInHtml.indexOf('data-postcard-artwork'));
   });
 
   it('《送别》使用自然排版与紧凑间距完整排入单页', () => {
@@ -341,7 +412,8 @@ Q[lower] 1 0 0 1 | @6/8@ 1. 0/ 0/ 1/ ||`);
 
   it('插画选择器展示插画池全部插画并标记当前选中项', () => {
     const html = renderToStaticMarkup(
-      <PracticeArtworkPicker selectedId={DEFAULT_PRACTICE_CARD_ARTWORK_ID} onSelect={() => {}} />,
+      <PracticeArtworkPicker selectedId={DEFAULT_PRACTICE_CARD_ARTWORK_ID} onSelect={() => {}}
+        customStamps={[]} onCustomStampsChange={() => {}} />,
     );
     expect(html).toContain(PRACTICE_CARD_ARTWORK_TITLE);
     expect(html).toContain(PRACTICE_CARD_ARTWORK_HINT);
@@ -353,7 +425,8 @@ Q[lower] 1 0 0 1 | @6/8@ 1. 0/ 0/ 1/ ||`);
 
     const chosen = XIAO_ARTWORKS[2];
     const selectedHtml = renderToStaticMarkup(
-      <PracticeArtworkPicker selectedId={chosen.id} onSelect={() => {}} />,
+      <PracticeArtworkPicker selectedId={chosen.id} onSelect={() => {}}
+        customStamps={[]} onCustomStampsChange={() => {}} />,
     );
     expect(selectedHtml).toMatch(new RegExp(`aria-pressed="true"[^>]*aria-label="选择插画：${chosen.label}"`));
   });

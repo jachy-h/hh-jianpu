@@ -64,9 +64,16 @@ export async function createPracticePostcardBlobs(
 ): Promise<PracticePostcardBlobPage[]> {
   const pages = createPracticePostcardPages(score, options);
   if (!pages.length) throw new Error(PRACTICE_CARD_UNAVAILABLE);
-  const selectedArtwork = resolvePracticeCardArtwork(options.artworkId);
   await waitForFonts();
-  const artwork = await loadArtworkDataUrl(selectedArtwork.id, selectedArtwork.source);
+  const showStamp = options.showStamp ?? true;
+  const artwork = showStamp
+    ? await (options.artworkSource
+      ? loadArtworkDataUrl(`custom:${options.artworkSource}`, options.artworkSource)
+      : (() => {
+          const selected = resolvePracticeCardArtwork(options.artworkId);
+          return loadArtworkDataUrl(selected.id, selected.source);
+        })())
+    : '';
   const results: PracticePostcardBlobPage[] = [];
   for (const data of pages) {
     const { svg, unmount } = renderPageSvg(data, artwork);

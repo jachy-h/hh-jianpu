@@ -57,15 +57,18 @@ export function PracticePostcard({ data, artwork, svgRef }: PracticePostcardProp
     <PostcardPaper
       title={data.title}
       createdAt={data.createdAt}
-      artwork={artwork}
+      artwork={data.showStamp ? artwork : ''}
       artworkFit="cover"
-      stampLabel={PRACTICE_CARD_STAMP_LABEL}
+      stampLabel={data.customStamp ? null : PRACTICE_CARD_STAMP_LABEL}
       excerpt={data.page}
       caption={data.caption}
       footerLeft={data.footerLeft}
       page={{ index: data.page.index, total: data.page.pageCount }}
       svgRef={svgRef}
       className="practice-postcard"
+      plain={!data.showBackground}
+      stamp={data.showStamp}
+      customStamp={data.customStamp}
       notationOverlay={data.annotations.showSolfege || data.annotations.showRhythm
         ? <PracticePostcardAnnotations data={data} /> : undefined}
     />

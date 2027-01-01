@@ -73,6 +73,8 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
   const [conflictRemote, setConflictRemote] = useState<CommunityScore | null>(null);
   const [doneMessage, setDoneMessage] = useState<string>(copy.published);
   const [doneShortId, setDoneShortId] = useState<string>();
+  /** 社区账号检查期间仍可直接切到练习卡；只有发布等处理中才阻止离开。 */
+  const practiceCardBlocked = busy && step !== 'community' && step !== 'auth';
   const locked = useRef(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const startedRef = useRef(false);
@@ -195,10 +197,10 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
 
   // 点击「分享/打印-练习卡」直接进入生成，不再展示中间的二次确认面板。
   const handlePracticeCard = useCallback(() => {
-    if (busy || authBusy) return;
+    if (practiceCardBlocked) return;
     setMessage('');
     onPracticeCard();
-  }, [authBusy, busy, onPracticeCard]);
+  }, [onPracticeCard, practiceCardBlocked]);
 
   const handlePublish = () => {
     if (tagsInvalid) {
@@ -370,12 +372,12 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
     <ButtonTip tipContent={label} variant="secondary" disabled={busy || disabled} onClick={onClick}>{label}</ButtonTip>
   );
   const tabClass = (tab: ShareTab) => [
-    'relative -mb-px flex min-w-0 flex-1 items-center justify-center gap-1.5 border-b-2 px-2 pb-2.5 pt-1 text-sm font-medium transition-colors',
+    'hh-underline-tab relative -mb-px flex min-w-0 flex-1 items-center justify-center gap-1.5 px-2 pb-3 pt-1.5 text-sm font-medium transition-colors',
     'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
     'disabled:cursor-not-allowed disabled:opacity-60',
     activeTab === tab
-      ? 'border-link text-link'
-      : 'border-transparent text-secondary enabled:hover:text-ink',
+      ? 'text-link'
+      : 'text-secondary enabled:hover:text-ink',
   ].join(' ');
 
   const confirmNotice = isOwnerUpdate && ownerLink
@@ -387,11 +389,11 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
   const doneCommunityId = doneShortId ?? duplicate?.short_id;
 
   return (
-    <Modal open onClose={handleRequestClose} labelledBy="community-share-title" className="max-w-md">
+    <Modal open onClose={handleRequestClose} labelledBy="community-share-title" className="max-w-[560px]">
       <div className="flex max-h-[calc(100dvh-2rem)] flex-col" aria-busy={busy}>
-        <header className="flex items-start justify-between gap-3 px-5 pb-3 pt-4">
+        <header className="flex items-start justify-between gap-4 px-6 pb-4 pt-5">
           <div className="min-w-0 space-y-1">
-            <h2 id="community-share-title" className="text-lg font-semibold">{copy.share}</h2>
+            <h2 id="community-share-title" className="text-xl font-semibold leading-tight">{copy.share}</h2>
             <Tooltip content={score.title} placement="bottom">
               <p className="truncate text-sm text-secondary">{score.title}</p>
             </Tooltip>
@@ -401,7 +403,7 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
               type="button"
               aria-label={copy.close}
               disabled={busy || authBusy}
-              className="-mr-1 -mt-1 shrink-0 rounded-md p-1.5 text-secondary transition-colors enabled:hover:bg-selection enabled:hover:text-ink disabled:opacity-50"
+              className="-mr-1 shrink-0 rounded-md p-1.5 text-secondary transition-colors enabled:hover:bg-selection enabled:hover:text-ink disabled:opacity-50"
               onClick={handleRequestClose}
             >
               <CloseIcon />
@@ -409,7 +411,7 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
           </Tooltip>
         </header>
 
-        <div role="tablist" aria-label={copy.share} className="flex gap-4 border-b border-divider px-5">
+        <div role="tablist" aria-label={copy.share} className="flex gap-2 border-b border-divider px-6">
           <Button variant="unstyled" size={null}
             type="button"
             role="tab"
@@ -430,7 +432,7 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
             aria-selected={activeTab === 'card'}
             aria-controls="community-share-panel-card"
             tabIndex={activeTab === 'card' ? 0 : -1}
-            disabled={busy || authBusy}
+            disabled={practiceCardBlocked}
             className={tabClass('card')}
             onClick={handlePracticeCard}
           >
@@ -438,21 +440,24 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
           </Button>
         </div>
 
-        <div ref={contentRef} className="space-y-4 overflow-y-auto px-5 py-4">
+        <div ref={contentRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
           {activeTab === 'community' && (
             <div
               role="tabpanel"
               id="community-share-panel-community"
               aria-labelledby="community-share-tab-community"
-              className="space-y-4"
+              className="space-y-5"
             >
-              <p className="text-xs font-medium tracking-wide text-secondary">{stepLabels[step]}</p>
+              <p className="flex items-center gap-2 text-xs font-medium tracking-wide text-secondary">
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-link" />
+                {stepLabels[step]}
+              </p>
 
               {step === 'community' && (
                 <div className="space-y-3">
                   <p className="text-sm text-secondary">{copy.shareToCommunityHint}</p>
                   {communityBlocked ? (
-                    <p role="alert" className="rounded-lg border border-error/30 bg-error/5 px-3 py-2 text-sm leading-5 text-error">
+                    <p role="alert" className="rounded-lg border border-error/30 bg-error/5 px-4 py-3 text-sm leading-5 text-error">
                       {communityBlocked}
                     </p>
                   ) : busy ? (
@@ -480,20 +485,20 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
 
               {step === 'confirm' && (
                 <>
-                  <section aria-label={copy.shareStepConfirm} className="space-y-3">
-                    <div className="flex items-center justify-between gap-3 rounded-lg border border-divider bg-canvas px-3 py-2 text-sm">
+                  <section aria-label={copy.shareStepConfirm} className="space-y-5">
+                    <div className="flex items-center justify-between gap-4 rounded-lg border border-divider bg-canvas px-4 py-3 text-sm">
                       <span className="text-secondary">{copy.sharedBy}</span>
                       <span className="min-w-0 truncate font-medium text-ink">{nickname}</span>
                     </div>
                     {isOwnerUpdate && ownerLink && (
-                      <p role="status" className="rounded-lg border border-divider bg-canvas px-3 py-2 text-sm leading-5 text-ink">
+                      <p role="status" className="rounded-lg border border-divider bg-canvas px-4 py-3 text-sm leading-5 text-ink">
                         {copy.shareUpdateNotice(ownerLink.version)}
                       </p>
                     )}
-                    {showTagInput && tagInput}
+                    {showTagInput && <div className="border-t border-divider pt-5">{tagInput}</div>}
                     <p className="text-xs leading-5 text-secondary">{confirmNotice}</p>
                   </section>
-                  <div className="flex flex-wrap justify-end gap-2">
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-4">
                     {isOwnerUpdate && ownerLink
                       ? primary(copy.updateScore, () => handleUpdate(ownerLink.version), tagsInvalid)
                       : primary(copy.publish, handlePublish, tagsInvalid)}
@@ -503,12 +508,12 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
 
               {step === 'duplicate' && duplicate && (
                 <>
-                  <div className="space-y-2 rounded-lg border border-divider bg-canvas px-3 py-3">
+                  <div className="space-y-2 rounded-lg border border-divider bg-canvas px-4 py-4">
                     <p role="status" className="text-sm font-medium">{copy.duplicate}</p>
                     <p className="text-xs leading-5 text-secondary">
                       {duplicate.owned ? copy.shareAdoptOwnedNotice : copy.duplicateNotice}
                     </p>
-                    <div className="space-y-1 border-t border-divider pt-2">
+                    <div className="space-y-1 border-t border-divider pt-3">
                       <p className="break-words text-sm font-medium">{duplicate.title}</p>
                       <p className="text-xs text-secondary">
                         第 {duplicate.version} 版 · {new Date(duplicate.updated_at).toLocaleString()}
@@ -516,13 +521,13 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
                       {duplicate.tags && duplicate.tags.length > 0 && <CommunityTagList tags={duplicate.tags} />}
                     </div>
                   </div>
-                  <div className="flex flex-wrap justify-end gap-2">
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-4">
                     {secondary(copy.close, onClose)}
                     {duplicate.owned && primary(copy.shareAdoptOwned, handleAdoptOwned)}
                     <Link
                       to={communityScorePath(duplicate.short_id)}
                       onClick={onClose}
-                      className="primary-action inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium"
+                      className="primary-action inline-flex min-h-[var(--ui-height-control)] items-center rounded-md px-3 py-1.5 text-sm font-medium"
                     >
                       {copy.viewExisting}
                     </Link>
@@ -532,13 +537,13 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
 
               {step === 'conflict' && updateConflict && (
                 <>
-                  <div className="space-y-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-3">
+                  <div className="space-y-2 rounded-lg border border-warning/30 bg-warning-soft px-4 py-4">
                     <p role="status" className="text-sm font-medium text-warning">{copy.shareUpdateConflict}</p>
                     <p className="text-xs leading-5 text-secondary">
                       {copy.shareUpdateConflictNotice(updateConflict.version)}
                     </p>
                   </div>
-                  <div className="flex flex-wrap justify-end gap-2">
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-4">
                     {secondary(copy.cancel, onClose)}
                     {localChanged ? (
                       <ButtonTip
@@ -565,16 +570,16 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
 
               {step === 'done' && (
                 <>
-                  <div role="status" className="rounded-lg border border-success/25 bg-success-soft px-3 py-3">
+                  <div role="status" className="rounded-lg border border-success/25 bg-success-soft px-4 py-4">
                     <p className="text-sm font-medium text-success">{doneMessage}</p>
                   </div>
-                  <div className="flex flex-wrap justify-end gap-2">
+                  <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-4">
                     {secondary(copy.close, onClose)}
                     {doneCommunityId ? (
                       <Link
                         to={communityScorePath(doneCommunityId)}
                         onClick={onClose}
-                        className="primary-action inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium"
+                        className="primary-action inline-flex min-h-[var(--ui-height-control)] items-center rounded-md px-3 py-1.5 text-sm font-medium"
                       >
                         {copy.viewCommunity}
                       </Link>
@@ -585,7 +590,7 @@ const CommunityShareDialog: React.FC<CommunityShareDialogProps> = ({ score, onCl
 
               {busy && step !== 'community' && <p role="status" className="text-sm text-secondary">{copy.publishing}</p>}
               {message && step !== 'community' && (
-                <p role="alert" className="rounded-lg border border-error/30 bg-error/5 px-3 py-2 text-sm leading-5 text-error">
+                <p role="alert" className="rounded-lg border border-error/30 bg-error/5 px-4 py-3 text-sm leading-5 text-error">
                   {message}
                 </p>
               )}
