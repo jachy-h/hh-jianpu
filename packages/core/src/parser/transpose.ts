@@ -107,7 +107,8 @@ function formatNote(note: Note): string {
   // base=4(四分)→0斜线, base=8(八分)→1斜线, base=16(十六分)→2斜线
   const slashes = Math.max(0, Math.log2(note.duration.base) - 2);
   const duration = slashes > 0 ? '/'.repeat(slashes) : '';
-  const dot = note.dot ? '.' : '';
+  const dotCount = note.duration.dots > 0 ? note.duration.dots : (note.dot ? 1 : 0);
+  const dot = '.'.repeat(Math.min(2, dotCount));
   const ornament = note.isGrace ? '^' : note.trillType === 'sustained' ? 'tr' : note.trillType === 'single' ? '~' : note.trillType === 'double' ? '~~' : note.trillType === 'lower' ? '~.' : '';
   const articulation = note.articulation === 'staccatissimo' ? '!' : '';
   return `${ornament}${accidental}${note.pitch}${octaveMark}${duration}${dot}${articulation}${note.folk?.map(writeFolk).join('') ?? ''}`;
@@ -116,7 +117,7 @@ function formatNote(note: Note): string {
 function formatRest(element: { type: 'rest'; duration: { base: number; dots: number } }): string {
   const slashes = Math.max(0, Math.log2(element.duration.base) - 2);
   const duration = slashes > 0 ? '/'.repeat(slashes) : '';
-  const dot = element.duration.dots > 0 ? '.' : '';
+  const dot = '.'.repeat(Math.min(2, element.duration.dots));
   return `0${duration}${dot}`;
 }
 

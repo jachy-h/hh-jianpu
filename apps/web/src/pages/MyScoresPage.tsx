@@ -4,7 +4,7 @@ import { Button, Input } from '../components/ui/shadcn';
 import React, { lazy, Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
-import { parse, type Score } from '@hh-jianpu/core';
+import { parse, type KeyName, type Score } from '@hh-jianpu/core';
 import { useStore } from '../store/useStore';
 import { SCORE_CATEGORIES } from '../services/scoreLibrary';
 import { DEFAULT_INSTRUMENT_ID } from '../services/timbres';
@@ -28,6 +28,7 @@ import {
   clearPersonalPracticeLocalState, queuePersonalPracticeSync, refreshPersonalPracticeView,
 } from '../services/practicePersonal';
 import { clearPracticeOwnership } from '../services/practiceAccount';
+import { MIDI_FEEDBACK_TEXT } from '../services/scoreFileText';
 import { usePersonalPracticeState } from '../hooks/usePersonalPracticeState';
 import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
 import { searchScoreCatalog } from '../services/scoreCatalogSearch';
@@ -70,6 +71,8 @@ const CommunityScoreList = lazy(() => import('../components/CommunityScores/Comm
 const CommunityShareDialog = lazy(() => import('../components/CommunityScores/CommunityShareDialog'));
 const PagePetLayer = lazy(() => import('../components/PagePet/PagePetLayer'));
 const ScoreImportModal = lazy(() => import('../components/ScoreImport/ScoreImportModal').then(module => ({ default: module.ScoreImportModal })));
+const MidiKeyModal = lazy(() => import('../components/ScoreImport/MidiKeyModal').then(module => ({ default: module.MidiKeyModal })));
+type MidiKeyReview = { filename: string; result: Extract<ReturnType<typeof convertMidiToScore>, { keySelectionRequired: true }> };
 const ShareCardModal = lazy(() => import('../components/ShareCard/ShareCardModal').then(module => ({ default: module.ShareCardModal })));
 
 /** 格式化时间戳 */
@@ -120,6 +123,7 @@ const MyScoresPage: React.FC = () => {
     }
   });
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const [midiKeyReview, setMidiKeyReview] = useState<MidiKeyReview | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const canShowPagePet = useMediaQuery('(min-width: 640px)');
   const [pagePetReady, setPagePetReady] = useState(false);
@@ -446,9 +450,13 @@ const MyScoresPage: React.FC = () => {
 
   const handleImportScore = async (file: File) => {
     if (isMidiScoreFile(file.name)) {
-      const { title, source, warnings } = convertMidiToScore(await file.arrayBuffer(), file.name);
-      createMyScore(source, title);
-      setBackupMessage([`已将「${title}」导入为简谱`, ...warnings].join('；'));
+      const result = convertMidiToScore(await file.arrayBuffer(), file.name);
+      if (result.keySelectionRequired) {
+        setMidiKeyReview({ filename: file.name, result });
+        return;
+      }
+      createMyScore(result.source, result.title);
+      setBackupMessage([`已将「${result.title}」导入为简谱`, ...result.warnings].join('；'));
     } else {
       const result = importScoreFile(await file.text());
       refreshPracticeData();
@@ -456,6 +464,18 @@ const MyScoresPage: React.FC = () => {
     }
     refreshMyScores();
   };
+
+  const handleConfirmMidiKey = (key: KeyName) => {
+    if (!midiKeyReview) return;
+    const result = convertMidiToScore(midiKeyReview.result.buffer, midiKeyReview.filename, { key });
+    if (result.keySelectionRequired) throw new Error(result.warnings[0] ?? MIDI_FEEDBACK_TEXT.unmapped);
+    createMyScore(result.source, result.title);
+    refreshMyScores();
+    setMidiKeyReview(null);
+    setBackupMessage([`已将「${result.title}」导入为简谱`, ...result.warnings].join('；'));
+  };
+
+  const handleCloseMidiKey = useCallback(() => setMidiKeyReview(null), []);
 
   const handleReauthorizeDirectory = useCallback(async () => {
     const granted = await reauthorizeFilesystemSync();
@@ -1080,6 +1100,15 @@ const MyScoresPage: React.FC = () => {
         {isImportOpen && (
           <Suspense fallback={<LoadingDialog onClose={() => setIsImportOpen(false)} />}>
             <ScoreImportModal onClose={() => setIsImportOpen(false)} onImport={handleImportScore} />
+          </Suspense>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {midiKeyReview && (
+          <Suspense fallback={<LoadingDialog onClose={handleCloseMidiKey} />}>
+            <MidiKeyModal title={midiKeyReview.result.title}
+              onClose={handleCloseMidiKey} onChoose={handleConfirmMidiKey} />
           </Suspense>
         )}
       </AnimatePresence>

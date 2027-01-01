@@ -3,6 +3,7 @@ import { NoteElement, BoundingBox, NoteBoundingBox } from '../types/index.js';
 import { calculateSymbolWidth } from './symbol-width.js';
 import {
   createNoteMetrics,
+  dotSpacing,
   lineCountForBase,
   lineOffset,
   lowOctaveOffset,
@@ -114,13 +115,14 @@ export function calculateNoteBoundingBox(
       right = Math.max(right, x + mark.x + radius);
     }
   }
-  // 处理附点
-  if ((note.type === 'note' && note.dot) || (note.type === 'rest' && note.duration.dots > 0)) {
-    const dotExtent = compact ? metrics.dot.offsetX + metrics.dot.radius : Math.max(
-      noteWidth / 2 + calculateSymbolWidth('dot', fontSize),
-      metrics.dot.offsetX + metrics.dot.radius,
-    );
-    right = Math.max(right, x + dotExtent);
+  // 处理附点：第二个附点紧跟第一个，边界与绘制共用同一间距。
+  if (note.type === 'note' || note.type === 'rest') {
+    const dotCount = Math.min(2, note.duration.dots > 0 ? note.duration.dots : (note.type === 'note' && note.dot ? 1 : 0));
+    if (dotCount > 0) {
+      const lastDot = metrics.dot.offsetX + (dotCount - 1) * dotSpacing(metrics) + metrics.dot.radius;
+      const dotExtent = compact ? lastDot : Math.max(noteWidth / 2 + calculateSymbolWidth('dot', fontSize), lastDot);
+      right = Math.max(right, x + dotExtent);
+    }
   }
   
   const result: NoteBoundingBox = {

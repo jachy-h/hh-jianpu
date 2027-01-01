@@ -509,16 +509,9 @@ function parseBody(tokens: Token[]): { measures: Measure[]; errors: ParseError[]
         const underlineResult = consumeUnderlines(bodyTokens, i);
         rest.duration.base = underlineResult.base;
         i = underlineResult.nextIndex;
-        if (bodyTokens[i]?.type === 'DOT' && !bodyTokens[i]?.hasSpaceBefore) {
-          rest.duration.dots = 1;
-          i++;
-        }
+        // 与音符相同，连续的点计入附点数；超过两个时由 reportUnsupportedDuration 报告。
         while (bodyTokens[i]?.type === 'DOT' && !bodyTokens[i]?.hasSpaceBefore) {
-          errors.push({
-            message: '暂不支持双附点，请将时值拆分为多个音符或休止符',
-            position: { line: bodyTokens[i].line, column: bodyTokens[i].column, offset: bodyTokens[i].offset },
-            length: 1,
-          });
+          rest.duration.dots++;
           i++;
         }
         rest.sourceRange = { from: token.offset, to: bodyTokens[i - 1].offset + bodyTokens[i - 1].value.length };
@@ -916,7 +909,7 @@ function parseNote(tokens: Token[], startIndex: number, prefixStartIndex: number
   let i = startIndex;
   let octave = 0;
   let accidental: Note['accidental'] = undefined;
-  let dot = false;
+  let dotCount = 0;
   let articulation: Note['articulation'];
 
   // 接受前置八度标记和变音记号作为兼容写法。
@@ -955,8 +948,8 @@ function parseNote(tokens: Token[], startIndex: number, prefixStartIndex: number
       octave--;
       i++;
     } else if (tokens[i].type === 'DOT') {
-      if (dot) break;
-      dot = true;
+      // 允许双附点：紧邻符头（减时线前）的点与减时线后的点都计入。
+      dotCount++;
       i++;
     } else if (tokens[i].type === 'STACCATO') {
       if (articulation) break;
@@ -972,7 +965,7 @@ function parseNote(tokens: Token[], startIndex: number, prefixStartIndex: number
   i = underlineResult.nextIndex;
 
   // 后置修饰符：八度标记（减时线后）
-  // 支持 5,/ 和 5/, 两种写法；也支持附点在减时线后（6/.）
+  // 支持 5,/ 和 5/, 两种写法；也支持附点在减时线后（6/.、6/..）
   while (i < tokens.length && !tokens[i].hasSpaceBefore) {
     if (tokens[i].type === 'OCTAVE_UP') {
       octave++;
@@ -981,8 +974,7 @@ function parseNote(tokens: Token[], startIndex: number, prefixStartIndex: number
       octave--;
       i++;
     } else if (tokens[i].type === 'DOT') {
-      if (dot) break;
-      dot = true;
+      dotCount++;
       i++;
     } else if (tokens[i].type === 'STACCATO') {
       if (articulation) break;
@@ -995,7 +987,7 @@ function parseNote(tokens: Token[], startIndex: number, prefixStartIndex: number
 
   const duration: Duration = {
     base: underlineResult.base,
-    dots: dot ? 1 : 0,
+    dots: dotCount,
   };
 
   return {
@@ -1006,7 +998,7 @@ function parseNote(tokens: Token[], startIndex: number, prefixStartIndex: number
       octave,
       accidental,
       duration,
-      dot,
+      dot: dotCount > 0,
       ...(articulation ? { articulation } : {}),
     },
     nextIndex: i,
@@ -1054,10 +1046,10 @@ function reportUnsupportedDuration(
   }
   const dots = tokens.slice(start, end).filter((token) => token.type === 'DOT');
   if (tokens[end]?.type === 'DOT') dots.push(tokens[end]);
-  if (dots.length > 1) {
-    const token = dots[1];
+  if (dots.length > 2) {
+    const token = dots[2];
     errors.push({
-      message: '暂不支持双附点，请将时值拆分为多个音符或休止符',
+      message: '最多支持两个附点（双附点）',
       position: { line: token.line, column: token.column, offset: token.offset },
       length: 1,
     });
@@ -1087,9 +1079,9 @@ function calculateBeats(note: NoteElement, beatValue: number): number {
   // 二分音符(base=2): 4/2 = 2 拍
   let beats = beatValue / base;
 
-  // 附点延长 50%
+  // 附点：第一个延长 1/2，第二个再延长 1/4（总时值 ×1.75）。
   if (dots > 0) {
-    beats *= (1 + 0.5 * dots);
+    beats *= (2 - 1 / 2 ** dots);
   }
 
   return beats;

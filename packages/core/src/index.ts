@@ -11,6 +11,7 @@ export {
 export type { LayoutTuning, LayoutPresetName } from './renderer/layout-tuning.js';
 export {
   createNoteMetrics,
+  dotSpacing,
   lineCountForBase,
   lineOffset,
   lowOctaveOffset,

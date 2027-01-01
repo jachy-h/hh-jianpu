@@ -34,6 +34,7 @@ describe('曲谱 MIDI 导出', () => {
     expect(conductor).toEqual([
       0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20,
       0, 0xff, 0x58, 4, 4, 2, 24, 8,
+      0, 0xff, 0x59, 2, 2, 0,
       0x8f, 0, 0xff, 0x2f, 0,
     ]);
     expect(melody).toEqual([

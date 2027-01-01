@@ -1,147 +1,81 @@
-import { midiToNote, scoreToSource, type Duration, type Measure, type Note, type TimeSignature } from '@hh-jianpu/core';
-import { readMidi, type MidiNote } from './readMidi';
-
-const UNITS_PER_QUARTER = 8;
-const MAX_MEASURES = 2000;
-const DURATIONS: { units: number; duration: Duration }[] = [
-  { units: 12, duration: { base: 4, dots: 1 } },
-  { units: 8, duration: { base: 4, dots: 0 } },
-  { units: 6, duration: { base: 8, dots: 1 } },
-  { units: 4, duration: { base: 8, dots: 0 } },
-  { units: 3, duration: { base: 16, dots: 1 } },
-  { units: 2, duration: { base: 16, dots: 0 } },
-  { units: 1, duration: { base: 32, dots: 0 } },
-];
-const DEFAULT_METER: TimeSignature = { beats: 4, beatValue: 4 };
-
-interface MeasureRange {
-  readonly start: number;
-  readonly end: number;
-  readonly change?: TimeSignature;
-}
-
-/** Preserve two already-monophonic sources. For other files, fill up to two independent lines. */
-function splitVoices(notes: MidiNote[]) {
-  const bySource = new Map<number, MidiNote[]>();
-  for (const note of notes) {
-    const voice = bySource.get(note.voice);
-    if (voice) voice.push(note);
-    else bySource.set(note.voice, [note]);
-  }
-  const sources = [...bySource.entries()].sort(([a], [b]) => a - b).map(([, notes]) => notes);
-  if (sources.length <= 2 && sources.every(voice => voice.every((note, index) => !index || voice[index - 1].end <= note.start))) {
-    return { voices: sources, omitted: 0 };
-  }
-
-  const voices: [MidiNote[], MidiNote[]] = [[], []];
-  let omitted = 0;
-  for (const note of notes) {
-    const voice = voices.find(voice => (voice[voice.length - 1]?.end ?? 0) <= note.start);
-    if (voice) voice.push(note);
-    else omitted++;
-  }
-  return { voices: voices.filter(voice => voice.length), omitted };
-}
-
-function buildMeasures(voice: MidiNote[], ranges: MeasureRange[]): Measure[] {
-  let noteIndex = 0;
-  let fragments: Note[] = [];
-  return ranges.map(({ start, end, change }, index) => {
-    const measure: Measure = {
-      number: index + 1, notes: [], timeSignatureChange: change,
-      lineBreakBefore: index % 4 === 0, finalBarline: index === ranges.length - 1,
-    };
-    for (let position = start; position < end;) {
-      const note = voice[noteIndex];
-      const sounding = note && note.start <= position;
-      const until = Math.min(end, sounding ? note.end : note?.start ?? end);
-      const pitch = sounding ? midiToNote(note.pitch) : null;
-      while (position < until) {
-        const remaining = until - position;
-        // 延长线占一拍，可避免把长音拆为一串同音连线。
-        if (pitch && position > note.start && remaining >= UNITS_PER_QUARTER
-          && measure.notes.length > 0) {
-          measure.notes.push({ type: 'tie', duration: { base: 4, dots: 0 } });
-          position += UNITS_PER_QUARTER;
-          continue;
-        }
-        const value = DURATIONS.find(value => value.units <= remaining)!;
-        if (pitch) {
-          const fragment: Note = { type: 'note', ...pitch, duration: value.duration, dot: value.duration.dots > 0 };
-          measure.notes.push(fragment);
-          fragments.push(fragment);
-        } else {
-          measure.notes.push({ type: 'rest', duration: value.duration });
-        }
-        position += value.units;
-      }
-      if (sounding && position === note.end) {
-        if (fragments.length > 1) {
-          for (const fragment of fragments) fragment.slurGroup = noteIndex + 1;
-        }
-        fragments = [];
-        noteIndex++;
-      }
-    }
-    return measure;
-  });
-}
+import { parse, scoreToSource, type KeyName, type Score, type TimeSignature } from '@hh-jianpu/core';
+import { decodeMidiRoundtripRecord } from '../scoreMidi';
+import { joinTitle, plainMidiScore, readableMeter } from '../midiCompatibility';
+import { MIDI_FEEDBACK_TEXT } from '../scoreFileText';
+import { pitchKey, readMidi, type MidiFile, type MidiKeyResolution } from './readMidi';
 
 export const isMidiScoreFile = (filename: string) => /\.midi?$/i.test(filename);
+export type MidiConvertOptions = { readonly key?: KeyName };
+export type MidiImportResult =
+  | { readonly keySelectionRequired: true; readonly title: string; readonly warnings: readonly string[]; readonly buffer: ArrayBuffer }
+  | { readonly keySelectionRequired: false; readonly title: string; readonly source: string; readonly warnings: readonly string[]; readonly score: Score };
+const METER: TimeSignature = { beats: 4, beatValue: 4 };
 
-export function convertMidiToScore(buffer: ArrayBuffer, filename: string) {
+function selectedResolution(key: KeyName, source: MidiKeyResolution): MidiKeyResolution {
+  // 按所选调号重新解释每个实际音高的首调音级，不修改 MIDI 的绝对音高。
+  return { key, notation: Array.from({ length: 128 }, (_, pitch) => pitchKey(key, pitch)),
+    signatures: source.signatures, noteKeySlots: source.noteKeySlots, warnings: [] };
+}
+
+function reconstructedScore(midi: MidiFile, key: KeyName, initial: TimeSignature, tempo: number, title: string, warnings: string[]): Score | null {
+  const resolution = selectedResolution(key, midi.keys.resolve());
+  return plainMidiScore({ ...midi, keys: { resolve: () => resolution } }, initial, tempo, title, warnings);
+}
+
+function savedParsed(midi: MidiFile, key: KeyName, title: string, tempo: number): MidiImportResult | null {
+  const extension = midi.extensions.find(item => item.phrase);
+  const record = extension?.phrase ? decodeMidiRoundtripRecord(extension.phrase.payload) : undefined;
+  if (!record || record.key !== undefined && record.key !== key) return null;
+  const source = record.source ?? record.sourceStrings?.join('\n');
+  if (!source) return null;
+  const parsed = parse(source);
+  if (!parsed.score || parsed.errors.length || parsed.score.metadata.key !== key) return null;
+  if (record.sourceStrings && record.sourceStrings.length > 1 && parsed.score.secondaryVoice?.measures.length !== record.sourceStrings.length) return null;
+  // 核对源谱的可辨识节奏与 MIDI 音符数；修改了文件后仍保留可显示的源谱，但绝不声称已原样还原其演奏。
+  const declared = parsed.score;
+  const warnings = ['已恢复随 MIDI 保存的原简谱；速度采用文件当前值。'];
+  const sameTempo = declared.metadata.tempo === tempo;
+  const withTempo: Score = { ...declared, metadata: { ...declared.metadata, title: declared.metadata.title ?? title, tempo } };
+  // 没有改动速度时按记录中的源码原样返回，确保往返文本完全一致（含原始空格、大小写与注释）。
+  const outputSource = sameTempo ? source : scoreToSource(withTempo);
+  const checked = sameTempo ? parsed : parse(outputSource);
+  const restoredTitle = declared.metadata.title ?? title;
+  return { keySelectionRequired: false, title: restoredTitle, source: outputSource, score: checked.score ?? withTempo, warnings };
+}
+
+export function convertMidiToScore(buffer: ArrayBuffer, filename: string, options: MidiConvertOptions = {}): MidiImportResult {
   if (buffer.byteLength > 8 * 1024 * 1024) throw new Error('MIDI 文件超过 8 MB，请拆分后再导入。');
   const midi = readMidi(buffer);
   if (!midi.notes.length) throw new Error('MIDI 文件中没有可导入的旋律音符（打击乐通道已忽略）。');
-  const toUnits = (tick: number) => Math.round(tick * UNITS_PER_QUARTER / midi.ticksPerQuarter);
-  const notes = midi.notes.map(note => {
-    const start = toUnits(note.start);
-    return { ...note, start, end: Math.max(start + 1, toUnits(note.end)) };
-  }).sort((a, b) => a.start - b.start || b.pitch - a.pitch);
-  const { voices, omitted } = splitVoices(notes);
-  const end = Math.max(...voices.map(voice => voice[voice.length - 1].end));
+  const title = joinTitle(midi, filename);
+  const keys = midi.keys.resolve();
+  const hasKey = keys.signatures.some(signature => signature.mode === 0 || signature.mode === 1) && !keys.warnings.some(warning => warning.includes('调号'));
+  if (!options.key && !hasKey) return { keySelectionRequired: true, title, warnings: [MIDI_FEEDBACK_TEXT.preserved], buffer };
+  const key = options.key ?? keys.key;
   const warnings: string[] = [];
-  if (omitted) warnings.push(`已省略超出双声部容量的 ${omitted} 个音符`);
-
-  const tempos = midi.tempos.sort((a, b) => a.tick - b.tick);
-  const tempo = tempos.find(event => event.bpm > 0)?.bpm ?? 120;
-  if (tempos.some(event => event.bpm !== tempo)) warnings.push('速度变化已统一为起始速度');
-
-  const meterChanges = new Map<number, TimeSignature>();
-  for (const { tick, beats, beatValue } of midi.meters) {
-    if (beats >= 1 && beats <= 32 && [2, 4, 8, 16].includes(beatValue)) {
-      meterChanges.set(toUnits(tick), { beats, beatValue });
-    }
+  const tempos = [...midi.tempos].sort((a, b) => a.tick - b.tick);
+  const tempo = tempos.find(item => item.bpm > 0)?.bpm ?? 120;
+  if (tempos.some(item => item.bpm !== tempo)) warnings.push('速度变化已统一为起始速度');
+  const opening = midi.meters.find(meter => meter.tick === 0) ?? METER;
+  if (!readableMeter(opening)) warnings.push('不支持该拍号，暂按 4/4 近似；音符实际起音时刻会调整到可读的时值。');
+  if (options.key) {
+    const restored = savedParsed(midi, key, title, tempo);
+    // 手选仍沿用原谱：须按其来源调号一致地解释音高，不能把原源码套到改动后的音高。
+    if (restored && keys.warnings.length === 0 && key === keys.key) return restored;
+    if (options.key !== keys.key && hasKey) warnings.push('已按所选调号重新读取音级；如需实际改调，请先在编辑器移调后重新导出。');
+  } else if (keys.warnings.length === 0) {
+    const restored = savedParsed(midi, key, title, tempo);
+    if (restored) return restored;
+    if (midi.extensions.some(item => item.phrase)) warnings.push('随文件保存的还原记录与当前 MIDI 不一致，已改为读取当前文件音高与节奏。');
   }
-  const initial = meterChanges.get(0) ?? DEFAULT_METER;
-  const ranges: MeasureRange[] = [];
-  let meter = initial;
-  let appliedChanges = 0;
-  for (let start = 0; start < end;) {
-    if (ranges.length === MAX_MEASURES) throw new Error('MIDI 曲谱过长，请先拆成几个文件再导入。');
-    const change = meterChanges.get(start);
-    if (change) {
-      meter = change;
-      appliedChanges++;
-    }
-    const next = start + meter.beats * (UNITS_PER_QUARTER * 4 / meter.beatValue);
-    ranges.push({ start, end: next, change: start ? change : undefined });
-    start = next;
+  if (keys.warnings.length && options.key && hasKey) warnings.push(...keys.warnings.filter(warning => warning.includes('调号')));
+  let score: Score | null;
+  try {
+    score = reconstructedScore(midi, key, readableMeter(opening) ? opening : METER, tempo, title, warnings);
+  } catch (cause) {
+    throw new Error(`MIDI 节奏读取失败：${cause instanceof Error ? cause.message : '无法构建简谱小节。'}`);
   }
-  const relevantChanges = [...meterChanges.keys()].filter(tick => tick < end).length;
-  if (appliedChanges < relevantChanges || midi.meters.some(({ beats, beatValue }) => (
-    beats < 1 || beats > 32 || ![2, 4, 8, 16].includes(beatValue)
-  ))) warnings.push('已略过无法对齐简谱小节的拍号变化');
-
-  // MIDI track names are binary metadata; keep control characters out of the score header.
-  // eslint-disable-next-line no-control-regex
-  const title = (midi.title || filename.replace(/\.midi?$/i, '')).replace(/[\u0000-\u001f\u007f]/g, ' ').trim() || '未命名曲谱';
-  const measures = buildMeasures(voices[0], ranges);
-  const lower = voices[1];
-  const source = scoreToSource({
-    metadata: { title, key: 'C', tempo, timeSignature: initial },
-    measures,
-    ...(lower ? { secondaryVoice: { id: 'lower', measures: buildMeasures(lower, ranges) } } : {}),
-  });
-  return { title, source, warnings };
+  if (!score) throw new Error('无法把这份 MIDI 的音符和节拍组织成简谱，请先核对拍号，或改用单旋律 MIDI 文件。');
+  const generated = parse(scoreToSource(score)).score;
+  return { keySelectionRequired: false, title, source: scoreToSource(score), score: generated ?? score, warnings: [...new Set(warnings)] };
 }

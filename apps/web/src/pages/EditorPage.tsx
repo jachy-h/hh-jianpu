@@ -15,6 +15,7 @@ import type { PlaybackLayoutMode } from '../features/time-score/layoutOptions';
 import PlayerBar from '../components/Player/PlayerBar';
 import type { RecordingControlHandle } from '../components/Player/RecordingControl';
 import { encodeScoreMidi } from '../services/scoreMidi';
+import { MIDI_FEEDBACK_TEXT } from '../services/scoreFileText';
 import { getPitchOverlayStore } from '../services/pitchOverlay';
 import { ResizablePanels } from '../components/ResizablePanels';
 import { ImageImportButton } from '../components/ImageImport/ImageImportButton';
@@ -205,7 +206,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
   const [importedImage, setImportedImage] = useState<{ url: string; name: string } | null>(null);
   const [importedImageCollapsed, setImportedImageCollapsed] = useState(false);
   const [isShareCardOpen, setIsShareCardOpen] = useState<boolean | null>(null);
-  const [midiDownloadError, setMidiDownloadError] = useState<{ source: string; message: string } | null>(null);
+  const [midiDownloadResult, setMidiDownloadResult] = useState<{ source: string; status: 'success' | 'error'; message: string } | null>(null);
   const [isCommunityEditConfirmOpen, setIsCommunityEditConfirmOpen] = useState(false);
   const [isEditorFocused, setIsEditorFocused] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -747,8 +748,8 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
 
   const handleDownloadMidi = () => {
     const current = useStore.getState();
-    setMidiDownloadError(null);
-    const reportError = (message: string) => setMidiDownloadError({ source: current.source, message });
+    setMidiDownloadResult(null);
+    const reportError = (message: string) => setMidiDownloadResult({ source: current.source, status: 'error', message });
     // Export the text as it is now, even if the editor's parse debounce is still pending.
     const { score, errors } = parse(current.source);
     if (!score || errors.some(error => error.message.includes('反复')) || (score.secondaryVoice && errors.length)) {
@@ -758,7 +759,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
 
     try {
       const tempo = score.metadata.tempo !== current.score?.metadata.tempo ? score.metadata.tempo : current.tempo;
-      const midi = encodeScoreMidi(score, tempo);
+      const midi = encodeScoreMidi(score, tempo, { key: score.metadata.key, source: current.source });
       if (!midi) {
         reportError('当前曲谱没有可导出的音符。');
         return;
@@ -773,6 +774,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
       } finally {
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
+      setMidiDownloadResult({ source: current.source, status: 'success', message: MIDI_FEEDBACK_TEXT.exported });
     } catch {
       reportError('MIDI 下载失败，请再试一次。');
     }
@@ -916,9 +918,9 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
         }
       />
 
-      {midiDownloadError?.source === source && (
-        <p role="status" className="border-b border-divider bg-score-paper px-3 py-1.5 text-xs text-error sm:px-4">
-          {midiDownloadError.message}
+      {midiDownloadResult?.source === source && (
+        <p role="status" className={`border-b border-divider bg-score-paper px-3 py-1.5 text-xs sm:px-4 ${midiDownloadResult.status === 'error' ? 'text-error' : 'text-secondary'}`}>
+          {midiDownloadResult.message}
         </p>
       )}
 
