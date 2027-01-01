@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.52.18] - 2027-01-02
+
 ### Changed
 - 更新站点 favicon、apple-touch-icon 与 PWA 图标资源，新增 512px 与 180px 图标链接，并更新 OG / 分享页使用的站点 Logo 图片。
 
