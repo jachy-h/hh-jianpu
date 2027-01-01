@@ -6,8 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build --config vite.classroom.config.ts && vite build --config vite.scores.config.ts && pnpm run build:dashboard && node ../../scripts/embed-dashboard.mjs && node --import tsx scripts/generate-classroom.mjs && node --import tsx scripts/generate-scores.mjs && node --import tsx scripts/generate-app-shells.mjs",
-    "build:dashboard": "vite build --config vite.dashboard.config.ts",
+    "build": "tsc -b && vite build && vite build --config vite.classroom.config.ts && vite build --config vite.scores.config.ts && node --import tsx scripts/generate-classroom.mjs && node --import tsx scripts/generate-scores.mjs && node --import tsx scripts/generate-app-shells.mjs",
     "preview": "vite preview",
     "lint": "eslint src/",
     "test": "vitest run"
@@ -21,7 +20,6 @@
     "@floating-ui/react-dom": "^2.1.7",
     "@fontsource/jetbrains-mono": "^6.0.1",
     "@fontsource/noto-sans-sc": "^6.0.1",
-    "@fontsource/orbitron": "^5.3.0",
     "@hh-jianpu/beat-visualizer": "workspace:*",
     "@hh-jianpu/core": "workspace:*",
     "@hh-jianpu/omr": "workspace:*",
@@ -43,7 +41,6 @@
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "echarts": "^5.6.0",
     "jsonc-parser": "^3.3.1",
     "lucide-react": "^1.94.0",
     "material-symbols": "^0.51.0",

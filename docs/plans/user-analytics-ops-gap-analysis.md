@@ -2,7 +2,7 @@
 
 > 分析日期：2026-12-30
 >
-> 依据：`apps/web/src/dashboard/`、`apps/web/src/services/{productAnalytics,siteAnalytics,communityUsageStats}.ts`、`supabase/migrations/2027010106~1100*.sql`、[用户统计设计方案](user-analytics-design.md)、[开发者看板使用说明](../user-guide/dashboard.md)。
+> 依据：`apps/web/src/services/{productAnalytics,siteAnalytics,communityUsageStats}.ts`、`supabase/migrations/2027010106~1100*.sql`、[用户统计设计方案](user-analytics-design.md)；看板已迁移至独立后端仓库。
 >
 > 本文只做运营视角的现状分析与指标建议，不改动采集、表结构或看板实现。新增指标仍需单独立项，并遵守现有最小化与隐私口径。
 

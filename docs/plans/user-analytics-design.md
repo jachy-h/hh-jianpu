@@ -16,7 +16,7 @@
 
 站点统计日期按北京时间。社区练习保留现有日期口径。每张图标明数据源、去重单位和统计范围；早期看板里以「人数」显示的站点浏览器统计补足单位说明。不同来源的合计和比例各自计算。
 
-现状参考 [开发者看板使用说明](../user-guide/dashboard.md)、[站点统计服务](../../apps/web/src/services/communityUsageStats.ts)、[站点公开历史查询](../../supabase/migrations/20270101040000_public_site_usage_history.sql) 和 [流量脚本配置](../../apps/web/src/analyticsConfig.ts)。
+现状参考开发者看板（已迁移至独立后端仓库）、[站点统计服务](../../apps/web/src/services/communityUsageStats.ts)、[站点公开历史查询](../../supabase/migrations/20270101040000_public_site_usage_history.sql) 和 [流量脚本配置](../../apps/web/src/analyticsConfig.ts)。
 
 ## 从六个角度理解用户
 

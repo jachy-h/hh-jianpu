@@ -1,7 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig, normalizePath, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
-import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import appVersion from './vite-plugin-app-version';
 import { createScoreLibraryMiddleware } from './server/score-library/api.mjs';
@@ -14,7 +13,6 @@ import {
   buildMobileRedirectScript,
 } from './src/mobileRedirect';
 
-const dashboardHtmlPath = fileURLToPath(new URL('./dashboard-dist/index.html', import.meta.url));
 const appHtmlPath = fileURLToPath(new URL('./index.html', import.meta.url));
 const labsHtmlPath = fileURLToPath(new URL('./labs/index.html', import.meta.url));
 const mHtmlPath = fileURLToPath(new URL('./m/index.html', import.meta.url));
@@ -65,43 +63,6 @@ export default defineConfig(({ command }) => ({
       },
       configurePreviewServer(server) {
         useModuleEntry(server, true);
-      },
-    },
-    {
-      name: 'dashboard-preview-routes',
-      configureServer(server) {
-        server.middlewares.use((req, res, next) => {
-          const rawUrl = req.url ?? '';
-          let pathname: string;
-          let search: string;
-          try {
-            const parsed = new URL(rawUrl, 'http://127.0.0.1');
-            pathname = parsed.pathname;
-            search = parsed.search;
-          } catch {
-            next();
-            return;
-          }
-          if (pathname === '/_') {
-            res.statusCode = 302;
-            res.setHeader('Location', `/_/dashboard/${search}`);
-            res.end();
-            return;
-          }
-          if (pathname === '/_/dashboard' || pathname === '/_/dashboard/') {
-            if (!fs.existsSync(dashboardHtmlPath)) {
-              res.statusCode = 503;
-              res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-              res.end('站长看板尚未构建，请先运行 pnpm build:dashboard');
-              return;
-            }
-            res.statusCode = 200;
-            res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            res.end(fs.readFileSync(dashboardHtmlPath));
-            return;
-          }
-          next();
-        });
       },
     },
     {

@@ -137,7 +137,6 @@ describe('首次进入 M 站跳转运行时', () => {
       '/changelog',
       '/score/community/c_1',
       '/score/library/examples/l_not_in_m',
-      '/_/dashboard/',
       '/merry',
     ]) {
       const { host, replace } = createHost({ pathname });
