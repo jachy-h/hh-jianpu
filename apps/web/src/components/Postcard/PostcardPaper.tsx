@@ -40,7 +40,8 @@ export interface PostcardPaperProps {
   readonly createdAt: number;
   readonly artwork: string;
   readonly artworkFit?: ArtworkFit;
-  readonly stampLabel?: string;
+  /** 邮票底部印字；传 null 时不显示印字（自定义上传邮票）。 */
+  readonly stampLabel?: string | null;
   readonly excerpt: PostcardPaperContent;
   /** 覆盖默认页脚右侧说明（结算明信片默认按全谱/节选自动生成）。 */
   readonly caption?: string;
@@ -48,6 +49,12 @@ export interface PostcardPaperProps {
   readonly footerLeft?: string;
   /** 多页练习卡传入页码；续页使用紧凑页眉。 */
   readonly page?: PostcardPageInfo;
+  /** 是否绘制邮票插画（票框、图片、标签与邮戳）；默认显示，练习卡可关闭。 */
+  readonly stamp?: boolean;
+  /** 使用纯白纸面，不绘制米色底纸、左侧折痕和纸纹；默认保留结算明信片的装饰背景。 */
+  readonly plain?: boolean;
+  /** 自定义上传邮票：只绘制图片本身，不添加票框、底色、文字或邮戳。 */
+  readonly customStamp?: boolean;
   readonly svgRef?: Ref<SVGSVGElement>;
   readonly className?: string;
   /** 静态标注与谱面使用相同的坐标和缩放。 */
@@ -59,15 +66,35 @@ function compactPostcardTitle(title: string, limit = 18): string {
   return characters.length > limit ? `${characters.slice(0, limit - 1).join('')}…` : title;
 }
 
+/** 扣在邮票左下方的邮戳：与邮票共用坐标系，压在图片之上。 */
+function Postmark({ date }: { readonly date: string }) {
+  return (
+    <g transform="translate(452 86) rotate(-14)" stroke="#a14432" fill="none" opacity=".86" aria-hidden="true">
+      <circle r="27.5" strokeWidth="1.4" />
+      <circle r="24" strokeWidth=".9" />
+      <path strokeWidth=".9" d="M-56 -13q8-4 16 0t15 0M-56 -7q8-4 16 0t14 0M-56 -1q8-4 16 0t12 0" />
+      <path strokeWidth=".9" d="M-22.5 -9H22.5M-22.5 9H22.5" />
+      <g fill="#a14432" stroke="none" textAnchor="middle">
+        <text y="-14" fontSize="8.4" letterSpacing=".6">哈哈简谱</text>
+        <text y="3" fontSize="8">{date}</text>
+        <text y="18" fontSize="8.5">✦</text>
+      </g>
+    </g>
+  );
+}
+
 export function PostcardPaper({
   title, createdAt, artwork, artworkFit = 'cover', stampLabel, excerpt, caption, footerLeft, page, svgRef, className, notationOverlay,
+  stamp = true, plain = false, customStamp = false,
 }: PostcardPaperProps) {
   const id = useId();
   const { metadata } = excerpt.score;
   const { scale, layout } = excerpt;
   const { width, height } = excerpt.settings.paper;
+  const margin = excerpt.settings.margin;
   const headerScale = getPostcardPaperScale(excerpt.settings.paper);
-  const right = width - excerpt.settings.margin;
+  const headerMargin = margin / headerScale;
+  const right = width - margin;
   const ruleY = height - 61 * headerScale;
   const footerY = height - 31 * headerScale;
   const compact = Boolean(page && page.total > 1 && page.index > 0);
@@ -86,7 +113,7 @@ export function PostcardPaper({
   const meta = `1=${metadata.key}\u3000${metadata.timeSignature.beats}/${metadata.timeSignature.beatValue}\u3000♩=${metadata.tempo}`;
   const footer = (
     <g fill="#53616a" fontSize={12 * headerScale}>
-      <text x={excerpt.settings.margin} y={footerY}>{resolvedFooterLeft}</text>
+      <text x={margin} y={footerY}>{resolvedFooterLeft}</text>
       <text x={right} y={footerY} textAnchor="end">{resolvedCaption}</text>
     </g>
   );
@@ -96,59 +123,70 @@ export function PostcardPaper({
       width={width} height={height} viewBox={`0 0 ${width} ${height}`}
       role="img" aria-label={`${title}，${resolvedCaption}`} fontFamily={SERIF} fill="#21394b" style={SCORE_INK}>
       <defs>
-        <linearGradient id={`${id}-fold`}>
-          <stop stopColor="#ded3be" />
-          <stop offset="1" stopColor="#f8f3e7" />
-        </linearGradient>
-        <filter id={`${id}-paper`}>
-          <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" stitchTiles="stitch" />
-        </filter>
-        <clipPath id={`${id}-stamp`}><rect x="430" y="37" width="65" height="72" /></clipPath>
+        {!plain && <>
+          <linearGradient id={`${id}-fold`}>
+            <stop stopColor="#ded3be" />
+            <stop offset="1" stopColor="#f8f3e7" />
+          </linearGradient>
+          <filter id={`${id}-paper`}>
+            <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" stitchTiles="stitch" />
+          </filter>
+        </>}
+        {stamp && !customStamp && <clipPath id={`${id}-stamp`}><rect x="430" y="37" width="65" height="72" /></clipPath>}
       </defs>
-      <rect width={width} height={height} fill="#f8f3e7" />
-      <rect width="12" height={height} fill={`url(#${id}-fold)`} />
-      <rect width={width} height={height} filter={`url(#${id}-paper)`} opacity=".16" />
+      {plain ? (
+        <rect width={width} height={height} fill="#ffffff" />
+      ) : (
+        <>
+          <rect width={width} height={height} fill="#f8f3e7" />
+          <rect width="12" height={height} fill={`url(#${id}-fold)`} />
+          <rect width={width} height={height} filter={`url(#${id}-paper)`} opacity=".16" />
+        </>
+      )}
       {compact ? (
         <g transform={`scale(${headerScale})`}>
-          <text x="40" y="44" fill="#a04434" fontSize="11" letterSpacing="2" fontWeight="700">音乐明信片 · 续页</text>
-          <text x="40" y="78" fontSize="22" fontWeight="700">{compactPostcardTitle(title)}</text>
-          <text x="40" y="103" fontSize="13">{meta}</text>
+          <text x={headerMargin} y="44" fill="#a04434" fontSize="11" letterSpacing="2" fontWeight="700">音乐明信片 · 续页</text>
+          <text x={headerMargin} y="78" fontSize="22" fontWeight="700">{compactPostcardTitle(title)}</text>
+          <text x={headerMargin} y="103" fontSize="13">{meta}</text>
           {page && (
-            <text x={width / headerScale - 40} y="44" fill="#a04434" fontSize="11" letterSpacing="1" textAnchor="end">
+            <text x={width / headerScale - headerMargin} y="44" fill="#a04434" fontSize="11" letterSpacing="1" textAnchor="end">
               第 {page.index + 1} / {page.total} 页
             </text>
           )}
         </g>
       ) : (
         <g transform={`scale(${headerScale})`}>
-          <text x="40" y="52" fill="#a04434" fontSize="12" letterSpacing="2" fontWeight="700">音乐明信片 · POSTCARD</text>
+          <text x={headerMargin} y="52" fill="#a04434" fontSize="12" letterSpacing="2" fontWeight="700">音乐明信片 · POSTCARD</text>
           {titleLines.map((line, index) => (
-            <text key={index} x="40" y={93 + index * 30} fontSize="28" fontWeight="700">{line}</text>
+            <text key={index} x={headerMargin} y={93 + index * 30} fontSize="28" fontWeight="700">{line}</text>
           ))}
-          <text x="40" y={titleLines.length === 1 ? 127 : 150} fontSize="16">{meta}</text>
-          <g transform={`translate(${width / headerScale - 540}, 0)`}>
-            <path fill="#fffdf3" stroke="#bcb3a0" strokeDasharray="2 3" d="M425 31H500V132H425Z" />
-            <rect x="430" y="37" width="65" height="89" fill="#395874" />
-            <image data-postcard-artwork="" href={artwork} x="430" y="37" width="65" height="86"
-              clipPath={`url(#${id}-stamp)`} preserveAspectRatio={artworkFit === 'cover' ? 'xMidYMin slice' : 'xMidYMid meet'} />
-            <text x="462.5" y="121" fill="#fff0d2" textAnchor="middle" fontSize="10" letterSpacing="2">
-              {stampLabel ?? '月下箫声'}
-            </text>
-            <g transform="rotate(-13 394 90)" stroke="#a14432" fill="none" opacity=".87">
-              <circle cx="394" cy="90" r="33" strokeWidth="1.5" />
-              <circle cx="394" cy="90" r="29" />
-              <path d="M367 81H421M367 99H421M328 74q10-5 20 0t18 0m-38 6q10-5 20 0t15 0m-35 6q10-5 20 0t13 0" />
-              <g fill="#a14432" stroke="none" textAnchor="middle" fontSize="10">
-                <text x="394" y="77">哈哈简谱</text>
-                <text x="394" y="94">{date}</text>
-                <text x="394" y="111">✦</text>
-              </g>
+          <text x={headerMargin} y={titleLines.length === 1 ? 127 : 150} fontSize="16">{meta}</text>
+          {stamp && (
+            <g transform={`translate(${width / headerScale - headerMargin - 500}, 0)`}>
+              {customStamp ? (
+                <image data-postcard-artwork="" href={artwork}
+                  x="430" y="37" width="65" height={65 * 4 / 3}
+                  preserveAspectRatio={artworkFit === 'cover' ? 'xMidYMin slice' : 'xMidYMid meet'} />
+              ) : (
+                <>
+                  <path fill="#fffdf3" stroke="#bcb3a0" strokeDasharray="2 3" d="M425 31H500V132H425Z" />
+                  <rect x="430" y="37" width="65" height="89" fill="#395874" />
+                  <image data-postcard-artwork="" href={artwork} x="430" y="37" width="65" height="86"
+                    clipPath={`url(#${id}-stamp)`} preserveAspectRatio={artworkFit === 'cover' ? 'xMidYMin slice' : 'xMidYMid meet'} />
+                  {stampLabel !== null && (
+                    <text x="462.5" y="121" fill="#fff0d2" textAnchor="middle" fontSize="10" letterSpacing="2">
+                      {stampLabel ?? '月下箫声'}
+                    </text>
+                  )}
+                </>
+              )}
+              <Postmark date={date} />
             </g>
-          </g>
+          )}
         </g>
       )}
-      <path d={`M${excerpt.settings.margin} ${(compact ? 114 : 171) * headerScale}H${right}M${excerpt.settings.margin} ${ruleY}H${right}`} stroke="#bcb3a0" fill="none" />
-      <g transform={`translate(${excerpt.settings.margin}, ${scoreY}) scale(${scale})`}>
+      <path d={`M${margin} ${(compact ? 114 : 171) * headerScale}H${right}M${margin} ${ruleY}H${right}`} stroke="#bcb3a0" fill="none" />
+      <g transform={`translate(${margin}, ${scoreY}) scale(${scale})`}>
         <ScoreExcerpt score={excerpt.score} layout={excerpt.layout} noteFontSize={excerpt.settings.noteSize} />
         {notationOverlay}
       </g>

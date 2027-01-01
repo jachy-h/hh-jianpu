@@ -69,7 +69,7 @@ export default function FolkLabPage() {
     <section className="labs-content lab-body folk-studio">
       <div className="folk-toolbar">
         <label className="text-sm">JPW 音色
-          <Select className="ml-2" ariaLabel="JPW 音色" value={preset}
+          <Select className="w-[176px] shrink-0" ariaLabel="JPW 音色" value={preset}
             options={presets.map(p => ({ value: p.voice.id, label: p.number + ' ' + p.label }))}
             onChange={value => { stop(); setPreset(value); }} />
         </label>

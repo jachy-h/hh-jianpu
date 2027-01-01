@@ -91,4 +91,19 @@ describe('练习卡导出所选插画', () => {
     expect(mocks.loadPostcardImage).toHaveBeenCalledTimes(2);
     expect(pages).toHaveLength(1);
   });
+
+  it('提供本地上传邮票 data URL 时优先使用它而不是内置插画', async () => {
+    const source = 'data:image/jpeg;base64,AAAA';
+    const pages = await createPracticePostcardBlobs(parseScore(), { artworkSource: source });
+    expect(mocks.loadPostcardImage).toHaveBeenCalledWith(source);
+    expect(mocks.artworkToDataUrl).toHaveBeenCalledWith({ source });
+    expect(pages).toHaveLength(1);
+  });
+
+  it('关闭邮票时不加载任何邮票图片', async () => {
+    const pages = await createPracticePostcardBlobs(parseScore(), { showStamp: false });
+    expect(mocks.loadPostcardImage).not.toHaveBeenCalled();
+    expect(mocks.decodePostcardSvg).toHaveBeenCalledTimes(1);
+    expect(pages).toHaveLength(1);
+  });
 });

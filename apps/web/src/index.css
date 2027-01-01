@@ -93,6 +93,30 @@
   .editor-page .topbar-action[data-active] {
     @apply bg-selection text-link hover:bg-selection-hover;
   }
+
+  /* 页签选中指示线独立绘制并贴齐容器底边，避免圆角按钮的底边框两端上翘。 */
+  .hh-underline-tab {
+    position: relative;
+  }
+  .hh-underline-tab::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--hh-underline-tab-color, var(--hh-link));
+    opacity: 0;
+    pointer-events: none;
+  }
+  .hh-underline-tab[aria-selected='true']::after,
+  .hh-underline-tab[aria-pressed='true']::after {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .hh-underline-tab::after {
+      transition: opacity var(--hh-action-duration) var(--hh-motion-ease);
+    }
+  }
 }
 
 html {

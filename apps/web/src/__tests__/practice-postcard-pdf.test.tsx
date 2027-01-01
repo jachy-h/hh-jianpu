@@ -132,6 +132,11 @@ describe('练习卡 PDF 导出', () => {
       expect(postcard).toContain(PRACTICE_CARD_PDF_LABEL);
       expect(postcard).toContain(PRACTICE_CARD_PRINT_LABEL);
       expect(postcard).toContain('谱面标注');
+      expect(postcard).toContain('页面边距');
+      expect(postcard).toContain('56 px');
+      expect(postcard).toContain('显示背景');
+      expect(postcard).toContain('hh-underline-tab');
+      expect(postcard).not.toContain('border-b-2');
       expect(postcard).toContain('唱名');
       expect(postcard).toContain('节奏线');
       expect(postcard.match(/type="checkbox"/g)).toHaveLength(2);

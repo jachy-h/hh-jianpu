@@ -7,9 +7,11 @@ import Modal from '../ui/Modal';
 import {
   PRACTICE_CARD_DESCRIPTION, PRACTICE_CARD_PDF_BUSY, PRACTICE_CARD_PDF_DONE, PRACTICE_CARD_PDF_ERROR,
   PRACTICE_CARD_PDF_LABEL, PRACTICE_CARD_PRINT_BUSY, PRACTICE_CARD_PRINT_ERROR, PRACTICE_CARD_PRINT_LABEL,
+  PRACTICE_CARD_SHOW_STAMP_HINT, PRACTICE_CARD_SHOW_STAMP_LABEL, PRACTICE_CARD_STAMP_HIDDEN_HINT,
   PRACTICE_CARD_TITLE, practiceCardPdfFileName,
 } from './share-card-utils';
 import { PracticeArtworkPicker } from './PracticeArtworkPicker';
+import { loadCustomStamps, type CustomStamp } from './customStamps';
 import { createPracticePostcardBlobs } from './exportPracticePostcard';
 import { createPracticePostcardPdfBlob } from './exportPracticePostcardPdf';
 import { DEFAULT_PRACTICE_CARD_ARTWORK_ID, initialCardLayout } from './practicePostcard';
@@ -45,6 +47,8 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   const [layout, setLayout] = useState(() => initialCardLayout(score));
   const [panel, setPanel] = useState<'layout' | 'art'>('layout');
   const [artworkId, setArtworkId] = useState(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
+  const [customStamps, setCustomStamps] = useState<CustomStamp[]>(() => loadCustomStamps());
+  const [showStamp, setShowStamp] = useState(true);
   const [annotations, setAnnotations] = useState<PracticeAnnotationOptions>({});
   const [pages, setPages] = useState<readonly ShareCardPage[]>([]);
   const [pageIndex, setPageIndex] = useState(0);
@@ -69,7 +73,13 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     setError(null);
     setNotice('');
     try {
-      const blobs = await createPracticePostcardBlobs(score, { title: fallbackTitle, artworkId, layout, ...annotations });
+      const customStamp = customStamps.find(stamp => stamp.id === artworkId);
+      const blobs = await createPracticePostcardBlobs(score, {
+        title: fallbackTitle,
+        artworkId: customStamp ? undefined : artworkId,
+        artworkSource: customStamp?.source,
+        showStamp, layout, ...annotations,
+      });
       if (generation !== generationRef.current || !isOpenRef.current) return;
       setPages(blobs.map(page => ({
         blob: page.blob,
@@ -83,7 +93,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       setStatus('error');
       setError(cause instanceof Error ? cause.message : '生成失败，请重试');
     }
-  }, [annotations, artworkId, fallbackTitle, layout, score]);
+  }, [annotations, artworkId, customStamps, fallbackTitle, layout, score, showStamp]);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -107,6 +117,8 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
       setPages([]);
       setPageIndex(0);
       setArtworkId(DEFAULT_PRACTICE_CARD_ARTWORK_ID);
+      setShowStamp(true);
+      setCustomStamps(loadCustomStamps());
       setAnnotations({});
       setPanel('layout');
       setLayout(initialCardLayout(score));
@@ -220,6 +232,12 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
     setAnnotations(previous => ({ ...previous, [key]: checked }));
   };
 
+  const handleShowStampChange = (checked: boolean) => {
+    generationRef.current += 1;
+    setStatus('generating');
+    setShowStamp(checked);
+  };
+
   const secondaryButtonClass = 'rounded-lg border border-divider bg-paper px-3 py-2 text-xs font-medium text-secondary transition-colors hover:border-select-border hover:text-link disabled:cursor-not-allowed disabled:opacity-40';
 
   return (
@@ -257,12 +275,39 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
           <div className="flex shrink-0 gap-5 border-b border-divider px-5" role="group" aria-label="练习卡设置">
             {([['layout', '谱面排版', SlidersHorizontal], ['art', '邮票插画', Image]] as const).map(([id, label, Icon]) =>
               <Button variant="unstyled" size={null} key={id} type="button" aria-pressed={panel === id} onClick={() => setPanel(id)}
-                className="flex items-center gap-2 border-b-2 border-transparent py-3 text-sm font-medium text-secondary aria-pressed:border-link aria-pressed:text-link">
+                className="hh-underline-tab flex items-center gap-2 px-1 py-3 text-sm font-medium text-secondary transition-colors hover:text-ink aria-pressed:text-link">
                 <Icon size={16} aria-hidden />{label}
               </Button>)}
           </div>
           <fieldset disabled={pdfBusy || printBusy} key={panel} className="hh-panel-enter min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 md:p-5">
-            {panel === 'art' ? <PracticeArtworkPicker selectedId={artworkId} onSelect={setArtworkId} /> : <>
+            {panel === 'art' ? <>
+              <div className="mb-4 rounded-lg border border-divider bg-canvas px-3 py-2.5">
+                <Button
+                  variant="unstyled"
+                  size={null}
+                  type="button"
+                  role="switch"
+                  aria-checked={showStamp}
+                  onClick={() => handleShowStampChange(!showStamp)}
+                  className="flex min-h-9 w-full items-center justify-between gap-3 text-sm font-medium"
+                >
+                  {PRACTICE_CARD_SHOW_STAMP_LABEL}
+                  <span aria-hidden className={`flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 ${showStamp ? 'justify-end bg-brand' : 'bg-played'}`}>
+                    <span className="size-4 rounded-full bg-white" />
+                  </span>
+                </Button>
+                <p className="mt-1 text-xs leading-5 text-secondary">
+                  {showStamp ? PRACTICE_CARD_SHOW_STAMP_HINT : PRACTICE_CARD_STAMP_HIDDEN_HINT}
+                </p>
+              </div>
+              <PracticeArtworkPicker
+                selectedId={artworkId}
+                onSelect={setArtworkId}
+                customStamps={customStamps}
+                onCustomStampsChange={setCustomStamps}
+                disabled={!showStamp || pdfBusy || printBusy}
+              />
+            </> : <>
               <CardLayoutControls layout={layout} change={setLayout} reset={() => setLayout(initialCardLayout(score))} />
               <fieldset className="mt-4 grid grid-cols-2 gap-2">
                 <legend className="mb-2 text-sm font-medium">谱面标注</legend>

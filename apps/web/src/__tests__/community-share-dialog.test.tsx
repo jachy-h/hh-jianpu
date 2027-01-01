@@ -50,8 +50,11 @@ describe('分享曲谱弹窗', () => {
       expect(html).toContain('aria-controls="community-share-panel-card"');
       expect(html).toContain(copy.shareToCommunity);
       expect(html).toContain(copy.practiceCard);
+      expect(html).not.toMatch(/id="community-share-tab-card"[^>]*disabled/);
       expect(html).toContain(copy.shareToCommunityHint);
       expect(html).toContain(copy.shareStepCommunity);
+      expect(html).toContain('hh-underline-tab');
+      expect(html).not.toContain('border-b-2');
       expect(html).toContain(`aria-label="${copy.close}"`);
       expect(html).not.toContain('生成分享卡');
       expect(html).not.toContain('生成图片卡片');

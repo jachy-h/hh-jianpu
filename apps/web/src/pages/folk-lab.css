@@ -9,13 +9,20 @@
   --ink: #2459db;
   --line: #e3e9f2;
 }
-.folk-toolbar, .folk-source, .folk-toolbar label {
+.folk-toolbar, .folk-source {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
 }
-.folk-toolbar select { background: #fff; border-radius: 8px; height: 38px; min-width: 176px; }
+.folk-toolbar label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  white-space: nowrap;
+}
+.folk-toolbar [data-hh-select] { background: #fff; border-radius: 8px; height: 36px; }
 .folk-toolbar > button:last-child { margin-left: auto; }
 .folk-paper {
   position: relative;
@@ -96,6 +103,6 @@
   .folk-paper { padding: 24px 0 10px; }
   .folk-key, .folk-beat { top: 8px; font-size: 12px; }
   .folk-toolbar label { width: 100%; }
-  .folk-toolbar select { flex: 1; min-width: 0; }
+  .folk-toolbar label > [data-hh-select] { flex: 1 1 auto; width: auto; min-width: 0; }
   .folk-notes { gap: 0; }
 }
