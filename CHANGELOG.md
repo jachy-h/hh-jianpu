@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.52.19] - 2027-01-02
+
 ### Fixed
 - 修复删除确认浮层中点击「删除曲谱」无响应的问题：交互式 Tooltip 在触发器失焦到气泡内按钮时不再提前关闭。
 
