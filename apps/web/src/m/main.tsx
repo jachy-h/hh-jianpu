@@ -8,9 +8,11 @@ import '@fontsource/jetbrains-mono/700.css';
 import 'material-symbols/outlined.css';
 import './m.css';
 import { initializeExampleScores } from '../services/exampleScores';
+import { initMInstallPrompt } from './pwa';
 
 async function mountMobileApp(): Promise<void> {
   if (!prepareEntryLocation('m')) return;
+  initMInstallPrompt();
   await initializeExampleScores();
   const { MApp } = await import('./MApp');
   ReactDOM.createRoot(document.getElementById('root')!).render(

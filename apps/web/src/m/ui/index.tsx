@@ -166,7 +166,7 @@ export function SegmentedControl<T extends string>({
 }
 
 export interface SheetProps {
-  readonly placement?: 'bottom' | 'center';
+  readonly placement?: 'bottom' | 'center' | 'top';
   readonly footer?: React.ReactNode;
   readonly initialFocusId?: string;
   readonly open: boolean;
@@ -184,7 +184,12 @@ export const Sheet: React.FC<SheetProps> = ({ open, onOpenChange, title, childre
       <Dialog.Portal>
         <Dialog.Overlay className="m-sheet-backdrop" />
         <Dialog.Content
-          className={cx('m-sheet-panel', placement === 'center' && 'm-sheet-panel--center', className)}
+          className={cx(
+            'm-sheet-panel',
+            placement === 'center' && 'm-sheet-panel--center',
+            placement === 'top' && 'm-sheet-panel--top',
+            className,
+          )}
           aria-describedby={undefined}
           onOpenAutoFocus={event => {
             const active = document.activeElement;

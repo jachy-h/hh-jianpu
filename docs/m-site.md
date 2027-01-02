@@ -47,6 +47,24 @@ HTML 入口是 `apps/web/m/index.html`，模块代码在 `apps/web/src/m/`。Vit
 - 站点累计访客/使用、页面浏览、访问来源与设备、Web Vitals 以及产品到访、播放/保存/识谱/分享任务和功能采用（循环、变速、节拍器、歌词、音色、评分、练习记录）均按主站同一套字段白名单和批量上报规则发送；不发送曲谱 ID、源码、曲名或完整 URL。
 - M 站本地练习时长会并入产品统计的每日练习摘要；不改变 M 站本地练习记录与主站练习会话各自的存储格式。
 
+## 社区账号登录
+
+- 「我的」顶部资料卡展示登录态：读取中、读取失败可重试、社区服务未配置、未登录（显示「登录」按钮）、已登录（头像、昵称）。点击「登录」打开登录 / 注册弹层。
+- 登录 / 注册弹层靠顶部展示（避开移动端底部小键盘）：登录支持邮箱或旧版用户名 + 密码；注册使用邮箱 + 至少 10 位密码。凭据规则与主站表单共用 `communityScoresConfig` 常量，文案复用 `communityText`，头像复用 `CommunityAvatar`。
+- 登录 / 注册成功后关闭弹层、刷新资料卡并提示；请求中禁止重复提交与关闭。离线时表单提示需联网并禁用提交。
+- 已登录时「数据与帮助」分组提供「登录邮箱」入口（绑定/修改真实邮箱）与退出登录入口；改邮箱需填写新邮箱与当前密码，未绑定邮箱的老账号显示「未绑定邮箱」。确认弹层提示退出后保留本机曲谱与未同步练习记录，确认后调用现有社区退出服务并恢复未登录状态；与桌面版共用同一社区账号会话。
+- M 站视图禁止页面缩放（viewport 设置 `maximum-scale=1.0, user-scalable=no`，并启用 `touch-action: manipulation` 避免双击缩放）。
+- 相关实现：`src/m/account.ts`、`src/m/accountConfig.ts`、`src/m/useMCommunityAccount.ts`、`src/m/components/AccountAuthForm.tsx`、`src/m/components/AccountAuthSheet.tsx`、`src/m/components/AccountEmailSheet.tsx`。
+
+## PWA 安装与离线
+
+- M 站有独立 manifest（`/m/manifest.webmanifest`，`id`/`start_url`/`scope` 为 `/m/`），与主站根 manifest 各自形成独立安装身份；构建时生成 `/m/sw.js`，只接管 `/m/` 作用域，不影响主站与实验室。
+- 安装入口位于「我的 → 安装到桌面」：Android 捕获 `beforeinstallprompt` 后可一键安装，其余情况按 iOS / Android / 其他平台展示操作步骤；已处于独立窗口时显示已安装状态。
+- 离线缓存：构建期为应用壳、入口 JS/CSS 与 manifest 生成预缓存清单（约 1.2 MB 未压缩）；带哈希的静态资源与图标走运行时缓存并限制条目。OMR 模型沿用现有 Cache Storage，音色采样沿用 IndexedDB，音频与全部字体子集不预缓存。
+- 离线边界：断网可打开已缓存应用壳、看内置与本地曲谱并播放；`version.json`、Supabase 接口与统计上报只走网络，离线时沿用原有回退逻辑；首次访问与首次识谱仍需联网。离线时顶部显示「当前离线」提示。
+- 更新：新 Service Worker 安装后等待用户确认，点击「立即更新」后切换并刷新；激活时只清理旧版本预缓存，不清除 `localStorage`、IndexedDB 或 OMR 资产缓存。深色模式会同步更新 `theme-color`。
+- iOS 注意事项：添加到主屏幕后的 Web App 与 Safari 本地存储隔离，原有本地曲谱/偏好/练习记录不会自动带入；可通过「导出本地曲谱备份」与「小工具 → 导入曲谱文件」迁移。独立窗口下的屏幕常亮、麦克风授权等需真机验收。
+
 ## 本版能力边界
 
 - 已接入真实麦克风音高检测管线；无权限、无设备或非安全上下文时会明确提示。真实设备上的收音质量仍需要在手机浏览器中确认。

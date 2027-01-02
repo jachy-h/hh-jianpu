@@ -35,7 +35,9 @@ describe('个人中心页面', () => {
     expect(html).toContain('role="tablist"');
     expect(html).toContain(copy.login);
     expect(html).toContain(copy.register);
-    expect(html).toContain(copy.usernameHint);
+    expect(html).toContain(copy.loginIdentifier);
+    expect(html).toContain(copy.loginIdentifierHint);
+    expect(html).not.toContain('邀请码');
     expect(html).toContain(copy.practiceMergeOnLogin);
   });
 });

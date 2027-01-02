@@ -7,6 +7,7 @@ import {
   communityText as copy,
   formatCommunityScoreCount,
   isCommunityNicknameErrorMessage,
+  isCommunitySyntheticEmail,
 } from '../../communityScoresConfig';
 import {
   communityConfigured,
@@ -29,6 +30,7 @@ import { fetchRandomCommunityAvatar } from '../../services/communityAvatarApi';
 import { communityAvatarText as avatarCopy } from '../../communityAvatars';
 import CommunityIdentityCard from './CommunityIdentityCard';
 import CommunityProfileEditor from './CommunityProfileEditor';
+import CommunityEmailDialog from './CommunityEmailDialog';
 import CommunityMyScoresSummary from './CommunityMyScoresSummary';
 import CommunityPracticeSyncStatus from './CommunityPracticeSyncStatus';
 import CommunityPracticeSharingSection from './CommunityPracticeSharingSection';
@@ -86,6 +88,8 @@ const CommunityAccountCenter: React.FC = () => {
   const wasEditingIdentity = useRef(false);
   const [account, setAccount] = useState<string | null>();
   const [accountUserId, setAccountUserId] = useState('');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
   const [nickname, setNickname] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -141,6 +145,8 @@ const CommunityAccountCenter: React.FC = () => {
 
   const loggedIn = typeof account === 'string' && account.length > 0;
   const nicknameError = editingIdentity && isCommunityNicknameErrorMessage(message) ? message : '';
+  const successMessage = message === copy.nicknameSaved || message === copy.emailUpdateSuccess;
+  const emailUnbound = isCommunitySyntheticEmail(loginEmail);
   const interactionBusy = busy || avatarRandomLoading;
 
   useEffect(() => {
@@ -153,6 +159,7 @@ const CommunityAccountCenter: React.FC = () => {
       if (!active) return;
       setAccount(info?.nickname ?? null);
       setAccountUserId(info?.userId ?? '');
+      setLoginEmail(info?.email ?? '');
       setNickname(info?.nickname ?? '');
       setLoaded(true);
       setLoadError('');
@@ -304,6 +311,8 @@ const CommunityAccountCenter: React.FC = () => {
     await signOutCommunityAccount();
     setAccount(null);
     setAccountUserId('');
+    setLoginEmail('');
+    setEmailDialogOpen(false);
     setNickname('');
     setMessage('');
     setEditingIdentity(false);
@@ -517,9 +526,9 @@ const CommunityAccountCenter: React.FC = () => {
               />
               {message && !nicknameError && (
                 <p
-                  role={message === copy.nicknameSaved ? 'status' : 'alert'}
+                  role={successMessage ? 'status' : 'alert'}
                   className={`mt-3 rounded-md border px-3 py-2 text-sm ${
-                    message === copy.nicknameSaved
+                    successMessage
                       ? 'border-divider bg-canvas text-secondary'
                       : 'border-error/30 bg-error-soft text-error'
                   }`}
@@ -556,6 +565,33 @@ const CommunityAccountCenter: React.FC = () => {
               </AnimatePresence>
             </section>
             <LocalStorageLocationCard />
+            <section
+              aria-label={copy.loginEmailSection}
+              className="rounded-lg border border-divider bg-paper p-4 shadow-[var(--ui-shadow-panel)]"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-ink">{copy.loginEmailSection}</p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="-mr-1 shrink-0 text-secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setMessage('');
+                    setEmailDialogOpen(true);
+                  }}
+                >
+                  {emailUnbound ? copy.bindEmail : copy.changeEmail}
+                </Button>
+              </div>
+              <p className="mt-1 break-all text-sm text-ink">
+                {emailUnbound ? copy.loginEmailUnbound : loginEmail}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-secondary">
+                {emailUnbound ? copy.loginEmailUnboundHint : copy.loginEmailBoundHint}
+              </p>
+            </section>
             <section
               aria-label={copy.switchAccount}
               className="rounded-lg border border-divider bg-paper p-4 shadow-[var(--ui-shadow-panel)]"
@@ -612,6 +648,18 @@ const CommunityAccountCenter: React.FC = () => {
         )}
       />
       {mergeDialog}
+      {emailDialogOpen && (
+        <CommunityEmailDialog
+          unbound={emailUnbound}
+          onClose={() => setEmailDialogOpen(false)}
+          onUpdated={email => {
+            setLoginEmail(email);
+            setEmailDialogOpen(false);
+            setMessage(copy.emailUpdateSuccess);
+            notifyCommunityAccountChanged();
+          }}
+        />
+      )}
     </>
   );
 };

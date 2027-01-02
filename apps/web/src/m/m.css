@@ -109,6 +109,7 @@
 
 html, body, #root {
   height: 100%;
+  touch-action: manipulation;
 }
 
 html {
@@ -580,6 +581,23 @@ body {
 }
 
 .m-sheet-panel--center .m-sheet-scroll {
+  padding: 12px var(--m-page-x) 16px;
+}
+
+/* 顶部弹层：移动端键盘弹出时仍能露出表单。 */
+.m-sheet-panel--top {
+  top: calc(12px + env(safe-area-inset-top));
+  bottom: auto;
+  width: min(calc(100vw - 24px), 440px);
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top));
+  padding-bottom: 0;
+  border-radius: 16px;
+  box-shadow: var(--m-shadow-float);
+  transform: translateX(-50%);
+  animation-name: m-fade-in;
+}
+
+.m-sheet-panel--top .m-sheet-scroll {
   padding: 12px var(--m-page-x) 16px;
 }
 
@@ -1526,6 +1544,22 @@ body {
   font-size: 18px;
 }
 
+.m-setting-value--email {
+  max-width: 48%;
+  min-width: 0;
+}
+
+.m-setting-value--email .m-icon {
+  flex-shrink: 0;
+}
+
+.m-setting-email-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .m-setting-row--link .m-setting-value {
   color: var(--m-text-muted);
   font-size: 11.5px;
@@ -1545,6 +1579,141 @@ body {
   font-size: 11.5px;
   line-height: 1.65;
   text-align: center;
+}
+
+/* ==== 社区账号 ==== */
+
+.m-account-auth {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.m-account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.m-account-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.m-account-offline {
+  margin: 0;
+}
+
+.m-account-form .m-form-error {
+  margin-top: 0;
+}
+
+/* ==== PWA 状态提示与安装引导 ==== */
+
+.m-status-banners {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.m-status-banners > * {
+  pointer-events: auto;
+}
+
+.m-pwa-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--m-border);
+  border-radius: 14px;
+  background: var(--m-surface);
+  box-shadow: var(--m-shadow-float);
+  color: var(--m-text);
+}
+
+.m-pwa-banner > .m-icon {
+  flex-shrink: 0;
+  color: var(--m-primary);
+  font-size: 22px;
+}
+
+.m-pwa-banner-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.m-pwa-banner-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.m-pwa-banner-copy span {
+  color: var(--m-text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.m-pwa-banner .m-button {
+  flex-shrink: 0;
+}
+
+.m-offline-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 auto;
+  padding: 7px 12px;
+  border: 1px solid var(--m-border);
+  border-radius: 999px;
+  background: var(--m-surface);
+  color: var(--m-text-muted);
+  box-shadow: var(--m-shadow-card);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.m-offline-banner .m-icon {
+  font-size: 17px;
+}
+
+.m-install-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 0 18px;
+  color: var(--m-text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.m-install-steps li::marker {
+  color: var(--m-primary);
+  font-weight: 700;
+}
+
+.m-install-note {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--m-border);
+  border-radius: 10px;
+  background: var(--m-surface-muted);
 }
 
 /* ==== 小工具 ==== */

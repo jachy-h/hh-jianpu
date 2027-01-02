@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom
 import { useMStore } from './store';
 import { Toast } from './ui';
 import { TabBar } from './components/Chrome';
+import { MStatusBanners } from './components/StatusBanners';
 import { RouteAnalyticsObserver } from '../components/RouteAnalyticsObserver';
 import { useSiteUsageStartup } from '../components/useSiteUsageStartup';
 import { setProductPracticeSummarySource, syncProductPracticeSummary } from '../services/productAnalytics';
@@ -43,6 +44,7 @@ export const MApp: React.FC = () => {
   useEffect(() => {
     document.documentElement.dataset.mTheme = darkMode ? 'dark' : 'light';
     document.documentElement.style.colorScheme = darkMode ? 'dark' : 'light';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', darkMode ? '#1b2029' : '#ffffff');
   }, [darkMode]);
 
   return (
@@ -66,6 +68,7 @@ export const MApp: React.FC = () => {
             <Route path="editor/:id" element={<EditorPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          <MStatusBanners />
           <Toast toast={toast} onDismiss={dismissToast} />
         </div>
       </div>

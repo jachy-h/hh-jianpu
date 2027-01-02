@@ -1,0 +1,70 @@
+{
+  "id": "/m/",
+  "name": "哈哈简谱 M 站",
+  "short_name": "哈哈简谱",
+  "description": "手机上的动态简谱工具：找谱、听谱、乐器跟练与音准测评。",
+  "lang": "zh-CN",
+  "start_url": "/m/",
+  "scope": "/m/",
+  "display": "standalone",
+  "theme_color": "#ffffff",
+  "background_color": "#f1f2f6",
+  "icons": [
+    {
+      "src": "/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "我的谱夹",
+      "short_name": "谱夹",
+      "url": "/m/library",
+      "icons": [
+        {
+          "src": "/android-chrome-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "乐器跟练",
+      "short_name": "跟练",
+      "url": "/m/practice",
+      "icons": [
+        {
+          "src": "/android-chrome-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "小工具",
+      "short_name": "工具",
+      "url": "/m/tools",
+      "icons": [
+        {
+          "src": "/android-chrome-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

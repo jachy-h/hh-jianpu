@@ -18,6 +18,7 @@ import LoadingDialog from '../components/ui/LoadingDialog';
 import Modal from '../components/ui/Modal';
 import PracticeTrend from '../components/MyScores/PracticeTrend';
 import MyScoresPracticePanel from '../components/MyScores/MyScoresPracticePanel';
+import CloudScoreSyncPanel from '../components/MyScores/CloudScoreSyncPanel';
 import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from '../components/CommunityScores/CommunityScoreSkeleton';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
@@ -30,6 +31,7 @@ import {
 import { clearPracticeOwnership } from '../services/practiceAccount';
 import { MIDI_FEEDBACK_TEXT } from '../services/scoreFileText';
 import { usePersonalPracticeState } from '../hooks/usePersonalPracticeState';
+import { useCloudScoreSync } from '../hooks/useCloudScoreSync';
 import { TREND_SLOT_PX, buildPracticeTrend } from '../services/practiceTrend';
 import { searchScoreCatalog } from '../services/scoreCatalogSearch';
 import {
@@ -40,6 +42,7 @@ import {
 } from '../services/libraryTabPreference';
 import type { MyScore } from '../services/myScores';
 import { COMMUNITY_TAB_ID, communityText, shouldShowCommunityPracticeCalendar } from '../communityScoresConfig';
+import { cloudScoresText, type CloudScoreItemStatus } from '../cloudScoresConfig';
 import { hasLocalCommunityChanges } from '../services/communityScoreLink';
 import { communityConfigured, countCommunityScores } from '../services/communityScores';
 import {
@@ -48,6 +51,7 @@ import {
 import { communityScorePath, libraryScorePath, myScorePath, scoreNewPath } from '../services/scoreRoutes';
 import { probeScoreLibraryEditor, type LibraryCategorySummary, type SaveScoreToLibraryResult } from '../services/scoreLibraryEditor';
 import { scanScoresFromFileSystem, clearAllScores, createMyScore, importScoreFile, getFilesystemSyncError, getFilesystemSyncState, reauthorizeFilesystemSync } from '../services/myScores';
+import { clearCloudScoreLocalState } from '../services/cloudScoreSync';
 import { convertMidiToScore, isMidiScoreFile } from '../services/midiImport';
 import { clearAllRecordings, countRecordingClips } from '../services/recordings';
 import {
@@ -68,12 +72,20 @@ const LIBRARY_TABS = [
   ]),
 ] as const;
 const CommunityScoreList = lazy(() => import('../components/CommunityScores/CommunityScoreList'));
+const CommunityLoginDialog = lazy(() => import('../components/CommunityScores/CommunityLoginDialog'));
 const CommunityShareDialog = lazy(() => import('../components/CommunityScores/CommunityShareDialog'));
 const PagePetLayer = lazy(() => import('../components/PagePet/PagePetLayer'));
 const ScoreImportModal = lazy(() => import('../components/ScoreImport/ScoreImportModal').then(module => ({ default: module.ScoreImportModal })));
 const MidiKeyModal = lazy(() => import('../components/ScoreImport/MidiKeyModal').then(module => ({ default: module.MidiKeyModal })));
 type MidiKeyReview = { filename: string; result: Extract<ReturnType<typeof convertMidiToScore>, { keySelectionRequired: true }> };
 const ShareCardModal = lazy(() => import('../components/ShareCard/ShareCardModal').then(module => ({ default: module.ShareCardModal })));
+const CLOUD_SCORE_STATUS_CLASS: Record<CloudScoreItemStatus, string> = {
+  synced: 'bg-selection text-secondary',
+  pending: 'bg-link-soft text-link',
+  local_only: 'bg-selection text-secondary',
+  quota: 'bg-warning-soft text-warning',
+  invalid: 'bg-error-soft text-error',
+};
 
 /** 格式化时间戳 */
 function formatTime(ts: number): string {
@@ -125,6 +137,7 @@ const MyScoresPage: React.FC = () => {
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
   const [midiKeyReview, setMidiKeyReview] = useState<MidiKeyReview | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isLoginOpen, setIsLoginOpen] = useState(false);
   const canShowPagePet = useMediaQuery('(min-width: 640px)');
   const [pagePetReady, setPagePetReady] = useState(false);
   const [shareTarget, setShareTarget] = useState<MyScore | null>(null);
@@ -144,6 +157,7 @@ const MyScoresPage: React.FC = () => {
     useMemo(() => searchScoreCatalog(myScores, searchQuery), [myScores, searchQuery]);
   // 当前视图（游客或当前账号）的练习记录：仅用于本机未上传记录提示，热力图在个人中心展示。
   const personalPractice = usePersonalPracticeState();
+  const cloudSync = useCloudScoreSync();
   const refreshPracticeData = useCallback(() => {
     refreshPersonalPracticeView();
     queuePersonalPracticeSync(0);
@@ -512,6 +526,7 @@ const MyScoresPage: React.FC = () => {
     setIsAbandoning(true);
     try {
       await abandonStorage();
+      clearCloudScoreLocalState();
       await clearAllRecordings();
       clearAllScores();
       clearPersonalPracticeLocalState();
@@ -844,6 +859,7 @@ const MyScoresPage: React.FC = () => {
               aria-labelledby={`library-tab-${MY_SCORES_TAB_ID}`}
               hidden={isSearching || libraryTab !== MY_SCORES_TAB_ID}
             >
+              <CloudScoreSyncPanel onOpenLogin={() => setIsLoginOpen(true)} />
               {backupMessage && <p className="mb-3 text-xs text-secondary" role="status">{backupMessage}</p>}
               {saveError && (
                 <div role="alert" className="mb-3 rounded-lg bg-warning-soft px-3 py-2 text-xs text-error">
@@ -956,6 +972,22 @@ const MyScoresPage: React.FC = () => {
                                   {milestone}
                                 </span>
                               )}
+                              {cloudSync.enabled && cloudSync.itemStates[score.id] && (() => {
+                                const item = cloudSync.itemStates[score.id];
+                                const tooltip = item.status === 'invalid' && item.reason
+                                  ? item.reason
+                                  : cloudScoresText.itemTooltip[item.status];
+                                return (
+                                  <Tooltip content={tooltip} placement="top">
+                                    <span
+                                      data-cloud-score-status={item.status}
+                                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none ${CLOUD_SCORE_STATUS_CLASS[item.status]}`}
+                                    >
+                                      {cloudScoresText.itemStatusShort[item.status]}
+                                    </span>
+                                  </Tooltip>
+                                );
+                              })()}
                             </div>
                             <p className="mt-0.5 text-xs text-secondary">
                               {practiceIsLatest ? '练习于' : '更新于'} {formatTime(latestAt)}
@@ -1073,6 +1105,7 @@ const MyScoresPage: React.FC = () => {
             <div>
               <p className="font-semibold text-error">当前浏览器</p>
               <p className="mt-1">清除曲谱、录音、本地练习数据和存储设置。</p>
+              <p className="mt-1">{cloudScoresText.abandonNote}</p>
             </div>
           </div>
           {personalPractice.pendingCount > 0 && (
@@ -1112,6 +1145,15 @@ const MyScoresPage: React.FC = () => {
           </Suspense>
         )}
       </AnimatePresence>
+
+      {isLoginOpen && (
+        <Suspense fallback={<LoadingDialog onClose={() => setIsLoginOpen(false)} />}>
+          <CommunityLoginDialog
+            onClose={() => setIsLoginOpen(false)}
+            onAuthenticated={() => setIsLoginOpen(false)}
+          />
+        </Suspense>
+      )}
 
       <AnimatePresence>
         {librarySaveTarget && libraryCategories && (

@@ -1,16 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { mountBlackCat, type MountedBlackCat } from '@jachy/black-cat';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import {
-  PAGE_PET_HIT_HINT,
-  PAGE_PET_INVITE_BUBBLE_MS,
-  PAGE_PET_INVITE_CODES,
-  PAGE_PET_INVITE_EMPTY_MESSAGE,
-  PAGE_PET_INVITE_ERROR_MESSAGE,
-  PAGE_PET_INVITE_LOADING_MESSAGE,
-  pickPagePetInviteCode,
-} from '../../pagePetConfig';
-import { listAvailableCommunityInvites } from '../../services/communityInvites';
+import { PAGE_PET_HIT_HINT } from '../../pagePetConfig';
 import { useStore } from '../../store/useStore';
 import Tooltip from '../ui/Tooltip';
 import {
@@ -104,25 +95,6 @@ const REST_BEHAVIOR: PetBehavior = {
   stretchPhase: 'stand',
 };
 
-type InviteBubble =
-  | { readonly kind: 'loading' }
-  | { readonly kind: 'code'; readonly code: string }
-  | { readonly kind: 'empty' }
-  | { readonly kind: 'error' };
-
-function inviteBubbleMessage(bubble: InviteBubble): string {
-  switch (bubble.kind) {
-    case 'loading':
-      return PAGE_PET_INVITE_LOADING_MESSAGE;
-    case 'empty':
-      return PAGE_PET_INVITE_EMPTY_MESSAGE;
-    case 'error':
-      return PAGE_PET_INVITE_ERROR_MESSAGE;
-    case 'code':
-      return bubble.code;
-  }
-}
-
 const PagePetLayer: React.FC = () => {
   const hidden = useStore((state) => state.pagePetHidden);
   const setPetHidden = useStore((state) => state.setPagePetHidden);
@@ -134,15 +106,11 @@ const PagePetLayer: React.FC = () => {
 
   const [visible, setVisible] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [inviteBubble, setInviteBubble] = useState<InviteBubble | null>(null);
 
   const hostRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const catRef = useRef<MountedBlackCat | null>(null);
   const dismissTimerRef = useRef<number | null>(null);
-  const inviteBubbleTimerRef = useRef<number | null>(null);
-  const inviteRequestRef = useRef(0);
-  const inviteBubbleOpenRef = useRef(false);
   const dustRef = useRef<SVGGElement | null>(null);
   const dustAnimationRef = useRef<Animation | null>(null);
 
@@ -206,30 +174,6 @@ const PagePetLayer: React.FC = () => {
     cat.play(state);
   }, []);
 
-  const clearInviteBubbleTimer = useCallback(() => {
-    if (inviteBubbleTimerRef.current !== null) {
-      window.clearTimeout(inviteBubbleTimerRef.current);
-      inviteBubbleTimerRef.current = null;
-    }
-  }, []);
-
-  const closeInviteBubble = useCallback(() => {
-    if (!inviteBubbleOpenRef.current) return;
-    inviteBubbleOpenRef.current = false;
-    inviteRequestRef.current += 1;
-    clearInviteBubbleTimer();
-    setInviteBubble(null);
-
-    const clock = clockRef.current;
-    lastActivityRef.current = clock;
-    deadlineRef.current = clock + randomBetween(REST_MIN_MS, REST_MAX_MS);
-    hoverRef.current = false;
-    hoverNextAtRef.current = 0;
-    hoverUntilRef.current = 0;
-    reactionUntilRef.current = 0;
-    catRef.current?.setExpression(null);
-  }, [clearInviteBubbleTimer]);
-
   // 挂载包的播放器；自动播放关闭，由页面自己的 rAF 推进。
   useEffect(() => {
     if (smallScreen) return undefined;
@@ -291,7 +235,6 @@ const PagePetLayer: React.FC = () => {
     if (smallScreen || !cat) return undefined;
 
     if (hidden) {
-      closeInviteBubble();
       setVisible(false);
       setLeaving(false);
       cat.setPointerTracking(false);
@@ -468,14 +411,6 @@ const PagePetLayer: React.FC = () => {
     };
 
     const update = (delta: number) => {
-      if (inviteBubbleOpenRef.current) {
-        if (trackingKeyRef.current !== 'off') {
-          cat.setPointerTracking(false);
-          trackingKeyRef.current = 'off';
-        }
-        return;
-      }
-
       const clock = clockRef.current;
       const idleFor = clock - lastActivityRef.current;
 
@@ -650,9 +585,7 @@ const PagePetLayer: React.FC = () => {
 
     const handleVisibilityChange = () => {
       lastFrameRef.current = 0;
-      if (document.hidden) {
-        closeInviteBubble();
-      } else {
+      if (!document.hidden) {
         // 切回页面时重新计时，避免刚回来就被判定为空闲。
         lastActivityRef.current = clockRef.current;
       }
@@ -666,17 +599,14 @@ const PagePetLayer: React.FC = () => {
       }
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [applyTracking, closeInviteBubble, hidden, playLandingDust, playState, reduceMotion, smallScreen, syncTransform]);
+  }, [applyTracking, hidden, playLandingDust, playState, reduceMotion, smallScreen, syncTransform]);
 
   useEffect(() => () => {
     if (dismissTimerRef.current !== null) window.clearTimeout(dismissTimerRef.current);
-    if (inviteBubbleTimerRef.current !== null) window.clearTimeout(inviteBubbleTimerRef.current);
-    inviteBubbleOpenRef.current = false;
-    inviteRequestRef.current += 1;
   }, []);
 
   const handlePointerEnter = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'touch' || reduceMotion || inviteBubbleOpenRef.current) return;
+    if (event.pointerType === 'touch' || reduceMotion) return;
     hoverRef.current = true;
     lastActivityRef.current = clockRef.current;
     hoverNextAtRef.current = clockRef.current + HOVER_ACTION_DELAY_MS;
@@ -691,68 +621,16 @@ const PagePetLayer: React.FC = () => {
     hoverRef.current = false;
     hoverNextAtRef.current = 0;
     hoverUntilRef.current = 0;
-    if (!inviteBubbleOpenRef.current && reactionUntilRef.current === 0) {
+    if (reactionUntilRef.current === 0) {
       catRef.current?.setExpression(null);
     }
   }, []);
-
-  const handleClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const cat = catRef.current;
-    if (!cat) return;
-
-    if (inviteBubbleOpenRef.current) {
-      closeInviteBubble();
-      return;
-    }
-
-    // 气泡显示期间小猫保持静止：停在当前位置，收起移动与互动状态。
-    lastActivityRef.current = clockRef.current;
-    targetShiftRef.current = null;
-    hoverRef.current = false;
-    hoverNextAtRef.current = 0;
-    hoverUntilRef.current = 0;
-    reactionUntilRef.current = 0;
-    behaviorRef.current = { ...REST_BEHAVIOR };
-    directionRef.current = -1;
-    cat.setFacing('left');
-    cat.setExpression(null);
-    cat.setPointerTracking(false);
-    trackingKeyRef.current = 'off';
-    playState('sit');
-
-    inviteBubbleOpenRef.current = true;
-    clearInviteBubbleTimer();
-    const requestId = inviteRequestRef.current + 1;
-    inviteRequestRef.current = requestId;
-    setInviteBubble({ kind: 'loading' });
-
-    void (async () => {
-      let next: InviteBubble;
-      try {
-        const available = await listAvailableCommunityInvites(PAGE_PET_INVITE_CODES);
-        const code = pickPagePetInviteCode(available);
-        next = code ? { kind: 'code', code } : { kind: 'empty' };
-      } catch {
-        next = { kind: 'error' };
-      }
-      if (!inviteBubbleOpenRef.current || inviteRequestRef.current !== requestId) return;
-      setInviteBubble(next);
-      clearInviteBubbleTimer();
-      inviteBubbleTimerRef.current = window.setTimeout(() => {
-        inviteBubbleTimerRef.current = null;
-        closeInviteBubble();
-      }, PAGE_PET_INVITE_BUBBLE_MS);
-    })();
-  }, [clearInviteBubbleTimer, closeInviteBubble, playState]);
 
   const handleContextMenu = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.stopPropagation();
     if (dismissTimerRef.current !== null) return;
 
-    closeInviteBubble();
     hoverRef.current = false;
     hoverNextAtRef.current = 0;
     hoverUntilRef.current = 0;
@@ -761,7 +639,7 @@ const PagePetLayer: React.FC = () => {
       dismissTimerRef.current = null;
       setPetHidden(true);
     }, DISMISS_MS);
-  }, [closeInviteBubble, setPetHidden]);
+  }, [setPetHidden]);
 
   if (smallScreen) return null;
 
@@ -772,22 +650,11 @@ const PagePetLayer: React.FC = () => {
         className={`page-pet${visible ? ' page-pet--visible' : ''}${leaving ? ' page-pet--leaving' : ''}`}
       >
         <div ref={hostRef} className="page-pet__art" aria-hidden="true" />
-        {inviteBubble && (
-          <div
-            className={`page-pet__bubble${inviteBubble.kind === 'code' ? ' page-pet__bubble--code' : ''}`}
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            {inviteBubbleMessage(inviteBubble)}
-          </div>
-        )}
-        <Tooltip content={PAGE_PET_HIT_HINT} placement="top" disabled={inviteBubble !== null}>
+        <Tooltip content={PAGE_PET_HIT_HINT} placement="top">
           <div
             className="page-pet__hit"
             onPointerEnter={handlePointerEnter}
             onPointerLeave={handlePointerLeave}
-            onClick={handleClick}
             onContextMenu={handleContextMenu}
           />
         </Tooltip>

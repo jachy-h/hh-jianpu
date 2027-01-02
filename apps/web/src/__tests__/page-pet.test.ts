@@ -7,11 +7,7 @@ import {
   stepToward,
 } from '../components/PagePet/pagePetMotion';
 import { resolvePointerTracking } from '../components/PagePet/pagePetInteraction';
-import {
-  PAGE_PET_INVITE_CODES,
-  PAGE_PET_INVITE_EMPTY_MESSAGE,
-  pickPagePetInviteCode,
-} from '../pagePetConfig';
+import { PAGE_PET_HIT_HINT } from '../pagePetConfig';
 
 describe('pagePetMotion', () => {
   it('desktop keeps the pet inside a 360px playground', () => {
@@ -63,20 +59,9 @@ describe('pagePetMotion', () => {
   });
 });
 
-describe('pickPagePetInviteCode', () => {
-  it('returns the first available invite code in config order', () => {
-    expect(pickPagePetInviteCode([' ntck80 ', 'hywyge', 'j6bb6v'], code => code === 'hywyge')).toBe('hywyge');
-  });
-
-  it('returns null when no invite code is available or the list is empty', () => {
-    expect(pickPagePetInviteCode(['ntck80', 'hywyge'], () => false)).toBeNull();
-    expect(pickPagePetInviteCode([])).toBeNull();
-  });
-
-  it('keeps the five current candidates and the empty-state copy', () => {
-    expect(PAGE_PET_INVITE_CODES).toEqual(['ntck80', 'hywyge', 'j6bb6v', '3mg2qa', 'neexsw']);
-    expect(PAGE_PET_INVITE_EMPTY_MESSAGE).toBe('喵, 暂时没有邀请码了');
-    expect(pickPagePetInviteCode()).toBe('ntck80');
+describe('page pet copy', () => {
+  it('no longer mentions invite codes', () => {
+    expect(PAGE_PET_HIT_HINT).not.toContain('邀请码');
   });
 });
 

@@ -3,5 +3,8 @@ project_id = "hh-jianpu"
 [functions.community-register]
 verify_jwt = false
 
+[functions.community-account-email]
+verify_jwt = true
+
 [functions.analytics-geo]
 verify_jwt = false

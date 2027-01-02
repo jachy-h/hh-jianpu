@@ -7,6 +7,42 @@ export const COMMUNITY_TAG_LENGTH_LIMIT = 20;
 /** 分享弹窗中可一键添加的常见乐器／风格标签。 */
 export const COMMUNITY_TAG_SUGGESTIONS = ['洞箫', '口琴', '钢琴', '古筝', '流行', '古风', '民谣', '古典'] as const;
 
+/** 社区账号凭据输入规则，主站与 M 站表单共用。 */
+export const COMMUNITY_PASSWORD_MIN_LENGTH = 10;
+export const COMMUNITY_EMAIL_MAX_LENGTH = 254;
+export const COMMUNITY_SYNTHETIC_EMAIL_DOMAIN = 'community.hh-jianpu.invalid';
+
+const COMMUNITY_EMAIL_PATTERN = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const COMMUNITY_EMAIL_CONTROL_PATTERN = /[\p{Cc}\u2028\u2029]/u;
+
+export function normalizeCommunityEmail(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+/** 社区账号邮箱校验：真实邮箱格式，拒绝内部合成邮箱域名。 */
+export function isValidCommunityEmail(value: string): boolean {
+  const email = normalizeCommunityEmail(value);
+  if (!email || email.length > COMMUNITY_EMAIL_MAX_LENGTH || COMMUNITY_EMAIL_CONTROL_PATTERN.test(email)) {
+    return false;
+  }
+  if (email.endsWith(`@${COMMUNITY_SYNTHETIC_EMAIL_DOMAIN}`)) return false;
+  const at = email.indexOf('@');
+  if (at < 1 || at > 64) return false;
+  return COMMUNITY_EMAIL_PATTERN.test(email);
+}
+
+/** 登录账号标识映射为 Supabase Auth 邮箱：含 `@` 按真实邮箱，否则按旧用户名合成邮箱。 */
+export function communityLoginEmail(identifier: string): string {
+  const value = identifier.trim();
+  if (value.includes('@')) return normalizeCommunityEmail(value);
+  return `${value.toLowerCase()}@${COMMUNITY_SYNTHETIC_EMAIL_DOMAIN}`;
+}
+
+/** 旧账号未绑定真实邮箱时，Supabase Auth 中保存的是内部合成邮箱。 */
+export function isCommunitySyntheticEmail(email: string | null | undefined): boolean {
+  return !email || email.toLowerCase().endsWith(`@${COMMUNITY_SYNTHETIC_EMAIL_DOMAIN}`);
+}
+
 /** 只有社区分类选中且未搜索时，底部才切换为社区练习记录。 */
 export function shouldShowCommunityPracticeCalendar(libraryTab: string, isSearching: boolean): boolean {
   return libraryTab === COMMUNITY_TAB_ID && !isSearching;
@@ -96,15 +132,15 @@ export const communityText = {
   loadError: '无法加载社区曲谱，请重试。',
   loadMore: '加载更多',
   retry: '重试',
-  username: '用户名',
-  usernameHint: '3 至 24 位英文字母、数字或下划线',
+  loginIdentifier: '邮箱或用户名',
+  loginIdentifierHint: '已绑定邮箱或新注册账号请填邮箱；未绑定邮箱的老账号可填用户名',
+  email: '邮箱',
+  emailHint: '用于登录社区账号，例如 name@example.com',
   password: '密码',
   passwordHint: '至少 10 个字符',
-  invite: '邀请码',
-  inviteHint: '6 位字母或数字，不区分大小写',
   login: '登录',
   loginTip: '登录社区账号',
-  register: '使用邀请码注册',
+  register: '使用邮箱注册',
   createAccount: '注册并登录',
   communityAccount: '社区账号',
   accountAuthTitle: '登录社区账号',
@@ -119,7 +155,27 @@ export const communityText = {
   editNickname: '修改昵称',
   saveNickname: '保存昵称',
   nicknameSaved: '昵称已更新。',
-  authError: '登录失败，请检查用户名和密码后重试。',
+  authError: '登录失败，请检查邮箱/用户名和密码后重试。',
+  loginEmailSection: '登录邮箱',
+  loginEmailUnbound: '未绑定邮箱',
+  loginEmailUnboundHint: '绑定后可使用邮箱登录社区账号，账号资料与曲谱保持不变。',
+  loginEmailBoundHint: '用于登录社区账号，修改后需使用新邮箱登录。',
+  bindEmail: '绑定邮箱',
+  changeEmail: '修改邮箱',
+  newEmail: '新邮箱',
+  currentPassword: '当前密码',
+  currentPasswordHint: '请输入当前登录密码以确认身份',
+  emailChangeNoticeUnbound: '绑定后请使用新邮箱登录，原用户名将不能登录。',
+  emailChangeNoticeBound: '修改后请使用新邮箱登录，原邮箱将不能登录。',
+  saveEmail: '保存邮箱',
+  savingEmail: '正在保存…',
+  emailUpdateSuccess: '登录邮箱已更新，请使用新邮箱登录。',
+  emailUpdateError: '暂时无法更新登录邮箱，请重试。',
+  emailSame: '新邮箱不能与当前邮箱相同。',
+  invalidEmail: '请输入有效的邮箱地址。',
+  currentPasswordRequired: '请输入当前密码。',
+  invalidPassword: '当前密码不正确。',
+  invalidCredentials: '登录状态已失效，请重新登录。',
   profileError: '暂时无法读取社区账号，请重试。',
   nicknameError: '昵称需为 1 至 32 个字符的单行文本，且不能包含控制字符。',
   nicknameEmpty: '昵称不能为空。',
@@ -129,9 +185,9 @@ export const communityText = {
   nicknameSaveError: '昵称保存失败，请重试。',
   nicknameRule: '1 至 32 个字符，单行，且不能与其他社区账号重复。',
   registerError: '暂时无法完成注册。如曾提交成功，可直接尝试登录。',
-  invalidFields: '请检查用户名、密码和邀请码格式。',
-  inviteUnavailable: '邀请码无效、已使用或已撤销。',
-  usernameTaken: '用户名已被使用，请换一个。',
+  invalidFields: '请检查邮箱和密码格式。',
+  emailTaken: '该邮箱已被注册，请直接登录。',
+  rateLimited: '操作过于频繁，请稍后再试。',
   signIn: '登录后即可发布曲谱。',
   sharedBy: '分享者',
   switchAccount: '登出',

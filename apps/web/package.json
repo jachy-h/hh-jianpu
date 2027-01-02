@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && vite build --config vite.classroom.config.ts && vite build --config vite.scores.config.ts && node --import tsx scripts/generate-classroom.mjs && node --import tsx scripts/generate-scores.mjs && node --import tsx scripts/generate-app-shells.mjs",
+    "build": "tsc -b && vite build && vite build --config vite.classroom.config.ts && vite build --config vite.scores.config.ts && node --import tsx scripts/generate-classroom.mjs && node --import tsx scripts/generate-scores.mjs && node --import tsx scripts/generate-app-shells.mjs && node scripts/generate-m-service-worker.mjs",
     "preview": "vite preview",
     "lint": "eslint src/",
     "test": "vitest run"

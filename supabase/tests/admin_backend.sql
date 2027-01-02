@@ -45,7 +45,11 @@ begin
   assert exists (
     select 1 from jsonb_array_elements(listing->'rows') item
     where item->>'username' = 'admin_test_b' and (item->>'is_admin')::boolean = false
+      and item->>'email' = 'admin_test_b@community.hh-jianpu.invalid'
   );
+  listing := public.admin_list_community_users('admin_test_a@community', 20, 0);
+  assert (listing->>'total')::integer = 1
+    and (listing->'rows'->0->>'username') = 'admin_test_a';
 
   -- 修改昵称与重复昵称校验
   assert public.admin_update_community_nickname(member_id, ' 新后台昵称 ')->>'nickname' = '新后台昵称';

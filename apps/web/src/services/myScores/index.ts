@@ -60,6 +60,7 @@ import {
   subscribePracticeDirectoryError,
 } from '../practiceSessions';
 import { deleteRecordingsForScore } from '../recordings';
+import { notifyLocalScoresChanged } from '../scoreEvents';
 
 export { normalizeScoreSource } from '../scoreIdentity';
 export { scoreActivityAt, serializeScoreFile, type MyScore } from './scoreFiles';
@@ -149,6 +150,7 @@ function migrateLegacyScoreLibrary(scores: readonly MyScore[]): MyScore[] {
   if (migration.size === 0) return [...scores];
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    notifyLocalScoresChanged();
   } catch {
     return [...scores];
   }
@@ -512,8 +514,61 @@ export function loadMyScores(): MyScore[] {
 
 function persistMyScores(scores: MyScore[]): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+  notifyLocalScoresChanged();
   // 异步同步到文件系统（fire-and-forget）
   void syncToFileSystem();
+}
+
+/** 严格读取可写谱库；数据损坏时抛出错误，供云同步中止而不是误判为空库。 */
+export function readScoreLibraryStrict(): MyScore[] {
+  return readWritableScoreLibrary();
+}
+
+export interface RemoteCloudScoreChanges {
+  readonly upserts: readonly MyScore[];
+  readonly deletions: readonly string[];
+}
+
+/**
+ * 批量应用云端曲谱变更与远端删除。
+ *
+ * 保留本机派生的练习与打开记录；远端删除同步写入本地文件夹墓碑，
+ * 仅移除曲谱并保留录音文件。
+ */
+export function applyRemoteCloudScores(changes: RemoteCloudScoreChanges): void {
+  if (changes.upserts.length === 0 && changes.deletions.length === 0) return;
+  const library = readWritableScoreLibrary();
+  const byId = new Map(library.map(score => [score.id, score]));
+  const pendingDeletions = loadPendingDeletions();
+  const nextDeletions = { ...pendingDeletions };
+  const at = Date.now();
+  let deletionsChanged = false;
+  for (const id of changes.deletions) {
+    if (!byId.has(id)) continue;
+    byId.delete(id);
+    deletePracticeForScore(id);
+    nextDeletions[id] = { id, at, recordings: 'kept' };
+    deletionsChanged = true;
+  }
+  for (const raw of changes.upserts) {
+    const incoming = normalizeStoredScore(raw);
+    const existing = byId.get(incoming.id);
+    const merged: MyScore = existing
+      ? normalizeStoredScore({
+        ...incoming,
+        ...(existing.lastOpenedAt !== undefined ? { lastOpenedAt: existing.lastOpenedAt } : {}),
+        ...(existing.lastPracticedAt !== undefined ? { lastPracticedAt: existing.lastPracticedAt } : {}),
+        ...(existing.practiceCount !== undefined ? { practiceCount: existing.practiceCount } : {}),
+      })
+      : incoming;
+    byId.set(merged.id, merged);
+    if (nextDeletions[merged.id]) {
+      delete nextDeletions[merged.id];
+      deletionsChanged = true;
+    }
+  }
+  if (deletionsChanged) savePendingDeletions(nextDeletions);
+  persistMyScores(Array.from(byId.values()).sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a)));
 }
 
 // ============================================================
@@ -1112,6 +1167,7 @@ export function reconcileLocalScores(): MyScore[] {
     .sort((a, b) => scoreActivityAt(b) - scoreActivityAt(a));
   if (cluster.removedIds.length > 0 || JSON.stringify(next) !== JSON.stringify(scores)) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    notifyLocalScoresChanged();
     void syncToFileSystem();
   }
   return next;
@@ -1204,6 +1260,7 @@ export async function scanScoresFromFileSystem(): Promise<FilesystemScanResult> 
       ...scanned.map(score => score.id),
     ]));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+    notifyLocalScoresChanged();
     // 扫描到旧标题命名文件时，保留原文件作为恢复副本，并补写稳定 ID 文件与 manifest。
     // 后续扫描会按 ID 合并，不会重复创建曲谱。
     await syncToFileSystem();
@@ -1230,4 +1287,5 @@ export function clearAllScores(): void {
     // 忽略
   }
   clearScoreAliases();
+  notifyLocalScoresChanged();
 }

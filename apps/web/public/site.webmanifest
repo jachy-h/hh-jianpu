@@ -1,17 +1,29 @@
 {
+  "id": "/",
   "name": "哈哈简谱",
   "short_name": "哈哈简谱",
   "description": "开源免费的网页端动态简谱工具：简谱编辑与实时排版、跟谱播放、慢放循环、移调与浏览器内图片识谱。",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
   "icons": [
     {
       "src": "/android-chrome-192x192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "/android-chrome-512x512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "theme_color": "#ffffff",

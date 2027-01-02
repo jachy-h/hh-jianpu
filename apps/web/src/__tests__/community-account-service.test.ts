@@ -4,9 +4,16 @@ const api = vi.hoisted(() => {
   const rpc = vi.fn();
   const getSession = vi.fn();
   const signInWithPassword = vi.fn();
+  const refreshSession = vi.fn();
+  const invoke = vi.fn();
   const from = vi.fn();
-  const createClient = vi.fn(() => ({ rpc, from, auth: { getSession, signInWithPassword } }));
-  return { rpc, getSession, signInWithPassword, from, createClient };
+  const createClient = vi.fn(() => ({
+    rpc,
+    from,
+    auth: { getSession, signInWithPassword, refreshSession },
+    functions: { invoke },
+  }));
+  return { rpc, getSession, signInWithPassword, refreshSession, invoke, from, createClient };
 });
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: api.createClient }));
@@ -50,6 +57,8 @@ beforeEach(() => {
   api.getSession.mockReset();
   api.getSession.mockResolvedValue({ data: { session: null }, error: null });
   api.signInWithPassword.mockReset();
+  api.refreshSession.mockReset();
+  api.invoke.mockReset();
   api.createClient.mockClear();
   vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'publishable-test-key');
@@ -290,7 +299,7 @@ describe('社区账号与统计 RPC 封装', () => {
     api.rpc.mockReturnValueOnce(rpcResponse(savedAvatar));
 
     await expect(service.signInToCommunity({
-      username: ' Star ', password: 'password123',
+      identifier: ' Star ', password: 'password123',
     })).resolves.toBe('小星星');
     expect(api.signInWithPassword).toHaveBeenCalledWith({
       email: 'star@community.hh-jianpu.invalid',
@@ -301,6 +310,90 @@ describe('社区账号与统计 RPC 封装', () => {
       2, 'update_community_avatar_url', { new_avatar_url: savedAvatar },
     ));
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('登录标识包含 @ 时按真实邮箱登录并保留资料读取', async () => {
+    const service = await import('../services/communityScores');
+    api.signInWithPassword.mockResolvedValueOnce({ error: null });
+    api.rpc.mockReturnValueOnce(rpcResponse({
+      nickname: '邮箱乐友',
+      avatar_url: 'https://images.xxapi.cn/images/head/5379702217.jpg',
+    }));
+    await expect(service.signInToCommunity({
+      identifier: ' User.Name@Example.COM ', password: 'password123',
+    })).resolves.toBe('邮箱乐友');
+    expect(api.signInWithPassword).toHaveBeenCalledWith({
+      email: 'user.name@example.com',
+      password: 'password123',
+    });
+  });
+
+  it('读取社区账号资料时返回当前登录邮箱', async () => {
+    const service = await import('../services/communityScores');
+    api.getSession.mockResolvedValueOnce({
+      data: { session: { user: { id: '00000000-0000-4000-8000-000000000001', email: 'user@example.com' } } },
+      error: null,
+    });
+    api.rpc.mockResolvedValueOnce({ data: '小星星', error: null });
+    await expect(service.getCommunityAccount()).resolves.toEqual({
+      userId: '00000000-0000-4000-8000-000000000001',
+      nickname: '小星星',
+      email: 'user@example.com',
+    });
+  });
+
+  it('邮箱注册只提交邮箱和密码，并在成功后自动登录', async () => {
+    const service = await import('../services/communityScores');
+    api.invoke.mockResolvedValueOnce({ data: { code: 'created' }, error: null });
+    api.signInWithPassword.mockResolvedValueOnce({ error: null });
+    api.rpc.mockReturnValueOnce(rpcResponse({
+      nickname: '新乐友',
+      avatar_url: 'https://images.xxapi.cn/images/head/5379702217.jpg',
+    }));
+    await expect(service.registerCommunityAccount({
+      email: ' New@Example.COM ', password: 'password123',
+    })).resolves.toBe('新乐友');
+    expect(api.invoke).toHaveBeenCalledWith('community-register', {
+      body: { email: 'new@example.com', password: 'password123' },
+    });
+    expect(api.signInWithPassword).toHaveBeenCalledWith({
+      email: 'new@example.com',
+      password: 'password123',
+    });
+  });
+
+  it('邮箱注册校验本地邮箱与密码并映射服务端错误', async () => {
+    const service = await import('../services/communityScores');
+    const copy = (await import('../communityScoresConfig')).communityText;
+    await expect(service.registerCommunityAccount({
+      email: 'not-an-email', password: 'password123',
+    })).rejects.toThrow(copy.invalidEmail);
+    await expect(service.registerCommunityAccount({
+      email: 'user@example.com', password: 'short',
+    })).rejects.toThrow(copy.invalidFields);
+    expect(api.invoke).not.toHaveBeenCalled();
+
+    const failures: ReadonlyArray<readonly [string, string]> = [
+      ['invalid_fields', copy.invalidFields],
+      ['email_taken', copy.emailTaken],
+      ['rate_limited', copy.rateLimited],
+    ];
+    for (const [code, message] of failures) {
+      api.invoke.mockResolvedValueOnce({
+        data: null,
+        error: { context: new Response(JSON.stringify({ code }), { status: 400 }) },
+      });
+      await expect(service.registerCommunityAccount({
+        email: 'user@example.com', password: 'password123',
+      })).rejects.toThrow(message);
+    }
+    api.invoke.mockResolvedValueOnce({
+      data: null,
+      error: { context: new Response(JSON.stringify({ code: 'unknown' }), { status: 500 }) },
+    });
+    await expect(service.registerCommunityAccount({
+      email: 'user@example.com', password: 'password123',
+    })).rejects.toThrow(copy.registerError);
   });
 
   it('更新社区昵称：本地校验空、超长与非法字符，不发起 RPC', async () => {

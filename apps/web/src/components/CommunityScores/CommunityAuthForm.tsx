@@ -1,7 +1,7 @@
 import { Input, Button } from '../ui/shadcn';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/Tabs';
+import { Tabs, TabsList, TabsTrigger } from '../ui/Tabs';
 import React, { useRef, useState } from 'react';
-import { communityText as copy } from '../../communityScoresConfig';
+import { COMMUNITY_EMAIL_MAX_LENGTH, communityText as copy } from '../../communityScoresConfig';
 import { registerCommunityAccount, signInToCommunity } from '../../services/communityScores';
 import { notifyCommunityAccountChanged } from '../../services/communityEvents';
 
@@ -12,9 +12,9 @@ interface CommunityAuthFormProps {
 
 const CommunityAuthForm: React.FC<CommunityAuthFormProps> = ({ onAuthenticated, onBusyChange }) => {
   const [registering, setRegistering] = useState(false);
-  const [username, setUsername] = useState('');
+  const [identifier, setIdentifier] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [invite, setInvite] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
@@ -29,8 +29,8 @@ const CommunityAuthForm: React.FC<CommunityAuthFormProps> = ({ onAuthenticated, 
     let result: string | undefined;
     try {
       result = registering
-        ? await registerCommunityAccount({ username, password, invite })
-        : await signInToCommunity({ username, password });
+        ? await registerCommunityAccount({ email, password })
+        : await signInToCommunity({ identifier, password });
     } catch (error) {
       setMessage(error instanceof Error ? error.message : registering ? copy.registerError : copy.authError);
     } finally {
@@ -50,7 +50,8 @@ const CommunityAuthForm: React.FC<CommunityAuthFormProps> = ({ onAuthenticated, 
     if (nextRegistering === registering) return;
     setMessage('');
     setPassword('');
-    if (!nextRegistering) setInvite('');
+    if (nextRegistering && !email && identifier.includes('@')) setEmail(identifier);
+    if (!nextRegistering && !identifier && email) setIdentifier(email);
     setRegistering(nextRegistering);
   };
 
@@ -65,23 +66,42 @@ const CommunityAuthForm: React.FC<CommunityAuthFormProps> = ({ onAuthenticated, 
       <form className="mt-4 space-y-4" onSubmit={event => void handleSubmit(event)} aria-busy={busy}>
         <p className="text-xs leading-5 text-secondary">{copy.practiceMergeOnLogin}</p>
         <fieldset className="space-y-3" disabled={busy}>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium text-ink">{copy.username}</span>
-            <Input
-              required
-              autoFocus
-              data-modal-autofocus
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              className="w-full"
-              title={copy.usernameHint}
-              pattern="[A-Za-z0-9_]{3,24}"
-              value={username}
-              onChange={event => setUsername(event.target.value)}
-            />
-            <span className="block text-xs leading-5 text-secondary">{copy.usernameHint}</span>
-          </label>
+          {registering ? (
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium text-ink">{copy.email}</span>
+              <Input
+                required
+                autoFocus
+                data-modal-autofocus
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={COMMUNITY_EMAIL_MAX_LENGTH}
+                className="w-full"
+                value={email}
+                onChange={event => setEmail(event.target.value)}
+              />
+              <span className="block text-xs leading-5 text-secondary">{copy.emailHint}</span>
+            </label>
+          ) : (
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium text-ink">{copy.loginIdentifier}</span>
+              <Input
+                required
+                autoFocus
+                data-modal-autofocus
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="w-full"
+                value={identifier}
+                onChange={event => setIdentifier(event.target.value)}
+              />
+              <span className="block text-xs leading-5 text-secondary">{copy.loginIdentifierHint}</span>
+            </label>
+          )}
           <label className="block space-y-1 text-sm">
             <span className="font-medium text-ink">{copy.password}</span>
             <Input
@@ -96,23 +116,6 @@ const CommunityAuthForm: React.FC<CommunityAuthFormProps> = ({ onAuthenticated, 
             />
             {registering && <span className="block text-xs leading-5 text-secondary">{copy.passwordHint}</span>}
           </label>
-          <TabsContent value="register" className="space-y-3 focus-visible:outline-none">
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium text-ink">{copy.invite}</span>
-              <Input
-                required
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                className="w-full"
-                pattern="[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{6}"
-                title={copy.inviteHint}
-                value={invite}
-                onChange={event => setInvite(event.target.value)}
-              />
-              <span className="block text-xs leading-5 text-secondary">{copy.inviteHint}</span>
-            </label>
-          </TabsContent>
           <Button type="submit" className="w-full" disabled={busy} aria-busy={busy}>
             {label}
           </Button>

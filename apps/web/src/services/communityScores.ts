@@ -2,8 +2,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { parse } from '@hh-jianpu/core';
 import { COMMUNITY_SHORT_ID_PATTERN } from '@hh-jianpu/score-library';
 import {
-  COMMUNITY_PAGE_SIZE, COMMUNITY_SOURCE_LIMIT, COMMUNITY_TAG_LENGTH_LIMIT, COMMUNITY_TAG_LIMIT,
-  COMMUNITY_TITLE_LIMIT, communityText,
+  COMMUNITY_PAGE_SIZE, COMMUNITY_PASSWORD_MIN_LENGTH, COMMUNITY_SOURCE_LIMIT, COMMUNITY_TAG_LENGTH_LIMIT,
+  COMMUNITY_TAG_LIMIT, COMMUNITY_TITLE_LIMIT, communityLoginEmail, communityText, isValidCommunityEmail,
+  normalizeCommunityEmail,
 } from '../communityScoresConfig';
 import { communityAvatarText, isCommunityAvatarUrl } from '../communityAvatars';
 import { fetchRandomCommunityAvatar } from './communityAvatarApi';
@@ -133,6 +134,7 @@ export type UpdateCommunityScoreResult =
 export interface CommunityAccountInfo {
   readonly userId: string;
   readonly nickname: string;
+  readonly email: string;
 }
 
 export function communityTitleKey(title: string): string {
@@ -301,12 +303,13 @@ export async function updateCommunityScore(request: UpdateCommunityScoreRequest)
 }
 
 export interface CommunityCredentials {
-  readonly username: string;
+  readonly identifier: string;
   readonly password: string;
 }
 
-export interface CommunityRegistration extends CommunityCredentials {
-  readonly invite: string;
+export interface CommunityRegistration {
+  readonly email: string;
+  readonly password: string;
 }
 
 export async function getCommunityAccount(): Promise<CommunityAccountInfo | null> {
@@ -319,6 +322,7 @@ export async function getCommunityAccount(): Promise<CommunityAccountInfo | null
   return {
     userId: session.session.user.id,
     nickname: typeof data === 'string' ? data : '',
+    email: session.session.user.email ?? '',
   };
 }
 
@@ -332,9 +336,11 @@ export async function getCommunityNickname(): Promise<string | null> {
   return profile.nickname;
 }
 
-export async function signInToCommunity({ username, password }: CommunityCredentials): Promise<string> {
+export async function signInToCommunity({ identifier, password }: CommunityCredentials): Promise<string> {
+  const trimmedIdentifier = identifier.trim();
+  if (!trimmedIdentifier) throw new Error(communityText.authError);
   const client = await getCommunityClient();
-  const email = `${username.trim().toLowerCase()}@community.hh-jianpu.invalid`;
+  const email = communityLoginEmail(trimmedIdentifier);
   const { error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw new Error(communityText.authError);
   const profile = await readCommunityAccountProfile(client);
@@ -344,8 +350,15 @@ export async function signInToCommunity({ username, password }: CommunityCredent
 }
 
 export async function registerCommunityAccount(values: CommunityRegistration): Promise<string> {
+  const email = normalizeCommunityEmail(values.email);
+  if (!isValidCommunityEmail(email)) throw new Error(communityText.invalidEmail);
+  if (Array.from(values.password).length < COMMUNITY_PASSWORD_MIN_LENGTH) {
+    throw new Error(communityText.invalidFields);
+  }
   const client = await getCommunityClient();
-  const { error } = await client.functions.invoke('community-register', { body: values });
+  const { error } = await client.functions.invoke('community-register', {
+    body: { email, password: values.password },
+  });
   if (error) {
     const response: unknown = error.context;
     let failure = communityText.registerError as string;
@@ -353,13 +366,13 @@ export async function registerCommunityAccount(values: CommunityRegistration): P
       const data: unknown = await response.json().catch(() => null);
       if (data && typeof data === 'object' && 'code' in data) {
         if (data.code === 'invalid_fields') failure = communityText.invalidFields;
-        if (data.code === 'invite_unavailable') failure = communityText.inviteUnavailable;
-        if (data.code === 'username_taken') failure = communityText.usernameTaken;
+        if (data.code === 'email_taken') failure = communityText.emailTaken;
+        if (data.code === 'rate_limited') failure = communityText.rateLimited;
       }
     }
     throw new Error(failure);
   }
-  return signInToCommunity(values);
+  return signInToCommunity({ identifier: email, password: values.password });
 }
 
 const COMMUNITY_NICKNAME_MAX_LENGTH = 32;
