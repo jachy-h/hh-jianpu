@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { APP_VERSION } from '../../config';
 import { getAllMScores } from '../catalog';
 import { getMDefaultInstrumentKey, getMInstrument } from '../config';
 import { formatCalibrationOffset } from '../../utils/instrumentCalibration';
@@ -175,7 +176,7 @@ export const ProfilePage: React.FC = () => {
     <div className="m-page m-page--profile">
       <TopBar>
         <h1 className="m-page-title">我的</h1>
-        <span className="m-top-version">hh-jianpu M</span>
+        <span className="m-top-version">哈哈简谱 {APP_VERSION}</span>
       </TopBar>
 
       <div className="m-page-scroll">
