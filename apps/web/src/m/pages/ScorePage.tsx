@@ -186,6 +186,7 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
   const [scrollToMeasure, setScrollToMeasure] = useState<number | undefined>(undefined);
   const [sheet, setSheet] = useState<ScoreSheet>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [zen, setZen] = useState(false);
   const isLandscape = useMediaQuery('(orientation: landscape)');
   const [pureScrollActive, setPureScrollActive] = useState(false);
   const [pureScrollSpeed, setPureScrollSpeed] = useState(1);
@@ -213,6 +214,7 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
   const practiceSessionRef = useRef<PracticeSession | null>(null);
   const assessStatsRef = useRef({ hits: 0, total: 0 });
   const assessTargetRef = useRef<number | null>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
   const scoreWrapRef = useRef<HTMLDivElement>(null);
   const auditionContextRef = useRef<AudioContext | null>(null);
   const initializedScoreRef = useRef<string | null>(null);
@@ -413,6 +415,32 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
   useEffect(() => {
     if (mode !== 'assess') stopAssessMicrophone();
   }, [mode, stopAssessMicrophone]);
+
+  useEffect(() => {
+    const syncFullscreen = () => {
+      if (!document.fullscreenElement) setZen(false);
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  useEffect(() => {
+    if (!zen) return undefined;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setZen(false);
+    };
+    window.addEventListener('keydown', handleEscape, true);
+    const page = pageRef.current;
+    return () => {
+      window.removeEventListener('keydown', handleEscape, true);
+      if (page && document.fullscreenElement === page) {
+        void document.exitFullscreen().catch(() => undefined);
+      }
+    };
+  }, [zen]);
 
   useScreenWakeLock(preferences.wakeLock);
 
@@ -629,9 +657,13 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
   };
 
   const handlePaperTap = () => {
-    if (mode === 'read' && pureScrollActive) {
-      setPureScrollActive(false);
-      notify('已暂停自动滚谱');
+    const next = !zen;
+    setZen(next);
+    if (next) {
+      const page = pageRef.current;
+      if (page && !document.fullscreenElement && document.fullscreenEnabled) {
+        void page.requestFullscreen?.().catch(() => undefined);
+      }
     }
   };
 
@@ -744,7 +776,11 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
     : 50 + Math.max(-1, Math.min(1, assessPitch.cents / 50)) * 44;
 
   return (
-    <div className={`m-page m-score-page ${isLandscape ? 'is-landscape' : 'is-portrait'}`}>
+    <div
+      ref={pageRef}
+      data-zen={zen || undefined}
+      className={`m-page m-score-page ${isLandscape ? 'is-landscape' : 'is-portrait'}`}
+    >
       <TopBar className="m-score-topbar">
         <div className="m-score-top-left">
           <IconButton icon="arrow_back" label="返回" tone="muted" onClick={handleBack} />

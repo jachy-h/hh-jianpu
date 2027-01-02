@@ -2518,6 +2518,18 @@ span[role="button"].m-heatmap-cell:focus-visible {
   font-size: 11.5px;
 }
 
+.m-score-page[data-zen] .m-score-topbar,
+.m-score-page[data-zen] .m-player-dock,
+.m-score-page[data-zen] .m-assess-dock,
+.m-score-page[data-zen] .m-fingering-dock {
+  display: none;
+}
+
+.m-score-page[data-zen] .m-score-canvas-wrap {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
 .m-countin-overlay {
   position: absolute;
   inset: 0;
@@ -3431,7 +3443,7 @@ span[role="button"].m-heatmap-cell:focus-visible {
   min-width: 0;
 }
 
-.m-score-page.is-landscape .m-score-body.has-fingering .m-fingering-dock {
+.m-score-page.is-landscape:not([data-zen]) .m-score-body.has-fingering .m-fingering-dock {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
