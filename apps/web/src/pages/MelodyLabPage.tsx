@@ -42,6 +42,13 @@ import { makeDraft } from '../features/melody-lab/editorAdapter';
 import { AccordionPanel } from '../components/ui/Accordion';
 import { RecognitionSettings, type RecognitionOptions } from '../features/melody-lab/RecognitionSettings';
 import { METERS, REVIEW_GUIDANCE, fingering } from '../features/melody-lab/settings';
+import {
+  AUDIO_LIMIT_HINT,
+  formatRecognitionTime,
+  MAX_AUDIO_DURATION_SECONDS,
+  MAX_AUDIO_FILE_BYTES,
+  MAX_AUDIO_FILE_MB,
+} from '../features/melody-lab/limits';
 import './melody-lab.css';
 
 const WAVE_BARS = 108;
@@ -74,7 +81,7 @@ const MelodyLabPage: React.FC = () => {
   const job = useRef<AbortController | null>(null);
   const [analyzer] = useState(createClipAnalyzer);
   const [file, setFile] = useState<File>();
-  const [fast, setFast] = useState(true);
+  const [fast, setFast] = useState(false);
   const [separator, setSeparator] = useState<File>();
   const jobId = useRef(0);
   const [downbeats, setDownbeats] = useState<number[]>([]);
@@ -107,6 +114,7 @@ const MelodyLabPage: React.FC = () => {
   const [midi, setMidi] = useState<Awaited<ReturnType<typeof readMidi>>>();
   const [track, setTrack] = useState('0');
   const [fallback, setFallback] = useState(false);
+  const [recognitionMs, setRecognitionMs] = useState<number | null>(null);
   const stopPreview = useRef<() => void>();
   const taps = useRef<number[]>([]);
   const busy = !!stage;
@@ -210,6 +218,7 @@ const MelodyLabPage: React.FC = () => {
     setMidi(undefined);
     setTrack('0');
     setError('');
+    setRecognitionMs(null);
   }
   function handleFile(next: File) {
     recorder.cancel();
@@ -250,8 +259,9 @@ const MelodyLabPage: React.FC = () => {
     setProgress(undefined);
     const request = new AbortController();
     job.current = request;
+    const startedAt = performance.now();
     try {
-      if (file.size > 20 * 1024 * 1024) throw new Error('文件超过 20 MB，请压缩或截短后重试。');
+      if (file.size > MAX_AUDIO_FILE_BYTES) throw new Error(`文件超过 ${MAX_AUDIO_FILE_MB} MB，请压缩或截短后重试。`);
       if (isMidi) {
         setStage('读取 MIDI 音轨');
         const data = await readMidi(file);
@@ -259,10 +269,11 @@ const MelodyLabPage: React.FC = () => {
         setMidi(data);
         setDuration(data.tracks.reduce((max, t) => t.notes.reduce((end, n) => Math.max(end, n.end), max), 0));
         setMeter(METERS.find((m) => m === data.meter) ?? '4/4');
+        setRecognitionMs(Math.round(performance.now() - startedAt));
         return;
       }
       setStage('解码音频');
-      const samples = await decodeClip(file, mode === 'mix' ? 360 : undefined, mode === 'mix' && isolate);
+      const samples = await decodeClip(file, MAX_AUDIO_DURATION_SECONDS, mode === 'mix' && isolate);
       request.signal.throwIfAborted();
       setBars(waveform(samples));
       setDuration(samples.length / SAMPLE_RATE);
@@ -290,6 +301,7 @@ const MelodyLabPage: React.FC = () => {
       setStage('生成预览');
       await new Promise((resolve) => setTimeout(resolve, 20));
       request.signal.throwIfAborted();
+      setRecognitionMs(Math.round(performance.now() - startedAt));
       setResult(analysis);
     } catch (e) {
       if (!request.signal.aborted)
@@ -465,7 +477,7 @@ const MelodyLabPage: React.FC = () => {
                   {file ? <FileMusic size={26} /> : <Upload size={24} />}
                   <span className="melody-filename">{file ? file.name : '点击或拖入音频文件'}</span>
                   <span className="melody-hint">
-                    {file ? '点击更换文件' : 'MP3、WAV、M4A、MIDI · 最大 20 MB'}
+                    {file ? '点击更换文件' : `MP3、WAV、M4A、MIDI · ${AUDIO_LIMIT_HINT}`}
                   </span>
                 </Button>
                 <input
@@ -600,7 +612,7 @@ const MelodyLabPage: React.FC = () => {
                 <FileMusic />
                 简谱初稿
               </h2>
-              {draft ? <Badge>{draft.measures} 小节</Badge> : <Badge>{busy ? '识别中' : '等待识别'}</Badge>}
+              {draft ? <Badge>{draft.measures} 小节{recognitionMs !== null ? ` · 识别 ${formatRecognitionTime(recognitionMs)}` : ''}</Badge> : <Badge>{busy ? '识别中' : '等待识别'}</Badge>}
             </header>
             {draft && (
               <div className="melody-lab-actions melody-lab-controls">

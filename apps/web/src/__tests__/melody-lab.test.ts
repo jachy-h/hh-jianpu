@@ -1,6 +1,7 @@
 import { makeDraft } from '../features/melody-lab/editorAdapter';
+import { reconcileDraftReview, reviewFromDraft } from '../features/melody-lab/draftReview';
 import { describe, expect, it } from 'vitest';
-import { parse, scheduleNotes } from '@hh-jianpu/core';
+import { createLayout, parse, scheduleNotes } from '@hh-jianpu/core';
 import {
   appendMelodySection,
   estimateGrid,
@@ -115,6 +116,182 @@ describe('听音扒谱回读', () => {
       { ...note(0.75, 1), onset: 0.9 },
     ];
     expect(selectMelody(notes, 1, 'harp').map((n) => n.start)).toEqual([0, 0.75]);
+  });
+
+  it('待校验提示生成对应源码范围，并在编辑后重映射', () => {
+    const draft = makeDraft([note(0, 0.05), note(0.5, 1)], grid, 'C', '待校验')!;
+    expect(draft.warnings.length).toBeGreaterThan(0);
+    const review = reviewFromDraft(draft);
+    expect(review.source).toBe(draft.source);
+    expect(review.items).toHaveLength(draft.warnings.length);
+    expect(review.items.every(item => item.from >= 0 && item.to >= item.from)).toBe(true);
+    const mapped = reconcileDraftReview(review, draft.source.replace('标题: 待校验', '标题: 待校验歌曲'));
+    expect(mapped.items).toHaveLength(review.items.length);
+    expect(mapped.items[0].from).toBe(review.items[0].from + 2);
+  });
+
+  it('长音用一个音符加延长线，余下时值用同音延续并恢复回读', () => {
+    const fourBeats = makeDraft([note(0, 2, 71)], grid, 'D', '长音')!;
+    expect(fourBeats.source).toContain('Q 6 - - - |');
+    expect(fourBeats.error).toBe('');
+    expect(fourBeats.score!.measures[0].notes.map((item) => item.type)).toEqual([
+      'note',
+      'tie',
+      'tie',
+      'tie',
+    ]);
+
+    const dotted = makeDraft([note(0, 0.75, 71)], grid, 'D', '附点')!;
+    expect(dotted.source).toContain('Q 6. |');
+    expect(dotted.error).toBe('');
+
+    const twoAndHalf = makeDraft([note(0, 1.25, 71)], grid, 'D', '跨拍')!;
+    expect(twoAndHalf.source).toContain('Q 6 - (6/) |');
+    expect(twoAndHalf.error).toBe('');
+    expect(twoAndHalf.played).toHaveLength(1);
+    expect(twoAndHalf.played[0].duration).toBeCloseTo(1.25);
+    const tied = twoAndHalf.score!.measures[0].notes;
+    expect(tied.map((item) => item.type)).toEqual(['note', 'tie', 'note']);
+    expect(tied[0].type === 'note' && tied[2].type === 'note')
+      .toBe(true);
+    if (tied[0].type === 'note' && tied[2].type === 'note') {
+      expect(tied[0].tieGroup).toBeDefined();
+      expect(tied[0].tieGroup).toBe(tied[2].tieGroup);
+    }
+    const layout = createLayout(twoAndHalf.score!, { width: 800 });
+    expect(layout.allNotes.filter((position) => position.tieGroup !== undefined)).toHaveLength(2);
+  });
+
+  it('跨小节长音在下一小节以括号同音延续，只起音一次', () => {
+    const draft = makeDraft([note(1.75, 2.75, 71)], grid, 'D', '跨节长音')!;
+    expect(draft.source).toContain('6/ | (6.) |');
+    expect(draft.error).toBe('');
+    expect(draft.played).toHaveLength(1);
+    expect(draft.played[0].duration).toBeCloseTo(1);
+    const notes = draft.score!.measures.flatMap((measure) =>
+      measure.notes.filter((item) => item.type === 'note'),
+    );
+    expect(notes).toHaveLength(2);
+    expect(notes[0].type === 'note' && notes[1].type === 'note').toBe(true);
+    if (notes[0].type === 'note' && notes[1].type === 'note') {
+      expect(notes[0].tieGroup).toBeDefined();
+      expect(notes[0].tieGroup).toBe(notes[1].tieGroup);
+    }
+  });
+
+  it('同一拍的短音共用减时线，跨拍、跨小节和延长线断开', () => {
+    const notes = [
+      note(0, 0.125, 60),
+      note(0.125, 0.25, 62),
+      note(0.25, 0.375, 64),
+      note(0.375, 0.5, 65),
+      note(0.5, 0.625, 67),
+      note(0.625, 0.75, 69),
+      note(0.75, 0.875, 71),
+      note(0.875, 1, 72),
+    ];
+    const draft = makeDraft(notes, grid, 'C', '连音组')!;
+    expect(draft.source).toContain('Q 1//2//3//4// 5//6//7//1\'// |');
+    expect(draft.error).toBe('');
+    const grouped = draft.score!.measures[0].notes.map((item) => item.type === 'note' || item.type === 'rest' ? item.beamGroup : undefined);
+    expect(grouped.slice(0, 4)).toEqual([1, 1, 1, 1]);
+    expect(grouped.slice(4, 8)).toEqual([2, 2, 2, 2]);
+  });
+
+  it('附点加减时线仍与同拍短音连成一组并按时值回读', () => {
+    const draft = makeDraft([note(0, 0.375, 71), note(0.375, 0.5, 73)], grid, 'D', '附点减时线')!;
+    expect(draft.source).toContain('Q 6/.7// |');
+    expect(draft.error).toBe('');
+    const notes = draft.score!.measures[0].notes;
+    expect(notes).toHaveLength(2);
+    expect(notes[0].type).toBe('note');
+    expect(notes[1].type).toBe('note');
+    if (notes[0].type === 'note' && notes[1].type === 'note') {
+      expect(notes[0].duration).toEqual({ base: 8, dots: 1 });
+      expect(notes[1].duration).toEqual({ base: 16, dots: 0 });
+      expect(notes[0].beamGroup).toBeDefined();
+      expect(notes[0].beamGroup).toBe(notes[1].beamGroup);
+    }
+    expect(draft.played.map((event) => event.duration)).toEqual([0.375, 0.125]);
+  });
+
+  it('复拍子和三连音按拍分组减时线', () => {
+    const compound = makeDraft(
+      [
+        note(0, 0.25, 60),
+        note(0.25, 0.5, 62),
+        note(0.5, 0.75, 64),
+        note(0.75, 1, 65),
+        note(1, 1.25, 67),
+        note(1.25, 1.5, 69),
+      ],
+      { ...grid, meter: '6/8' },
+      'C',
+      '复拍子',
+    )!;
+    expect(compound.source).toContain('Q 1/2/3/ 4/5/6/ |');
+    expect(compound.error).toBe('');
+
+    const triplet = makeDraft(
+      [note(0, 1 / 6, 60), note(1 / 6, 2 / 6, 62), note(2 / 6, 0.5, 64)],
+      { ...grid, step: 160 },
+      'C',
+      '三连音',
+    )!;
+    expect(triplet.source).toContain('Q 1/2/3/ |');
+    expect(triplet.error).toBe('');
+  });
+
+  it('长休止用延长线补齐时值', () => {
+    const draft = makeDraft(
+      [note(0, 0.5, 60), note(1.5, 2, 62)],
+      grid,
+      'C',
+      '长休止',
+    )!;
+    expect(draft.source).toContain('1 0 - 2');
+    expect(draft.error).toBe('');
+  });
+
+  it('调号、双附点、减时线和长短弧线在解析、布局与播放中保持回归', () => {
+    const source = [
+      '---',
+      '标题: 图2回归',
+      '调号: A',
+      '拍号: 4/4',
+      '速度: 120',
+      '---',
+      'Q 3.. 2 1 6,// | (6, 1) 3 0/ 0/ | (1 - - - | 1 - - -) ||',
+    ].join('\n');
+    const result = parse(source);
+    expect(result.errors).toEqual([]);
+    expect(result.score?.metadata.key).toBe('A');
+    const first = result.score!.measures[0].notes;
+    expect(first[0].type === 'note' && first[0].duration).toEqual({ base: 4, dots: 2 });
+    expect(first[3].type === 'note' && first[3].duration).toEqual({ base: 16, dots: 0 });
+    const slurNotes = result.score!.measures[1].notes.slice(0, 2);
+    expect(slurNotes.every((item) => item.type === 'note' && item.slurGroup !== undefined && item.tieGroup === undefined)).toBe(true);
+    if (slurNotes[0].type === 'note' && slurNotes[1].type === 'note') {
+      expect(slurNotes[0].slurGroup).toBe(slurNotes[1].slurGroup);
+    }
+    const layout = createLayout(result.score!, { width: 800 });
+    expect(layout.allNotes.filter((item) => item.tieGroup !== undefined)).toHaveLength(2);
+    expect(layout.allNotes.filter((item) => item.slurGroup !== undefined).length).toBeGreaterThanOrEqual(2);
+    const played = scheduleNotes(result.score!, 120);
+    const longTied = played.filter(
+      (event) =>
+        event.frequency !== null &&
+        Math.abs(event.frequency - 440) < 0.01 &&
+        event.duration > 3,
+    );
+    expect(longTied).toHaveLength(1);
+    expect(longTied[0].duration).toBeCloseTo(4);
+    const longNote = longTied[0].note;
+    expect(longNote.type).toBe('note');
+    if (longNote.type === 'note') {
+      expect(longNote.slurGroup).toBeDefined();
+      expect(longNote.tieGroup).toBeDefined();
+    }
   });
 });
 

@@ -52,6 +52,7 @@ import { communityText as communityCopy } from '../communityScoresConfig';
 
 const Editor = lazy(() => import('../components/Editor/Editor'));
 const ImageImportModal = lazy(() => import('../components/ImageImport/ImageImportModal').then(module => ({ default: module.ImageImportModal })));
+const AudioImportModal = lazy(() => import('../components/AudioImport/AudioImportModal').then(module => ({ default: module.AudioImportModal })));
 const ShareCardModal = lazy(() => import('../components/ShareCard/ShareCardModal').then(module => ({ default: module.ShareCardModal })));
 
 const PlaybackNotes: React.FC<{
@@ -202,6 +203,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
   })));
 
   const [isImageImportOpen, setIsImageImportOpen] = useState<boolean | null>(null);
+  const [isAudioImportOpen, setIsAudioImportOpen] = useState<boolean | null>(null);
   const [pastedImage, setPastedImage] = useState<File | null>(null);
   const [importedImage, setImportedImage] = useState<{ url: string; name: string } | null>(null);
   const [importedImageCollapsed, setImportedImageCollapsed] = useState(false);
@@ -252,21 +254,26 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
   const [problemRequest, setProblemRequest] = useState<{ error: (typeof parseErrors)[number] } | { range: DraftReviewItem } | null>(null);
   const reviewScoreId = routeStatus.phase === 'ready' && currentScoreId && location.pathname === myScorePath(currentScoreId)
     ? currentScoreId : undefined;
+  const reviewKey = reviewScoreId ?? location.pathname;
   const storedReview = useMemo(() => reviewScoreId ? readDraftReview(reviewScoreId) : undefined, [reviewScoreId]);
   const [reviewEdit, setReviewEdit] = useState<{ id: string; review: DraftReview }>();
   const review = useMemo(() => {
-    const previous = reviewEdit && reviewEdit.id === reviewScoreId ? reviewEdit.review : storedReview;
+    const previous = reviewEdit && reviewEdit.id === reviewKey ? reviewEdit.review : storedReview;
     return previous ? reconcileDraftReview(previous, source) : undefined;
-  }, [reviewEdit, reviewScoreId, source, storedReview]);
+  }, [reviewEdit, reviewKey, source, storedReview]);
   useEffect(() => {
     if (reviewScoreId && review) saveDraftReview(reviewScoreId, review);
   }, [reviewScoreId, review]);
   const handleEditorChange = (value: string, changes?: ChangeDesc) => {
-    if (reviewScoreId && review) {
+    if (review) {
       const next = changes ? updateDraftReview(review, value, changes) : reconcileDraftReview(review, value);
-      setReviewEdit({ id: reviewScoreId, review: next });
+      setReviewEdit({ id: reviewKey, review: next });
     }
     setSource(value);
+  };
+  const handleAudioApplied = (nextReview?: DraftReview) => {
+    if (!nextReview) return;
+    setReviewEdit({ id: reviewKey, review: nextReview });
   };
   const [isEditorPanelCollapsed, setIsEditorPanelCollapsed] = useState<boolean | null>(null);
   const previousEditorPanelCollapsedRef = useRef<boolean | null>(null);
@@ -378,6 +385,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
     setBrowseMeasure(null);
     setSheetLocate(null);
     setIsImageImportOpen(null);
+    setIsAudioImportOpen(null);
     setPastedImage(null);
   }, [location.pathname]);
 
@@ -570,6 +578,15 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
   const handleImageImportClose = () => {
     setIsImageImportOpen(false);
     setPastedImage(null);
+  };
+
+  const handleAudioImportOpen = () => {
+    if (requestCommunityEditConfirm()) return;
+    setIsAudioImportOpen(true);
+  };
+
+  const handleAudioImportClose = () => {
+    setIsAudioImportOpen(false);
   };
 
   const problems = (
@@ -913,7 +930,7 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
               tip="下载当前曲目的 MIDI 文件"
               onClick={handleDownloadMidi}
             />
-            <ImageImportButton onClick={handleImageImportOpen} />
+            <ImageImportButton onClick={handleImageImportOpen} onAudioImport={handleAudioImportOpen} />
           </>
         }
       />
@@ -1030,6 +1047,17 @@ const EditorPage: React.FC<{ onReturnToMelodyLab?: () => void }> = ({ onReturnTo
 
       </main>
 
+
+      {/* 听音识谱弹窗 */}
+      {isAudioImportOpen !== null && (
+        <Suspense fallback={isAudioImportOpen && <LoadingDialog onClose={handleAudioImportClose} />}>
+          <AudioImportModal
+            isOpen={isAudioImportOpen}
+            onClose={handleAudioImportClose}
+            onApplied={handleAudioApplied}
+          />
+        </Suspense>
+      )}
 
       {/* 图片导入模态框 */}
       {isImageImportOpen !== null && (

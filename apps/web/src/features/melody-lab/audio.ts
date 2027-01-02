@@ -1,6 +1,7 @@
 import { SAMPLE_RATE, type WorkerRequest, type WorkerResult } from './transcription';
+import { formatDurationLimit, MAX_AUDIO_DURATION_SECONDS } from './limits';
 
-export async function decodeClip(file: File, limit = Infinity, isolate = false) {
+export async function decodeClip(file: File, limit = MAX_AUDIO_DURATION_SECONDS, isolate = false) {
   const bytes = await file.arrayBuffer();
   const context = new AudioContext({ sampleRate: SAMPLE_RATE });
   try {
@@ -10,7 +11,7 @@ export async function decodeClip(file: File, limit = Infinity, isolate = false) 
     } catch {
       throw new Error('无法读取音频。请尝试 MP3、WAV 或浏览器支持的 M4A 文件。');
     }
-    if (buffer.duration > limit) throw new Error('音频超过 ' + limit + ' 秒，请截短后再试。');
+    if (buffer.duration > limit) throw new Error(`音频超过 ${formatDurationLimit(limit)}，请截短后再试。`);
     if (isolate) {
       if (buffer.numberOfChannels !== 2) throw new Error('中置人声提取需要双声道录音。');
       return centerChannel(buffer.getChannelData(0), buffer.getChannelData(1));
@@ -105,10 +106,10 @@ export async function readMidi(file: File) {
   const midi = new Midi(await file.arrayBuffer());
   if (
     !Number.isFinite(midi.duration) ||
-    midi.duration > 600 ||
+    midi.duration > MAX_AUDIO_DURATION_SECONDS ||
     midi.tracks.some((t) => t.notes.length > 5000)
   )
-    throw new Error('MIDI 过长，请截取 10 分钟以内、每轨不超过 5000 音的片段。');
+    throw new Error(`MIDI 过长，请截取 ${formatDurationLimit(MAX_AUDIO_DURATION_SECONDS)}以内、每轨不超过 5000 音的片段。`);
   const tempo = Math.round(midi.header.tempos[0]?.bpm ?? 120);
   const meter = midi.header.timeSignatures[0]?.timeSignature.join('/');
   const tracks = midi.tracks
