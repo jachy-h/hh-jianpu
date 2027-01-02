@@ -59,14 +59,40 @@ begin
   exception when unique_violation then null;
   end;
 
-  -- 社区曲谱列表、源码、隐藏与恢复
+  -- 社区曲谱列表、源码、精选、隐藏与恢复
   select id into score_id from public.community_scores where title = '后台测试曲谱';
   listing := public.admin_list_community_scores('后台测试', 20, 0);
   assert (listing->>'total')::integer = 1;
+  assert listing->'rows'->0->>'featured_at' is null;
   assert public.admin_get_community_score(score_id)->>'source' like '%Q 1 2 3 4%';
+  assert public.admin_get_community_score(score_id)->>'featured_at' is null;
+  assert (select f.is_featured from public.community_score_feed f where f.id = score_id) is false;
+
+  -- 设为精选：后台列表、详情与公开视图同步生效
+  assert public.admin_set_community_score_featured(score_id, true)->>'featured_at' is not null;
+  assert public.admin_get_community_score(score_id)->>'featured_at' is not null;
+  listing := public.admin_list_community_scores('后台测试', 20, 0);
+  assert listing->'rows'->0->>'featured_at' is not null;
+  assert (select f.is_featured from public.community_score_feed f where f.id = score_id) is true;
+
+  -- 隐藏时清空精选；已隐藏曲谱不能设为精选
   assert public.admin_set_community_score_hidden(score_id, true, '测试隐藏')->>'hidden_reason' = '测试隐藏';
   assert public.admin_get_community_score(score_id)->>'hidden_at' is not null;
+  assert public.admin_get_community_score(score_id)->>'featured_at' is null;
+  assert not exists (select 1 from public.community_score_feed f where f.id = score_id);
+  begin
+    perform public.admin_set_community_score_featured(score_id, true);
+    raise exception 'expected hidden featured rejection';
+  exception when sqlstate '22023' then null;
+  end;
   assert public.admin_set_community_score_hidden(score_id, false, null)->>'hidden_at' is null;
+  assert public.admin_get_community_score(score_id)->>'featured_at' is null;
+
+  -- 恢复后可重新设为精选并取消
+  assert public.admin_set_community_score_featured(score_id, true)->>'featured_at' is not null;
+  assert public.admin_set_community_score_featured(score_id, false)->>'featured_at' is null;
+  assert public.admin_get_community_score(score_id)->>'featured_at' is null;
+  assert (select f.is_featured from public.community_score_feed f where f.id = score_id) is false;
 
   -- 示例曲谱公开读取与后台 CRUD
   assert jsonb_array_length(public.get_public_example_scores()) >= 12;
@@ -100,6 +126,11 @@ begin
   end;
   begin
     perform public.admin_list_community_users('', 20, 0);
+    raise exception 'expected admin access rejection';
+  exception when sqlstate '42501' then null;
+  end;
+  begin
+    perform public.admin_set_community_score_featured(score_id, true);
     raise exception 'expected admin access rejection';
   exception when sqlstate '42501' then null;
   end;
