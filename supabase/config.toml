@@ -6,5 +6,8 @@ verify_jwt = false
 [functions.community-account-email]
 verify_jwt = true
 
+[functions.community-login]
+verify_jwt = false
+
 [functions.analytics-geo]
 verify_jwt = false

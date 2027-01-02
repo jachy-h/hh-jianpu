@@ -8,7 +8,7 @@ import { notifyCommunityAccountChanged, notifyCommunityPracticeChanged } from '.
 export type MAccountAuthMode = 'login' | 'register';
 
 export interface MAccountAuthValues {
-  /** 登录时使用：邮箱或旧版用户名。 */
+  /** 登录时使用：邮箱或用户名。 */
   readonly identifier?: string;
   /** 注册时使用：邮箱。 */
   readonly email?: string;

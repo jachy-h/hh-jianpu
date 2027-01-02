@@ -340,9 +340,34 @@ export async function signInToCommunity({ identifier, password }: CommunityCrede
   const trimmedIdentifier = identifier.trim();
   if (!trimmedIdentifier) throw new Error(communityText.authError);
   const client = await getCommunityClient();
-  const email = communityLoginEmail(trimmedIdentifier);
-  const { error } = await client.auth.signInWithPassword({ email, password });
-  if (error) throw new Error(communityText.authError);
+  if (trimmedIdentifier.includes('@')) {
+    const email = communityLoginEmail(trimmedIdentifier);
+    const { error } = await client.auth.signInWithPassword({ email, password });
+    if (error) throw new Error(communityText.authError);
+  } else {
+    const { data, error } = await client.functions.invoke('community-login', {
+      body: { username: trimmedIdentifier, password },
+    });
+    if (error) {
+      const response: unknown = error.context;
+      if (response instanceof Response) {
+        const body: unknown = await response.json().catch(() => null);
+        if (body && typeof body === 'object' && 'code' in body && body.code === 'rate_limited') {
+          throw new Error(communityText.rateLimited);
+        }
+      }
+      throw new Error(communityText.authError);
+    }
+    const payload = data && typeof data === 'object' ? data as Record<string, unknown> : null;
+    const accessToken = typeof payload?.access_token === 'string' ? payload.access_token : '';
+    const refreshToken = typeof payload?.refresh_token === 'string' ? payload.refresh_token : '';
+    if (!accessToken || !refreshToken) throw new Error(communityText.authError);
+    const { error: sessionError } = await client.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    if (sessionError) throw new Error(communityText.authError);
+  }
   const profile = await readCommunityAccountProfile(client);
   if (!profile.nickname) throw new Error(communityText.authError);
   if (!profile.avatar_url) void ensureCommunityAccountAvatar();

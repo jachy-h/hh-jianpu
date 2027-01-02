@@ -4,16 +4,17 @@ const api = vi.hoisted(() => {
   const rpc = vi.fn();
   const getSession = vi.fn();
   const signInWithPassword = vi.fn();
+  const setSession = vi.fn();
   const refreshSession = vi.fn();
   const invoke = vi.fn();
   const from = vi.fn();
   const createClient = vi.fn(() => ({
     rpc,
     from,
-    auth: { getSession, signInWithPassword, refreshSession },
+    auth: { getSession, signInWithPassword, setSession, refreshSession },
     functions: { invoke },
   }));
-  return { rpc, getSession, signInWithPassword, refreshSession, invoke, from, createClient };
+  return { rpc, getSession, signInWithPassword, setSession, refreshSession, invoke, from, createClient };
 });
 
 vi.mock('@supabase/supabase-js', () => ({ createClient: api.createClient }));
@@ -57,6 +58,7 @@ beforeEach(() => {
   api.getSession.mockReset();
   api.getSession.mockResolvedValue({ data: { session: null }, error: null });
   api.signInWithPassword.mockReset();
+  api.setSession.mockReset();
   api.refreshSession.mockReset();
   api.invoke.mockReset();
   api.createClient.mockClear();
@@ -286,7 +288,7 @@ describe('社区账号与统计 RPC 封装', () => {
     expect(api.rpc.mock.calls.filter(([name]) => name === 'update_community_avatar_url')).toHaveLength(1);
   });
 
-  it('登录成功后读取资料并自动补全默认头像', async () => {
+  it('用户名登录通过社区登录函数解析当前邮箱并写入会话后读取资料', async () => {
     const service = await import('../services/communityScores');
     const savedAvatar = 'https://images.xxapi.cn/images/head/2726174921.png';
     const fetchMock = vi.fn(async () => ({
@@ -294,22 +296,48 @@ describe('社区账号与统计 RPC 封装', () => {
       json: async () => ({ code: 200, data: savedAvatar }),
     }));
     vi.stubGlobal('fetch', fetchMock);
-    api.signInWithPassword.mockResolvedValueOnce({ error: null });
+    api.invoke.mockResolvedValueOnce({
+      data: { access_token: 'access-token', refresh_token: 'refresh-token' },
+      error: null,
+    });
+    api.setSession.mockResolvedValueOnce({ error: null });
     api.rpc.mockReturnValueOnce(rpcResponse({ nickname: '小星星', avatar_url: null }));
     api.rpc.mockReturnValueOnce(rpcResponse(savedAvatar));
 
     await expect(service.signInToCommunity({
       identifier: ' Star ', password: 'password123',
     })).resolves.toBe('小星星');
-    expect(api.signInWithPassword).toHaveBeenCalledWith({
-      email: 'star@community.hh-jianpu.invalid',
-      password: 'password123',
+    expect(api.invoke).toHaveBeenCalledWith('community-login', {
+      body: { username: 'Star', password: 'password123' },
     });
+    expect(api.setSession).toHaveBeenCalledWith({
+      access_token: 'access-token',
+      refresh_token: 'refresh-token',
+    });
+    expect(api.signInWithPassword).not.toHaveBeenCalled();
     expect(api.rpc).toHaveBeenNthCalledWith(1, 'get_community_account_profile');
     await vi.waitFor(() => expect(api.rpc).toHaveBeenNthCalledWith(
       2, 'update_community_avatar_url', { new_avatar_url: savedAvatar },
     ));
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('用户名登录遇到限流或无效会话令牌时返回明确错误', async () => {
+    const service = await import('../services/communityScores');
+    const copy = (await import('../communityScoresConfig')).communityText;
+    api.invoke.mockResolvedValueOnce({
+      data: null,
+      error: { context: new Response(JSON.stringify({ code: 'rate_limited' }), { status: 429 }) },
+    });
+    await expect(service.signInToCommunity({
+      identifier: 'star', password: 'password123',
+    })).rejects.toThrow(copy.rateLimited);
+
+    api.invoke.mockResolvedValueOnce({ data: { access_token: 'only-token' }, error: null });
+    await expect(service.signInToCommunity({
+      identifier: 'star', password: 'password123',
+    })).rejects.toThrow(copy.authError);
+    expect(api.setSession).not.toHaveBeenCalled();
   });
 
   it('登录标识包含 @ 时按真实邮箱登录并保留资料读取', async () => {

@@ -51,6 +51,10 @@
 
 创建 `community-account-email`，部署 [index.ts](../supabase/functions/community-account-email/index.ts)。该函数需要校验登录 JWT（`supabase/config.toml` 已设置 `verify_jwt = true`）：校验当前登录用户和当前密码后，使用服务端密钥更新真实邮箱并设置 `email_confirm: true`，不发送邮件；同时按账号与 IP 哈希限流。重复邮箱、相同邮箱、密码错误与超限分别返回固定错误码。
 
+## 部署用户名登录函数
+
+创建 `community-login`，部署 [index.ts](../supabase/functions/community-login/index.ts)。该函数不校验登录 JWT（`supabase/config.toml` 已设置 `verify_jwt = false`）：接收 `{ username, password }`，按 `community_profiles.username` 查找账号当前登录邮箱并校验密码，成功时返回 Supabase 会话令牌。这样老账号绑定或修改邮箱后，邮箱与原用户名仍可分别登录。函数按 IP 与用户名哈希限流，并统一返回通用凭据错误以避免暴露用户名是否存在。
+
 ## 部署地理归属地函数
 
 `analytics-geo` 通过请求头识别访问者 IP，由服务端查询 `ipwho.is` 并只返回清洗后的国家/地区、省/州和城市字段；不接收请求体中的 IP，不保存原始 IP，上游失败时降级为请求头中的国家码或空对象。`supabase/config.toml` 已设置 `verify_jwt = false`，匿名统计请求无需登录。
@@ -65,6 +69,7 @@ node --test supabase/functions/analytics-geo/geo.test.ts
 ```bash
 supabase functions deploy community-register --project-ref <项目引用>
 supabase functions deploy community-account-email --project-ref <项目引用>
+supabase functions deploy community-login --project-ref <项目引用>
 ```
 
 ## 历史邀请码（v0.54.0 起停用）
@@ -101,7 +106,8 @@ supabase functions deploy community-account-email --project-ref <项目引用>
 32. 运行[运营后台迁移](../supabase/migrations/20270104000000_ops_admin_backend.sql)，再运行[示例曲谱合并迁移](../supabase/migrations/20270105000000_sync_example_scores_syntax_demo.sql)。`public.example_scores` 表初始化内置示例后同步为 1 首单声部《常用语法示例》、1 首《上下双声部》示例与经典曲目，共 12 首（`anon` / `authenticated` 仅通过 `get_public_example_scores()` 公开只读）；新增后台管理 RPC（`admin_*`）校验 `auth.uid()` 同时属于 `product_analytics.maintainers` 与 `community_profiles`，支持社区用户查看/改昵称/删除、管理员白名单增删、社区曲谱查看/隐藏/恢复/删除、示例曲谱 CRUD；首个管理员按社区用户名 `jachy` 写入白名单。配套后台项目为 `../hh-jinapu-backend`。应用后可运行 [后台回归测试](../supabase/tests/admin_backend.sql)（事务回滚）。Web 主站与 M 站启动时通过 `get_public_example_scores()` 动态替换「示例曲谱」分类，失败/为空时回退内置示例；内置 JSONC 与线上配置需要同步维护。
 
 33. 运行[社区邮箱注册迁移](../supabase/migrations/20270110000000_community_email_registration.sql)。`create_community_profile()` 支持真实邮箱直接建档并保留旧邀请分支；新增 `community_auth_rate_limits` 表与仅 `service_role` 可调用的 `consume_community_auth_rate_limit(...)` 计数函数，供注册与改邮箱限流；`admin_list_community_users` 增加返回 `email` 并支持按邮箱搜索。应用后可在测试数据库运行 [邮箱注册测试](../supabase/tests/community_email_registration.sql) 与 [后台回归测试](../supabase/tests/admin_backend.sql)（事务回滚）。默认限流为注册单 IP 每小时 5 次、每日全局 200 次，改邮箱每账号每小时 5 次、单 IP 每小时 10 次；调整时修改对应 Edge Function 顶部常量并在发布说明中同步。
+34. 运行[社区登录限流迁移](../supabase/migrations/20270111000000_community_login_rate_limit.sql)。扩展 `community_auth_rate_limits` 与 `consume_community_auth_rate_limit(...)` 的作用域，增加用户名登录按 IP 与用户名的限流；并部署 `community-login` Edge Function。
 
-社区邮箱注册与改邮箱联调：确认目标库已应用 `20270110000000_community_email_registration.sql`，并部署新版 `community-register` 与 `community-account-email`。注册表单只填写邮箱与密码（可同时确认旧邀请码注册请求仍被过渡期兼容），注册成功后自动登录；退出后分别用邮箱与旧用户名登录，确认新账号用邮箱、未绑定邮箱的老账号仍可用原用户名。老账号在个人中心「登录邮箱」点击「绑定邮箱」：错误当前密码提示「当前密码不正确。」，重复邮箱提示「该邮箱已被注册，请直接登录。」，相同邮箱提示「新邮箱不能与当前邮箱相同。」，成功后提示「登录邮箱已更新，请使用新邮箱登录。」且显示新邮箱；随后用新邮箱登录成功、原用户名登录失败，账号资料、分享曲谱与练习记录保持不变。M 站「我的」页面也提供同一入口。注册或改邮箱频繁时返回「操作过于频繁，请稍后再试。」；确认登录邮箱只保存在 Supabase Auth，`community_profiles` 不存邮箱。
+社区邮箱注册与改邮箱联调：确认目标库已应用 `20270110000000_community_email_registration.sql` 与 `20270111000000_community_login_rate_limit.sql`，并部署新版 `community-register`、`community-account-email` 与 `community-login`。注册表单只填写邮箱与密码（可同时确认旧邀请码注册请求仍被过渡期兼容），注册成功后自动登录；退出后分别用邮箱与旧用户名登录，确认新账号用邮箱、未绑定邮箱的老账号仍可用原用户名。老账号在个人中心「登录邮箱」点击「绑定邮箱」：错误当前密码提示「当前密码不正确。」，重复邮箱提示「该邮箱已被注册，请直接登录。」，相同邮箱提示「新邮箱不能与当前邮箱相同。」，成功后提示「登录邮箱已更新，请使用新邮箱登录。」且显示新邮箱；随后用新邮箱与原用户名都能登录成功，账号资料、分享曲谱与练习记录保持不变。M 站「我的」页面也提供同一入口。注册或改邮箱频繁时返回「操作过于频繁，请稍后再试。」；确认登录邮箱只保存在 Supabase Auth，`community_profiles` 不存邮箱。
 
 社区曲谱更新与来源联调：确认目标库已应用 `20270102000000_community_score_updates.sql`。发布者发布一首曲谱后进入「我的谱子」确认显示「已发布到社区 · 第 1 版」；修改本地谱文后确认显示「本地有修改，可更新到社区」，打开「分享/打印 → 分享到社区」确认出现「更新社区版本」说明，更新后仍指向同一社区短码、版本变为第 2 版，练习记录与历史链接不变；另一设备同样修改并更新后，旧设备再次打开分享窗口应提示「社区已有新版本」，可选择改用社区最新版或再次确认以本地内容更新。用另一个账号/未登录窗口打开社区曲谱，确认自动在「我的谱子」生成带本地 ID 的只读副本并在编辑器顶部显示「来自社区 @短码 · 第 N 版」；发布者更新后重新打开该副本，确认自动同步最新标题与谱文，同时保留本地练习与录音；该副本在确认修改前无法改源码或识谱导入，点击「继续修改」确认后状态变为「我的修改版」，之后社区再次更新不再覆盖它；在「分享/打印」重新发布会得到新的社区短码并在社区列表、读谱页与「我分享的曲谱」显示来源曲谱与版本，原社区曲谱保持不变。删除原社区曲谱后，本地副本仍保留并提示可转为本地曲谱。可在测试数据库运行 [社区曲谱更新与来源测试](../supabase/tests/community_score_updates.sql)，测试数据在脚本结束后回滚。

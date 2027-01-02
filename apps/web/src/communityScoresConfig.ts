@@ -133,7 +133,7 @@ export const communityText = {
   loadMore: '加载更多',
   retry: '重试',
   loginIdentifier: '邮箱或用户名',
-  loginIdentifierHint: '已绑定邮箱或新注册账号请填邮箱；未绑定邮箱的老账号可填用户名',
+  loginIdentifierHint: '邮箱或用户名均可登录；绑定或修改邮箱后，原用户名仍可继续使用',
   email: '邮箱',
   emailHint: '用于登录社区账号，例如 name@example.com',
   password: '密码',
