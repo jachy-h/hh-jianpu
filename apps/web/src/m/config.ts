@@ -141,7 +141,6 @@ export const M_SCORE_MODES: readonly MScoreModeOption[] = [
   { id: 'assess', label: '测评', icon: 'mic' },
 ];
 
-export const M_CATEGORIES = ['全部', '民乐', '古风', '流行', '经典', '动漫', '儿歌'] as const;
 export const M_FOLDERS = ['全部', '洞箫常练', '入门曲单', '演出曲单', '我的创作'] as const;
 
 export const M_CALIBRATION_STEPS = [
@@ -149,6 +148,17 @@ export const M_CALIBRATION_STEPS = [
   { degree: '3', semitone: 4, title: '第 2 音 · 3（mi）', instruction: '演奏所选调的 3（mi），保持约 1 秒。' },
   { degree: '5', semitone: 7, title: '第 3 音 · 5（sol）', instruction: '演奏所选调的 5（sol），保持约 1 秒。' },
 ] as const;
+
+export const M_COMMUNITY_TEXT = {
+  sectionTitle: '社区曲谱',
+  nonFeaturedBadge: '社区',
+  loadingMore: '加载中…',
+  opening: '正在打开社区曲谱…',
+  missingTitle: '没有找到这首社区曲谱',
+  missingDescription: '它可能已经被撤下，返回首页看看其他曲谱吧。',
+  errorTitle: '这份社区曲谱暂时无法打开',
+  backHome: '返回首页',
+} as const;
 
 export const M_CALIBRATION_TEXT = {
   intro: '先选择你的乐器和乐器的调，再按下方提示演奏 3 个音。校准会计算整体音准偏差并保存为默认乐器。',
@@ -158,6 +168,7 @@ export const M_CALIBRATION_TEXT = {
   openingMic: '正在打开麦克风…',
   restart: '重新校准',
   complete: '校准完成，已保存为默认乐器',
+  savedToast: (instrument: string) => `已校准并设为默认乐器：${instrument}`,
   waiting: '等待吹奏或演奏…',
   holding: (frames: number, total: number) => `保持稳定 ${frames}/${total}`,
   captured: (step: number, next: number) => `第 ${step} 个音已记录，下一步请演奏第 ${next} 个音。`,

@@ -9,11 +9,13 @@ import { useSiteUsageStartup } from '../components/useSiteUsageStartup';
 import { setProductPracticeSummarySource, syncProductPracticeSummary } from '../services/productAnalytics';
 import { mPracticeSecondsForDay, toMAnalyticsPath } from './analytics';
 import { initializeMPracticeCloudRuntime } from './practiceCloud';
+import { installMPullRefreshGuard } from './pullRefreshGuard';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { PracticePage } from './pages/PracticePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ScorePage } from './pages/ScorePage';
+import { CommunityScorePage } from './pages/CommunityScorePage';
 import { MetronomePage, OcrPage, ToolsPage, TunerPage } from './pages/ToolPages';
 import { EditorPage } from './pages/EditorPage';
 
@@ -47,6 +49,8 @@ export const MApp: React.FC = () => {
     [],
   );
 
+  useEffect(() => installMPullRefreshGuard(), []);
+
   useEffect(() => {
     document.documentElement.dataset.mTheme = darkMode ? 'dark' : 'light';
     document.documentElement.style.colorScheme = darkMode ? 'dark' : 'light';
@@ -69,6 +73,7 @@ export const MApp: React.FC = () => {
             <Route path="tools/ocr" element={<OcrPage />} />
             <Route path="tools/metronome" element={<MetronomePage />} />
             <Route path="tools/tuner" element={<TunerPage />} />
+            <Route path="score/community/:communityId" element={<CommunityScorePage />} />
             <Route path="score/:id" element={<ScorePage />} />
             <Route path="editor" element={<EditorPage />} />
             <Route path="editor/:id" element={<EditorPage />} />

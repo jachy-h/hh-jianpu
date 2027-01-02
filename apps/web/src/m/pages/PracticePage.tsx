@@ -51,16 +51,6 @@ export const PracticePage: React.FC = () => {
 
       <div className="m-page-scroll">
         <section className="m-section">
-          <div className="m-instrument-hero">
-            <span className="m-pick-icon" aria-hidden="true"><Icon name={instrument.icon} /></span>
-            <div>
-              <p>当前练习乐器</p>
-              <h2>{instrument.short}</h2>
-            </div>
-          </div>
-        </section>
-
-        <section className="m-section">
           <SectionHeader title="练习统计" icon="insights" />
           <div className="m-stats-strip" aria-label="练琴统计">
             <div className="m-stat-box">

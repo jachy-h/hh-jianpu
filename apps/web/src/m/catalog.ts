@@ -2,7 +2,11 @@ import { parse } from '@hh-jianpu/core';
 import type { ParseError, Score } from '@hh-jianpu/core';
 import { SCORE_CATEGORIES } from '@hh-jianpu/score-library';
 import type { ScoreTemplate } from '@hh-jianpu/score-library';
-import type { MScoreEntry } from './types';
+import { formatCommunitySharerName } from '../communityScoresConfig';
+import { communityTitleKey, type CommunityScoreSummary } from '../services/communityScores';
+import { scoreSourceHash } from '../services/scoreHash';
+import { M_COMMUNITY_TEXT } from './config';
+import type { MCommunityScoreEntry, MScoreEntry } from './types';
 
 interface CuratedScoreConfig {
   readonly name: string;
@@ -68,6 +72,45 @@ export const BUILTIN_SCORES: readonly MScoreEntry[] = CURATED_SCORE_CONFIG.flatM
   const template = templatesByName.get(config.name);
   return template ? [parseTemplate(template, config)] : [];
 });
+
+const FEATURED_TITLE_KEYS = new Set(BUILTIN_SCORES.map(score => communityTitleKey(score.title)));
+const FEATURED_SOURCE_HASHES = new Set(BUILTIN_SCORES.map(score => scoreSourceHash(score.source)));
+
+/** 社区曲谱是否对应 M 站上方「精选曲谱」中的一首。 */
+export function isFeaturedCommunityScore(
+  entry: Pick<CommunityScoreSummary, 'title' | 'source' | 'source_hash'>,
+): boolean {
+  if (FEATURED_TITLE_KEYS.has(communityTitleKey(entry.title))) return true;
+  const hash = typeof entry.source_hash === 'string' && /^[0-9a-f]{64}$/.test(entry.source_hash)
+    ? entry.source_hash
+    : typeof entry.source === 'string' ? scoreSourceHash(entry.source) : '';
+  return hash.length > 0 && FEATURED_SOURCE_HASHES.has(hash);
+}
+
+/** 把社区列表摘要转换为 M 站曲谱行；非精选社区曲谱带「社区」小标记。 */
+export function toCommunityScoreEntry(entry: CommunityScoreSummary): MCommunityScoreEntry {
+  const source = typeof entry.source === 'string' ? entry.source : '';
+  const parsed = source ? parse(source) : { score: null, errors: [] };
+  const title = entry.title.trim() || parsed.score?.metadata.title || '未命名曲谱';
+  const updatedAt = Date.parse(entry.updated_at);
+  return {
+    id: `community:${entry.id}`,
+    communityShortId: entry.short_id,
+    title,
+    artist: formatCommunitySharerName(entry.nickname),
+    source,
+    score: parsed.score,
+    errors: parsed.errors,
+    builtIn: false,
+    category: '社区分享',
+    difficulty: '',
+    instruments: [],
+    hot: 0,
+    folder: '社区分享',
+    updatedAt: Number.isFinite(updatedAt) ? updatedAt : undefined,
+    badge: isFeaturedCommunityScore(entry) ? undefined : M_COMMUNITY_TEXT.nonFeaturedBadge,
+  };
+}
 
 export function toLocalScoreEntry(myScore: {
   readonly id: string;

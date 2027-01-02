@@ -1,6 +1,6 @@
 import { KEY_SEMITONE_OFFSET } from '@hh-jianpu/core';
-import { M_CALIBRATION_STEPS } from './config';
-import type { MInstrumentKey } from './types';
+import { getMInstrument, M_CALIBRATION_STEPS, M_CALIBRATION_TEXT } from './config';
+import type { MInstrumentCalibration, MInstrumentKey, MPreferences } from './types';
 import { formatFollowPitch } from '../utils/instrumentFollow';
 import { CALIBRATION_RULES } from '../utils/instrumentFollowConfig';
 
@@ -47,6 +47,21 @@ export interface MCalibrationPitchMismatch {
   readonly ok: false;
   readonly expectedDegree: string;
   readonly detectedPitch: string;
+}
+
+/** 校准完成后写入全局偏好的字段，供曲谱播放页与小工具共用。 */
+export function calibrationPreferencePatch(
+  calibration: MInstrumentCalibration,
+): Pick<MPreferences, 'instrumentId' | 'instrumentKey' | 'instrumentCalibration'> {
+  return {
+    instrumentId: calibration.instrumentId,
+    instrumentKey: calibration.key,
+    instrumentCalibration: calibration,
+  };
+}
+
+export function mCalibrationSavedNotice(calibration: MInstrumentCalibration): string {
+  return M_CALIBRATION_TEXT.savedToast(getMInstrument(calibration.instrumentId, calibration.key).short);
 }
 
 function normalizePc(value: number): number {

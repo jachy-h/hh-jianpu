@@ -35,8 +35,7 @@ interface CalibrationNotice {
   readonly text: string;
 }
 
-export interface CalibrationSheetProps {
-  readonly open: boolean;
+export interface CalibrationPanelProps {
   readonly tone: 'light' | 'dark';
   readonly initialInstrumentId: MInstrumentId;
   readonly initialKey: MInstrumentKey;
@@ -44,12 +43,17 @@ export interface CalibrationSheetProps {
   readonly onSaved: (calibration: MInstrumentCalibration) => void;
 }
 
+export interface CalibrationSheetProps extends CalibrationPanelProps {
+  readonly open: boolean;
+}
+
 /**
  * M 站音准测评：先选择乐器和调，再演奏 1、3、5 三个参考音校准音准偏差。
  * 校准完成后立即通过 onSaved 保存为默认乐器及其属性。
+ * 同一面板同时用于曲谱播放页的测评弹层与小工具页。
  */
-export const CalibrationSheet: React.FC<CalibrationSheetProps> = ({
-  open, tone, initialInstrumentId, initialKey, onClose, onSaved,
+export const CalibrationPanel: React.FC<CalibrationPanelProps> = ({
+  tone, initialInstrumentId, initialKey, onClose, onSaved,
 }) => {
   const [instrumentId, setInstrumentId] = useState<MInstrumentId>(initialInstrumentId);
   const [key, setKey] = useState<MInstrumentKey>(initialKey);
@@ -277,115 +281,120 @@ export const CalibrationSheet: React.FC<CalibrationSheetProps> = ({
   const instrument = getMInstrument(instrumentId, key);
 
   return (
-    <Sheet placement="center" open={open} onOpenChange={next => { if (!next) onClose(); }} title="音准测评">
-      <div className="m-calibration">
-        <p className="m-sheet-paragraph">{M_CALIBRATION_TEXT.intro}</p>
-        <div className="m-playback-fields">
-          <div>
-            <label className="m-ctrl-label" htmlFor="m-calibration-instrument">乐器</label>
-            <Select
-              id="m-calibration-instrument"
-              value={instrumentId}
-              options={M_INSTRUMENTS.map(item => ({ value: item.id, label: item.name }))}
-              onChange={handleInstrumentChange}
-              tone={tone}
-            />
-          </div>
-          <div>
-            <label className="m-ctrl-label" htmlFor="m-calibration-key">乐器的调</label>
-            <Select
-              id="m-calibration-key"
-              value={key}
-              options={M_INSTRUMENT_KEYS.map(value => ({ value, label: `${value} 调` }))}
-              onChange={handleKeyChange}
-              tone={tone}
-            />
-          </div>
+    <div className="m-calibration">
+      <p className="m-sheet-paragraph">{M_CALIBRATION_TEXT.intro}</p>
+      <div className="m-playback-fields">
+        <div>
+          <label className="m-ctrl-label" htmlFor="m-calibration-instrument">乐器</label>
+          <Select
+            id="m-calibration-instrument"
+            value={instrumentId}
+            options={M_INSTRUMENTS.map(item => ({ value: item.id, label: item.name }))}
+            onChange={handleInstrumentChange}
+            tone={tone}
+          />
         </div>
+        <div>
+          <label className="m-ctrl-label" htmlFor="m-calibration-key">乐器的调</label>
+          <Select
+            id="m-calibration-key"
+            value={key}
+            options={M_INSTRUMENT_KEYS.map(value => ({ value, label: `${value} 调` }))}
+            onChange={handleKeyChange}
+            tone={tone}
+          />
+        </div>
+      </div>
 
-        {!showGuide && !result ? (
-          <div className="m-calibration-start">
-            <Button variant="primary" size="lg" block onClick={handleToggleMicrophone}>
-              <Icon name="mic" />{M_CALIBRATION_TEXT.startMic}
-            </Button>
+      {!showGuide && !result ? (
+        <div className="m-calibration-start">
+          <Button variant="primary" size="lg" block onClick={handleToggleMicrophone}>
+            <Icon name="mic" />{M_CALIBRATION_TEXT.startMic}
+          </Button>
+        </div>
+      ) : (
+      <section className={`m-calibration-panel ${result ? 'is-success' : ''}`} aria-label="音准校准">
+        {result ? (
+          <div className="m-calibration-result" role="status">
+            <span className="m-calibration-kicker">
+              <Icon name="check_circle" filled />{M_CALIBRATION_TEXT.complete}
+            </span>
+            <strong>{instrument.short}</strong>
+            <p>{formatCalibrationOffset(result.offsetCents)}</p>
+            <p>{formatCalibrationStability(result)}</p>
+            <ol className="m-calibration-result-steps" aria-label="参考音记录">
+              {result.steps.map(step => (
+                <li key={step.degree}>
+                  <span>{step.degree}（{step.degree === '1' ? 'do' : step.degree === '3' ? 'mi' : 'sol'}）</span>
+                  <strong>{step.pitchLabel} · {formatCalibrationStepDeviation(step.deviationCents)}</strong>
+                </li>
+              ))}
+            </ol>
+            <p className="m-calibration-note">{M_CALIBRATION_TEXT.offsetNote}</p>
+            <div className="m-calibration-actions">
+              <Button variant="secondary" block onClick={handleToggleMicrophone}><Icon name="refresh" />{M_CALIBRATION_TEXT.restart}</Button>
+              <Button variant="primary" block onClick={onClose}>完成</Button>
+            </div>
           </div>
         ) : (
-        <section className={`m-calibration-panel ${result ? 'is-success' : ''}`} aria-label="音准校准">
-          {result ? (
-            <div className="m-calibration-result" role="status">
-              <span className="m-calibration-kicker">
-                <Icon name="check_circle" filled />{M_CALIBRATION_TEXT.complete}
-              </span>
-              <strong>{instrument.short}</strong>
-              <p>{formatCalibrationOffset(result.offsetCents)}</p>
-              <p>{formatCalibrationStability(result)}</p>
-              <ol className="m-calibration-result-steps" aria-label="参考音记录">
-                {result.steps.map(step => (
-                  <li key={step.degree}>
-                    <span>{step.degree}（{step.degree === '1' ? 'do' : step.degree === '3' ? 'mi' : 'sol'}）</span>
-                    <strong>{step.pitchLabel} · {formatCalibrationStepDeviation(step.deviationCents)}</strong>
+          <>
+            <ol className="m-calibration-steps" aria-label={M_CALIBRATION_TEXT.stepCount(capturedCount, M_CALIBRATION_STEPS.length)}>
+              {M_CALIBRATION_STEPS.map((step, index) => {
+                const done = observations.some(item => item.stepIndex === index);
+                const current = index === currentStep;
+                return (
+                  <li key={step.degree} className={`${done ? 'is-done' : ''} ${current ? 'is-current' : ''}`} aria-current={current ? 'step' : undefined}>
+                    <span>{done ? <Icon name="check" /> : index + 1}</span>
+                    <strong>{step.degree}</strong>
+                    <small>{step.degree === '1' ? 'do' : step.degree === '3' ? 'mi' : 'sol'}</small>
                   </li>
-                ))}
-              </ol>
-              <p className="m-calibration-note">{M_CALIBRATION_TEXT.offsetNote}</p>
-              <div className="m-calibration-actions">
-                <Button variant="secondary" block onClick={handleToggleMicrophone}><Icon name="refresh" />{M_CALIBRATION_TEXT.restart}</Button>
-                <Button variant="primary" block onClick={onClose}>完成</Button>
+                );
+              })}
+            </ol>
+            {activeStep && (
+              <div className="m-calibration-guide">
+                <span>{M_CALIBRATION_TEXT.stepTag(currentStep + 1)} · {key} 调</span>
+                <strong>{activeStep.title.replace(/^第 \d+ 音 · /, '')}</strong>
+                <p>{activeStep.instruction}</p>
+              </div>
+            )}
+            {notice && <p className={`m-calibration-notice is-${notice.kind}`} role="status">{notice.text}</p>}
+            <div className="m-calibration-live">
+              <div className="m-calibration-live-pitch">
+                <span>实时音高</span>
+                <strong>{listening && livePitch ? livePitch.text : '—'}</strong>
+              </div>
+              <div className="m-calibration-live-status" data-status={live.status}>
+                <span>{liveStatus}</span>
+                <div className="m-calibration-progress" aria-hidden="true"><i style={{ width: `${progress}%` }} /></div>
               </div>
             </div>
-          ) : (
-            <>
-              <ol className="m-calibration-steps" aria-label={M_CALIBRATION_TEXT.stepCount(capturedCount, M_CALIBRATION_STEPS.length)}>
-                {M_CALIBRATION_STEPS.map((step, index) => {
-                  const done = observations.some(item => item.stepIndex === index);
-                  const current = index === currentStep;
-                  return (
-                    <li key={step.degree} className={`${done ? 'is-done' : ''} ${current ? 'is-current' : ''}`} aria-current={current ? 'step' : undefined}>
-                      <span>{done ? <Icon name="check" /> : index + 1}</span>
-                      <strong>{step.degree}</strong>
-                      <small>{step.degree === '1' ? 'do' : step.degree === '3' ? 'mi' : 'sol'}</small>
-                    </li>
-                  );
-                })}
-              </ol>
-              {activeStep && (
-                <div className="m-calibration-guide">
-                  <span>{M_CALIBRATION_TEXT.stepTag(currentStep + 1)} · {key} 调</span>
-                  <strong>{activeStep.title.replace(/^第 \d+ 音 · /, '')}</strong>
-                  <p>{activeStep.instruction}</p>
-                </div>
+            {microphone.state === 'error' && <p className="m-form-error" role="alert">{microphone.error}</p>}
+            <div className="m-calibration-actions">
+              <Button
+                variant={micActive ? 'secondary' : 'primary'}
+                block
+                onClick={handleToggleMicrophone}
+                disabled={microphone.state === 'opening'}
+              >
+                <Icon name={listening ? 'mic_off' : 'mic'} />
+                {primaryLabel}
+              </Button>
+              {!micActive && observations.length > 0 && (
+                <Button variant="secondary" block onClick={resetCapture}>{M_CALIBRATION_TEXT.restart}</Button>
               )}
-              {notice && <p className={`m-calibration-notice is-${notice.kind}`} role="status">{notice.text}</p>}
-              <div className="m-calibration-live">
-                <div className="m-calibration-live-pitch">
-                  <span>实时音高</span>
-                  <strong>{listening && livePitch ? livePitch.text : '—'}</strong>
-                </div>
-                <div className="m-calibration-live-status" data-status={live.status}>
-                  <span>{liveStatus}</span>
-                  <div className="m-calibration-progress" aria-hidden="true"><i style={{ width: `${progress}%` }} /></div>
-                </div>
-              </div>
-              {microphone.state === 'error' && <p className="m-form-error" role="alert">{microphone.error}</p>}
-              <div className="m-calibration-actions">
-                <Button
-                  variant={micActive ? 'secondary' : 'primary'}
-                  block
-                  onClick={handleToggleMicrophone}
-                  disabled={microphone.state === 'opening'}
-                >
-                  <Icon name={listening ? 'mic_off' : 'mic'} />
-                  {primaryLabel}
-                </Button>
-                {!micActive && observations.length > 0 && (
-                  <Button variant="secondary" block onClick={resetCapture}>{M_CALIBRATION_TEXT.restart}</Button>
-                )}
-              </div>
-            </>
-          )}
-        </section>
+            </div>
+          </>
         )}
-      </div>
-    </Sheet>
+      </section>
+      )}
+    </div>
   );
 };
+
+/** 曲谱播放页的音准测评弹层，内容复用 CalibrationPanel。 */
+export const CalibrationSheet: React.FC<CalibrationSheetProps> = ({ open, onClose, ...panelProps }) => (
+  <Sheet placement="center" open={open} onOpenChange={next => { if (!next) onClose(); }} title="音准测评">
+    <CalibrationPanel {...panelProps} onClose={onClose} />
+  </Sheet>
+);

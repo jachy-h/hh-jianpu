@@ -36,6 +36,7 @@ import {
   M_SPEED_OPTIONS,
   M_TIMBRES,
 } from '../config';
+import { calibrationPreferencePatch, mCalibrationSavedNotice } from '../calibration';
 import { makePracticeRecordId, useMStore } from '../store';
 import { resolveScorePrefs } from '../preferences';
 import {
@@ -457,16 +458,12 @@ const ScorePreview: React.FC<{ readonly id?: string }> = ({ id }) => {
   }, [entry, measureCount, patchScorePrefs]);
 
   const handleCalibrationSaved = useCallback((calibration: MInstrumentCalibration) => {
-    updatePreferences({
-      instrumentId: calibration.instrumentId,
-      instrumentKey: calibration.key,
-      instrumentCalibration: calibration,
-    });
+    updatePreferences(calibrationPreferencePatch(calibration));
     patchPrefs({
       instrumentId: calibration.instrumentId,
       timbreId: getMInstrument(calibration.instrumentId).timbreId,
     });
-    notify(`已校准并设为默认乐器：${getMInstrument(calibration.instrumentId, calibration.key).short}`);
+    notify(mCalibrationSavedNotice(calibration));
   }, [notify, patchPrefs, updatePreferences]);
 
   const clearAssessStats = useCallback(() => {

@@ -4,6 +4,8 @@ import {
   BUILTIN_SCORES,
   findMScore,
   getAllMScores,
+  isFeaturedCommunityScore,
+  toCommunityScoreEntry,
   toLocalScoreEntry,
 } from '../catalog';
 import { inferMCalibration, matchMCalibrationPitch } from '../calibration';
@@ -55,6 +57,33 @@ describe('M 站曲谱目录', () => {
       expect(entry.score, entry.title).not.toBeNull();
       expect(entry.errors, entry.title).toHaveLength(0);
     }
+  });
+
+  it('社区曲谱区分精选与非精选，并保留解析与分享人信息', () => {
+    const featuredTitle = {
+      id: 'community-1', short_id: 'c_featured', title: '茉莉花', version: 1,
+      updated_at: '2027-01-02T00:00:00Z', nickname: '小茉莉', source: 'Q 1 2 3 4 ||',
+    };
+    expect(isFeaturedCommunityScore(featuredTitle)).toBe(true);
+    expect(toCommunityScoreEntry(featuredTitle).badge).toBeUndefined();
+
+    const featuredSource = {
+      ...featuredTitle,
+      title: '社区重制版',
+      source: BUILTIN_SCORES[0]!.source,
+    };
+    expect(isFeaturedCommunityScore(featuredSource)).toBe(true);
+
+    const communityOnly = {
+      id: 'community-2', short_id: 'c_original', title: '原创小调', version: 2,
+      updated_at: '2027-01-01T00:00:00Z', nickname: null, source: 'Q 3 5 6 1 | 5 3 2 - ||',
+    };
+    expect(isFeaturedCommunityScore(communityOnly)).toBe(false);
+    const entry = toCommunityScoreEntry(communityOnly);
+    expect(entry.communityShortId).toBe('c_original');
+    expect(entry.artist).toBe('匿名分享');
+    expect(entry.badge).toBe('社区');
+    expect(entry.score?.measures.length).toBeGreaterThan(0);
   });
 
   it('本地曲谱可合并、按 ID 查询，语法问题会被保留', () => {

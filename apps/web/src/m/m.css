@@ -126,6 +126,7 @@ html {
   background: var(--m-studio-bg);
   color: var(--m-text);
   text-size-adjust: 100%;
+  overscroll-behavior: none;
 }
 
 body {
@@ -136,7 +137,7 @@ body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  overscroll-behavior-y: none;
+  overscroll-behavior: none;
 }
 
 ::selection {
@@ -206,7 +207,7 @@ body {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
   padding-bottom: 26px;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
@@ -632,7 +633,7 @@ body {
   min-height: 0;
   overflow-y: auto;
   padding: 0 16px 22px;
-  overscroll-behavior: contain;
+  overscroll-behavior: none;
 }
 
 .m-sheet-paragraph {
@@ -1007,7 +1008,7 @@ body {
 .m-score-row {
   display: flex;
   align-items: center;
-  min-height: 72px;
+  min-height: 56px;
   padding-right: 12px;
   transition: background-color var(--m-action-duration) var(--m-motion-ease);
 }
@@ -1041,7 +1042,7 @@ body {
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 10px 4px 10px 12px;
+  padding: 7px 4px 7px 12px;
   border-radius: 8px;
   color: inherit;
   text-decoration: none;
@@ -1053,21 +1054,22 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 44px;
-  border-radius: 4px;
+  gap: 1px;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--m-border);
+  border-radius: 9px;
   background: var(--m-surface-muted);
   color: var(--m-text);
   font-family: var(--m-font-mono);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  line-height: 1.2;
-  border-left: 2px solid var(--m-border-strong);
-  border-right: 2px solid var(--m-border-strong);
+  line-height: 1.15;
 }
 
 .m-score-badge-time {
-  font-size: 10px;
+  color: var(--m-text-subtle);
+  font-size: 9.5px;
   font-weight: 600;
 }
 
@@ -1079,29 +1081,37 @@ body {
   min-width: 0;
 }
 
+.m-score-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.m-score-head .m-tone-pill {
+  flex-shrink: 0;
+}
+
 .m-score-title {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   color: var(--m-text);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.3;
+  letter-spacing: -0.1px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.m-score-artist {
+.m-score-meta {
   overflow: hidden;
   color: var(--m-text-muted);
   font-size: 11.5px;
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.m-score-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 2px;
 }
 
 .m-row-arrow {
@@ -1110,12 +1120,51 @@ body {
   color: var(--m-primary);
 }
 
+.m-community-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 18px 12px;
+  border: 1px dashed var(--m-border);
+  border-radius: 12px;
+  background: var(--m-surface);
+  color: var(--m-text-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.m-community-state p {
+  margin: 0;
+}
+
+.m-community-more {
+  margin-top: 10px;
+}
+
 /* ==== 首页 ==== */
 
 .m-search-area {
   flex-shrink: 0;
-  padding: 10px var(--m-page-x) 0;
+  max-height: 0;
+  overflow: hidden;
+  visibility: hidden;
   background: var(--m-surface);
+  transition: max-height var(--m-panel-duration) var(--m-panel-ease),
+    visibility 0s linear var(--m-panel-duration);
+}
+
+.m-search-area.is-open {
+  max-height: 68px;
+  visibility: visible;
+  transition: max-height var(--m-panel-duration) var(--m-panel-ease),
+    visibility 0s linear 0s;
+}
+
+.m-search-area-inner {
+  padding: 10px var(--m-page-x) 6px;
 }
 
 .m-search-box {
@@ -1254,32 +1303,12 @@ body {
   padding-top: 14px;
 }
 
-.m-page--home .m-category-section {
-  padding-top: 8px;
-  padding-bottom: 4px;
-  flex-shrink: 0;
-  background: var(--m-surface);
-  border-bottom: 1px solid var(--m-border);
-}
-
 .m-chip-row {
   display: flex;
   gap: 8px;
   overflow-x: auto;
   padding: 2px 0 4px;
   scrollbar-width: none;
-}
-
-.m-page--home .m-category-section .m-chip-row {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  overflow: visible;
-}
-
-.m-page--home .m-category-section .m-chip {
-  min-width: 0;
-  padding: 0;
 }
 
 .m-chip-row::-webkit-scrollbar,
@@ -1306,30 +1335,6 @@ body {
 }
 
 /* ==== 练习中心 ==== */
-
-.m-instrument-hero {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--m-border);
-  border-radius: 16px;
-  background: var(--m-surface);
-  box-shadow: var(--m-shadow-card);
-}
-
-.m-instrument-hero p {
-  margin: 0;
-  color: var(--m-text-muted);
-  font-size: 12px;
-}
-
-.m-instrument-hero h2 {
-  margin: 2px 0 0;
-  color: var(--m-text);
-  font-size: 16px;
-  font-weight: 700;
-}
 
 .m-stats-strip {
   display: grid;
@@ -2213,80 +2218,6 @@ span[role="button"].m-heatmap-cell:focus-visible {
 
 .m-mono {
   font-family: var(--m-font-mono);
-}
-
-.m-tuner {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  text-align: center;
-}
-
-.m-tuner-note {
-  margin-top: 6px;
-  color: var(--m-primary);
-  font-family: var(--m-font-mono);
-  font-size: 56px;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.m-tuner-status {
-  min-height: 22px;
-  color: var(--m-text-muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.m-tuner-meter {
-  position: relative;
-  height: 24px;
-}
-
-.m-tuner-meter-track {
-  position: absolute;
-  top: 9px;
-  right: 0;
-  left: 0;
-  height: 8px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #ff6b81 0%, #ffda5b 30%, #2ed573 46%, #2ed573 54%, #ffda5b 70%, #ff6b81 100%);
-}
-
-.m-tuner-needle {
-  position: absolute;
-  top: 2px;
-  width: 6px;
-  height: 22px;
-  border: 1.5px solid #ffffff;
-  border-radius: 4px;
-  background: var(--m-text);
-  transform: translateX(-50%);
-  transition: left 160ms ease-out;
-}
-
-.m-tuner-meter.is-idle .m-tuner-needle {
-  visibility: hidden;
-}
-
-.m-tuner-meter.is-good .m-tuner-needle {
-  background: var(--m-success-text);
-}
-
-.m-tuner-scale {
-  display: flex;
-  justify-content: space-between;
-  color: var(--m-text-subtle);
-  font-family: var(--m-font-mono);
-  font-size: 10.5px;
-}
-
-.m-tuner-help {
-  margin: 0;
-  color: var(--m-text-subtle);
-  font-size: 11px;
-  line-height: 1.55;
 }
 
 .m-pick-row {

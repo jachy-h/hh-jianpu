@@ -3,13 +3,14 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { parse } from '@hh-jianpu/core';
 import type { OmrProgress } from '@hh-jianpu/omr';
 import { Player } from '../../adapters/audio/synth';
-import { BUILTIN_SCORES } from '../catalog';
 import { recognizeInBrowser } from '../../services/ocr/browser-engine';
 import { loadRecognitionImage } from '../../services/ocr/recognitionImage';
 import { validateImage } from '../../services/ocr/preprocessor';
 import { useMStore } from '../store';
 import { Button, Icon, IconButton, Spinner, Textarea } from '../ui';
-import { usePitchMicrophone } from '../../components/InstrumentFollow/usePitchMicrophone';
+import { calibrationPreferencePatch, mCalibrationSavedNotice } from '../calibration';
+import type { MInstrumentCalibration } from '../types';
+import { CalibrationPanel } from '../components/CalibrationSheet';
 import {
   beginProductTask,
   finishProductTask,
@@ -41,7 +42,7 @@ const ToolPage: React.FC<{ readonly title: string; readonly children: React.Reac
 const TOOL_LINKS = [
   { to: '/tools/ocr', icon: 'photo_camera', title: '图片识谱', description: '把照片或截图转换成可编辑的简谱' },
   { to: '/tools/metronome', icon: 'timer', title: '节拍器', description: '调整速度，听清每小节的第一拍' },
-  { to: '/tools/tuner', icon: 'mic', title: '音准检测', description: '检测长音的音名和音分偏差' },
+  { to: '/tools/tuner', icon: 'mic', title: '音准测评', description: '演奏 1、3、5 参考音，校准乐器音准偏差' },
 ] as const;
 
 export const ToolsPage: React.FC = () => {
@@ -473,67 +474,26 @@ export const MetronomePage: React.FC = () => {
   );
 };
 
-const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
-
-function noteNameForMidi(midi: number): string {
-  const rounded = Math.round(midi);
-  const index = ((rounded % 12) + 12) % 12;
-  return `${NOTE_NAMES[index]}${Math.floor(rounded / 12) - 1}`;
-}
-
 export const TunerPage: React.FC = () => {
   const navigate = useNavigate();
-  const [pitch, setPitch] = useState<{ readonly midi: number | null; readonly cents: number | null }>({ midi: null, cents: null });
-  const handleFrame = useCallback((frame: { readonly midi: number | null }) => {
-    if (frame.midi === null) {
-      setPitch(previous => previous.midi === null ? previous : { midi: null, cents: null });
-      return;
-    }
-    const nearest = Math.round(frame.midi);
-    const cents = Math.round((frame.midi - nearest) * 100);
-    setPitch({ midi: nearest, cents });
-  }, []);
-  const microphone = usePitchMicrophone({ onFrame: handleFrame, noiseSuppression: true, settleFrames: 2 });
-  const listening = microphone.state === 'listening';
-  const cents = listening ? pitch.cents : null;
-  const assessment = cents === null ? '等待声音…' : Math.abs(cents) <= 15 ? '音准极佳' : Math.abs(cents) <= 30 ? '接近了，再稳一点' : cents > 0 ? '略偏高' : '略偏低';
-  const needle = cents === null ? 50 : 50 + Math.max(-1, Math.min(1, cents / 50)) * 44;
-  const targetScore = BUILTIN_SCORES.find(score => score.title === '茉莉花') ?? BUILTIN_SCORES[0];
+  const preferences = useMStore(state => state.preferences);
+  const updatePreferences = useMStore(state => state.updatePreferences);
+  const notify = useMStore(state => state.notify);
+  const handleCalibrationSaved = useCallback((calibration: MInstrumentCalibration) => {
+    updatePreferences(calibrationPreferencePatch(calibration));
+    notify(mCalibrationSavedNotice(calibration));
+  }, [notify, updatePreferences]);
+
   return (
-    <ToolPage title="音准检测">
-      <div className="m-tool-panel m-tuner">
-        <div className="m-tool-readout">
-          <p className="m-sheet-kicker">吹奏或唱一个长音 · A4 = 440 Hz</p>
-          <div className="m-tuner-note">{!listening || pitch.midi === null ? '—' : noteNameForMidi(pitch.midi)}</div>
-          <div className="m-tuner-status" aria-live="polite">
-            {cents === null ? (listening ? assessment : '开启麦克风后开始检测') : `${cents > 0 ? '+' : ''}${cents} 音分 · ${assessment}`}
-          </div>
-          <div className={`m-tuner-meter is-${cents === null ? 'idle' : Math.abs(cents) <= 15 ? 'good' : 'warn'}`}>
-            <div className="m-tuner-meter-track" />
-            <span className="m-tuner-needle" style={{ left: `${needle}%` }} />
-          </div>
-          <div className="m-tuner-scale"><span>偏低 -50¢</span><span>标准 0¢</span><span>偏高 +50¢</span></div>
-        </div>
-        {microphone.state === 'error' && <p className="m-form-error" role="alert">{microphone.error}</p>}
-        <p className="m-tuner-help">需要麦克风权限。声音只在本机分析，不会上传。</p>
-        <Button
-          variant={microphone.state === 'listening' ? 'secondary' : 'primary'}
-          block
-          onClick={() => {
-            if (listening) microphone.stop();
-            else {
-              setPitch({ midi: null, cents: null });
-              void microphone.start();
-            }
-          }}
-          disabled={microphone.state === 'opening'}
-        >
-          <Icon name={microphone.state === 'listening' ? 'mic_off' : 'mic'} />
-          {microphone.state === 'opening' ? '正在打开麦克风…' : microphone.state === 'listening' ? '关闭麦克风' : '开启麦克风'}
-        </Button>
-        <Button variant="ghost" block onClick={() => { microphone.stop(); navigate(`/score/${targetScore.id}?mode=assess`); }}>
-          进入《{targetScore.title}》实战音准测评<Icon name="arrow_forward" />
-        </Button>
+    <ToolPage title="音准测评">
+      <div className="m-tool-panel">
+        <CalibrationPanel
+          tone={preferences.darkMode ? 'dark' : 'light'}
+          initialInstrumentId={preferences.instrumentId}
+          initialKey={preferences.instrumentKey}
+          onClose={() => navigate('/tools')}
+          onSaved={handleCalibrationSaved}
+        />
       </div>
     </ToolPage>
   );

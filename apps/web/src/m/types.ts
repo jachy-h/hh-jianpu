@@ -118,6 +118,12 @@ export interface MScoreEntry {
   readonly hot: number;
   readonly folder: string;
   readonly updatedAt?: number;
+  /** 行内小标记，例如非精选社区曲谱的「社区」。 */
+  readonly badge?: string;
+}
+
+export interface MCommunityScoreEntry extends MScoreEntry {
+  readonly communityShortId: string;
 }
 
 export interface MToastMessage {

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAllMScores } from '../catalog';
 import { M_FOLDERS } from '../config';
@@ -12,12 +12,8 @@ export const LibraryPage: React.FC = () => {
   const navigate = useNavigate();
   const preferences = useMStore(state => state.preferences);
   const myScores = useMStore(state => state.myScores);
-  const importLocalScores = useMStore(state => state.importLocalScores);
-  const notify = useMStore(state => state.notify);
-  const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<MLibraryTab>('mine');
   const [folder, setFolder] = useState('全部');
-  const [importing, setImporting] = useState(false);
   const allScores = useMemo(() => getAllMScores(myScores), [myScores]);
   const recentScores = preferences.recentIds.flatMap(id => {
     const score = allScores.find(item => item.id === id);
@@ -27,23 +23,6 @@ export const LibraryPage: React.FC = () => {
     .filter(score => folder === '全部' || score.folder === folder)
     .sort((a, b) => Number(a.builtIn) - Number(b.builtIn));
   const scores: readonly MScoreEntry[] = tab === 'mine' ? mineScores : recentScores;
-
-  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    setImporting(true);
-    try {
-      const result = importLocalScores(await file.text());
-      notify(`已导入 ${result.imported} 首曲谱${result.skipped ? `，跳过 ${result.skipped} 首已有或无效条目` : ''}`);
-      setTab('mine');
-      setFolder('全部');
-    } catch (reason) {
-      notify(reason instanceof Error ? reason.message : '导入失败，请检查曲谱文件');
-    } finally {
-      setImporting(false);
-    }
-  };
 
   const emptyContent = tab === 'recent'
     ? { icon: 'history', title: '还没有最近浏览', description: '打开一首曲谱后，这里会记住你最近看过的谱。' }
@@ -55,9 +34,6 @@ export const LibraryPage: React.FC = () => {
     <div className="m-page m-page--library">
       <TopBar>
         <h1 className="m-page-title">我的谱夹</h1>
-        <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()} disabled={importing}>
-          <Icon name="upload_file" />{importing ? '导入中…' : '导入 JSON'}
-        </Button>
       </TopBar>
 
       <div className="m-segment-bar">
@@ -121,15 +97,6 @@ export const LibraryPage: React.FC = () => {
           )}
         </section>
       </div>
-
-      <input
-        ref={fileRef}
-        type="file"
-        accept=".json,.jsonc,application/json,text/plain"
-        className="m-hidden-input"
-        onChange={event => { void handleImport(event); }}
-        tabIndex={-1}
-      />
     </div>
   );
 };
