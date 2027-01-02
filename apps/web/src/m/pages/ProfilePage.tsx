@@ -11,18 +11,40 @@ import { BrandMark, SectionHeader, TonePill, TopBar } from '../components/Chrome
 import { InstrumentPickerSheet } from '../components/InstrumentPickerSheet';
 import { MAccountAuthSheet } from '../components/AccountAuthSheet';
 import { MAccountEmailSheet } from '../components/AccountEmailSheet';
+import { PracticeHeatmap } from '../components/PracticeHeatmap';
+import { usePersonalPracticeState } from '../../hooks/usePersonalPracticeState';
+import { syncPersonalPracticeNow } from '../../services/practicePersonal';
 import { signOutMCommunity, type MAccountAuthMode } from '../account';
 import { M_ACCOUNT_COPY } from '../accountConfig';
 import { useMCommunityAccount } from '../useMCommunityAccount';
 import {
   detectInstallPlatform,
   hasMInstallPrompt,
+  isInAppBrowser,
   isStandaloneMode,
   promptMInstall,
   subscribeMInstallPrompt,
 } from '../pwa';
 import { M_PWA_COPY } from '../pwaConfig';
 import type { MInstrumentId } from '../types';
+
+const INSTALL_SHARE_TOKEN = '{share}';
+
+const renderInstallStep = (step: string): React.ReactNode => {
+  const parts = step.split(INSTALL_SHARE_TOKEN);
+  if (parts.length === 1) return step;
+  return parts.map((part, index) => (
+    <React.Fragment key={index}>
+      {part}
+      {index < parts.length - 1 && (
+        <span className="m-install-share-label">
+          <Icon name="ios_share" className="m-install-share-icon" />
+          共享
+        </span>
+      )}
+    </React.Fragment>
+  ));
+};
 
 export const ProfilePage: React.FC = () => {
   const preferences = useMStore(state => state.preferences);
@@ -41,15 +63,29 @@ export const ProfilePage: React.FC = () => {
   const { status: accountStatus, profile: accountProfile, loginEmail, reload: reloadAccount } = useMCommunityAccount();
   const loggedIn = accountStatus === 'ready' && accountProfile !== null;
   const emailUnbound = isCommunitySyntheticEmail(loginEmail);
+  const personalPractice = usePersonalPracticeState();
   const instrument = getMInstrument(preferences.instrumentId, preferences.instrumentKey);
   const calibration = preferences.instrumentCalibration;
   const allScores = useMemo(() => getAllMScores(myScores), [myScores]);
   const installPlatform = detectInstallPlatform();
-  const installSteps = installPlatform === 'ios'
-    ? M_PWA_COPY.iosSteps
-    : installPlatform === 'android' ? M_PWA_COPY.androidSteps : M_PWA_COPY.otherSteps;
+  const inAppBrowser = isInAppBrowser();
+  const installSteps = inAppBrowser
+    ? M_PWA_COPY.inAppSteps
+    : installPlatform === 'ios'
+      ? M_PWA_COPY.iosSteps
+      : installPlatform === 'android' ? M_PWA_COPY.androidSteps : M_PWA_COPY.otherSteps;
+  const installHint = inAppBrowser
+    ? M_PWA_COPY.inAppNotice
+    : installPlatform === 'ios' ? M_PWA_COPY.iosHint : undefined;
+  const installRowDescription = canPromptInstall
+    ? M_PWA_COPY.installReadyDescription
+    : inAppBrowser ? M_PWA_COPY.inAppShort : M_PWA_COPY.installDescription;
 
   useEffect(() => subscribeMInstallPrompt(() => setCanPromptInstall(hasMInstallPrompt())), []);
+
+  useEffect(() => {
+    void syncPersonalPracticeNow().catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const handleInstalled = () => setInstalled(true);
@@ -189,6 +225,14 @@ export const ProfilePage: React.FC = () => {
           </div>
         </section>
 
+        <section className="m-section" aria-label="练习热力图">
+          <PracticeHeatmap
+            log={personalPractice.log}
+            durationLog={personalPractice.durationLog}
+            busy={personalPractice.status === 'loading' || personalPractice.syncing}
+          />
+        </section>
+
         <section className="m-section">
           <SectionHeader title="看谱与练习偏好" />
           <div className="m-setting-group">
@@ -246,7 +290,7 @@ export const ProfilePage: React.FC = () => {
               >
                 <span className="m-setting-copy">
                   <strong>{M_PWA_COPY.installTitle}</strong>
-                  <span>{canPromptInstall ? M_PWA_COPY.installReadyDescription : M_PWA_COPY.installDescription}</span>
+                  <span>{installRowDescription}</span>
                 </span>
                 <Icon name="install_mobile" />
               </Button>
@@ -321,8 +365,13 @@ export const ProfilePage: React.FC = () => {
         onOpenChange={setInstallGuideOpen}
         title={M_PWA_COPY.installTitle}
       >
+        {installHint && (
+          <p className={inAppBrowser ? 'm-warning-panel m-install-hint' : 'm-setting-note m-install-hint'} role="status">
+            {installHint}
+          </p>
+        )}
         <ol className="m-install-steps">
-          {installSteps.map(step => <li key={step}>{step}</li>)}
+          {installSteps.map(step => <li key={step}>{renderInstallStep(step)}</li>)}
         </ol>
         <p className="m-setting-note m-install-note">{M_PWA_COPY.installNote}</p>
       </Sheet>

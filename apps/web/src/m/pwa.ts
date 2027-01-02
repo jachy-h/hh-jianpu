@@ -79,6 +79,15 @@ export function isStandaloneMode(): boolean {
   return navigatorWithStandalone.standalone === true;
 }
 
+const IN_APP_BROWSER_PATTERN =
+  /MicroMessenger|XHS|xiaohongshu|Weibo|Douyin|BytedanceWebview|NewsArticle|Instagram|FBAN|FBAV|Line\/|DingTalk|AlipayClient|Lark/i;
+
+/** 判断是否运行在微信、小红书等内置浏览器中：这类环境通常没有添加到主屏幕入口。 */
+export function isInAppBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return IN_APP_BROWSER_PATTERN.test(navigator.userAgent ?? '');
+}
+
 /** 按 UA 粗略区分安装引导平台，仅用于展示操作步骤。 */
 export function detectInstallPlatform(): MInstallPlatform {
   if (typeof navigator === 'undefined') return 'other';

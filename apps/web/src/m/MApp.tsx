@@ -8,6 +8,7 @@ import { RouteAnalyticsObserver } from '../components/RouteAnalyticsObserver';
 import { useSiteUsageStartup } from '../components/useSiteUsageStartup';
 import { setProductPracticeSummarySource, syncProductPracticeSummary } from '../services/productAnalytics';
 import { mPracticeSecondsForDay, toMAnalyticsPath } from './analytics';
+import { initializeMPracticeCloudRuntime } from './practiceCloud';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { PracticePage } from './pages/PracticePage';
@@ -40,6 +41,11 @@ export const MApp: React.FC = () => {
     syncProductPracticeSummary();
     return () => setProductPracticeSummarySource(undefined);
   }, []);
+
+  useEffect(
+    () => initializeMPracticeCloudRuntime(() => useMStore.getState().preferences.practiceHistory),
+    [],
+  );
 
   useEffect(() => {
     document.documentElement.dataset.mTheme = darkMode ? 'dark' : 'light';

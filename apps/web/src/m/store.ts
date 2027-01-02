@@ -7,6 +7,7 @@ import {
   updateMyScore,
 } from '../services/myScores';
 import { loadPreferences, normalizePreferences, resolveScorePrefs, savePreferences } from './preferences';
+import { recordMPracticeCloudSession } from './practiceCloud';
 import { syncProductPracticeSummary } from '../services/productAnalytics';
 import type {
   MPracticeRecord,
@@ -125,6 +126,7 @@ export const useMStore = create<MStoreState>((set, get) => ({
       practiceHistory: [record, ...get().preferences.practiceHistory].slice(0, 200),
     });
     persistAndSet(get, set, next);
+    recordMPracticeCloudSession(record);
     syncProductPracticeSummary();
   },
 

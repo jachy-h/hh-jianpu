@@ -31,6 +31,11 @@
   --m-success: #2ed573;
   --m-success-soft: #e5fbed;
   --m-success-text: #116a3a;
+  --m-heat-0: #e9edf3;
+  --m-heat-1: #c5efd6;
+  --m-heat-2: #8adfa9;
+  --m-heat-3: #45c47a;
+  --m-heat-4: #1f9d5a;
   --m-error: #ff4757;
   --m-error-soft: #ffe9ed;
   --m-error-text: #a92436;
@@ -70,6 +75,11 @@
   --m-note-played: #6e7b91;
   --m-success-soft: #143322;
   --m-success-text: #7bed9f;
+  --m-heat-0: #2d3443;
+  --m-heat-1: #1f5138;
+  --m-heat-2: #2a7d4d;
+  --m-heat-3: #3fb36f;
+  --m-heat-4: #8df0b7;
   --m-error-soft: #3b1820;
   --m-error-text: #ff7f8d;
   --m-warning-soft: #3b2d10;
@@ -1581,6 +1591,175 @@ body {
   text-align: center;
 }
 
+/* ==== 练习热力图 ==== */
+
+.m-heatmap-card {
+  padding: 14px;
+  border: 1px solid var(--m-border);
+  border-radius: 14px;
+  background: var(--m-surface);
+  box-shadow: var(--m-shadow-card);
+}
+
+.m-heatmap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+  margin-bottom: 12px;
+}
+
+.m-heatmap-summary {
+  min-width: 0;
+  margin: 0;
+  color: var(--m-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  transition: color var(--m-action-duration) var(--m-motion-ease);
+}
+
+.m-heatmap-summary.is-detail {
+  color: var(--m-text);
+  font-weight: 600;
+}
+
+.m-heatmap-months,
+.m-heatmap-body {
+  display: grid;
+  grid-template-columns: 14px repeat(var(--m-heatmap-weeks, 16), minmax(0, 1fr));
+  gap: 3px;
+}
+
+.m-heatmap-months {
+  margin-bottom: 5px;
+}
+
+.m-heatmap-month {
+  overflow: visible;
+  color: var(--m-text-subtle);
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.m-heatmap-body {
+  align-items: stretch;
+}
+
+.m-heatmap-weekdays,
+.m-heatmap-week {
+  display: grid;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.m-heatmap-weekdays span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--m-text-subtle);
+  font-size: 9px;
+  line-height: 1;
+}
+
+.m-heatmap-cell {
+  aspect-ratio: 1;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--m-heat-0);
+  -webkit-tap-highlight-color: transparent;
+  transition: box-shadow var(--m-action-duration) var(--m-motion-ease),
+    transform var(--m-action-duration) var(--m-motion-ease);
+}
+
+span[role="button"].m-heatmap-cell {
+  cursor: pointer;
+}
+
+span[role="button"].m-heatmap-cell:focus-visible {
+  outline: 2px solid var(--m-primary);
+  outline-offset: 1px;
+}
+
+.m-heatmap-cell--0 {
+  background: var(--m-heat-0);
+}
+
+.m-heatmap-cell--1 {
+  background: var(--m-heat-1);
+}
+
+.m-heatmap-cell--2 {
+  background: var(--m-heat-2);
+}
+
+.m-heatmap-cell--3 {
+  background: var(--m-heat-3);
+}
+
+.m-heatmap-cell--4 {
+  background: var(--m-heat-4);
+}
+
+.m-heatmap-cell--future {
+  visibility: hidden;
+}
+
+.m-heatmap-cell.is-today {
+  box-shadow: inset 0 0 0 1px var(--m-primary);
+}
+
+.m-heatmap-cell.is-selected {
+  box-shadow: inset 0 0 0 1.5px var(--m-text);
+}
+
+.m-heatmap-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.m-heatmap-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--m-text-subtle);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.m-heatmap-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--m-heat-0);
+}
+
+.m-heatmap-swatch.m-heatmap-cell--0 {
+  background: var(--m-heat-0);
+}
+
+.m-heatmap-swatch.m-heatmap-cell--1 {
+  background: var(--m-heat-1);
+}
+
+.m-heatmap-swatch.m-heatmap-cell--2 {
+  background: var(--m-heat-2);
+}
+
+.m-heatmap-swatch.m-heatmap-cell--3 {
+  background: var(--m-heat-3);
+}
+
+.m-heatmap-swatch.m-heatmap-cell--4 {
+  background: var(--m-heat-4);
+}
+
 /* ==== 社区账号 ==== */
 
 .m-account-auth {
@@ -1706,6 +1885,25 @@ body {
 .m-install-steps li::marker {
   color: var(--m-primary);
   font-weight: 700;
+}
+
+.m-install-share-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: inherit;
+  font-weight: inherit;
+  white-space: nowrap;
+  vertical-align: -2px;
+}
+
+.m-install-share-icon {
+  color: inherit;
+  font-size: 17px;
+}
+
+.m-install-hint {
+  margin: 0 0 12px;
 }
 
 .m-install-note {

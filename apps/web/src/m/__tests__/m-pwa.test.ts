@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   detectInstallPlatform,
   initMInstallPrompt,
+  isInAppBrowser,
   isStandaloneMode,
   promptMInstall,
   resetMInstallPromptForTest,
@@ -64,6 +65,19 @@ describe('M 站安装引导', () => {
     expect(M_PWA_COPY.iosSteps.length).toBeGreaterThan(0);
     expect(M_PWA_COPY.androidSteps.length).toBeGreaterThan(0);
     expect(M_PWA_COPY.otherSteps.length).toBeGreaterThan(0);
+    expect(M_PWA_COPY.iosSteps.join('')).toContain('三条杠');
+    expect(M_PWA_COPY.iosSteps.join('')).toContain('{share}');
+    expect(M_PWA_COPY.iosSteps.join('')).toContain('添加到主屏幕');
+    expect(M_PWA_COPY.inAppSteps.length).toBeGreaterThan(0);
+  });
+
+  it('识别微信、小红书等内置浏览器', () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone) MicroMessenger/8.0' });
+    expect(isInAppBrowser()).toBe(true);
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone) XHS/8.0' });
+    expect(isInAppBrowser()).toBe(true);
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Mobile/15E148 Safari/604.1' });
+    expect(isInAppBrowser()).toBe(false);
   });
 
   it('识别 iOS、Android 与其他平台', () => {

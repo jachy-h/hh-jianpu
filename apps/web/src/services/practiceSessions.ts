@@ -513,6 +513,49 @@ export function attachCommunityScoreToPracticeSessions(scoreId: string, communit
   return true;
 }
 
+export interface PracticeSessionEntryInput {
+  readonly id: string;
+  readonly scoreId: string;
+  readonly at: number;
+  readonly durationSec?: number;
+  readonly communityScoreId?: string;
+  readonly practiceDate?: string;
+}
+
+/**
+ * 按显式会话 ID 记录一次练习会话，供 M 站练习历史迁移与跨端去重使用。
+ * 已存在同一 ID 的会话时保持原样，重复调用不会重复计数。
+ */
+export function recordPracticeSessionEntry(input: PracticeSessionEntryInput): boolean {
+  if (!isSafeStorageSegment(input.id) || !isSafeStorageSegment(input.scoreId)) return false;
+  if (!Number.isFinite(input.at) || input.at <= 0) return false;
+  const snapshot = loadPracticeSessions();
+  if (snapshot.sessions.some(session => session.id === input.id)) return false;
+  const canonical = resolveScoreAlias(input.scoreId);
+  const durationSec = sanitizeDuration(input.durationSec);
+  const practiceDate = sanitizePracticeDate(input.practiceDate) ?? toPracticeDateKey(new Date(input.at));
+  const communityScoreId = sanitizeCommunityScoreId(input.communityScoreId);
+  const session: PracticeSession = {
+    id: input.id,
+    scoreId: canonical,
+    at: input.at,
+    practiceDate,
+    ...(durationSec !== undefined ? { durationSec } : {}),
+    ...(communityScoreId !== undefined ? { communityScoreId } : {}),
+  };
+  const sessions = [...snapshot.sessions, session];
+  const previous = sessions[sessions.length - 2];
+  if (previous && compareSessions(previous, session) > 0) sessions.sort(compareSessions);
+  persistPracticeSessions({
+    ...snapshot,
+    sessions,
+    deleted: Object.fromEntries(Object.entries(snapshot.deleted).filter(([entryId]) => entryId !== canonical)),
+  });
+  rememberPracticeAccount(input.id);
+  void syncPracticeSessionsToFileSystem();
+  return true;
+}
+
 /** 记录一次练习会话并返回会话 ID，供播放结束后补写实际练习时长。 */
 export function recordPracticeSessionWithId(
   scoreId: string,
