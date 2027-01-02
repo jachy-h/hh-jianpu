@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.55.0] - 2027-01-02
+
 ### Added
 - M 站「我的谱夹 → 我的曲谱」新增云同步：支持未登录时继续保存本地曲谱，登录后可开启同步、首次开启合并预览、查看同步状态与额度、立即同步、本地曲谱行同步状态标记，以及管理抽屉中的移出云端、上传仅本机曲谱、关闭同步与清空云端。
 
