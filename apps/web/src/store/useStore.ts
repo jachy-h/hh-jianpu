@@ -258,6 +258,8 @@ interface AppState extends RecognitionState {
   loadTemplate: (template: ScoreTemplate) => boolean;
   loadLibraryScore: (categoryId: string, scoreId: string) => boolean;
 
+  // 导入识谱结果
+  applyImportedSource: (mode: ImportMode, recognized: string) => void;
   // OCR 操作
   applyOCRResult: (mode: ImportMode, reviewedSource?: string) => void;
 
@@ -948,17 +950,22 @@ export const useStore = create<AppState>((set, get) => {
       return template ? get().loadTemplate(template) : false;
     },
 
-    applyOCRResult: (mode: ImportMode, reviewedSource?: string) => {
-      const { ocrResult, ocrDraft, source } = get();
-      const result = ocrResult ?? ocrDraft;
-      if (!result) return;
-
-      const recognized = reviewedSource ?? result.source;
+    applyImportedSource: (mode: ImportMode, recognized: string) => {
+      const { source } = get();
       const importedSource = mode === 'replace' ? recognized : appendRecognizedScore(source, recognized);
       if (importedSource !== source) {
         queueSourceEdit(importedSource, true);
         recognitionState.recordOCRApplied();
       }
+    },
+
+    applyOCRResult: (mode: ImportMode, reviewedSource?: string) => {
+      const { ocrResult, ocrDraft } = get();
+      const result = ocrResult ?? ocrDraft;
+      if (!result) return;
+
+      const recognized = reviewedSource ?? result.source;
+      get().applyImportedSource(mode, recognized);
 
       // 应用后清除 OCR 状态
       get().clearOCRState();

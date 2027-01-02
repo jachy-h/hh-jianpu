@@ -1,6 +1,6 @@
 import Select from '../components/ui/Select';
 import { LabHeader } from '../components/Labs/LabHeader';
-import { Button } from '../components/ui/shadcn';
+import { Badge, Button, Card } from '../components/ui/shadcn';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parse, type PlaybackStatus } from '@hh-jianpu/core';
 import type { OmrProgress } from '@hh-jianpu/omr';
@@ -228,6 +228,10 @@ const RecognitionLabPage: React.FC = () => {
       setNotice('已保存到我的谱子。');
     } catch { setError('保存失败，请复制源码后重试。'); }
   };
+  const statusText = busy === 'loading' ? '正在读取图片…' : busy === 'recognize' ? '正在转写简谱…'
+    : notice || (checking ? '正在校验源码…' : source.trim() ? `${errors.length} 个语法诊断` : '等待乐谱');
+  const statusTone = busy || checking ? 'pending' : notice ? 'info' : errors.length > 0 ? 'error'
+    : source.trim() ? 'success' : 'neutral';
 
   return (
     <main className="lab-shell hh-panel-enter recognition-lab"
@@ -306,92 +310,123 @@ const RecognitionLabPage: React.FC = () => {
           </div>} />
       </section>
 
-      <section className="recognition-checks" aria-label="诊断与复核">
-        <div className="recognition-check-header">
-          <h2>诊断与复核</h2>
-          {image && <Button variant="outline" type="button" size="responsive"
-            disabled={busy !== null} onClick={() => void recognizeImage(image)}>识别当前图</Button>}
-          <span role="status">{busy === 'loading' ? '正在读取图片…' : busy === 'recognize' ? '正在转写简谱…'
-            : notice || (checking ? '正在校验源码…' : source.trim() ? `${errors.length} 个语法诊断` : '等待乐谱')}</span>
-        </div>
-        {error && <p className="recognition-error" role="alert">{error}</p>}
-        {pendingDraft && <div className="recognition-row-review">
-          <span>已生成新初稿。应用后会替换当前源码。</span>
-          <Button variant="default" size="responsive" onClick={() => handleUseDraft(pendingDraft)}>使用识别初稿</Button>
-          <Button variant="outline" size="responsive" onClick={() => setPendingDraft(null)}>保留当前稿</Button>
-        </div>}
-        {draft?.issues.map(issue => <p className="recognition-hint" key={issue}>{issue}</p>)}
-        {errors.length > 0 && <ul className="recognition-diagnostics">
-          {errors.map((item, index) => {
-            const line = lines.find(line => line.number === item.position.line);
-            const offset = item.position.offset ?? line?.from ?? 0;
-            const fix = slashWhitespaceFix(source, item);
-            const imageRow = mapped && line ? draft?.rows[lines.indexOf(line)] : undefined;
-            const { measures, protectedNumbers } = measureScope(parsed.score, item.position.line, imageRow);
-            const unsupported = measures.some(measure => protectedNumbers.has(measure.number)
-              && measureHasDiagnostic(measure, item));
-            return <li key={index}>
-              <Button variant="unstyled" size={null} className="recognition-diagnostic" onClick={() => {
-                setLocation({ from: offset, to: offset + (item.length ?? 1) });
-                if (line && draft && rowMappingValid && draft.rows.length === lines.length) {
-                  setRowIndex(lines.indexOf(line));
-                  setCollapsed(false);
-                }
-              }}>第 {item.position.line} 行 · {item.message}</Button>
-              {unsupported && <span className="recognition-hint">原图含连音符，当前语法无法忠实表达</span>}
-              {fix && <Button variant="outline" size="responsive" onClick={() => handleEdit(fix)}>合并减时线空格</Button>}
-            </li>;
-          })}
-        </ul>}
-        {draft && <div className="recognition-row-review">
-          <div className="recognition-select">
-            <label htmlFor="review-score-row">原图谱行</label>
-            <Select id="review-score-row" size="sm" value={String(rowIndex)} onChange={value => {
-              const index = Number(value);
-              setRowIndex(index);
-              setCollapsed(false);
-              if (rowMappingValid && lines.length === draft.rows.length) setLocation(lines[index]);
-            }} options={draft.rows.map((item, index) => ({
-              value: String(index), label: '第 ' + (index + 1) + ' 行' + (item.issues.length ? ' · 待核对' : ''),
-            }))} />
-          </div>
-        </div>}
-        {row?.issues.map(issue => <p className="recognition-hint" key={issue}>{issue}</p>)}
-        {image && <CalibrationSave key={imageUrl} image={image} source={source}
-          title={checking ? undefined : parsed.score?.metadata.title} draft={draft ?? pendingDraft}
-          available busy={busy !== null || pendingDraft !== null} />}
-        <div className="recognition-row-review">
-          <Button variant="outline" type="button" size="responsive" disabled={!errors.length || busy !== null}
-            onClick={() => handleLocalRepair('all')}>修复全部报错</Button>
-          <Button variant="outline" type="button" size="responsive" disabled={!selected.length || !mapped || busy !== null}
-            onClick={() => handleLocalRepair('selection')}>修复所选源码</Button>
-          <span className="recognition-hint">{selected.length
-            ? `已选中 ${selected.length} 行的源码` : '可在编辑器中选中需要修复的音符'}</span>
-        </div>
-        {review && <div className="recognition-proposal">
-          <h3>修复建议 · {changes.length} 行</h3>
-          {changes.map(change => <div key={change.number}>
-            <p className="recognition-hint">源码第 {change.number} 行</p>
-            <div className="recognition-diff">
-              <div><span>当前</span><code>{change.before}</code></div>
-              <div><span>建议</span><code>{change.after}</code></div>
+      <Card asChild>
+        <section className="recognition-checks" aria-label="诊断与复核">
+          <div className="recognition-check-header">
+            <div className="recognition-check-heading">
+              <h2>诊断与复核</h2>
+              <Badge className={`recognition-status recognition-status--${statusTone}`} role="status">{statusText}</Badge>
             </div>
-          </div>)}
-          {lyricsMayShift && <p className="recognition-hint">建议改变了发声音符的数量，应用后请核对歌词落点。</p>}
-          {source !== review.before && <p className="recognition-hint">源码已变更，请重新复核。</p>}
-          <div className="recognition-actions">
-            <Button variant="default" size="responsive" disabled={source !== review.before}
-              onClick={() => {
-                if (currentSource.current !== review.before) return;
-                handleEdit(review.after);
-                setReview(null);
-                setNotice('已应用建议，可在源码中继续调整。');
-              }}>应用建议</Button>
-            <Button variant="outline" size="responsive" onClick={() => setReview(null)}>保留当前源码</Button>
+            {image && <Button variant="outline" type="button" size="sm"
+              disabled={busy !== null} onClick={() => void recognizeImage(image)}>识别当前图</Button>}
           </div>
-        </div>}
-
-      </section>
+          <div className={`recognition-check-layout${image ? ' has-side' : ''}`}>
+            <div className="recognition-check-main">
+              {error && <p className="recognition-alert recognition-alert--error" role="alert">{error}</p>}
+              {pendingDraft && <div className="recognition-callout">
+                <span>已生成新初稿。应用后会替换当前源码。</span>
+                <div className="recognition-callout-actions">
+                  <Button variant="default" size="sm" onClick={() => handleUseDraft(pendingDraft)}>使用识别初稿</Button>
+                  <Button variant="outline" size="sm" onClick={() => setPendingDraft(null)}>保留当前稿</Button>
+                </div>
+              </div>}
+              <div className="recognition-check-section">
+                <div className="recognition-section-heading">
+                  <h3>语法诊断</h3>
+                  <span>{checking ? '校验中' : errors.length ? `${errors.length} 项` : source.trim() ? '无报错' : '等待乐谱'}</span>
+                </div>
+                {draft?.issues.map(issue => <p className="recognition-hint recognition-notice" key={issue}>{issue}</p>)}
+                {errors.length > 0 ? <ul className="recognition-diagnostics">
+                  {errors.map((item, index) => {
+                    const line = lines.find(line => line.number === item.position.line);
+                    const offset = item.position.offset ?? line?.from ?? 0;
+                    const fix = slashWhitespaceFix(source, item);
+                    const imageRow = mapped && line ? draft?.rows[lines.indexOf(line)] : undefined;
+                    const { measures, protectedNumbers } = measureScope(parsed.score, item.position.line, imageRow);
+                    const unsupported = measures.some(measure => protectedNumbers.has(measure.number)
+                      && measureHasDiagnostic(measure, item));
+                    return <li key={index}>
+                      <Button variant="unstyled" size={null} className="recognition-diagnostic" onClick={() => {
+                        setLocation({ from: offset, to: offset + (item.length ?? 1) });
+                        if (line && draft && rowMappingValid && draft.rows.length === lines.length) {
+                          setRowIndex(lines.indexOf(line));
+                          setCollapsed(false);
+                        }
+                      }}>第 {item.position.line} 行 · {item.message}</Button>
+                      {unsupported && <span className="recognition-hint">原图含连音符，当前语法无法忠实表达</span>}
+                      {fix && <Button variant="outline" size="sm" onClick={() => handleEdit(fix)}>合并减时线空格</Button>}
+                    </li>;
+                  })}
+                </ul> : <p className="recognition-empty-note">{checking ? '正在校验源码…'
+                  : source.trim() ? '当前源码没有语法错误，可继续对照原图核对。'
+                    : '识别或录入源码后，这里会列出需要复核的诊断。'}</p>}
+              </div>
+              {draft && <div className="recognition-check-section">
+                <div className="recognition-section-heading"><h3>原图对照</h3></div>
+                <div className="recognition-review-row">
+                  <div className="recognition-field">
+                    <label htmlFor="review-score-row">原图谱行</label>
+                    <Select id="review-score-row" value={String(rowIndex)} onChange={value => {
+                      const index = Number(value);
+                      setRowIndex(index);
+                      setCollapsed(false);
+                      if (rowMappingValid && lines.length === draft.rows.length) setLocation(lines[index]);
+                    }} options={draft.rows.map((item, index) => ({
+                      value: String(index), label: '第 ' + (index + 1) + ' 行' + (item.issues.length ? ' · 待核对' : ''),
+                    }))} />
+                  </div>
+                  <div className="recognition-review-notes">
+                    {row?.issues.length
+                      ? row.issues.map(issue => <p className="recognition-hint" key={issue}>{issue}</p>)
+                      : <p className="recognition-hint">切换谱行可定位对应源码并对照原图核对。</p>}
+                  </div>
+                </div>
+              </div>}
+              <div className="recognition-check-section">
+                <div className="recognition-section-heading">
+                  <h3>本地修复</h3>
+                  <span>仅应用可验证规则，不上传图片</span>
+                </div>
+                <div className="recognition-repair-bar">
+                  <Button variant="outline" type="button" size="responsive" disabled={!errors.length || busy !== null}
+                    onClick={() => handleLocalRepair('all')}>修复全部报错</Button>
+                  <Button variant="outline" type="button" size="responsive" disabled={!selected.length || !mapped || busy !== null}
+                    onClick={() => handleLocalRepair('selection')}>修复所选源码</Button>
+                  <span className="recognition-hint">{selected.length
+                    ? `已选中 ${selected.length} 行的源码` : '可在编辑器中选中需要修复的音符'}</span>
+                </div>
+                {review && <div className="recognition-proposal">
+                  <h3>修复建议 · {changes.length} 行</h3>
+                  {changes.map(change => <div key={change.number}>
+                    <p className="recognition-hint">源码第 {change.number} 行</p>
+                    <div className="recognition-diff">
+                      <div><span>当前</span><code>{change.before}</code></div>
+                      <div><span>建议</span><code>{change.after}</code></div>
+                    </div>
+                  </div>)}
+                  {lyricsMayShift && <p className="recognition-hint">建议改变了发声音符的数量，应用后请核对歌词落点。</p>}
+                  {source !== review.before && <p className="recognition-hint">源码已变更，请重新复核。</p>}
+                  <div className="recognition-actions">
+                    <Button variant="default" size="responsive" disabled={source !== review.before}
+                      onClick={() => {
+                        if (currentSource.current !== review.before) return;
+                        handleEdit(review.after);
+                        setReview(null);
+                        setNotice('已应用建议，可在源码中继续调整。');
+                      }}>应用建议</Button>
+                    <Button variant="outline" size="responsive" onClick={() => setReview(null)}>保留当前源码</Button>
+                  </div>
+                </div>}
+              </div>
+            </div>
+            {image && <aside className="recognition-check-side">
+              <CalibrationSave key={imageUrl} image={image} source={source}
+                title={checking ? undefined : parsed.score?.metadata.title} draft={draft ?? pendingDraft}
+                available busy={busy !== null || pendingDraft !== null} />
+            </aside>}
+          </div>
+        </section>
+      </Card>
 
       {image && imageUrl && <FloatingScoreImage key={imageUrl} url={imageUrl} name={image.name} row={row}
         collapsed={collapsed} onToggle={() => setCollapsed(value => !value)} />}

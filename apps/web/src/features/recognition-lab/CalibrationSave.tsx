@@ -103,31 +103,36 @@ export const CalibrationSave: React.FC<CalibrationSaveProps> = ({ image, source,
   return (
     <section className="recognition-calibration" aria-label="校对样本">
       <form onSubmit={handleSave} noValidate>
-        <div className="recognition-row-review recognition-calibration-save">
+        <div className="recognition-calibration-export">
+          <div className="recognition-side-heading">
+            <h3>校对样本</h3>
+            <p>{source.trim()
+              ? '核对整页后导出样本文件，可用 pnpm omr:import 导入评测。' : '先识别或录入整页简谱。'}</p>
+          </div>
           <Button variant="default" type="submit" value="page" size="responsive"
             disabled={!available || busy || saving || !source.trim()}>{saving ? '正在导出…' : '导出整页校对样本'}</Button>
-          <span className="recognition-hint">{source.trim()
-            ? '核对整页后导出样本文件，可用 pnpm omr:import 导入评测。' : '先识别或录入整页简谱。'}</span>
         </div>
         <AccordionPanel className="recognition-calibration-options" open={optionsOpen} onOpenChange={setOptionsOpen} title="可选信息与待校对素材">
-          <div className="recognition-row-review">
-            <label>曲目或编配 <Input name="song" maxLength={120} placeholder={suggestedTitle || '自动命名'} /></label>
-            <label>来源组 <Input name="origin" maxLength={120} placeholder="例如同一本谱集" /></label>
-            <div className="recognition-select">
+          <div className="recognition-form-grid">
+            <label className="recognition-field"><span>曲目或编配</span><Input name="song" maxLength={120} placeholder={suggestedTitle || '自动命名'} /></label>
+            <label className="recognition-field"><span>来源组</span><Input name="origin" maxLength={120} placeholder="例如同一本谱集" /></label>
+            <div className="recognition-field">
               <label htmlFor="calibration-kind">图片类型</label>
-              <Select id="calibration-kind" size="sm" value={kind} onChange={setKind} options={[
+              <Select id="calibration-kind" value={kind} onChange={setKind} options={[
                 { value: 'other', label: '未分类' }, { value: 'screenshot', label: '截图' },
                 { value: 'scan', label: '扫描' }, { value: 'photo', label: '拍照' },
               ]} />
             </div>
           </div>
           <p className="recognition-hint">同一曲目或谱集有多张图时，填写相同的名称，方便评测时分到同一组。</p>
-          <div className="recognition-row-review">
-            <label><input type="checkbox" name="lyrics" /> 歌词也已核对</label>
-            <label>跳过无法录入的小节 <Input name="exclusions" placeholder="填预览中的编号，如 12, 14" /></label>
-            <label>整页校对用时（分钟）<Input name="minutes" inputMode="decimal" placeholder="例如 2.5" /></label>
+          <div className="recognition-form-grid">
+            <label className="recognition-checkbox-field"><input type="checkbox" name="lyrics" /><span>歌词也已核对</span></label>
+            <label className="recognition-field"><span>跳过无法录入的小节</span><Input name="exclusions" placeholder="填预览中的编号，如 12, 14" /></label>
+            <label className="recognition-field"><span>整页校对用时（分钟）</span><Input name="minutes" inputMode="decimal" placeholder="例如 2.5" /></label>
           </div>
-          <Button variant="outline" type="submit" value="draft" size="responsive" disabled={!available || busy || saving}>保存待校对素材</Button>
+          <div className="recognition-calibration-actions">
+            <Button variant="outline" type="submit" value="draft" size="responsive" disabled={!available || busy || saving}>保存待校对素材</Button>
+          </div>
         </AccordionPanel>
         {status && <p className="recognition-hint" role="status">{status}</p>}
       </form>
