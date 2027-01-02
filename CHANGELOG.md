@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.2] - 2027-01-02
+
 ### Added
 - M 站首页在「精选曲谱」下新增「社区曲谱」区块，读取全部社区曲谱并支持分页加载与打开；非精选社区曲谱显示「社区」小标记。
 - M 站新增 `/m/score/community/:id` 社区曲谱入口，复用主站能力创建或绑定本地订阅副本后打开。
