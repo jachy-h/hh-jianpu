@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.3] - 2027-01-02
+
 ### Added
 - 社区账号支持邮箱与用户名两种方式登录：新增 `community-login` Edge Function 按用户名解析当前登录邮箱并校验密码，老账号绑定或修改邮箱后仍可继续使用原用户名登录；补充用户名登录限流迁移。
 
