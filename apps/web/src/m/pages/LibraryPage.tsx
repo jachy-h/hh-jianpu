@@ -1,19 +1,28 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { cloudScoresText as cloudCopy } from '../../cloudScoresConfig';
+import { useCloudScoreSync } from '../../hooks/useCloudScoreSync';
+import type { MAccountAuthMode } from '../account';
+import { M_ACCOUNT_COPY } from '../accountConfig';
 import { getAllMScores } from '../catalog';
 import { M_FOLDERS } from '../config';
 import { useMStore } from '../store';
 import type { MLibraryTab, MScoreEntry } from '../types';
 import { Button, EmptyState, Icon, SegmentedControl } from '../ui';
+import { MAccountAuthSheet } from '../components/AccountAuthSheet';
 import { SectionHeader, TopBar } from '../components/Chrome';
+import { CloudScoreSyncCard } from '../components/CloudScoreSyncCard';
 import { ScoreRow } from '../components/ScoreRow';
 
 export const LibraryPage: React.FC = () => {
   const navigate = useNavigate();
   const preferences = useMStore(state => state.preferences);
   const myScores = useMStore(state => state.myScores);
+  const notify = useMStore(state => state.notify);
+  const cloud = useCloudScoreSync();
   const [tab, setTab] = useState<MLibraryTab>('mine');
   const [folder, setFolder] = useState('全部');
+  const [authOpen, setAuthOpen] = useState(false);
   const allScores = useMemo(() => getAllMScores(myScores), [myScores]);
   const recentScores = preferences.recentIds.flatMap(id => {
     const score = allScores.find(item => item.id === id);
@@ -23,6 +32,13 @@ export const LibraryPage: React.FC = () => {
     .filter(score => folder === '全部' || score.folder === folder)
     .sort((a, b) => Number(a.builtIn) - Number(b.builtIn));
   const scores: readonly MScoreEntry[] = tab === 'mine' ? mineScores : recentScores;
+
+  const handleAuthenticated = (nickname: string, mode: MAccountAuthMode) => {
+    setAuthOpen(false);
+    notify(mode === 'register'
+      ? M_ACCOUNT_COPY.registerSuccess(nickname)
+      : M_ACCOUNT_COPY.loginSuccess(nickname));
+  };
 
   const emptyContent = tab === 'recent'
     ? { icon: 'history', title: '还没有最近浏览', description: '打开一首曲谱后，这里会记住你最近看过的谱。' }
@@ -50,6 +66,9 @@ export const LibraryPage: React.FC = () => {
 
       <div className="m-page-scroll">
         {tab === 'mine' && (
+          <CloudScoreSyncCard onOpenLogin={() => setAuthOpen(true)} />
+        )}
+        {tab === 'mine' && (
           <section className="m-section m-category-section">
             <div className="m-chip-row" role="group" aria-label="谱夹分类">
               {M_FOLDERS.map(item => (
@@ -74,9 +93,24 @@ export const LibraryPage: React.FC = () => {
           />
           {scores.length > 0 ? (
             <div className="m-score-list">
-              {scores.map(score => (
-                <ScoreRow key={score.id} score={score} />
-              ))}
+              {scores.map((score) => {
+                const item = tab === 'mine' && cloud.enabled && !score.builtIn
+                  ? cloud.itemStates[score.id]
+                  : undefined;
+                const statusTitle = item
+                  ? item.status === 'invalid' && item.reason
+                    ? item.reason
+                    : cloudCopy.itemTooltip[item.status]
+                  : undefined;
+                return (
+                  <ScoreRow
+                    key={score.id}
+                    score={score}
+                    cloudStatus={item?.status}
+                    cloudStatusTitle={statusTitle}
+                  />
+                );
+              })}
             </div>
           ) : (
             <EmptyState
@@ -97,6 +131,11 @@ export const LibraryPage: React.FC = () => {
           )}
         </section>
       </div>
+      <MAccountAuthSheet
+        open={authOpen}
+        onOpenChange={setAuthOpen}
+        onAuthenticated={handleAuthenticated}
+      />
     </div>
   );
 };

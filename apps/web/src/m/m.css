@@ -1106,12 +1106,25 @@ body {
 }
 
 .m-score-meta {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   color: var(--m-text-muted);
   font-size: 11.5px;
   line-height: 1.35;
+}
+
+.m-score-meta-text {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.m-score-cloud-status {
+  display: inline-flex;
+  flex-shrink: 0;
 }
 
 .m-row-arrow {
@@ -1454,6 +1467,408 @@ body {
   padding: 10px var(--m-page-x) 12px;
   border-bottom: 1px solid var(--m-border);
   background: var(--m-surface);
+}
+
+/* ==== 云同步 ==== */
+
+.m-cloud-section {
+  padding-top: 14px;
+  padding-bottom: 0;
+}
+
+.m-cloud-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--m-border);
+  border-radius: 16px;
+  background: var(--m-surface);
+  box-shadow: var(--m-shadow-card);
+}
+
+.m-cloud-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.m-cloud-card-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--m-primary-soft);
+  color: var(--m-primary);
+}
+
+.m-cloud-card-icon .m-icon {
+  color: inherit;
+  font-size: 20px;
+}
+
+.m-cloud-card-title-wrap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.m-cloud-card-title {
+  margin: 0;
+  color: var(--m-text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.m-cloud-card-status {
+  overflow: hidden;
+  color: var(--m-text-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-cloud-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.m-cloud-card-inline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.m-cloud-card-hint {
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+  color: var(--m-text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.m-cloud-card-inline .m-button {
+  min-height: 44px;
+}
+
+.m-cloud-quota {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.m-cloud-quota-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--m-text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-cloud-quota-track {
+  height: 6px;
+}
+
+.m-cloud-quota-track.is-warning > span {
+  background: var(--m-warning);
+}
+
+.m-cloud-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.m-cloud-card-actions .m-button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+.m-cloud-banner {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.m-cloud-banner--warning {
+  background: var(--m-warning-soft);
+  color: var(--m-warning-text);
+}
+
+.m-cloud-banner--error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--m-error-soft);
+  color: var(--m-error-text);
+}
+
+.m-cloud-banner--success {
+  background: var(--m-success-soft);
+  color: var(--m-success-text);
+}
+
+.m-cloud-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.m-cloud-sheet-desc {
+  margin: 0;
+  color: var(--m-text-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.m-cloud-counts {
+  margin: 0;
+  color: var(--m-text-subtle);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.m-cloud-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.m-cloud-summary-box {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--m-surface-muted);
+  color: var(--m-text);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.m-cloud-candidates {
+  overflow: hidden;
+  border: 1px solid var(--m-border);
+  border-radius: 12px;
+  background: var(--m-surface);
+}
+
+.m-cloud-candidates-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--m-border);
+  background: var(--m-surface-muted);
+}
+
+.m-cloud-candidates-head p {
+  margin: 0;
+  color: var(--m-text-muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.m-cloud-candidates-head span {
+  color: var(--m-text-subtle);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-cloud-candidate-list {
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.m-cloud-candidate-list li + li {
+  border-top: 1px solid var(--m-border);
+}
+
+.m-cloud-check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--m-text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.m-cloud-check-row input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--m-primary);
+}
+
+.m-cloud-check-title {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.m-cloud-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.m-cloud-manage-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--m-border);
+  border-radius: 12px;
+  list-style: none;
+}
+
+.m-cloud-manage-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+}
+
+.m-cloud-manage-item + .m-cloud-manage-item {
+  border-top: 1px solid var(--m-border);
+}
+
+.m-cloud-manage-main {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.m-cloud-manage-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.m-cloud-manage-title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--m-text);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-cloud-manage-hint {
+  margin: 0;
+  color: var(--m-text-subtle);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.m-cloud-manage-hint--warning {
+  color: var(--m-warning-text);
+}
+
+.m-cloud-manage-hint--error {
+  color: var(--m-error-text);
+}
+
+.m-cloud-manage-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.m-cloud-manage-actions .m-button {
+  min-height: 40px;
+}
+
+.m-cloud-manage-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.m-cloud-manage-footer .m-button {
+  min-height: 44px;
+}
+
+.m-cloud-danger-link {
+  color: var(--m-error-text);
+}
+
+.m-cloud-danger-link:hover {
+  background: var(--m-error-soft);
+  color: var(--m-error-text);
+}
+
+.m-cloud-clear-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.m-cloud-clear-title {
+  margin: 0;
+  color: var(--m-error-text);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.m-cloud-clear-body {
+  margin: 0;
+  color: var(--m-error-text);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.m-cloud-clear-confirm .m-sheet-actions {
+  margin-top: 8px;
+}
+
+.m-cloud-sheet-actions .m-button {
+  min-height: 44px;
+}
+
+.m-cloud-empty {
+  margin: 0;
+  padding: 24px 16px;
+  border: 1px dashed var(--m-border);
+  border-radius: 12px;
+  color: var(--m-text-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+  text-align: center;
 }
 
 /* ==== 个人中心 ==== */
@@ -1909,14 +2324,6 @@ span[role="button"].m-heatmap-cell:focus-visible {
 
 .m-install-hint {
   margin: 0 0 12px;
-}
-
-.m-install-note {
-  margin-top: 14px;
-  padding: 10px 12px;
-  border: 1px solid var(--m-border);
-  border-radius: 10px;
-  background: var(--m-surface-muted);
 }
 
 /* ==== 小工具 ==== */

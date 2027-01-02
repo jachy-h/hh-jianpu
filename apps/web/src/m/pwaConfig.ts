@@ -18,8 +18,6 @@ export const M_PWA_COPY = {
   installAccepted: '已添加到桌面',
   installDismissed: '已取消安装',
   installUnavailable: '当前浏览器暂不支持一键安装，请按引导手动添加',
-  installNote:
-    '主屏幕应用与浏览器分开保存本地数据，已保存曲谱可通过导出备份与「小工具 → 导入曲谱文件」迁移。',
   iosHint: '需在 Safari 中打开本页；微信、小红书等内置浏览器无法添加到主屏幕。',
   iosSteps: [
     '点击底部的{share}，或点「⋯」再点{share}，或点网址左边的三条杠再点{share}（不同 iOS 版本略有区别）',

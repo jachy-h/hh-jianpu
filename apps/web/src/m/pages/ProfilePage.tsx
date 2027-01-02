@@ -296,7 +296,6 @@ export const ProfilePage: React.FC = () => {
                 <Icon name="install_mobile" />
               </Button>
             )}
-            <p className="m-setting-note">{M_PWA_COPY.installNote}</p>
           </div>
         </section>
 
@@ -374,7 +373,6 @@ export const ProfilePage: React.FC = () => {
         <ol className="m-install-steps">
           {installSteps.map(step => <li key={step}>{renderInstallStep(step)}</li>)}
         </ol>
-        <p className="m-setting-note m-install-note">{M_PWA_COPY.installNote}</p>
       </Sheet>
       <MAccountAuthSheet
         open={authOpen}

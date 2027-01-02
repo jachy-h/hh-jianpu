@@ -9,7 +9,9 @@ import { useSiteUsageStartup } from '../components/useSiteUsageStartup';
 import { setProductPracticeSummarySource, syncProductPracticeSummary } from '../services/productAnalytics';
 import { mPracticeSecondsForDay, toMAnalyticsPath } from './analytics';
 import { initializeMPracticeCloudRuntime } from './practiceCloud';
+import { initializeMCloudScoreRuntime } from './cloudScoreRuntime';
 import { installMPullRefreshGuard } from './pullRefreshGuard';
+import { subscribeLocalScoresChanged } from '../services/scoreEvents';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { PracticePage } from './pages/PracticePage';
@@ -36,6 +38,9 @@ export const MApp: React.FC = () => {
 
   useEffect(() => {
     refreshMyScores();
+    return subscribeLocalScoresChanged(() => {
+      useMStore.getState().refreshMyScores();
+    });
   }, [refreshMyScores]);
 
   useEffect(() => {
@@ -48,6 +53,10 @@ export const MApp: React.FC = () => {
     () => initializeMPracticeCloudRuntime(() => useMStore.getState().preferences.practiceHistory),
     [],
   );
+
+  useEffect(() => {
+    initializeMCloudScoreRuntime();
+  }, []);
 
   useEffect(() => installMPullRefreshGuard(), []);
 

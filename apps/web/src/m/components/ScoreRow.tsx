@@ -1,6 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { cloudScoresText as cloudCopy, type CloudScoreItemStatus } from '../../cloudScoresConfig';
 import type { MScoreEntry } from '../types';
+import { M_CLOUD_SCORE_STATUS_TONE } from '../cloudScoreConfig';
 import { Icon } from '../ui';
 import { TonePill } from './Chrome';
 
@@ -9,10 +11,12 @@ export interface ScoreRowProps {
   readonly mode?: 'listen' | 'practice';
   readonly compactMeta?: boolean;
   readonly to?: string;
+  readonly cloudStatus?: CloudScoreItemStatus;
+  readonly cloudStatusTitle?: string;
 }
 
 export const ScoreRow: React.FC<ScoreRowProps> = ({
-  score, mode = 'listen', compactMeta = false, to,
+  score, mode = 'listen', compactMeta = false, to, cloudStatus, cloudStatusTitle,
 }) => {
   const metadata = score.score?.metadata;
   const keyLabel = metadata ? `1=${metadata.key}` : '!';
@@ -40,7 +44,16 @@ export const ScoreRow: React.FC<ScoreRowProps> = ({
               </TonePill>
             )}
           </span>
-          <span className="m-score-meta">{metaParts.join(' · ')}</span>
+          <span className="m-score-meta">
+            <span className="m-score-meta-text">{metaParts.join(' · ')}</span>
+            {cloudStatus && (
+              <span className="m-score-cloud-status" title={cloudStatusTitle}>
+                <TonePill tone={M_CLOUD_SCORE_STATUS_TONE[cloudStatus]}>
+                  {cloudCopy.itemStatusShort[cloudStatus]}
+                </TonePill>
+              </span>
+            )}
+          </span>
         </span>
       </Link>
       {mode === 'practice' && (
