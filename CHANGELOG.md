@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.0] - 2027-01-02
+
 ### Added
 - 社区账号支持使用邮箱直接注册，并可在主站与 M 站「我的」中绑定或修改登录邮箱；旧用户名账号继续兼容登录，注册不再需要邀请码。
 - 「我的谱子」新增按社区账号开启的云存储同步：默认每账号 50 首额度，支持冲突副本、删除 / 移出墓碑与配额管理。
