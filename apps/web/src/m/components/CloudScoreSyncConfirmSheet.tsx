@@ -2,10 +2,16 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { cloudScoresText as copy } from '../../cloudScoresConfig';
 import {
   enableCloudScoreSync,
+  getCloudScoreSyncState,
   previewCloudScoreEnable,
   type CloudScoreEnablePreview,
 } from '../../services/cloudScoreSync';
-import { M_CLOUD_SCORE_COPY, resolveCloudScoreExcludeIds } from '../cloudScoreConfig';
+import {
+  M_CLOUD_SCORE_COPY,
+  getMCloudEnableToast,
+  isMCloudSyncSettled,
+  resolveCloudScoreExcludeIds,
+} from '../cloudScoreConfig';
 import { useMStore } from '../store';
 import { Button, Sheet, Spinner } from '../ui';
 
@@ -144,7 +150,8 @@ export const CloudScoreSyncConfirmSheet: React.FC<CloudScoreSyncConfirmSheetProp
       await enableCloudScoreSync({
         excludeIds: resolveCloudScoreExcludeIds(preview.candidates, selectedIds),
       });
-      notify(M_CLOUD_SCORE_COPY.enabledToast);
+      const settled = isMCloudSyncSettled(getCloudScoreSyncState());
+      notify(getMCloudEnableToast(settled));
       onClose();
     } catch {
       setError(copy.enableError);

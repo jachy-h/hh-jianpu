@@ -2,28 +2,44 @@ import React, { useCallback, useState } from 'react';
 import { cloudScoresText as copy } from '../../cloudScoresConfig';
 import { useCloudScoreSync } from '../../hooks/useCloudScoreSync';
 import { communityConfigured } from '../../services/communityScores';
-import { disableCloudScoreSync, syncCloudScoresNow } from '../../services/cloudScoreSync';
-import { M_CLOUD_SCORE_COPY } from '../cloudScoreConfig';
+import {
+  disableCloudScoreSync,
+  getCloudScoreSyncState,
+  syncCloudScoresNow,
+} from '../../services/cloudScoreSync';
+import {
+  M_CLOUD_SCORE_COPY,
+  getMCloudSyncStatusText,
+  isMCloudSyncSettled,
+} from '../cloudScoreConfig';
 import { useMStore } from '../store';
 import { Button, Icon, Switch } from '../ui';
-import { CloudScoreManageSheet } from './CloudScoreManageSheet';
 import { CloudScoreQuotaBar } from './CloudScoreQuotaBar';
 import { CloudScoreSyncConfirmSheet } from './CloudScoreSyncConfirmSheet';
 
 interface CloudScoreSyncCardProps {
   readonly onOpenLogin: () => void;
+  readonly onOpenManage: () => void;
 }
 
 /** M 站「我的曲谱」云同步状态卡与管理入口。 */
-export const CloudScoreSyncCard: React.FC<CloudScoreSyncCardProps> = ({ onOpenLogin }) => {
+export const CloudScoreSyncCard: React.FC<CloudScoreSyncCardProps> = ({ onOpenLogin, onOpenManage }) => {
   const cloud = useCloudScoreSync();
   const notify = useMStore(state => state.notify);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [manageOpen, setManageOpen] = useState(false);
 
   const handleSyncNow = useCallback(() => {
-    void syncCloudScoresNow().catch(() => undefined);
-  }, []);
+    void (async () => {
+      try {
+        await syncCloudScoresNow();
+        if (isMCloudSyncSettled(getCloudScoreSyncState())) {
+          notify(M_CLOUD_SCORE_COPY.completedToast);
+        }
+      } catch {
+        // 错误状态由卡片与自动重试处理。
+      }
+    })();
+  }, [notify]);
 
   const handleToggle = useCallback((checked: boolean) => {
     if (checked) {
@@ -39,13 +55,7 @@ export const CloudScoreSyncCard: React.FC<CloudScoreSyncCardProps> = ({ onOpenLo
   const loggedIn = Boolean(cloud.accountId);
   const overLimit = cloud.overLimit || cloud.used > cloud.limit;
   const overCount = Math.max(0, cloud.used - cloud.limit);
-  const statusText = cloud.syncing
-    ? copy.syncing
-    : cloud.error
-      ? copy.statusSyncError
-      : cloud.lastSyncedAt
-        ? copy.syncedAt(copy.formatTime(cloud.lastSyncedAt))
-        : copy.syncedNever;
+  const statusText = getMCloudSyncStatusText(cloud);
 
   return (
     <section className="m-section m-cloud-section" aria-labelledby="m-cloud-sync-title">
@@ -124,7 +134,7 @@ export const CloudScoreSyncCard: React.FC<CloudScoreSyncCardProps> = ({ onOpenLo
                 <Icon name="refresh" />
                 {cloud.syncing ? copy.syncingNow : copy.syncNow}
               </Button>
-              <Button variant="secondary" onClick={() => setManageOpen(true)}>
+              <Button variant="secondary" onClick={onOpenManage}>
                 <Icon name="tune" />
                 {copy.manage}
               </Button>
@@ -134,7 +144,6 @@ export const CloudScoreSyncCard: React.FC<CloudScoreSyncCardProps> = ({ onOpenLo
       </div>
 
       <CloudScoreSyncConfirmSheet open={confirmOpen} onClose={() => setConfirmOpen(false)} />
-      <CloudScoreManageSheet open={manageOpen} onClose={() => setManageOpen(false)} />
     </section>
   );
 };

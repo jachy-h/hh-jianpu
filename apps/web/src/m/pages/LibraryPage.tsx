@@ -7,10 +7,16 @@ import { M_ACCOUNT_COPY } from '../accountConfig';
 import { getAllMScores } from '../catalog';
 import { M_FOLDERS } from '../config';
 import { useMStore } from '../store';
+import {
+  getMCloudTopEntry,
+  shouldShowMCloudSyncCard,
+  shouldShowMCloudSyncTopEntry,
+} from '../cloudScoreConfig';
 import type { MLibraryTab, MScoreEntry } from '../types';
-import { Button, EmptyState, Icon, SegmentedControl } from '../ui';
+import { Button, EmptyState, Icon, IconButton, SegmentedControl } from '../ui';
 import { MAccountAuthSheet } from '../components/AccountAuthSheet';
 import { SectionHeader, TopBar } from '../components/Chrome';
+import { CloudScoreManageSheet } from '../components/CloudScoreManageSheet';
 import { CloudScoreSyncCard } from '../components/CloudScoreSyncCard';
 import { ScoreRow } from '../components/ScoreRow';
 
@@ -23,6 +29,10 @@ export const LibraryPage: React.FC = () => {
   const [tab, setTab] = useState<MLibraryTab>('mine');
   const [folder, setFolder] = useState('全部');
   const [authOpen, setAuthOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
+  const showCloudCard = shouldShowMCloudSyncCard(cloud);
+  const showTopEntry = shouldShowMCloudSyncTopEntry(cloud);
+  const topEntry = getMCloudTopEntry(cloud);
   const allScores = useMemo(() => getAllMScores(myScores), [myScores]);
   const recentScores = preferences.recentIds.flatMap(id => {
     const score = allScores.find(item => item.id === id);
@@ -50,6 +60,18 @@ export const LibraryPage: React.FC = () => {
     <div className="m-page m-page--library">
       <TopBar>
         <h1 className="m-page-title">我的谱夹</h1>
+        {showTopEntry && (
+          <div className="m-top-actions">
+            <IconButton
+              icon={topEntry.icon}
+              label={topEntry.label}
+              tone="muted"
+              className={`m-cloud-top-entry${topEntry.spinning ? ' is-syncing' : ''}`}
+              data-cloud-top-entry-state={topEntry.state}
+              onClick={() => setManageOpen(true)}
+            />
+          </div>
+        )}
       </TopBar>
 
       <div className="m-segment-bar">
@@ -65,8 +87,11 @@ export const LibraryPage: React.FC = () => {
       </div>
 
       <div className="m-page-scroll">
-        {tab === 'mine' && (
-          <CloudScoreSyncCard onOpenLogin={() => setAuthOpen(true)} />
+        {tab === 'mine' && showCloudCard && (
+          <CloudScoreSyncCard
+            onOpenLogin={() => setAuthOpen(true)}
+            onOpenManage={() => setManageOpen(true)}
+          />
         )}
         {tab === 'mine' && (
           <section className="m-section m-category-section">
@@ -131,6 +156,7 @@ export const LibraryPage: React.FC = () => {
           )}
         </section>
       </div>
+      <CloudScoreManageSheet open={manageOpen} onClose={() => setManageOpen(false)} />
       <MAccountAuthSheet
         open={authOpen}
         onOpenChange={setAuthOpen}

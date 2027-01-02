@@ -6,10 +6,15 @@ import {
   disableCloudScoreSync,
   releaseCloudScore,
   requestCloudScoreUpload,
+  syncCloudScoresNow,
 } from '../../services/cloudScoreSync';
-import { M_CLOUD_SCORE_COPY, M_CLOUD_SCORE_STATUS_TONE } from '../cloudScoreConfig';
+import {
+  M_CLOUD_SCORE_COPY,
+  M_CLOUD_SCORE_STATUS_TONE,
+  getMCloudSyncStatusText,
+} from '../cloudScoreConfig';
 import { useMStore } from '../store';
-import { Button, Sheet } from '../ui';
+import { Button, Icon, Sheet } from '../ui';
 import { TonePill } from './Chrome';
 import { CloudScoreQuotaBar } from './CloudScoreQuotaBar';
 
@@ -51,6 +56,10 @@ export const CloudScoreManageSheet: React.FC<CloudScoreManageSheetProps> = ({ op
     setDone(null);
     setClearingConfirm(false);
   }, [open]);
+
+  const handleSyncNow = useCallback(() => {
+    void syncCloudScoresNow().catch(() => undefined);
+  }, []);
 
   const handleRelease = useCallback(async (id: string) => {
     if (busy) return;
@@ -110,6 +119,8 @@ export const CloudScoreManageSheet: React.FC<CloudScoreManageSheetProps> = ({ op
   const overCount = Math.max(0, cloud.used - cloud.limit);
   const clearBusy = busy?.type === 'clear';
   const noSlotAvailable = overLimit || cloud.used >= cloud.limit;
+  const statusText = getMCloudSyncStatusText(cloud);
+  const syncDisabled = cloud.syncing || busy !== null;
 
   const footer = !cloud.enabled ? (
     <Button variant="secondary" block onClick={onClose}>{copy.close}</Button>
@@ -172,6 +183,29 @@ export const CloudScoreManageSheet: React.FC<CloudScoreManageSheetProps> = ({ op
           <p className="m-cloud-banner m-cloud-banner--warning">{M_CLOUD_SCORE_COPY.manageEnableHint}</p>
         ) : (
           <div className="m-cloud-manage">
+            <div className="m-cloud-manage-status">
+              <div className="m-cloud-manage-status-copy">
+                <span role="status" className="m-cloud-manage-status-text">{statusText}</span>
+                {cloud.pendingCount > 0 && !cloud.syncing && (
+                  <span className="m-cloud-manage-status-pending">
+                    {copy.pendingCount(cloud.pendingCount)}
+                  </span>
+                )}
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={syncDisabled}
+                aria-busy={cloud.syncing}
+                onClick={handleSyncNow}
+              >
+                <Icon name="refresh" />
+                {cloud.syncing ? copy.syncingNow : copy.syncNow}
+              </Button>
+            </div>
+            {cloud.error && (
+              <p role="alert" className="m-cloud-banner m-cloud-banner--error">{cloud.error}</p>
+            )}
             <div className="m-cloud-quota">
               <div className="m-cloud-quota-head">
                 <span>{copy.quota(cloud.used, cloud.limit)}</span>

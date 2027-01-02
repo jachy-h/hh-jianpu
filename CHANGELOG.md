@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- M 站「我的谱夹」云同步卡片改为仅在未登录、未开启、首次同步中、同步失败或超出额度时显示；首次同步完成后自动隐藏并提示一次，后续通过谱夹顶栏的云同步状态图标打开管理抽屉，抽屉新增当前同步状态与「立即同步」。
+
 ## [0.55.0] - 2027-01-02
 
 ### Added

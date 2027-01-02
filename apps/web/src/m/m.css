@@ -1601,6 +1601,21 @@ body {
   padding: 0 8px;
 }
 
+.m-cloud-top-entry[data-cloud-top-entry-state="syncing"] .m-icon,
+.m-cloud-top-entry[data-cloud-top-entry-state="pending"] .m-icon {
+  color: var(--m-primary);
+}
+
+.m-cloud-top-entry.is-syncing .m-icon {
+  animation: m-cloud-sync-spin 1s linear infinite;
+}
+
+@keyframes m-cloud-sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .m-cloud-banner {
   margin: 0;
   padding: 10px 12px;
@@ -1738,6 +1753,38 @@ body {
   gap: 12px;
 }
 
+.m-cloud-manage-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.m-cloud-manage-status-copy {
+  display: flex;
+  flex: 1 1 150px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.m-cloud-manage-status-text {
+  color: var(--m-text);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.m-cloud-manage-status-pending {
+  color: var(--m-text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.m-cloud-manage-status .m-button {
+  min-height: 40px;
+}
+
 .m-cloud-manage-list {
   display: flex;
   flex-direction: column;
@@ -1869,6 +1916,12 @@ body {
   font-size: 12.5px;
   line-height: 1.6;
   text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-cloud-top-entry.is-syncing .m-icon {
+    animation: none;
+  }
 }
 
 /* ==== 个人中心 ==== */

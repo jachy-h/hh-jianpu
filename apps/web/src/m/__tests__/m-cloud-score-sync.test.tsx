@@ -4,7 +4,17 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cloudScoresText as copy } from '../../cloudScoresConfig';
 import type { CloudScoreEnablePreview, CloudScoreSyncState } from '../../services/cloudScoreSync';
-import { M_CLOUD_SCORE_COPY, cloudScoreQuotaPercent, resolveCloudScoreExcludeIds } from '../cloudScoreConfig';
+import {
+  M_CLOUD_SCORE_COPY,
+  cloudScoreQuotaPercent,
+  getMCloudEnableToast,
+  getMCloudSyncStatusText,
+  getMCloudTopEntry,
+  isMCloudSyncSettled,
+  resolveCloudScoreExcludeIds,
+  shouldShowMCloudSyncCard,
+  shouldShowMCloudSyncTopEntry,
+} from '../cloudScoreConfig';
 
 const mocks = vi.hoisted(() => ({
   state: null as unknown as CloudScoreSyncState,
@@ -21,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   upload: vi.fn(),
   clear: vi.fn(),
   initialize: vi.fn(),
+  getState: vi.fn(() => null as unknown as CloudScoreSyncState),
 }));
 
 vi.mock('../store', () => ({
@@ -50,6 +61,7 @@ vi.mock('../../services/cloudScoreSync', () => ({
   requestCloudScoreUpload: (...args: unknown[]) => mocks.upload(...args),
   clearCloudScores: (...args: unknown[]) => mocks.clear(...args),
   initializeCloudScoreSync: (...args: unknown[]) => mocks.initialize(...args),
+  getCloudScoreSyncState: () => mocks.getState(),
 }));
 
 vi.mock('../ui', async (importOriginal) => {
@@ -146,13 +158,22 @@ beforeEach(() => {
   mocks.clear.mockReset();
   mocks.initialize.mockReset();
   mocks.state = makeState();
+  mocks.getState.mockImplementation(() => mocks.state);
   mocks.storeState.preferences = { recentIds: [] };
   mocks.storeState.myScores = [];
   mocks.storeState.notify.mockReset();
 });
 
 function renderCard(): string {
-  return renderToStaticMarkup(<CloudScoreSyncCard onOpenLogin={noop} />);
+  return renderToStaticMarkup(<CloudScoreSyncCard onOpenLogin={noop} onOpenManage={noop} />);
+}
+
+function renderLibrary(): string {
+  return renderToStaticMarkup(
+    <MemoryRouter>
+      <LibraryPage />
+    </MemoryRouter>,
+  );
 }
 
 describe('M 站「我的曲谱」云同步', () => {
@@ -174,6 +195,116 @@ describe('M 站「我的曲谱」云同步', () => {
     expect(html).toContain('已同步曲谱');
     expect(html).toContain('茉莉花');
     expect(html).not.toContain('m-score-cloud-status');
+    expect(html).not.toContain('m-cloud-top-entry');
+  });
+
+  it('云同步状态决定谱夹卡片与顶栏入口的显示', () => {
+    const guest = makeState({ accountId: null, enabled: false, status: 'guest', lastSyncedAt: null });
+    expect(isMCloudSyncSettled(guest)).toBe(false);
+    expect(shouldShowMCloudSyncCard(guest)).toBe(true);
+    expect(shouldShowMCloudSyncTopEntry(guest)).toBe(false);
+
+    const disabled = makeState({ enabled: false, status: 'disabled' });
+    expect(isMCloudSyncSettled(disabled)).toBe(false);
+    expect(shouldShowMCloudSyncCard(disabled)).toBe(true);
+    expect(shouldShowMCloudSyncTopEntry(disabled)).toBe(false);
+
+    const firstSync = makeState({ lastSyncedAt: null, syncing: true, status: 'syncing' });
+    expect(isMCloudSyncSettled(firstSync)).toBe(false);
+    expect(shouldShowMCloudSyncCard(firstSync)).toBe(true);
+    expect(shouldShowMCloudSyncTopEntry(firstSync)).toBe(false);
+
+    const settled = makeState();
+    expect(isMCloudSyncSettled(settled)).toBe(true);
+    expect(shouldShowMCloudSyncCard(settled)).toBe(false);
+    expect(shouldShowMCloudSyncTopEntry(settled)).toBe(true);
+
+    const backgroundSyncing = makeState({ syncing: true, status: 'syncing', pendingCount: 2 });
+    expect(isMCloudSyncSettled(backgroundSyncing)).toBe(true);
+    expect(shouldShowMCloudSyncCard(backgroundSyncing)).toBe(false);
+
+    const failed = makeState({ status: 'error', error: copy.syncError });
+    expect(isMCloudSyncSettled(failed)).toBe(false);
+    expect(shouldShowMCloudSyncCard(failed)).toBe(true);
+    expect(shouldShowMCloudSyncTopEntry(failed)).toBe(false);
+
+    const overLimit = makeState({ used: 51, limit: 50, overLimit: true });
+    expect(isMCloudSyncSettled(overLimit)).toBe(false);
+    expect(shouldShowMCloudSyncCard(overLimit)).toBe(true);
+    expect(shouldShowMCloudSyncTopEntry(overLimit)).toBe(false);
+  });
+
+  it('顶栏入口按同步状态展示图标与文案，并生成完成提示', () => {
+    expect(getMCloudTopEntry(makeState({ syncing: true, status: 'syncing', pendingCount: 2 }))).toEqual({
+      state: 'syncing',
+      icon: 'sync',
+      label: M_CLOUD_SCORE_COPY.topEntrySyncing,
+      spinning: true,
+    });
+    expect(getMCloudTopEntry(makeState({ syncing: false, status: 'ready', pendingCount: 3 }))).toEqual({
+      state: 'pending',
+      icon: 'cloud_sync',
+      label: M_CLOUD_SCORE_COPY.topEntryPending(3),
+      spinning: false,
+    });
+    expect(getMCloudTopEntry(makeState())).toEqual({
+      state: 'synced',
+      icon: 'cloud_done',
+      label: M_CLOUD_SCORE_COPY.topEntrySynced,
+      spinning: false,
+    });
+    expect(getMCloudEnableToast(true)).toBe(M_CLOUD_SCORE_COPY.completedToast);
+    expect(getMCloudEnableToast(false)).toBe(M_CLOUD_SCORE_COPY.enabledToast);
+    expect(getMCloudSyncStatusText(makeState({ lastSyncedAt: 1_700_000_000_000 }))).toBe(
+      copy.syncedAt(copy.formatTime(1_700_000_000_000)),
+    );
+  });
+
+  it('同步完成后谱夹隐藏云同步卡片，顶栏显示云图标入口', () => {
+    mocks.state = makeState();
+    const html = renderLibrary();
+    expect(html).not.toContain('m-cloud-card');
+    expect(html).not.toContain(M_CLOUD_SCORE_COPY.loginHint);
+    expect(html).toContain('m-cloud-top-entry');
+    expect(html).toContain('data-cloud-top-entry-state="synced"');
+    expect(html).toContain(`aria-label="${M_CLOUD_SCORE_COPY.topEntrySynced}"`);
+    expect(html).toContain('全部曲谱');
+  });
+
+  it('后台同步中与有待同步项时顶栏入口反映状态且卡片保持隐藏', () => {
+    mocks.state = makeState({ syncing: true, status: 'syncing', pendingCount: 2 });
+    const syncing = renderLibrary();
+    expect(syncing).not.toContain('m-cloud-card');
+    expect(syncing).toContain('data-cloud-top-entry-state="syncing"');
+    expect(syncing).toContain('is-syncing');
+    expect(syncing).toContain(`aria-label="${M_CLOUD_SCORE_COPY.topEntrySyncing}"`);
+
+    mocks.state = makeState({ syncing: false, status: 'ready', pendingCount: 2 });
+    const pending = renderLibrary();
+    expect(pending).not.toContain('m-cloud-card');
+    expect(pending).toContain('data-cloud-top-entry-state="pending"');
+    expect(pending).toContain(`aria-label="${M_CLOUD_SCORE_COPY.topEntryPending(2)}"`);
+  });
+
+  it('首次同步中、失败或超额时谱夹保留卡片且不显示顶栏入口', () => {
+    mocks.state = makeState({ lastSyncedAt: null, syncing: true, status: 'syncing' });
+    const first = renderLibrary();
+    expect(first).toContain('m-cloud-card');
+    expect(first).toContain(copy.syncingNow);
+    expect(first).not.toContain('m-cloud-top-entry');
+
+    mocks.state = makeState({ status: 'error', error: copy.syncError });
+    const failed = renderLibrary();
+    expect(failed).toContain('m-cloud-card');
+    expect(failed).toContain(copy.syncError);
+    expect(failed).toContain(copy.retry);
+    expect(failed).not.toContain('m-cloud-top-entry');
+
+    mocks.state = makeState({ used: 51, limit: 50, overLimit: true });
+    const over = renderLibrary();
+    expect(over).toContain('m-cloud-card');
+    expect(over).toContain(copy.overLimitBanner(51, 50, 1));
+    expect(over).not.toContain('m-cloud-top-entry');
   });
 
   it('已登录未开启时显示开启入口与说明', () => {
@@ -284,10 +415,26 @@ describe('M 站「我的曲谱」云同步', () => {
     expect(html).toContain(copy.manageInvalidHint(copy.invalidReason.title));
     expect(html).toContain(copy.manageClearCloudTitle);
     expect(html).toContain(copy.disableAction);
+    expect(html).toContain(getMCloudSyncStatusText(mocks.state));
+    expect(html).toContain(copy.syncNow);
     expect(html).toContain('data-cloud-item-status="synced"');
     expect(html).toContain('data-cloud-item-status="local_only"');
     expect(html).toContain('data-cloud-item-status="quota"');
     expect(html).toContain('data-cloud-item-status="invalid"');
+  });
+
+  it('管理抽屉展示同步中状态与立即同步按钮，失败时展示错误', () => {
+    mocks.state = makeState({ syncing: true, status: 'syncing', pendingCount: 2 });
+    const syncing = renderToStaticMarkup(<CloudScoreManageSheet open onClose={noop} />);
+    expect(syncing).toContain(getMCloudSyncStatusText(mocks.state));
+    expect(syncing).toContain(copy.syncingNow);
+    expect(syncing).toContain('aria-busy="true"');
+    expect(syncing).not.toContain(copy.pendingCount(2));
+
+    mocks.state = makeState({ status: 'error', error: copy.syncError });
+    const failed = renderToStaticMarkup(<CloudScoreManageSheet open onClose={noop} />);
+    expect(failed).toContain(copy.syncError);
+    expect(failed).toContain(copy.syncNow);
   });
 
   it('额度已满时禁用仅本机曲谱的上传，超额与关闭状态给出说明', () => {
