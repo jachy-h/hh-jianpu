@@ -1680,6 +1680,63 @@ body {
   line-height: 1.6;
 }
 
+.m-cloud-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.m-cloud-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--m-border);
+  border-radius: 10px;
+  background: var(--m-surface);
+}
+
+.m-cloud-metric-label {
+  color: var(--m-text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.m-cloud-metric-value {
+  color: var(--m-text);
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.m-cloud-metric-value.is-attention {
+  color: var(--m-warning-text);
+}
+
+.m-cloud-candidate-local {
+  flex-shrink: 0;
+  color: var(--m-text-subtle);
+  font-size: 11px;
+}
+
+.m-cloud-check-row.is-disabled {
+  cursor: default;
+  color: var(--m-text-muted);
+}
+
+.m-cloud-banner--with-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.m-cloud-banner--with-action .m-button {
+  min-height: 44px;
+}
+
 .m-cloud-candidates {
   overflow: hidden;
   border: 1px solid var(--m-border);
@@ -1857,6 +1914,85 @@ body {
   min-height: 40px;
 }
 
+.m-cloud-filter-row {
+  margin-top: -2px;
+}
+
+.m-cloud-filter-row .m-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.m-cloud-filter-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.m-cloud-list-panel {
+  animation: m-cloud-list-fade var(--m-panel-duration) var(--m-motion-ease);
+}
+
+@keyframes m-cloud-list-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.m-cloud-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.m-cloud-confirm--danger {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--m-error-soft);
+}
+
+.m-cloud-confirm-title {
+  margin: 0;
+  color: var(--m-text);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.m-cloud-confirm-body {
+  margin: 0;
+  color: var(--m-text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.m-cloud-confirm-error {
+  margin: 0;
+  color: var(--m-error-text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.m-cloud-confirm--danger .m-cloud-confirm-title,
+.m-cloud-confirm--danger .m-cloud-confirm-body {
+  color: var(--m-error-text);
+}
+
+.m-cloud-confirm .m-sheet-actions {
+  margin-top: 8px;
+}
+
+.m-cloud-empty p {
+  margin: 0;
+}
+
+.m-cloud-empty .m-button {
+  margin-top: 10px;
+}
+
 .m-cloud-manage-footer {
   display: flex;
   align-items: center;
@@ -1919,7 +2055,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .m-cloud-top-entry.is-syncing .m-icon {
+  .m-cloud-top-entry.is-syncing .m-icon,
+  .m-cloud-list-panel {
     animation: none;
   }
 }

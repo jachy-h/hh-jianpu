@@ -3,17 +3,21 @@ import { cloudScoresText as copy } from '../../cloudScoresConfig';
 import { useCloudScoreSync } from '../../hooks/useCloudScoreSync';
 import { communityConfigured } from '../../services/communityScores';
 import {
-  disableCloudScoreSync,
   getCloudScoreSyncState,
   syncCloudScoresNow,
 } from '../../services/cloudScoreSync';
 import {
+  getCloudSyncPrimaryAction,
+  getCloudSyncQuota,
+  getCloudSyncStatus,
+  hasCloudQuotaBlockedItems,
+} from '../../services/cloudScoreSyncPresentation';
+import {
   M_CLOUD_SCORE_COPY,
-  getMCloudSyncStatusText,
   isMCloudSyncSettled,
 } from '../cloudScoreConfig';
 import { useMStore } from '../store';
-import { Button, Icon, Switch } from '../ui';
+import { Button, Icon } from '../ui';
 import { CloudScoreQuotaBar } from './CloudScoreQuotaBar';
 import { CloudScoreSyncConfirmSheet } from './CloudScoreSyncConfirmSheet';
 
@@ -22,7 +26,7 @@ interface CloudScoreSyncCardProps {
   readonly onOpenManage: () => void;
 }
 
-/** M 站「我的曲谱」云同步状态卡与管理入口。 */
+/** M 站「我的曲谱」云同步引导与异常状态卡；健康同步后由谱夹顶栏入口接管。 */
 export const CloudScoreSyncCard: React.FC<CloudScoreSyncCardProps> = ({ onOpenLogin, onOpenManage }) => {
   const cloud = useCloudScoreSync();
   const notify = useMStore(state => state.notify);
@@ -41,21 +45,16 @@ export const CloudScoreSyncCard: React.FC<CloudScoreSyncCardProps> = ({ onOpenLo
     })();
   }, [notify]);
 
-  const handleToggle = useCallback((checked: boolean) => {
-    if (checked) {
-      setConfirmOpen(true);
-      return;
-    }
-    disableCloudScoreSync();
-    notify(copy.manageDisableDone);
-  }, [notify]);
-
   if (!communityConfigured) return null;
 
   const loggedIn = Boolean(cloud.accountId);
-  const overLimit = cloud.overLimit || cloud.used > cloud.limit;
-  const overCount = Math.max(0, cloud.used - cloud.limit);
-  const statusText = getMCloudSyncStatusText(cloud);
+  const quota = getCloudSyncQuota(cloud);
+  const status = getCloudSyncStatus(cloud);
+  const action = getCloudSyncPrimaryAction(cloud);
+  const quotaBlockedNotice = cloud.enabled
+    && quota.full
+    && !quota.overLimit
+    && hasCloudQuotaBlockedItems(cloud);
 
   return (
     <section className="m-section m-cloud-section" aria-labelledby="m-cloud-sync-title">
@@ -65,16 +64,9 @@ export const CloudScoreSyncCard: React.FC<CloudScoreSyncCardProps> = ({ onOpenLo
           <div className="m-cloud-card-title-wrap">
             <h2 id="m-cloud-sync-title" className="m-cloud-card-title">{copy.sectionTitle}</h2>
             {loggedIn && cloud.enabled && (
-              <span className="m-cloud-card-status" role="status">{statusText}</span>
+              <span className="m-cloud-card-status" role="status">{status.text}</span>
             )}
           </div>
-          {loggedIn && cloud.enabled && (
-            <Switch
-              checked={cloud.enabled}
-              label={M_CLOUD_SCORE_COPY.switchAriaLabel}
-              onChange={handleToggle}
-            />
-          )}
         </div>
 
         {!loggedIn ? (
@@ -99,30 +91,35 @@ export const CloudScoreSyncCard: React.FC<CloudScoreSyncCardProps> = ({ onOpenLo
           <div className="m-cloud-card-body">
             <div className="m-cloud-quota">
               <div className="m-cloud-quota-head">
-                <span>{copy.quota(cloud.used, cloud.limit)}</span>
+                <span>{copy.quota(quota.used, quota.limit)}</span>
                 {cloud.pendingCount > 0 && !cloud.syncing && (
                   <span>{copy.pendingCount(cloud.pendingCount)}</span>
                 )}
               </div>
-              <CloudScoreQuotaBar used={cloud.used} limit={cloud.limit} overLimit={overLimit} />
+              <CloudScoreQuotaBar
+                used={quota.used}
+                limit={quota.limit}
+                overLimit={quota.overLimit || quota.full}
+              />
             </div>
-            {overLimit && (
-              <p role="status" className="m-cloud-banner m-cloud-banner--warning">
-                {copy.overLimitBanner(cloud.used, cloud.limit, overCount)}
-              </p>
-            )}
-            {cloud.error && (
-              <div role="alert" className="m-cloud-banner m-cloud-banner--error">
-                <span>{cloud.error}</span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={cloud.syncing}
-                  onClick={handleSyncNow}
-                >
-                  {copy.retry}
+            {quota.overLimit && (
+              <div role="status" className="m-cloud-banner m-cloud-banner--warning m-cloud-banner--with-action">
+                <span>{copy.overLimitBanner(quota.used, quota.limit, quota.overCount)}</span>
+                <Button variant="secondary" size="sm" onClick={onOpenManage}>
+                  {copy.overLimitManageAction}
                 </Button>
               </div>
+            )}
+            {quotaBlockedNotice && (
+              <div role="status" className="m-cloud-banner m-cloud-banner--warning m-cloud-banner--with-action">
+                <span>{copy.manageFullQuota(quota.limit)}</span>
+                <Button variant="secondary" size="sm" onClick={onOpenManage}>
+                  {copy.overLimitManageAction}
+                </Button>
+              </div>
+            )}
+            {cloud.error && (
+              <p role="alert" className="m-cloud-banner m-cloud-banner--error">{cloud.error}</p>
             )}
             <div className="m-cloud-card-actions">
               <Button
@@ -132,7 +129,7 @@ export const CloudScoreSyncCard: React.FC<CloudScoreSyncCardProps> = ({ onOpenLo
                 onClick={handleSyncNow}
               >
                 <Icon name="refresh" />
-                {cloud.syncing ? copy.syncingNow : copy.syncNow}
+                {action.label}
               </Button>
               <Button variant="secondary" onClick={onOpenManage}>
                 <Icon name="tune" />

@@ -8,6 +8,11 @@ import {
   previewCloudScoreEnable,
   type CloudScoreEnablePreview,
 } from '../../services/cloudScoreSync';
+import {
+  buildCloudPreviewView,
+  resolveCloudScoreExcludeIds,
+  toggleCloudPreviewSelection,
+} from '../../services/cloudScoreSyncPresentation';
 
 interface CloudScoreSyncConfirmDialogProps {
   readonly open: boolean;
@@ -54,24 +59,21 @@ const CloudScoreSyncConfirmDialog: React.FC<CloudScoreSyncConfirmDialogProps> = 
     void loadPreview();
   }, [open, loadPreview]);
 
+  const slots = preview?.availableSlots ?? 0;
+
   const handleToggle = useCallback((id: string) => {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+    if (enabling) return;
+    setSelectedIds(current => toggleCloudPreviewSelection(current, id, slots));
+  }, [enabling, slots]);
 
   const handleConfirm = useCallback(async () => {
     if (!preview || enabling) return;
     setEnabling(true);
     setError(null);
     try {
-      const excludeIds = preview.candidates
-        .filter(candidate => !selectedIds.has(candidate.id))
-        .map(candidate => candidate.id);
-      await enableCloudScoreSync({ excludeIds });
+      await enableCloudScoreSync({
+        excludeIds: resolveCloudScoreExcludeIds(preview.candidates, selectedIds),
+      });
       onClose();
     } catch {
       setError(copy.enableError);
@@ -81,9 +83,7 @@ const CloudScoreSyncConfirmDialog: React.FC<CloudScoreSyncConfirmDialogProps> = 
   }, [enabling, onClose, preview, selectedIds]);
 
   const busy = loading || enabling;
-  const selectedCount = preview
-    ? preview.candidates.filter(candidate => selectedIds.has(candidate.id)).length
-    : 0;
+  const view = preview && !loading ? buildCloudPreviewView(preview, selectedIds) : null;
 
   return (
     <Modal
@@ -94,11 +94,12 @@ const CloudScoreSyncConfirmDialog: React.FC<CloudScoreSyncConfirmDialogProps> = 
       className="max-w-lg"
     >
       <div className="flex max-h-[calc(100dvh-2rem)] flex-col" aria-busy={busy}>
-        <div className="overflow-y-auto p-5 sm:p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
           <h3 id="cloud-score-confirm-title" className="text-lg font-semibold text-ink">{copy.confirmTitle}</h3>
           <p id="cloud-score-confirm-desc" className="mt-2 text-sm leading-6 text-secondary">
             {copy.confirmDescription}
           </p>
+          <p className="mt-1 text-xs leading-5 text-secondary">{copy.manageDescription}</p>
 
           {loading && <LoadingState label={copy.loading} compact />}
           {error && (
@@ -110,23 +111,45 @@ const CloudScoreSyncConfirmDialog: React.FC<CloudScoreSyncConfirmDialogProps> = 
             </div>
           )}
 
-          {preview && !loading && (
+          {preview && view && (
             <div className="mt-4 space-y-3">
               <p className="text-xs leading-5 text-secondary">
                 {copy.confirmCounts(preview.localCount, preview.cloudCount, preview.limit)}
               </p>
-              <p data-cloud-preview-summary="" className="rounded-lg bg-canvas px-3 py-2 text-sm text-ink">
-                {copy.confirmSummary(
-                  preview.uploadCount,
-                  preview.downloadCount,
-                  preview.updateCount,
-                  preview.conflictCount,
-                  preview.cloudDeleteCount,
-                )}
-              </p>
+
+              <div data-cloud-preview-summary="" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {view.metrics.map(metric => (
+                  <div
+                    key={metric.key}
+                    data-cloud-preview-metric={metric.key}
+                    className="rounded-md border border-divider bg-canvas px-2.5 py-2"
+                  >
+                    <p className="text-xs leading-4 text-secondary">{metric.label}</p>
+                    <p className={`mt-1 text-lg font-semibold tabular-nums leading-6 ${
+                      metric.attention
+                        ? 'text-warning'
+                        : metric.count > 0 ? 'text-ink' : 'text-secondary'
+                    }`}
+                    >
+                      {metric.count}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
               {preview.overLimit && (
                 <p role="status" className="rounded-lg bg-warning-soft px-3 py-2 text-xs leading-5 text-warning">
                   {copy.confirmOverLimit(preview.used, preview.limit)}
+                </p>
+              )}
+              {preview.conflictCount > 0 && (
+                <p role="status" className="rounded-lg bg-warning-soft px-3 py-2 text-xs leading-5 text-warning">
+                  {copy.confirmConflictHint(preview.conflictCount)}
+                </p>
+              )}
+              {preview.cloudDeleteCount > 0 && (
+                <p role="status" className="rounded-lg bg-warning-soft px-3 py-2 text-xs leading-5 text-warning">
+                  {copy.confirmCloudDeleteHint(preview.cloudDeleteCount)}
                 </p>
               )}
               {preview.invalidCount > 0 && (
@@ -134,33 +157,50 @@ const CloudScoreSyncConfirmDialog: React.FC<CloudScoreSyncConfirmDialogProps> = 
                   {copy.confirmInvalidHint(preview.invalidCount)}
                 </p>
               )}
+
               {preview.candidates.length === 0 ? (
                 <p className="text-xs leading-5 text-secondary">{copy.confirmCandidatesEmpty}</p>
               ) : (
                 <div className="rounded-lg border border-divider">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider px-3 py-2">
-                    <p id="cloud-score-confirm-candidates" className="text-xs font-medium leading-5 text-secondary">
-                      {preview.availableSlots > 0
-                        ? copy.confirmCandidatesTitle(preview.candidates.length, preview.availableSlots)
-                        : copy.confirmNoSlots}
-                    </p>
-                    <span className="text-xs tabular-nums text-secondary">
-                      {copy.confirmSelectedCount(selectedCount, preview.candidates.length)}
-                    </span>
+                  <div className="space-y-1 border-b border-divider px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p id="cloud-score-confirm-candidates" className="min-w-0 flex-1 text-xs font-medium leading-5 text-secondary">
+                        {preview.availableSlots > 0
+                          ? copy.confirmCandidatesTitle(preview.candidates.length, preview.availableSlots)
+                          : copy.confirmNoSlots}
+                      </p>
+                      <span className="shrink-0 text-xs tabular-nums text-secondary">
+                        {copy.confirmSelectedCount(view.selectedCount, preview.candidates.length)}
+                      </span>
+                    </div>
+                    {view.unselectedCount > 0 && (
+                      <p className="text-xs leading-4 text-secondary">
+                        {copy.confirmRemainingLocal(view.unselectedCount)}
+                      </p>
+                    )}
                   </div>
                   <ul className="max-h-56 space-y-0 overflow-y-auto p-1" aria-labelledby="cloud-score-confirm-candidates">
                     {preview.candidates.map((candidate) => {
                       const checked = selectedIds.has(candidate.id);
+                      const atCap = !checked && view.selectedCount >= preview.availableSlots;
+                      const disabled = enabling || atCap || preview.availableSlots <= 0;
                       return (
                         <li key={candidate.id}>
-                          <label className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-control">
+                          <label className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm ${
+                            disabled ? 'cursor-default' : 'cursor-pointer hover:bg-control'
+                          }`}>
                             <input
                               type="checkbox"
                               checked={checked}
                               onChange={() => handleToggle(candidate.id)}
-                              disabled={enabling}
+                              disabled={disabled}
                             />
-                            <span className="min-w-0 flex-1 truncate text-ink">{candidate.title}</span>
+                            <span className="min-w-0 flex-1 truncate text-ink">
+                              {candidate.title || '未命名曲谱'}
+                            </span>
+                            {preview.availableSlots <= 0 && (
+                              <span className="shrink-0 text-xs text-secondary">{copy.confirmCandidateLocalOnly}</span>
+                            )}
                           </label>
                         </li>
                       );

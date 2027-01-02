@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { cloudScoresText as cloudCopy } from '../../cloudScoresConfig';
 import { useCloudScoreSync } from '../../hooks/useCloudScoreSync';
@@ -33,6 +33,18 @@ export const LibraryPage: React.FC = () => {
   const showCloudCard = shouldShowMCloudSyncCard(cloud);
   const showTopEntry = shouldShowMCloudSyncTopEntry(cloud);
   const topEntry = getMCloudTopEntry(cloud);
+  const topEntryRef = useRef<HTMLButtonElement>(null);
+  const cloudCardWasVisibleRef = useRef(false);
+  const cloudFocusInCardRef = useRef(false);
+  useEffect(() => {
+    if (!showCloudCard && cloudCardWasVisibleRef.current) {
+      if (cloudFocusInCardRef.current) {
+        cloudFocusInCardRef.current = false;
+        topEntryRef.current?.focus({ preventScroll: true });
+      }
+    }
+    cloudCardWasVisibleRef.current = showCloudCard;
+  }, [showCloudCard]);
   const allScores = useMemo(() => getAllMScores(myScores), [myScores]);
   const recentScores = preferences.recentIds.flatMap(id => {
     const score = allScores.find(item => item.id === id);
@@ -63,6 +75,7 @@ export const LibraryPage: React.FC = () => {
         {showTopEntry && (
           <div className="m-top-actions">
             <IconButton
+              ref={topEntryRef}
               icon={topEntry.icon}
               label={topEntry.label}
               tone="muted"
@@ -88,10 +101,20 @@ export const LibraryPage: React.FC = () => {
 
       <div className="m-page-scroll">
         {tab === 'mine' && showCloudCard && (
-          <CloudScoreSyncCard
-            onOpenLogin={() => setAuthOpen(true)}
-            onOpenManage={() => setManageOpen(true)}
-          />
+          <div
+            className="contents"
+            onFocus={() => { cloudFocusInCardRef.current = true; }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                cloudFocusInCardRef.current = false;
+              }
+            }}
+          >
+            <CloudScoreSyncCard
+              onOpenLogin={() => setAuthOpen(true)}
+              onOpenManage={() => setManageOpen(true)}
+            />
+          </div>
         )}
         {tab === 'mine' && (
           <section className="m-section m-category-section">
@@ -119,9 +142,10 @@ export const LibraryPage: React.FC = () => {
           {scores.length > 0 ? (
             <div className="m-score-list">
               {scores.map((score) => {
-                const item = tab === 'mine' && cloud.enabled && !score.builtIn
+                const rawItem = tab === 'mine' && cloud.enabled && !score.builtIn
                   ? cloud.itemStates[score.id]
                   : undefined;
+                const item = rawItem && rawItem.status !== 'synced' ? rawItem : undefined;
                 const statusTitle = item
                   ? item.status === 'invalid' && item.reason
                     ? item.reason

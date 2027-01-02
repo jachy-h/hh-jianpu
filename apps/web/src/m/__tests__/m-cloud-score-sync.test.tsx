@@ -328,9 +328,10 @@ describe('M 站「我的曲谱」云同步', () => {
     expect(html).toContain(copy.pendingCount(2));
     expect(html).toContain(copy.syncedAt(copy.formatTime(1_700_000_060_000)));
     expect(html).toContain(copy.overLimitBanner(3, 2, 1));
+    expect(html).toContain(copy.overLimitManageAction);
     expect(html).toContain(copy.syncNow);
     expect(html).toContain(copy.manage);
-    expect(html).toContain('role="switch"');
+    expect(html).not.toContain('role="switch"');
     expect(html).toContain('role="progressbar"');
     expect(html).toContain('is-warning');
   });
@@ -358,10 +359,17 @@ describe('M 站「我的曲谱」云同步', () => {
       />,
     );
     expect(html).toContain(copy.confirmCounts(3, 2, 50));
-    expect(html).toContain(copy.confirmSummary(2, 1, 1, 1, 1));
+    expect(html).toContain(copy.previewUploadLabel);
+    expect(html).toContain(copy.previewDownloadLabel);
+    expect(html).toContain(copy.previewUpdateLabel);
+    expect(html).toContain(copy.previewConflictLabel);
+    expect(html).toContain('data-cloud-preview-metric="upload"');
+    expect(html).toContain(copy.confirmConflictHint(1));
+    expect(html).toContain(copy.confirmCloudDeleteHint(1));
     expect(html).toContain(copy.confirmInvalidHint(1));
     expect(html).toContain(copy.confirmCandidatesTitle(2, 48));
     expect(html).toContain(copy.confirmSelectedCount(1, 2));
+    expect(html).toContain(copy.confirmRemainingLocal(1));
     expect(html).toContain('曲谱甲');
     expect(html).toContain('曲谱乙');
     expect(html).toContain('checked');
@@ -434,7 +442,7 @@ describe('M 站「我的曲谱」云同步', () => {
     mocks.state = makeState({ status: 'error', error: copy.syncError });
     const failed = renderToStaticMarkup(<CloudScoreManageSheet open onClose={noop} />);
     expect(failed).toContain(copy.syncError);
-    expect(failed).toContain(copy.syncNow);
+    expect(failed).toContain(copy.retry);
   });
 
   it('额度已满时禁用仅本机曲谱的上传，超额与关闭状态给出说明', () => {
@@ -447,7 +455,7 @@ describe('M 站「我的曲谱」云同步', () => {
     });
     const full = renderToStaticMarkup(<CloudScoreManageSheet open onClose={noop} />);
     expect(full).toContain(copy.overLimitBanner(2, 2, 0));
-    expect(full).toContain(`title="${copy.quotaFullHint}"`);
+    expect(full).toContain(copy.quotaFullHint);
     expect(full).toContain(`>${copy.manageActionSync}</button>`);
 
     mocks.state = makeState({ enabled: false, status: 'disabled', itemStates: {} });

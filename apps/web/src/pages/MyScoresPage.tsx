@@ -19,6 +19,11 @@ import Modal from '../components/ui/Modal';
 import PracticeTrend from '../components/MyScores/PracticeTrend';
 import MyScoresPracticePanel from '../components/MyScores/MyScoresPracticePanel';
 import CloudScoreSyncPanel from '../components/MyScores/CloudScoreSyncPanel';
+import CloudScoreSyncEntry from '../components/MyScores/CloudScoreSyncEntry';
+import CloudScoreSyncConfirmDialog from '../components/MyScores/CloudScoreSyncConfirmDialog';
+import CloudScoreManageDialog from '../components/MyScores/CloudScoreManageDialog';
+import CloudScoreStatusBadge from '../components/MyScores/CloudScoreStatusBadge';
+import { getCloudSyncVisibility } from '../services/cloudScoreSyncPresentation';
 import { COMMUNITY_SKELETON_COUNT, CommunityScoreSkeletonItem } from '../components/CommunityScores/CommunityScoreSkeleton';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { scheduleIdleAfterPaint } from '../utils/scheduleAfterPaint';
@@ -42,7 +47,7 @@ import {
 } from '../services/libraryTabPreference';
 import type { MyScore } from '../services/myScores';
 import { COMMUNITY_TAB_ID, communityText, shouldShowCommunityPracticeCalendar } from '../communityScoresConfig';
-import { cloudScoresText, type CloudScoreItemStatus } from '../cloudScoresConfig';
+import { cloudScoresText } from '../cloudScoresConfig';
 import { hasLocalCommunityChanges } from '../services/communityScoreLink';
 import { communityConfigured, countCommunityScores } from '../services/communityScores';
 import {
@@ -79,14 +84,6 @@ const ScoreImportModal = lazy(() => import('../components/ScoreImport/ScoreImpor
 const MidiKeyModal = lazy(() => import('../components/ScoreImport/MidiKeyModal').then(module => ({ default: module.MidiKeyModal })));
 type MidiKeyReview = { filename: string; result: Extract<ReturnType<typeof convertMidiToScore>, { keySelectionRequired: true }> };
 const ShareCardModal = lazy(() => import('../components/ShareCard/ShareCardModal').then(module => ({ default: module.ShareCardModal })));
-const CLOUD_SCORE_STATUS_CLASS: Record<CloudScoreItemStatus, string> = {
-  synced: 'bg-selection text-secondary',
-  pending: 'bg-link-soft text-link',
-  local_only: 'bg-selection text-secondary',
-  quota: 'bg-warning-soft text-warning',
-  invalid: 'bg-error-soft text-error',
-};
-
 /** 格式化时间戳 */
 function formatTime(ts: number): string {
   const d = new Date(ts);
@@ -158,6 +155,23 @@ const MyScoresPage: React.FC = () => {
   // 当前视图（游客或当前账号）的练习记录：仅用于本机未上传记录提示，热力图在个人中心展示。
   const personalPractice = usePersonalPracticeState();
   const cloudSync = useCloudScoreSync();
+  const cloudVisibility = communityConfigured
+    ? getCloudSyncVisibility(cloudSync)
+    : { settled: false, showCard: false, showEntry: false };
+  const [cloudConfirmOpen, setCloudConfirmOpen] = useState(false);
+  const [cloudManageOpen, setCloudManageOpen] = useState(false);
+  const cloudEntryRef = useRef<HTMLButtonElement>(null);
+  const cloudCardWasVisibleRef = useRef(false);
+  const cloudFocusInCardRef = useRef(false);
+  useEffect(() => {
+    if (!cloudVisibility.showCard && cloudCardWasVisibleRef.current) {
+      if (cloudFocusInCardRef.current) {
+        cloudFocusInCardRef.current = false;
+        cloudEntryRef.current?.focus({ preventScroll: true });
+      }
+    }
+    cloudCardWasVisibleRef.current = cloudVisibility.showCard;
+  }, [cloudVisibility.showCard]);
   const refreshPracticeData = useCallback(() => {
     refreshPersonalPracticeView();
     queuePersonalPracticeSync(0);
@@ -691,29 +705,34 @@ const MyScoresPage: React.FC = () => {
                     导入曲谱
                   </ButtonTip>
                 </div>
-                <div className="flex min-w-0 max-w-full items-center gap-2 rounded-lg border border-divider bg-paper py-1 pl-3 pr-2 text-xs">
-                  <Tooltip placement="bottom" content={storageLocation.type === 'localStorage'
-                    ? '曲谱保存在当前浏览器中'
-                    : '存储位置：本地文件夹「' + storageLocation.directoryName + '」'}>
-                    <span className="inline-flex min-w-0 items-center gap-1.5 text-secondary">
-                      {storageLocation.type === 'localStorage'
-                        ? <><HardDrive size={15} aria-hidden />浏览器存储</>
-                        : <><FolderOpen size={15} className="shrink-0" aria-hidden />
-                          <span className="max-w-[min(9rem,28vw)] truncate">{storageLocation.directoryName}</span></>}
-                    </span>
-                  </Tooltip>
-                  <span aria-hidden className="h-4 w-px shrink-0 bg-divider" />
-                  <Button variant="unstyled" size={null} type="button" onClick={handleChangeStorage} disabled={isChangingStorage}
-                    className="min-h-6 shrink-0 rounded px-1 font-medium text-link hover:bg-selection disabled:opacity-50">
-                    {isChangingStorage ? storageCopy.changing : storageCopy.change}
-                  </Button>
-                  {storageLocation.type !== 'localStorage' && (
-                    <Button variant="unstyled" size={null} type="button" disabled={isChangingStorage}
-                      onClick={() => { setIsAbandonDialogOpen(true); setAbandonInput(''); setAbandonError(false); }}
-                      className="min-h-6 shrink-0 rounded px-1 text-secondary hover:bg-error-soft hover:text-error">
-                      放弃存储
-                    </Button>
+                <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
+                  {cloudVisibility.showEntry && (
+                    <CloudScoreSyncEntry ref={cloudEntryRef} onOpenManage={() => setCloudManageOpen(true)} />
                   )}
+                  <div className="flex min-w-0 items-center gap-2 rounded-lg border border-divider bg-paper py-1 pl-3 pr-2 text-xs">
+                    <Tooltip placement="bottom" content={storageLocation.type === 'localStorage'
+                      ? '曲谱保存在当前浏览器中'
+                      : '存储位置：本地文件夹「' + storageLocation.directoryName + '」'}>
+                      <span className="inline-flex min-w-0 items-center gap-1.5 text-secondary">
+                        {storageLocation.type === 'localStorage'
+                          ? <><HardDrive size={15} aria-hidden />浏览器存储</>
+                          : <><FolderOpen size={15} className="shrink-0" aria-hidden />
+                            <span className="max-w-[min(9rem,28vw)] truncate">{storageLocation.directoryName}</span></>}
+                      </span>
+                    </Tooltip>
+                    <span aria-hidden className="h-4 w-px shrink-0 bg-divider" />
+                    <Button variant="unstyled" size={null} type="button" onClick={handleChangeStorage} disabled={isChangingStorage}
+                      className="min-h-6 shrink-0 rounded px-1 font-medium text-link hover:bg-selection disabled:opacity-50">
+                      {isChangingStorage ? storageCopy.changing : storageCopy.change}
+                    </Button>
+                    {storageLocation.type !== 'localStorage' && (
+                      <Button variant="unstyled" size={null} type="button" disabled={isChangingStorage}
+                        onClick={() => { setIsAbandonDialogOpen(true); setAbandonInput(''); setAbandonError(false); }}
+                        className="min-h-6 shrink-0 rounded px-1 text-secondary hover:bg-error-soft hover:text-error">
+                        放弃存储
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -859,7 +878,22 @@ const MyScoresPage: React.FC = () => {
               aria-labelledby={`library-tab-${MY_SCORES_TAB_ID}`}
               hidden={isSearching || libraryTab !== MY_SCORES_TAB_ID}
             >
-              <CloudScoreSyncPanel onOpenLogin={() => setIsLoginOpen(true)} />
+              <div
+                onFocus={() => { cloudFocusInCardRef.current = true; }}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                    cloudFocusInCardRef.current = false;
+                  }
+                }}
+              >
+                {cloudVisibility.showCard && (
+                  <CloudScoreSyncPanel
+                    onOpenLogin={() => setIsLoginOpen(true)}
+                    onOpenConfirm={() => setCloudConfirmOpen(true)}
+                    onOpenManage={() => setCloudManageOpen(true)}
+                  />
+                )}
+              </div>
               {backupMessage && <p className="mb-3 text-xs text-secondary" role="status">{backupMessage}</p>}
               {saveError && (
                 <div role="alert" className="mb-3 rounded-lg bg-warning-soft px-3 py-2 text-xs text-error">
@@ -972,18 +1006,15 @@ const MyScoresPage: React.FC = () => {
                                   {milestone}
                                 </span>
                               )}
-                              {cloudSync.enabled && cloudSync.itemStates[score.id] && (() => {
-                                const item = cloudSync.itemStates[score.id];
+                              {cloudSync.enabled && cloudSync.itemStates[score.id] && cloudSync.itemStates[score.id].status !== 'synced' && (() => {
+                                const item = cloudSync.itemStates[score.id]!;
                                 const tooltip = item.status === 'invalid' && item.reason
                                   ? item.reason
                                   : cloudScoresText.itemTooltip[item.status];
                                 return (
                                   <Tooltip content={tooltip} placement="top">
-                                    <span
-                                      data-cloud-score-status={item.status}
-                                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none ${CLOUD_SCORE_STATUS_CLASS[item.status]}`}
-                                    >
-                                      {cloudScoresText.itemStatusShort[item.status]}
+                                    <span className="inline-flex shrink-0" data-cloud-score-status={item.status}>
+                                      <CloudScoreStatusBadge status={item.status} short />
                                     </span>
                                   </Tooltip>
                                 );
@@ -1128,6 +1159,15 @@ const MyScoresPage: React.FC = () => {
           </div>
         </form>
       </Modal>
+
+      <CloudScoreSyncConfirmDialog
+        open={cloudConfirmOpen}
+        onClose={() => setCloudConfirmOpen(false)}
+      />
+      <CloudScoreManageDialog
+        open={cloudManageOpen}
+        onClose={() => setCloudManageOpen(false)}
+      />
 
       <AnimatePresence>
         {isImportOpen && (

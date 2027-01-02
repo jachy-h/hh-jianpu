@@ -7,11 +7,12 @@ import {
   type CloudScoreEnablePreview,
 } from '../../services/cloudScoreSync';
 import {
-  M_CLOUD_SCORE_COPY,
-  getMCloudEnableToast,
-  isMCloudSyncSettled,
+  buildCloudPreviewView,
+  getCloudEnableFeedback,
   resolveCloudScoreExcludeIds,
-} from '../cloudScoreConfig';
+  toggleCloudPreviewSelection,
+} from '../../services/cloudScoreSyncPresentation';
+import { M_CLOUD_SCORE_COPY } from '../cloudScoreConfig';
 import { useMStore } from '../store';
 import { Button, Sheet, Spinner } from '../ui';
 
@@ -19,30 +20,42 @@ export interface CloudScoreEnablePreviewBodyProps {
   readonly preview: CloudScoreEnablePreview;
   readonly selectedIds: ReadonlySet<string>;
   readonly onToggle: (id: string) => void;
+  readonly disabled?: boolean;
 }
 
 /** 开启云同步前的合并预览与上传选择列表（独立导出便于测试）。 */
 export const CloudScoreEnablePreviewBody: React.FC<CloudScoreEnablePreviewBodyProps> = ({
-  preview, selectedIds, onToggle,
+  preview, selectedIds, onToggle, disabled = false,
 }) => {
-  const selectedCount = preview.candidates.filter(candidate => selectedIds.has(candidate.id)).length;
+  const view = buildCloudPreviewView(preview, selectedIds);
   return (
     <div className="m-cloud-preview">
       <p className="m-cloud-counts">
         {copy.confirmCounts(preview.localCount, preview.cloudCount, preview.limit)}
       </p>
-      <p data-cloud-preview-summary="" className="m-cloud-summary-box">
-        {copy.confirmSummary(
-          preview.uploadCount,
-          preview.downloadCount,
-          preview.updateCount,
-          preview.conflictCount,
-          preview.cloudDeleteCount,
-        )}
-      </p>
+      <div data-cloud-preview-summary="" className="m-cloud-metrics">
+        {view.metrics.map(metric => (
+          <div key={metric.key} className="m-cloud-metric" data-cloud-preview-metric={metric.key}>
+            <span className="m-cloud-metric-label">{metric.label}</span>
+            <strong className={`m-cloud-metric-value${metric.attention ? ' is-attention' : ''}`}>
+              {metric.count}
+            </strong>
+          </div>
+        ))}
+      </div>
       {preview.overLimit && (
         <p role="status" className="m-cloud-banner m-cloud-banner--warning">
           {copy.confirmOverLimit(preview.used, preview.limit)}
+        </p>
+      )}
+      {preview.conflictCount > 0 && (
+        <p role="status" className="m-cloud-banner m-cloud-banner--warning">
+          {copy.confirmConflictHint(preview.conflictCount)}
+        </p>
+      )}
+      {preview.cloudDeleteCount > 0 && (
+        <p role="status" className="m-cloud-banner m-cloud-banner--warning">
+          {copy.confirmCloudDeleteHint(preview.cloudDeleteCount)}
         </p>
       )}
       {preview.invalidCount > 0 && (
@@ -60,21 +73,38 @@ export const CloudScoreEnablePreviewBody: React.FC<CloudScoreEnablePreviewBodyPr
                 ? copy.confirmCandidatesTitle(preview.candidates.length, preview.availableSlots)
                 : copy.confirmNoSlots}
             </p>
-            <span>{copy.confirmSelectedCount(selectedCount, preview.candidates.length)}</span>
+            <span>{copy.confirmSelectedCount(view.selectedCount, preview.candidates.length)}</span>
+            {view.unselectedCount > 0 && (
+              <span>{copy.confirmRemainingLocal(view.unselectedCount)}</span>
+            )}
           </div>
-          <ul className="m-cloud-candidate-list" aria-label={copy.confirmCandidatesTitle(preview.candidates.length, preview.availableSlots)}>
-            {preview.candidates.map(candidate => (
-              <li key={candidate.id}>
-                <label className="m-cloud-check-row">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(candidate.id)}
-                    onChange={() => onToggle(candidate.id)}
-                  />
-                  <span className="m-cloud-check-title">{candidate.title || '未命名曲谱'}</span>
-                </label>
-              </li>
-            ))}
+          <ul
+            className="m-cloud-candidate-list"
+            aria-label={preview.availableSlots > 0
+              ? copy.confirmCandidatesTitle(preview.candidates.length, preview.availableSlots)
+              : copy.confirmNoSlots}
+          >
+            {preview.candidates.map((candidate) => {
+              const checked = selectedIds.has(candidate.id);
+              const atCap = !checked && view.selectedCount >= preview.availableSlots;
+              const rowDisabled = disabled || atCap || (preview.availableSlots <= 0 && !checked);
+              return (
+                <li key={candidate.id}>
+                  <label className={`m-cloud-check-row${rowDisabled ? ' is-disabled' : ''}`}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => onToggle(candidate.id)}
+                      disabled={rowDisabled}
+                    />
+                    <span className="m-cloud-check-title">{candidate.title || '未命名曲谱'}</span>
+                    {preview.availableSlots <= 0 && (
+                      <span className="m-cloud-candidate-local">{copy.confirmCandidateLocalOnly}</span>
+                    )}
+                  </label>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
@@ -128,14 +158,12 @@ export const CloudScoreSyncConfirmSheet: React.FC<CloudScoreSyncConfirmSheetProp
     void loadPreview();
   }, [open, loadPreview]);
 
+  const slots = preview?.availableSlots ?? 0;
+
   const handleToggle = useCallback((id: string) => {
-    setSelectedIds((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+    if (enabling) return;
+    setSelectedIds(current => toggleCloudPreviewSelection(current, id, slots));
+  }, [enabling, slots]);
 
   const handleClose = useCallback(() => {
     if (enabling) return;
@@ -150,8 +178,7 @@ export const CloudScoreSyncConfirmSheet: React.FC<CloudScoreSyncConfirmSheetProp
       await enableCloudScoreSync({
         excludeIds: resolveCloudScoreExcludeIds(preview.candidates, selectedIds),
       });
-      const settled = isMCloudSyncSettled(getCloudScoreSyncState());
-      notify(getMCloudEnableToast(settled));
+      notify(getCloudEnableFeedback(getCloudScoreSyncState()));
       onClose();
     } catch {
       setError(copy.enableError);
@@ -186,6 +213,7 @@ export const CloudScoreSyncConfirmSheet: React.FC<CloudScoreSyncConfirmSheetProp
     >
       <div className="m-cloud-sheet" aria-busy={busy}>
         <p className="m-cloud-sheet-desc">{M_CLOUD_SCORE_COPY.confirmDescription}</p>
+        <p className="m-cloud-sheet-desc">{copy.manageDescription}</p>
         {loading && <Spinner label={copy.loading} />}
         {error && (
           <div role="alert" className="m-cloud-banner m-cloud-banner--error">
@@ -200,6 +228,7 @@ export const CloudScoreSyncConfirmSheet: React.FC<CloudScoreSyncConfirmSheetProp
             preview={preview}
             selectedIds={selectedIds}
             onToggle={handleToggle}
+            disabled={enabling}
           />
         )}
       </div>
